@@ -29,8 +29,8 @@ on:
 
 env:
   FLUTTER_VERSION: '3.47.4'
-  # The Flutter project is not at the repo root: the repo also holds the Swift
-  # half and the team docs.
+  # The Flutter project is not at the repo root: the repo also holds the team
+  # docs, and server/ if the ТЗ ends up requiring one.
   APP_DIR: app/finlit
 
 jobs:
