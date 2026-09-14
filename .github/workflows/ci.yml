@@ -31,7 +31,7 @@ env:
   FLUTTER_VERSION: '3.47.4'
   # The Flutter project is not at the repo root: the repo also holds the Swift
   # half and the team docs.
-  APP_DIR: app/android-flutter
+  APP_DIR: app/finlit
 
 jobs:
   analyze:

@@ -36,7 +36,7 @@
 себе ничего не доказывает. Поэтому подпись проверяется отдельно:
 
 ```bash
-"$ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --print-certs -v   app/android-flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+"$ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --print-certs -v   app/finlit/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 
 Ожидаемый ответ: `Signer #1 certificate DN: CN=LCT 2026 Team, OU=H004, …`, RSA 4096.
@@ -60,7 +60,7 @@
 ## Порядок
 
 1. ✅ `flutter doctor` прогнан, лицензии Android SDK приняты.
-2. ✅ Каркас в `app/android-flutter/`: навигация, тема, заглушка онбординга. Без экранов фич.
+2. ✅ Каркас в `app/finlit/`: навигация, тема, заглушка онбординга. Без экранов фич.
 3. ✅ `flutter build apk --debug` — собирается.
 4. ✅ Keystore для release создан **вне репозитория**; реквизиты — в локальной памяти
    проекта, `key.properties` перекрыт `.gitignore` (проверено `git check-ignore`).
