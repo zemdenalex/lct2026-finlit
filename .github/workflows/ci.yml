@@ -1,0 +1,96 @@
+name: CI
+
+# Why this shape:
+#
+# The fast gate (analyze + test) runs on every push and PR — with four people in
+# one branch for 14 days, a broken main has to surface in minutes, not at the
+# next person's `flutter run`.
+#
+# The APK build is deliberately NOT on every push: the first Android build pulls
+# the NDK (~9 GB locally), and a CI job that is slow or flaky on disk gets
+# ignored, which is worse than no CI. It runs on demand instead — Actions tab →
+# "CI" → "Run workflow".
+#
+# Release signing is not wired into CI on purpose. The keystore lives outside the
+# repo (see docs/sborka-i-dostavka.md); putting it into Actions secrets is a
+# decision about who can sign builds, and nobody has taken it. CI therefore
+# produces DEBUG artifacts only — never hand a CI artifact to the jury.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Also build a debug APK artifact'
+        type: boolean
+        default: true
+
+env:
+  FLUTTER_VERSION: '3.47.4'
+  # The Flutter project is not at the repo root: the repo also holds the Swift
+  # half and the team docs.
+  APP_DIR: app/android-flutter
+
+jobs:
+  analyze:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+
+      # Formatting is reported but does not fail the build. In a two-week sprint
+      # a red CI over whitespace is noise; `dart format .` fixes it locally.
+      - name: Format (report only)
+        working-directory: ${{ env.APP_DIR }}
+        continue-on-error: true
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze
+
+      - name: Test
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter test
+
+  apk:
+    name: Debug APK
+    needs: analyze
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Build debug APK
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build apk --debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finlit-debug-apk
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
