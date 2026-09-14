@@ -23,7 +23,8 @@ class _HomeShellState extends State<HomeShell> {
       label: 'Цель',
       icon: Icons.flag_outlined,
       selectedIcon: Icons.flag,
-      note: 'Что копим и насколько близко. Карта цели с «туманом» вместо шагов.',
+      note:
+          'Что копим и насколько близко. Карта цели с «туманом» вместо шагов.',
     ),
     _Destination(
       label: 'Город',
