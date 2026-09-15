@@ -498,11 +498,11 @@ IconData _optionIcon(ShortfallOption o) => switch (o) {
 String _optionTitle(ShortfallOption o, int shortfall) => switch (o) {
       ShortfallOption.waitForNextWeek => 'Подождать до следующей недели',
       ShortfallOption.moveFromSavings =>
-        'Взять $shortfall ${Coins.word(shortfall)} из «Копилки»',
+        'Взять $shortfall ${Coins.wordAccusative(shortfall)} из «Копилки»',
       ShortfallOption.moveFromNeeds =>
-        'Взять $shortfall ${Coins.word(shortfall)} из «Нужного»',
+        'Взять $shortfall ${Coins.wordAccusative(shortfall)} из «Нужного»',
       ShortfallOption.moveFromWants =>
-        'Взять $shortfall ${Coins.word(shortfall)} из «Хочу»',
+        'Взять $shortfall ${Coins.wordAccusative(shortfall)} из «Хочу»',
       ShortfallOption.doTask => 'Выполнить задание',
     };
 
