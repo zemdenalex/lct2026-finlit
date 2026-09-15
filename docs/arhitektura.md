@@ -15,13 +15,13 @@
         ↑ читает
     domain/   (чистый Dart)           ← правила: бюджет, покупки, копилка, питомец
         ↑ использует                    НЕТ import 'package:flutter/…'
-    data/     (drift + SQLite)        ← хранение: журнал, профиль, снимки
+    data/     (JSON-файл на диске)     ← хранение: журнал и профиль
         ↑
     features/ (Flutter-виджеты)       ← экраны. НЕТ бизнес-логики
 ```
 
 🔴 **Правило, которое проверяется тестом:** в `lib/domain/` не должно быть ни одного
-`import 'package:flutter/`. Тест `test/layering_test.dart` читает файлы и падает,
+`import 'package:flutter/` и ни одного `dart:io`. Тест `test/domain/layering_test.dart` читает директивы импорта и падает,
 если это нарушено. Без такого теста слои расползаются к пятому дню — это происходит
 на каждом хакатоне.
 
@@ -38,28 +38,32 @@
 
 ```dart
 enum LedgerKind {
-  periodIncome,     // карманные в начале периода
-  taskReward,       // награда за задание
-  adultBonus,       // бонус от взрослого
-  purchase,         // покупка из каталога
-  envelopeMove,     // перекладывание между конвертами
-  savingsDeposit,   // взнос в копилку
-  savingsWithdraw,  // снятие из копилки
-  unexpectedCost,   // непредвиденный расход
-  periodDecay,      // затухание состояния при закрытии периода
+  pocketMoney,
+  taskReward,
+  planConfirmed,
+  purchase,
+  envelopeMove,
+  savingsDeposit,
+  savingsWithdraw,
+  unexpectedCost,
+  unexpectedDeferred,
+  purchaseDeclined,
+  weeklyDecay,
+  periodClosed,
+  parentUnlockedTask,
 }
 
 class LedgerEntry {
   final String id;
   final int periodNo;
-  final DateTime at;
   final LedgerKind kind;
-  final Envelope? envelope;      // из какого конверта
-  final int coinsDelta;          // + / −
-  final int savingsDelta;
-  final PetDelta petDelta;       // сытость / чистота / настроение
-  final String reasonCode;       // ключ в content/copy.json
-  final Map<String, Object?> reasonArgs;
+  final String reasonCode;
+  final Envelope? envelope;
+  final int coins;
+  final int savings;
+  final int unallocated;
+  final PetMeters meters;
+  final Map<String, Object?> args;
 }
 ```
 
@@ -74,9 +78,10 @@ class LedgerEntry {
 | §2.5.11 «итоги последнего игрового периода» | Свёртка журнала за период |
 | §5 п.6 «формулы расчёта» | Документируется один раз: «значение = свёртка журнала», а не N мест |
 
-**Производительность.** Журнал за 5 периодов — десятки записей. Свёртка на лету
-дешевле любого кеша. Снимок (`snapshots`) пишется только при закрытии периода —
-чтобы экран прогресса не пересчитывал всё с нуля.
+**Производительность.** Журнал за пять недель — несколько десятков записей. Свёртка
+на лету дешевле любого кеша, и кеша поэтому нет. В первой версии этого документа рядом
+стояла таблица снимков — то есть тот самый кеш, который абзацем выше объявлялся
+ненужным. Убрана.
 
 ---
 
@@ -85,77 +90,79 @@ class LedgerEntry {
 ```
 app/finlit/
   lib/
-    main.dart
-    app.dart                    MaterialApp, тема, textScaler.clamp
+    main.dart                   поднимает хранилище и AppState
+    app.dart                    MaterialApp, textScaler.clamp(1.0, 1.3), BootScreen
+    routes.dart                 именованные маршруты, без go_router
+    app_state.dart              ChangeNotifier поверх Game: сохранить, загрузить, уведомить
     core/
-      theme.dart                токены (уже есть) — цвета за дизайнером
-      money.dart                тип Coins, форматирование «12 монеток»
-      a11y.dart                 минимальные размеры, обёртки Semantics
-    domain/                     🔴 без import 'package:flutter/…'
-      models/                   Profile, Pet, Period, Plan, Envelope, Goal, TaskRun…
-      ledger/
-        ledger_entry.dart
-        ledger_fold.dart        свёртка → Balance, Savings, PetState
-      economy/
-        budget_rules.dart       план: сумма ≤ дохода, остаток, план vs факт
-        purchase_rules.dart     можно ли купить; чего не хватает; варианты
-        savings_rules.dart      взнос, снятие, срок по среднему взносу
-        pet_rules.dart          затухание, эффекты, очки заботы, стадия
-        period_rules.dart       закрытие периода
+      theme.dart                токены: цвета конвертов, отступы, размеры тач-таргетов
+      finni_art.dart            Финни рисуется кодом: 3 вида × 3 палитры, аксессуары, стадии
+      widgets.dart              Coins, MeterRow, EnvelopeCard, SectionTile, карточка последствия
+    domain/                     🔴 без import 'package:flutter/…' и без dart:io
+      content.dart              разобранный учебный контент
+      game.dart                 игровое ядро: действия, фазы недели, ActionResult
+      ledger/                   LedgerEntry, LedgerFold
+      economy/                  economy_config, purchase_rules, savings_rules, period_rules
+      models/                   envelope (Allocation), pet, profile, catalog_item, goal, task
     data/
-      db/                       drift: таблицы, DAO, миграции
-      repositories/
-      content/
-        content_loader.dart     загрузка JSON из assets
-        content_schema.dart     валидация; падает на кривом контенте
+      content_loader.dart       чтение assets + ContentValidation
+      storage.dart              Storage, FileStorage, MemoryStorage
     features/
-      onboarding/   pet_create/   home/   budget/   shop/
-      savings/      tasks/        feedback/  progress/  glossary/
-      adult/        demo/
+      onboarding/ pet/ home/ plan/ shop/
+      savings/ tasks/ progress/ glossary/ adult/ settings/ demo/
   assets/content/
-    economy.json      числа из docs/igrovaya-ekonomika.md
-    catalog.json      9 позиций каталога
-    goals.json        3 цели + параметры своей цели
-    tasks/*.json      по одному файлу на задание
-    glossary.json     справочник терминов (§2.5.11)
-    copy.json         тексты объяснений по reasonCode
+    economy.json  catalog.json  goals.json  glossary.json  copy.json  tasks/*.json
   test/
-    domain/…                    правила, по файлу на модуль
-    economy_walkthrough_test.dart  5 периодов, сверка с §10 экономики
-    content_valid_test.dart     весь контент проходит схему
-    a11y_test.dart              три guideline на каждый экран + textScaler 2.0
-    layering_test.dart          домен не знает про Flutter
-    scenario_a_test.dart        шаги 1–12 Приложения А
+    domain/economy_walkthrough_test.dart   пять недель, четыре стратегии
+    domain/period_rules_test.dart          асимметрия отклонения, накопление не грустит
+    domain/savings_rules_test.dart         краевые случаи срока и снятия
+    domain/layering_test.dart              домен не знает про Flutter и про файлы
+    content_valid_test.dart                минимальный объём контента §2.6
+    app_smoke_test.dart                    перезапуск, главный экран, 360 dp
+    features/…                             экраны
 ```
 
----
+⚠ **Два переименования из-за коллизий с Flutter.** Наш класс распределения называется
+`Allocation`, а не `Split`: Flutter экспортирует кривую анимации с именем `Split`.
+Результат действия — `ActionResult`, а не `Feedback`: `material.dart` экспортирует
+свой `Feedback`. Коллизия имён молча превращает наш тип в `dynamic`, и строгий
+анализатор проекта падает на первом же обращении к полю.
 
 ## 4. Хранение
 
-**drift поверх SQLite.** ТЗ допускает «Room/SQLite, файловое хранилище или эквивалент»
-(§3.2). Берём drift, а не голый `sqflite`, по одной причине: **типизированные запросы и
-миграции**. Ошибка в ручном SQL стоит критерия §8.2 («корректность расчётов»), а найти
-её в спринте некому — код-ревью у нас сводится к «запускается у второго человека».
+**Один JSON-файл на профиль.** Не drift, не sqflite, не кодогенерация.
 
-Таблицы:
+§3.2 ТЗ допускает «Room/SQLite, **файловое хранилище или эквивалент**». Первая версия
+этого документа выбирала drift и обосновывала его **миграциями** — на проекте, который
+выкатится один раз и никогда не мигрирует. Реальные данные: один профиль, один питомец,
+пять недель, несколько десятков записей журнала. Типизированные запросы такому объёму
+не нужны, а `build_runner` у двух человек, впервые видящих Dart, стоит дня на
+«generated code is out of date» и ритуал перегенерации после каждой правки.
 
-| Таблица | Зачем |
-|---|---|
-| `profiles` | игровое имя, выбранный персонаж, флаг демо-профиля |
-| `pets` | имя, вид, расцветка, купленные аксессуары, стадия |
-| `periods` | номер, статус (планируется/идёт/закрыт), доход |
-| `plans` | по периоду: сколько в «Нужное», «Хочу», «Копилку» |
-| `ledger` | журнал причин — единственный источник чисел |
-| `goals` | цель, стоимость, активная или нет |
-| `task_runs` | какое задание, когда, с каким исходом, выданное объяснение |
-| `snapshots` | свёртка на момент закрытия периода (кеш для экрана прогресса) |
+```
+lib/data/storage.dart
+  abstract interface class Storage      read / write / delete
+  class FileStorage                     path_provider + dart:io, запись через
+                                        временный файл и rename — обрыв на середине
+                                        не оставит наполовину записанный профиль
+  class MemoryStorage                   тесты и предпросмотр экранов
+```
 
-**Что НЕ хранится:** имя ребёнка, возраст, телефон, e-mail, город, идентификатор
-устройства, что угодно про реальные деньги семьи. §3.5 и §2.7. Игровое имя питомца
-персональными данными не является — но поля «как тебя зовут» в приложении не будет,
-чтобы не пришлось это доказывать.
+Что лежит в файле: `profile` (игровое имя питомца, вид, расцветка, аксессуары, цель,
+планы по неделям, очки заботы, выполненные задания, открытые термины, настройки,
+флаг демо) и `ledger` (весь журнал причин).
 
----
+Два файла: `profile.json` и `profile_demo.json`. Сброс тестового профиля (§2.5.13)
+не трогает игру ребёнка.
+
+**Битый файл не роняет запуск.** §3.4 запрещает потерю прогресса, но упавшее на старте
+приложение хуже начатой заново игры: при `FormatException` файл удаляется, игра
+начинается с чистого профиля.
+
+**Чего в файле нет:** настоящего имени ребёнка, возраста, телефона, e-mail, города,
+идентификатора устройства и чего угодно про реальные деньги семьи. §3.5 и §2.7.
+Возрастного вопроса на первом экране нет тоже — вместо него переключатель
+«числа покрупнее» в настройках.
 
 ## 5. Контент отдельно от кода
 
