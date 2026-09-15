@@ -11,7 +11,7 @@ import '../../domain/models/envelope.dart';
 import '../../domain/models/goal.dart';
 import '../../routes.dart';
 import 'coin_stepper.dart';
-import 'custom_goal.dart';
+import '../../domain/custom_goal.dart';
 
 /// Экран накоплений и цели (§2.5.7).
 ///

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'data/content_loader.dart';
 import 'data/storage.dart';
 import 'domain/content.dart';
+import 'domain/custom_goal.dart';
 import 'domain/economy/period_rules.dart';
 import 'domain/game.dart';
 import 'domain/models/pet.dart';
@@ -52,6 +53,7 @@ class AppState extends ChangeNotifier {
     _game = saved == null
         ? Game(content: content, profile: GameProfile.fresh(isDemo: false))
         : Game.fromJson(saved, content);
+    CustomGoals.restore(content, _game!.profile.goalId);
     notifyListeners();
   }
 
@@ -69,6 +71,7 @@ class AppState extends ChangeNotifier {
     _game = saved == null
         ? Game(content: content, profile: GameProfile.fresh(isDemo: on))
         : Game.fromJson(saved, content);
+    CustomGoals.restore(content, _game!.profile.goalId);
     notifyListeners();
   }
 
