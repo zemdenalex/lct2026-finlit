@@ -1,0 +1,21 @@
+{
+  "_": "Числа игровой экономики. Базовый режим держит все суммы в пределах 20 — это первый класс. Режим 'числа покрупнее' для 9-11 лет получается умножением на scale в настройках, код менять не нужно.",
+  "pocketMoney": 10,
+  "decay": {
+    "fullness": -3,
+    "cleanliness": -2,
+    "mood": -1
+  },
+  "moodPerTask": 1,
+  "maxMoodFromTasks": 2,
+  "moodPerDeposit": 1,
+  "planTolerance": 2,
+  "unexpectedCost": 3,
+  "unexpectedPeriod": 3,
+  "startMeters": {
+    "fullness": 4,
+    "cleanliness": 4,
+    "mood": 7
+  },
+  "needsThreshold": 4
+}

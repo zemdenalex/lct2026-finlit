@@ -1,0 +1,585 @@
+import 'content.dart';
+import 'economy/period_rules.dart';
+import 'economy/purchase_rules.dart';
+import 'economy/savings_rules.dart';
+import 'ledger/ledger_entry.dart';
+import 'ledger/ledger_fold.dart';
+import 'models/catalog_item.dart';
+import 'models/envelope.dart';
+import 'models/goal.dart';
+import 'models/pet.dart';
+import 'models/profile.dart';
+import 'models/task.dart';
+
+/// Короткая обратная связь после действия (§2.5.9).
+///
+/// Три поля ровно потому, что ТЗ требует трёх вещей: что изменилось,
+/// почему, и что делать дальше.
+class Feedback {
+  const Feedback({required this.title, required this.text, this.nextStep});
+
+  final String title;
+  final String text;
+  final String? nextStep;
+}
+
+/// Этап игровой недели — определяет, что предлагает главный экран.
+enum PeriodPhase { planning, living, closing }
+
+/// Игровое ядро. Чистый Dart: ни одного import 'package:flutter/…'.
+///
+/// Проверяется тестом test/domain/layering_test.dart — без него слои
+/// расползаются к пятому дню, это происходит на каждом хакатоне.
+class Game {
+  Game({
+    required this.content,
+    required GameProfile profile,
+    List<LedgerEntry>? ledger,
+  })  : _profile = profile,
+        _ledger = ledger ?? <LedgerEntry>[],
+        _seq = (ledger?.length ?? 0);
+
+  final GameContent content;
+  GameProfile _profile;
+  final List<LedgerEntry> _ledger;
+  int _seq;
+
+  GameProfile get profile => _profile;
+  List<LedgerEntry> get ledger => List<LedgerEntry>.unmodifiable(_ledger);
+
+  GameSnapshot get snapshot => LedgerFold.fold(
+        _ledger,
+        startMeters: content.economy.startMeters,
+        carePoints: _profile.carePoints,
+      );
+
+  int get periodNo => snapshot.periodNo;
+
+  Goal? get goal => content.goal(_profile.goalId);
+
+  /// Что сейчас делать: планировать неделю, жить внутри неё или закрывать.
+  PeriodPhase get phase {
+    if (_profile.plans.containsKey(periodNo)) {
+      return PeriodPhase.living;
+    }
+    return snapshot.wallet.unallocated > 0
+        ? PeriodPhase.planning
+        : PeriodPhase.closing;
+  }
+
+  Split? get currentPlan => _profile.plans[periodNo];
+
+  /// История взносов по неделям — для расчёта срока до цели (§2.5.7.4).
+  List<int> get depositHistory {
+    final Map<int, int> byPeriod = <int, int>{};
+    for (final LedgerEntry e in _ledger) {
+      if (e.savings != 0) {
+        byPeriod[e.periodNo] = (byPeriod[e.periodNo] ?? 0) + e.savings;
+      }
+    }
+    final List<int> periods = byPeriod.keys.toList()..sort();
+    return periods.map((int p) => byPeriod[p]!).toList();
+  }
+
+  GoalForecast? get forecast {
+    final Goal? g = goal;
+    if (g == null) return null;
+    return SavingsRules.forecast(
+      goal: g,
+      savings: snapshot.wallet.savings,
+      depositHistory: depositHistory,
+    );
+  }
+
+  // ───────────────────────────── действия ─────────────────────────────
+
+  void _add(LedgerEntry Function(String id) build) {
+    _seq++;
+    _ledger.add(build('e$_seq'));
+  }
+
+  /// Начало игровой недели: приходят карманные (§2.5.4.2).
+  ///
+  /// 🔴 Никакой привязки к календарю. Термины ТЗ разрешают: «продолжительность,
+  /// способ завершения и возможную привязку к реальному времени команда
+  /// определяет самостоятельно». Пока ребёнка нет, не происходит ничего —
+  /// это же снимает главный этический риск питомцевых игр.
+  Feedback startPeriod() {
+    final int amount = content.economy.pocketMoney;
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.pocketMoney,
+          reasonCode: 'income.pocket',
+          unallocated: amount,
+          args: <String, Object?>{'amount': amount},
+        ));
+    return Feedback(
+      title: 'Пришли карманные',
+      text: content.say('income.pocket', <String, Object?>{'amount': amount}),
+      nextStep: 'Разложи монетки по трём конвертам',
+    );
+  }
+
+  /// Подтверждение плана (§2.5.5.3). После него план сравнивается с фактом.
+  Feedback confirmPlan(Split plan) {
+    final int available = snapshot.wallet.unallocated;
+    if (plan.total > available) {
+      return Feedback(
+        title: 'Монеток столько нет',
+        text: 'Ты разложил ${plan.total}, а есть только $available.',
+        nextStep: 'Убери лишнее из любого конверта',
+      );
+    }
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.planConfirmed,
+          reasonCode: 'plan.confirmed',
+          unallocated: -plan.total,
+          args: <String, Object?>{
+            'needs': plan.needs,
+            'wants': plan.wants,
+            'savings': plan.savings,
+          },
+        ));
+    for (final Envelope e in <Envelope>[Envelope.needs, Envelope.wants]) {
+      final int v = plan.byEnvelope(e);
+      if (v == 0) continue;
+      _add((String id) => LedgerEntry(
+            id: id,
+            periodNo: periodNo,
+            kind: LedgerKind.planConfirmed,
+            reasonCode: 'plan.confirmed',
+            envelope: e,
+            coins: v,
+            args: const <String, Object?>{},
+          ));
+    }
+    if (plan.savings > 0) {
+      _add((String id) => LedgerEntry(
+            id: id,
+            periodNo: periodNo,
+            kind: LedgerKind.savingsDeposit,
+            reasonCode: 'savings.deposit',
+            savings: plan.savings,
+            args: <String, Object?>{
+              'amount': plan.savings,
+              'remaining': (goal?.price ?? 0) -
+                  (snapshot.wallet.savings + plan.savings),
+            },
+          ));
+    }
+    _profile = _profile.copyWith(
+      plans: <int, Split>{..._profile.plans, periodNo: plan},
+      unlockedTerms: <String>{..._profile.unlockedTerms, 'budget'},
+    );
+    return Feedback(
+      title: 'План на неделю готов',
+      text: content.say('plan.confirmed', <String, Object?>{
+        'needs': plan.needs,
+        'wants': plan.wants,
+        'savings': plan.savings,
+      }),
+      nextStep: 'Теперь можно покупать',
+    );
+  }
+
+  /// Положить нераспределённые монетки в конверт.
+  ///
+  /// Через это проходит каждая монетка, пришедшая после подтверждения плана:
+  /// заработанное за задание тоже требует решения, куда его деть. Иначе
+  /// «заработал» незаметно превращается в «потратил на себя».
+  Feedback allocate(Envelope to, int amount) {
+    final int free = snapshot.wallet.unallocated;
+    if (amount <= 0 || amount > free) {
+      return Feedback(
+        title: 'Столько положить нельзя',
+        text: 'Нераспределённых монеток: $free.',
+      );
+    }
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: to == Envelope.savings
+              ? LedgerKind.savingsDeposit
+              : LedgerKind.envelopeMove,
+          reasonCode:
+              to == Envelope.savings ? 'savings.deposit' : 'envelope.move',
+          envelope: to == Envelope.savings ? null : to,
+          coins: to == Envelope.savings ? 0 : amount,
+          savings: to == Envelope.savings ? amount : 0,
+          unallocated: -amount,
+          args: <String, Object?>{
+            'amount': amount,
+            'from': 'Новые монетки',
+            'to': to.title,
+            'remaining': (goal?.price ?? 0) - (snapshot.wallet.savings + amount),
+          },
+        ));
+    return Feedback(
+      title: 'Разложено',
+      text: '$amount монеток отправились в «${to.title}».',
+    );
+  }
+
+  PurchaseDecision canBuy(CatalogItem item) => PurchaseRules.check(
+        item: item,
+        wallet: snapshot.wallet,
+        meters: snapshot.meters,
+        hasAvailableTask: availableTasks.isNotEmpty,
+      );
+
+  /// Покупка (§2.5.6.3): требует подтверждения, уменьшает баланс,
+  /// сохраняется в истории недели.
+  Feedback buy(CatalogItem item) {
+    final PurchaseDecision d = canBuy(item);
+    if (!d.allowed) return declinePurchase(item, d);
+
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.purchase,
+          reasonCode: 'purchase.done',
+          envelope: item.envelope,
+          coins: -item.price,
+          meters: item.effect,
+          args: <String, Object?>{
+            'item': item.title,
+            'price': item.price,
+            'envelope': item.envelope.title,
+          },
+        ));
+    if (item.accessory != null) {
+      _profile = _profile.copyWith(
+        accessories: <String>{..._profile.accessories, item.accessory!},
+      );
+    }
+    if (item.id == 'book') {
+      _profile = _profile.copyWith(
+        unlockedTerms: <String>{..._profile.unlockedTerms, 'change'},
+      );
+    }
+    return Feedback(
+      title: 'Куплено: ${item.title}',
+      text: content.say('purchase.done', <String, Object?>{
+        'item': item.title,
+        'price': item.price,
+        'envelope': item.envelope.title,
+      }),
+      nextStep: item.hint,
+    );
+  }
+
+  /// Отказ по нехватке монеток (§2.5.6.4). Запись в журнал нужна, чтобы шаг 7
+  /// Приложения А засчитывался сам, и чтобы ребёнок видел в истории попытку.
+  Feedback declinePurchase(CatalogItem item, [PurchaseDecision? known]) {
+    final PurchaseDecision d = known ?? canBuy(item);
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.purchaseDeclined,
+          reasonCode: 'purchase.declined',
+          envelope: item.envelope,
+          args: <String, Object?>{
+            'item': item.title,
+            'shortfall': d.shortfall,
+            'envelope': item.envelope.title,
+          },
+        ));
+    return Feedback(
+      title: 'Не хватает ${d.shortfall}',
+      text: content.say('purchase.declined', <String, Object?>{
+        'item': item.title,
+        'shortfall': d.shortfall,
+        'envelope': item.envelope.title,
+      }),
+      nextStep: 'Можно переложить монетки, заработать или подождать неделю',
+    );
+  }
+
+  /// Перекладывание между конвертами — то самое действие, которое создаёт
+  /// расхождение плана и факта, и единственное, кроме непредвиденного расхода.
+  Feedback move({
+    required Envelope from,
+    required Envelope to,
+    required int amount,
+  }) {
+    final Wallet w = snapshot.wallet;
+    final int source =
+        from == Envelope.savings ? w.savings : w.envelopes.byEnvelope(from);
+    if (amount <= 0 || source < amount) {
+      return const Feedback(
+        title: 'Столько переложить нельзя',
+        text: 'В этом конверте меньше монеток.',
+      );
+    }
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: from == Envelope.savings
+              ? LedgerKind.savingsWithdraw
+              : LedgerKind.envelopeMove,
+          reasonCode: from == Envelope.savings
+              ? 'savings.withdraw'
+              : 'envelope.move',
+          envelope: from == Envelope.savings ? null : from,
+          coins: from == Envelope.savings ? 0 : -amount,
+          savings: from == Envelope.savings ? -amount : 0,
+          args: <String, Object?>{
+            'amount': amount,
+            'from': from.title,
+            'to': to.title,
+            'remaining': w.savings - amount,
+          },
+        ));
+    if (to != Envelope.savings) {
+      _add((String id) => LedgerEntry(
+            id: id,
+            periodNo: periodNo,
+            kind: LedgerKind.envelopeMove,
+            reasonCode: 'envelope.move',
+            envelope: to,
+            coins: amount,
+            args: <String, Object?>{
+              'amount': amount,
+              'from': from.title,
+              'to': to.title,
+            },
+          ));
+    } else {
+      _add((String id) => LedgerEntry(
+            id: id,
+            periodNo: periodNo,
+            kind: LedgerKind.savingsDeposit,
+            reasonCode: 'savings.deposit',
+            savings: amount,
+            args: <String, Object?>{
+              'amount': amount,
+              'remaining': (goal?.price ?? 0) - (w.savings + amount),
+            },
+          ));
+    }
+    return Feedback(
+      title: 'Переложено',
+      text: content.say('envelope.move', <String, Object?>{
+        'amount': amount,
+        'from': from.title,
+        'to': to.title,
+      }),
+    );
+  }
+
+  /// Непредвиденный расход этой недели, если он ещё не решён (§2, исключение).
+  bool get unexpectedPending =>
+      periodNo == content.economy.unexpectedPeriod &&
+      !_profile.unexpectedResolvedPeriods.contains(periodNo) &&
+      _profile.plans.containsKey(periodNo);
+
+  Feedback payUnexpected(Envelope from) {
+    final int cost = content.economy.unexpectedCost;
+    final Wallet w = snapshot.wallet;
+    final int source =
+        from == Envelope.savings ? w.savings : w.envelopes.byEnvelope(from);
+    if (source < cost) {
+      return Feedback(
+        title: 'Здесь не хватит',
+        text: 'В «${from.title}» только $source из $cost монеток.',
+        nextStep: 'Возьми из другого конверта или перенеси на следующую неделю',
+      );
+    }
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.unexpectedCost,
+          reasonCode: 'unexpected.paid',
+          envelope: from == Envelope.savings ? null : from,
+          coins: from == Envelope.savings ? 0 : -cost,
+          savings: from == Envelope.savings ? -cost : 0,
+          args: <String, Object?>{'amount': cost},
+        ));
+    _profile = _profile.copyWith(
+      unexpectedResolvedPeriods: <int>{
+        ..._profile.unexpectedResolvedPeriods,
+        periodNo
+      },
+      unlockedTerms: <String>{
+        ..._profile.unlockedTerms,
+        'unexpected',
+        'cushion'
+      },
+    );
+    return Feedback(
+      title: 'Финни согрелся',
+      text: content.say('unexpected.paid', <String, Object?>{'amount': cost}),
+      nextStep: 'Такие траты случаются у всех — поэтому монетки держат про запас',
+    );
+  }
+
+  /// Четвёртый выход: не платить. Без него это не выбор, а налог
+  /// с тремя способами инкассации.
+  Feedback deferUnexpected() {
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.unexpectedDeferred,
+          reasonCode: 'unexpected.deferred',
+          meters: const PetMeters(fullness: 0, cleanliness: 0, mood: -1),
+          args: const <String, Object?>{},
+        ));
+    _profile = _profile.copyWith(
+      unexpectedResolvedPeriods: <int>{
+        ..._profile.unexpectedResolvedPeriods,
+        periodNo
+      },
+      unlockedTerms: <String>{
+        ..._profile.unlockedTerms,
+        'unexpected',
+        'cushion'
+      },
+    );
+    return Feedback(
+      title: 'Перенесли на следующую неделю',
+      text: content.say('unexpected.deferred'),
+      nextStep: 'Финни немного поскучает, но ничего страшного не случится',
+    );
+  }
+
+  /// Доступные сейчас задания (§2.5.8.5 — в демо-режиме доступны все сразу).
+  List<GameTask> get availableTasks {
+    if (_profile.isDemo) return content.tasks;
+    final Set<String> doneThisPeriod = _ledger
+        .where((LedgerEntry e) =>
+            e.periodNo == periodNo && e.kind == LedgerKind.taskReward)
+        .map((LedgerEntry e) => e.args['taskId']! as String)
+        .toSet();
+    return content.tasks
+        .where((GameTask t) => !doneThisPeriod.contains(t.id))
+        .toList();
+  }
+
+  Feedback completeTask(GameTask task, {required bool best}) {
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.taskReward,
+          reasonCode: 'income.task',
+          unallocated: task.reward,
+          args: <String, Object?>{
+            'task': task.title,
+            'taskId': task.id,
+            'amount': task.reward,
+          },
+        ));
+    _profile = _profile.copyWith(
+      completedTaskIds: <String>[..._profile.completedTaskIds, task.id],
+      unlockedTerms: <String>{
+        ..._profile.unlockedTerms,
+        if (task.id == 'c1_change') 'change',
+        if (task.topic == TaskTopic.savings) 'goal',
+      },
+    );
+    return Feedback(
+      title: 'Задание выполнено: +${task.reward}',
+      // §2.5.8.3: объяснение выдаётся при любом исходе, а не только при верном.
+      text: best ? '${task.explainAny} ${task.explainBest}' : task.explainAny,
+      nextStep: 'Положи монетки в один из конвертов',
+    );
+  }
+
+  /// Взрослый открывает дополнительное задание (§2.5.12).
+  Feedback parentUnlockTask() {
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.parentUnlockedTask,
+          reasonCode: 'parent.unlockedTask',
+          args: const <String, Object?>{},
+        ));
+    _profile = _profile.copyWith(
+        parentUnlockedTasks: _profile.parentUnlockedTasks + 1);
+    return Feedback(
+      title: 'Открыто дополнительное задание',
+      text: content.say('parent.unlockedTask'),
+    );
+  }
+
+  void chooseGoal(String goalId) {
+    _profile = _profile.copyWith(
+      goalId: goalId,
+      unlockedTerms: <String>{..._profile.unlockedTerms, 'goal'},
+    );
+  }
+
+  /// Закрытие игровой недели (§2.5.5.3, §2.5.10).
+  PeriodOutcome closePeriod() {
+    final Split plan = _profile.plans[periodNo] ?? const Split();
+    final Split fact = LedgerFold.factOfPeriod(_ledger, periodNo);
+    final int tasksDone = _ledger
+        .where((LedgerEntry e) =>
+            e.periodNo == periodNo && e.kind == LedgerKind.taskReward)
+        .length;
+    final int deposited = _ledger
+        .where((LedgerEntry e) => e.periodNo == periodNo)
+        .fold<int>(0, (int a, LedgerEntry e) => a + (e.savings > 0 ? e.savings : 0));
+
+    final PeriodOutcome outcome = PeriodRules.close(
+      config: content.economy,
+      plan: plan,
+      fact: fact,
+      metersAtClose: snapshot.meters,
+      tasksCompleted: tasksDone,
+      depositedThisPeriod: deposited,
+    );
+
+    final int closing = periodNo;
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: closing,
+          kind: LedgerKind.periodClosed,
+          reasonCode: 'period.closed',
+          args: <String, Object?>{
+            'periodNo': closing,
+            'points': outcome.points,
+          },
+        ));
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: closing + 1,
+          kind: LedgerKind.weeklyDecay,
+          reasonCode: 'period.decay',
+          meters: outcome.metersDelta,
+          args: const <String, Object?>{},
+        ));
+
+    _profile = _profile.copyWith(
+      carePoints: _profile.carePoints + outcome.points,
+      unlockedTerms: <String>{..._profile.unlockedTerms, 'planfact'},
+    );
+    return outcome;
+  }
+
+  /// Сброс тестового профиля к исходному состоянию (§2.5.13).
+  void resetDemo() {
+    _ledger.clear();
+    _seq = 0;
+    _profile = GameProfile.fresh(isDemo: true);
+  }
+
+  void updateProfile(GameProfile p) => _profile = p;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'profile': _profile.toJson(),
+        'ledger': _ledger.map((LedgerEntry e) => e.toJson()).toList(),
+      };
+
+  static Game fromJson(Map<String, Object?> json, GameContent content) => Game(
+        content: content,
+        profile: GameProfile.fromJson(
+            (json['profile']! as Map<Object?, Object?>).cast<String, Object?>()),
+        ledger: (json['ledger']! as List<Object?>)
+            .map((Object? e) => LedgerEntry.fromJson(
+                (e! as Map<Object?, Object?>).cast<String, Object?>()))
+            .toList(),
+      );
+}

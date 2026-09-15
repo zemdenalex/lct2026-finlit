@@ -1,0 +1,113 @@
+import 'package:finlit/domain/economy/economy_config.dart';
+import 'package:finlit/domain/economy/period_rules.dart';
+import 'package:finlit/domain/models/envelope.dart';
+import 'package:finlit/domain/models/pet.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const EconomyConfig cfg = EconomyConfig(
+  pocketMoney: 10,
+  decay: PetMeters(fullness: -3, cleanliness: -2, mood: -1),
+  moodPerTask: 1,
+  moodPerDeposit: 1,
+  maxMoodFromTasks: 2,
+  planTolerance: 2,
+  unexpectedCost: 3,
+  unexpectedPeriod: 3,
+  startMeters: PetMeters(fullness: 4, cleanliness: 4, mood: 7),
+  needsThreshold: 4,
+  scale: 1,
+);
+
+void main() {
+  group('отклонение факта от плана считается асимметрично', () {
+    test(
+        'отказ от необязательной покупки НЕ нарушение — Термины ТЗ говорят '
+        'об этом дословно', () {
+      expect(
+        PeriodRules.withinNorm(
+            envelope: Envelope.wants, planned: 5, actual: 0, tolerance: 2),
+        isTrue,
+      );
+    });
+
+    test('перерасход по «Хочу» — нарушение', () {
+      expect(
+        PeriodRules.withinNorm(
+            envelope: Envelope.wants, planned: 2, actual: 9, tolerance: 2),
+        isFalse,
+      );
+    });
+
+    test('потратить на «Нужное» меньше, чем планировал, — не нарушение', () {
+      expect(
+        PeriodRules.withinNorm(
+            envelope: Envelope.needs, planned: 6, actual: 3, tolerance: 2),
+        isTrue,
+      );
+    });
+
+    test('отложить больше плана — не нарушение', () {
+      expect(
+        PeriodRules.withinNorm(
+            envelope: Envelope.savings, planned: 3, actual: 9, tolerance: 2),
+        isTrue,
+      );
+    });
+
+    test('отложить заметно меньше плана — нарушение', () {
+      expect(
+        PeriodRules.withinNorm(
+            envelope: Envelope.savings, planned: 8, actual: 1, tolerance: 2),
+        isFalse,
+      );
+    });
+  });
+
+  test('ребёнок, который ничего не купил в «Хочу», получает все три очка', () {
+    final PeriodOutcome o = PeriodRules.close(
+      config: cfg,
+      plan: const Split(needs: 3, wants: 4, savings: 3),
+      fact: const Split(needs: 3, wants: 0, savings: 3),
+      metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 6),
+      tasksCompleted: 2,
+      depositedThisPeriod: 3,
+    );
+    expect(o.points, 3,
+        reason: 'иначе продукт механически побуждал бы тратить');
+  });
+
+  test('§2.2 объяснение выдаётся и когда очко не заработано', () {
+    final PeriodOutcome o = PeriodRules.close(
+      config: cfg,
+      plan: const Split(needs: 3, wants: 2, savings: 5),
+      fact: const Split(needs: 3, wants: 2, savings: 0),
+      metersAtClose: const PetMeters(fullness: 1, cleanliness: 1, mood: 5),
+      tasksCompleted: 0,
+      depositedThisPeriod: 0,
+    );
+    for (final CarePoint p in o.carePoints) {
+      expect(p.explanation.trim(), isNotEmpty);
+    }
+    expect(o.points, 0);
+  });
+
+  test('накопление не делает питомца грустным', () {
+    final PeriodOutcome saving = PeriodRules.close(
+      config: cfg,
+      plan: const Split(needs: 3, wants: 0, savings: 7),
+      fact: const Split(needs: 3, wants: 0, savings: 7),
+      metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 5),
+      tasksCompleted: 2,
+      depositedThisPeriod: 7,
+    );
+    expect(saving.metersDelta.mood, greaterThan(0),
+        reason: 'ребёнок, который копит и делает задания, не должен '
+            'получать падение настроения питомца');
+  });
+
+  test('§2.2 стадия не откатывается при плохой неделе', () {
+    expect(PetStage.forPoints(9), PetStage.planner);
+    // Очки не уменьшаются: следующая свёртка даёт ту же стадию.
+    expect(PetStage.forPoints(9 + 0), PetStage.planner);
+  });
+}

@@ -1,0 +1,221 @@
+import 'envelope.dart';
+
+/// Вид питомца. Три вида × три расцветки = девять визуально различимых
+/// комбинаций (§2.6), и ещё больше — с купленными аксессуарами.
+enum PetSpecies {
+  cat('Котёнок'),
+  fox('Лисёнок'),
+  owl('Совёнок');
+
+  const PetSpecies(this.title);
+  final String title;
+}
+
+enum PetPalette {
+  mint('Мятный'),
+  apricot('Абрикосовый'),
+  lilac('Сиреневый');
+
+  const PetPalette(this.title);
+  final String title;
+}
+
+/// Локальный игровой профиль (Термины ТЗ) — набор данных одного игрока,
+/// хранящийся **только на устройстве**.
+///
+/// 🔴 Здесь намеренно нет ни настоящего имени, ни возраста, ни телефона,
+/// ни e-mail, ни идентификатора устройства. §3.5.1 требует, чтобы
+/// обязательный сценарий работал без сбора персональных данных, а шаг 2
+/// Приложения А проверяется именно на этом. Игровое имя питомца
+/// персональными данными не является.
+class GameProfile {
+  const GameProfile({
+    required this.petName,
+    required this.species,
+    required this.palette,
+    required this.accessories,
+    required this.goalId,
+    required this.plans,
+    required this.carePoints,
+    required this.completedTaskIds,
+    required this.unlockedTerms,
+    required this.isDemo,
+    required this.settings,
+    required this.unexpectedResolvedPeriods,
+    required this.parentUnlockedTasks,
+  });
+
+  factory GameProfile.fresh({required bool isDemo}) => GameProfile(
+        petName: 'Финни',
+        species: PetSpecies.cat,
+        palette: PetPalette.mint,
+        accessories: const <String>{},
+        goalId: null,
+        plans: const <int, Split>{},
+        carePoints: 0,
+        completedTaskIds: const <String>[],
+        unlockedTerms: const <String>{'envelope', 'needs', 'wants', 'savings'},
+        isDemo: isDemo,
+        settings: const GameSettings(),
+        unexpectedResolvedPeriods: const <int>{},
+        parentUnlockedTasks: 0,
+      );
+
+  final String petName;
+  final PetSpecies species;
+  final PetPalette palette;
+  final Set<String> accessories;
+  final String? goalId;
+
+  /// План по номеру игровой недели. Нужен для сравнения плана с фактом
+  /// (§2.5.5.3) и для подсчёта очка «План сошёлся».
+  final Map<int, Split> plans;
+
+  final int carePoints;
+
+  /// Идентификаторы выполненных заданий. Задание можно пройти повторно —
+  /// список нужен для экрана прогресса (§2.5.11.1), а не для блокировки.
+  final List<String> completedTaskIds;
+
+  final Set<String> unlockedTerms;
+  final bool isDemo;
+  final GameSettings settings;
+
+  /// Недели, в которых непредвиденный расход уже решён (оплачен или перенесён).
+  final Set<int> unexpectedResolvedPeriods;
+
+  /// Сколько дополнительных заданий открыл взрослый (§2.5.12).
+  /// 🔴 Именно заданий, а не монеток: иначе дыра в бюджете закрывается
+  /// просьбой к родителю, а §2.1 требует ограниченности ресурсов.
+  final int parentUnlockedTasks;
+
+  GameProfile copyWith({
+    String? petName,
+    PetSpecies? species,
+    PetPalette? palette,
+    Set<String>? accessories,
+    Object? goalId = _unset,
+    Map<int, Split>? plans,
+    int? carePoints,
+    List<String>? completedTaskIds,
+    Set<String>? unlockedTerms,
+    bool? isDemo,
+    GameSettings? settings,
+    Set<int>? unexpectedResolvedPeriods,
+    int? parentUnlockedTasks,
+  }) =>
+      GameProfile(
+        petName: petName ?? this.petName,
+        species: species ?? this.species,
+        palette: palette ?? this.palette,
+        accessories: accessories ?? this.accessories,
+        goalId: goalId == _unset ? this.goalId : goalId as String?,
+        plans: plans ?? this.plans,
+        carePoints: carePoints ?? this.carePoints,
+        completedTaskIds: completedTaskIds ?? this.completedTaskIds,
+        unlockedTerms: unlockedTerms ?? this.unlockedTerms,
+        isDemo: isDemo ?? this.isDemo,
+        settings: settings ?? this.settings,
+        unexpectedResolvedPeriods:
+            unexpectedResolvedPeriods ?? this.unexpectedResolvedPeriods,
+        parentUnlockedTasks: parentUnlockedTasks ?? this.parentUnlockedTasks,
+      );
+
+  static const Object _unset = Object();
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'petName': petName,
+        'species': species.name,
+        'palette': palette.name,
+        'accessories': accessories.toList(),
+        'goalId': goalId,
+        'plans': plans.map((int k, Split v) =>
+            MapEntry<String, Object?>(k.toString(), v.toJson())),
+        'carePoints': carePoints,
+        'completedTaskIds': completedTaskIds,
+        'unlockedTerms': unlockedTerms.toList(),
+        'isDemo': isDemo,
+        'settings': settings.toJson(),
+        'unexpectedResolvedPeriods': unexpectedResolvedPeriods.toList(),
+        'parentUnlockedTasks': parentUnlockedTasks,
+      };
+
+  static GameProfile fromJson(Map<String, Object?> json) => GameProfile(
+        petName: json['petName']! as String,
+        species: PetSpecies.values.byName(json['species']! as String),
+        palette: PetPalette.values.byName(json['palette']! as String),
+        accessories: (json['accessories']! as List<Object?>).cast<String>().toSet(),
+        goalId: json['goalId'] as String?,
+        plans: (json['plans']! as Map<Object?, Object?>).map(
+          (Object? k, Object? v) => MapEntry<int, Split>(
+            int.parse(k! as String),
+            Split.fromJson((v! as Map<Object?, Object?>).cast<String, Object?>()),
+          ),
+        ),
+        carePoints: json['carePoints']! as int,
+        completedTaskIds:
+            (json['completedTaskIds']! as List<Object?>).cast<String>(),
+        unlockedTerms:
+            (json['unlockedTerms']! as List<Object?>).cast<String>().toSet(),
+        isDemo: json['isDemo']! as bool,
+        settings: GameSettings.fromJson(
+            (json['settings']! as Map<Object?, Object?>).cast<String, Object?>()),
+        unexpectedResolvedPeriods:
+            (json['unexpectedResolvedPeriods']! as List<Object?>)
+                .cast<int>()
+                .toSet(),
+        parentUnlockedTasks: json['parentUnlockedTasks']! as int,
+      );
+}
+
+/// Настройки доступности и подачи (§3.6).
+class GameSettings {
+  const GameSettings({
+    this.soundOn = true,
+    this.animationsOn = true,
+    this.readAloud = false,
+    this.bigNumbers = false,
+  });
+
+  /// §3.6.7: «Звуки и анимации можно отключить».
+  final bool soundOn;
+  final bool animationsOn;
+
+  /// Озвучивать объяснения. ICO для 6–9 лет: «ability or willingness to engage
+  /// with written materials cannot be assumed» — семилетка не прочитает
+  /// абзац, поэтому ключевые тексты можно прослушать.
+  final bool readAloud;
+
+  /// «Числа покрупнее» — режим для 9–11 лет, множитель экономики.
+  /// Базовый режим держит суммы в пределах двадцати.
+  final bool bigNumbers;
+
+  int get scale => bigNumbers ? 5 : 1;
+
+  GameSettings copyWith({
+    bool? soundOn,
+    bool? animationsOn,
+    bool? readAloud,
+    bool? bigNumbers,
+  }) =>
+      GameSettings(
+        soundOn: soundOn ?? this.soundOn,
+        animationsOn: animationsOn ?? this.animationsOn,
+        readAloud: readAloud ?? this.readAloud,
+        bigNumbers: bigNumbers ?? this.bigNumbers,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'soundOn': soundOn,
+        'animationsOn': animationsOn,
+        'readAloud': readAloud,
+        'bigNumbers': bigNumbers,
+      };
+
+  static GameSettings fromJson(Map<String, Object?> json) => GameSettings(
+        soundOn: json['soundOn']! as bool,
+        animationsOn: json['animationsOn']! as bool,
+        readAloud: json['readAloud']! as bool,
+        bigNumbers: json['bigNumbers']! as bool,
+      );
+}
