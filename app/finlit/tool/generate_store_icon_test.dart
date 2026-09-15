@@ -1,0 +1,93 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:finlit/core/finni_art.dart';
+import 'package:finlit/domain/models/pet.dart';
+import 'package:finlit/domain/models/profile.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Генератор иконки для карточки RuStore.
+///
+/// Это не тест, а инструмент: он лежит в `tool/`, а не в `test/`, поэтому
+/// на CI не запускается. Запуск вручную:
+///
+///     flutter test tool/generate_store_icon_test.dart
+///
+/// 🔴 Зачем так, а не отрисовать картинку в редакторе. Иконка обязана быть тем
+/// же Финни, что и в приложении: если их рисуют отдельно, они расходятся на
+/// первой же правке персонажа. Здесь используется ровно тот `FinniView`, что
+/// и на главном экране, — расхождение невозможно по построению. Заодно снимается
+/// §3.3 ТЗ про права на изображения: рисовали сами, и это видно в исходниках.
+///
+/// Требования RuStore (страницы документации противоречат друг другу, берём
+/// строгий вариант): PNG ровно 512 × 512, **без прозрачных участков**, ≤ 1 МБ.
+void main() {
+  testWidgets('иконка 512×512 для карточки RuStore', (WidgetTester tester) async {
+    const double size = 512;
+    final GlobalKey key = GlobalKey();
+
+    tester.view.physicalSize = const Size(size, size);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Container(
+            width: size,
+            height: size,
+            // Сплошной фон на всю площадь: RuStore требует «фоновое заполнение
+            // по всей площади, без прозрачных или незаполненных участков
+            // по контуру».
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
+              ),
+            ),
+            child: const Center(
+              child: FinniView(
+                species: PetSpecies.cat,
+                palette: PetPalette.mint,
+                stage: PetStage.saver,
+                meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                size: 430,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.runAsync(() async {
+      final RenderRepaintBoundary boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage();
+      final ByteData? png =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      final Uint8List bytes = png!.buffer.asUint8List();
+
+      final File out = File('assets/store/icon-512.png');
+      await out.create(recursive: true);
+      await out.writeAsBytes(bytes);
+
+      // ignore: avoid_print
+      print('Иконка записана: ${out.path}, '
+          '${image.width}×${image.height}, '
+          '${(bytes.length / 1024).toStringAsFixed(0)} КБ');
+
+      expect(image.width, 512);
+      expect(image.height, 512);
+      expect(bytes.length, lessThan(1024 * 1024),
+          reason: 'RuStore: иконка не тяжелее 1 МБ');
+    });
+  });
+}
