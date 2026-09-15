@@ -1,5 +1,6 @@
 import 'package:finlit/data/content_loader.dart';
 import 'package:finlit/domain/content.dart';
+import 'package:finlit/domain/models/catalog_item.dart';
 import 'package:finlit/domain/models/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,9 +27,9 @@ void main() {
 
   test('в каталоге есть и обязательные, и необязательные позиции', () async {
     final GameContent c = await loadRealContent();
-    expect(c.catalog.where((dynamic i) => i.isNeed == true).length,
+    expect(c.catalog.where((CatalogItem i) => i.isNeed).length,
         greaterThanOrEqualTo(2));
-    expect(c.catalog.where((dynamic i) => i.isNeed == false).length,
+    expect(c.catalog.where((CatalogItem i) => !i.isNeed).length,
         greaterThanOrEqualTo(2));
   });
 

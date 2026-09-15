@@ -77,6 +77,11 @@ class _OrderTaskScreenState extends State<OrderTaskScreen> {
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: true,
             itemCount: _items.length,
+            // ignore: deprecated_member_use
+            // ⚠ `onReorder` объявлен устаревшим после 3.41.0-0.0.pre в пользу
+            // `onReorderItem`. Замену использовать нельзя: её нет в 3.41.7,
+            // на которой работает часть команды, а CI собирает 3.47.4.
+            // Переключимся, когда у всех будет одна версия SDK.
             onReorder: (int oldIndex, int newIndex) {
               if (newIndex > oldIndex) newIndex -= 1;
               _move(oldIndex, newIndex);
