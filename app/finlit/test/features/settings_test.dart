@@ -1,8 +1,10 @@
 import 'package:finlit/app_state.dart';
+import 'package:finlit/core/speaker.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/features/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -20,6 +22,15 @@ void tallScreen(WidgetTester tester, {double width = 400}) {
 }
 
 void main() {
+  // 🔴 rootBundle кеширует не строку, а Future, созданный в зоне того теста,
+  // где ассет прочитали впервые. Второй AppState.boot() в том же файле ждёт
+  // этот Future вечно — тест виснет без единого сообщения.
+  setUp(rootBundle.clear);
+
+  // §3.6.7: «Читать вслух» показывается только если голос на устройстве есть.
+  // В виджет-тестах платформенного канала нет, поэтому состояние задаётся явно.
+  setUp(() => Speaker.instance.debugSetAvailable(value: true));
+
   testWidgets('§3.6.7 звуки и анимации выключаются и переживают перезапуск', (
     WidgetTester tester,
   ) async {
@@ -62,10 +73,30 @@ void main() {
     expect(app.game.profile.settings.readAloud, isTrue);
 
     expect(
-      find.textContaining('Озвучиваются ключевые объяснения'),
+      find.textContaining('Ключевые объяснения можно прослушать'),
       findsOneWidget,
       reason: 'подпись не должна обещать озвучку всего текста',
     );
+    expect(find.text('Проверить голос'), findsOneWidget,
+        reason: 'взрослому нужно услышать звук до того, как отдать телефон');
+  });
+
+  testWidgets('§3.6.7 без русского голоса переключателя нет вовсе', (
+    WidgetTester tester,
+  ) async {
+    tallScreen(tester);
+    Speaker.instance.debugSetAvailable(value: false);
+    final AppState app = AppState(MemoryStorage());
+    await app.boot();
+
+    await tester.pumpWidget(wrap(app, const SettingsScreen()));
+    await tester.pumpAndSettle();
+
+    // Остаются ровно три переключателя: звуки, анимации, крупные числа.
+    expect(find.byType(SwitchListTile), findsNWidgets(3),
+        reason: 'мёртвый тумблер хуже отсутствующего');
+    expect(find.textContaining('Озвучка недоступна'), findsOneWidget);
+    expect(find.text('Проверить голос'), findsNothing);
   });
 
   testWidgets('§3.6 «Числа покрупнее» предупреждают диалогом', (
@@ -112,6 +143,9 @@ void main() {
     expect(find.text('Данные только на устройстве'), findsOneWidget);
     expect(
         find.text('Финни, версия ${SettingsScreen.version}'), findsOneWidget);
+    // §2.5.13: путь в демонстрационный режим должен существовать с первого
+    // запуска, иначе эксперт до экрана «Проверка» не доберётся.
+    expect(find.text('Демонстрационный режим (для проверки)'), findsOneWidget);
   });
 
   testWidgets('§3.6.4 не переполняется при 360 dp и увеличенном шрифте', (

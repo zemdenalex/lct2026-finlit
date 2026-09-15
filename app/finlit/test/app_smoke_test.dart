@@ -68,7 +68,11 @@ void main() {
       'Прогресс',
       'Взрослым',
     ]) {
-      expect(find.text(section), findsOneWidget,
+      // findsAtLeastNWidgets, а не findsOneWidget: «Копилка» на главном
+      // экране появляется дважды и оба раза законно — как конверт кошелька
+      // (§2.5.3.1, сумма накоплений видна сразу) и как плитка раздела
+      // (§2.5.3.2, накопления доступны с главного).
+      expect(find.text(section), findsAtLeastNWidgets(1),
           reason: '§2.5.3.2: раздел «$section» должен быть доступен с главного');
     }
   });

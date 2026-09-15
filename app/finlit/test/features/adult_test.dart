@@ -6,6 +6,7 @@ import 'package:finlit/domain/models/catalog_item.dart';
 import 'package:finlit/domain/models/envelope.dart';
 import 'package:finlit/features/adult/adult_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -70,6 +71,11 @@ Future<AppState> weekWithDeclined(Storage storage) async {
 }
 
 void main() {
+  // 🔴 rootBundle кеширует не строку, а Future, созданный в зоне того теста,
+  // где ассет прочитали впервые. Второй AppState.boot() в том же файле ждёт
+  // этот Future вечно — тест виснет без единого сообщения.
+  setUp(rootBundle.clear);
+
   testWidgets('§2.5.12.1 барьер не пускает без верного ответа', (
     WidgetTester tester,
   ) async {
@@ -97,6 +103,9 @@ void main() {
     await passBarrier(tester);
     expect(find.text('О чём спросить'), findsOneWidget);
     expect(find.text('Чему учит приложение'), findsOneWidget);
+    // §2.5.13: демонстрационный режим — для экспертной проверки, а эксперт
+    // здесь взрослый. Второй вход, кроме настроек.
+    expect(find.text('Демонстрационный режим и проверка'), findsOneWidget);
   });
 
   testWidgets('вход и выход — одна кнопка в одном месте', (
@@ -167,15 +176,19 @@ void main() {
     const String declinedQuestion =
         'Спроси, чего не хватило и что он решил сделать дальше.';
 
+    // Разные ключи: без них Flutter переиспользует State первого экрана
+    // вместе с уже снятым барьером, и второй половины теста просто нет.
     final AppState withWithdraw = await weekWithWithdraw(MemoryStorage());
-    await tester.pumpWidget(wrap(withWithdraw, const AdultScreen()));
+    await tester.pumpWidget(
+        wrap(withWithdraw, const AdultScreen(key: ValueKey<String>('a'))));
     await tester.pumpAndSettle();
     await passBarrier(tester);
     expect(find.text(withdrawQuestion), findsOneWidget);
     expect(find.text(declinedQuestion), findsNothing);
 
     final AppState withDeclined = await weekWithDeclined(MemoryStorage());
-    await tester.pumpWidget(wrap(withDeclined, const AdultScreen()));
+    await tester.pumpWidget(
+        wrap(withDeclined, const AdultScreen(key: ValueKey<String>('b'))));
     await tester.pumpAndSettle();
     await passBarrier(tester);
     expect(find.text(declinedQuestion), findsOneWidget);

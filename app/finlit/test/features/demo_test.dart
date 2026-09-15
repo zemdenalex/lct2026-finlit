@@ -7,6 +7,7 @@ import 'package:finlit/domain/models/envelope.dart';
 import 'package:finlit/features/demo/demo_screen.dart';
 import 'package:finlit/features/demo/expert_checklist.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -39,6 +40,11 @@ CatalogItem dearest(Game g) => g.content.catalog
     .reduce((CatalogItem a, CatalogItem b) => a.price >= b.price ? a : b);
 
 void main() {
+  // 🔴 rootBundle кеширует не строку, а Future, созданный в зоне того теста,
+  // где ассет прочитали впервые. Второй AppState.boot() в том же файле ждёт
+  // этот Future вечно — тест виснет без единого сообщения.
+  setUp(rootBundle.clear);
+
   test('Приложение А: шаг 7 засчитывается только вместе с отклонённой покупкой',
       () async {
     final AppState app = AppState(MemoryStorage());
@@ -162,6 +168,12 @@ void main() {
     expect(find.text('Завершить неделю'), findsOneWidget);
     expect(find.text('Начислить карманные'), findsOneWidget);
     expect(find.text('Вызвать непредвиденный расход'), findsOneWidget);
+
+    // Экран «Проверка» открывается и показывает все 12 шагов Приложения А.
+    expect(find.textContaining('из 12 шагов'), findsOneWidget);
+    for (int no = 1; no <= 12; no++) {
+      expect(find.text('Шаг $no'), findsOneWidget);
+    }
 
     // §3.6: сброс — через подтверждение.
     await tester.tap(find.text('Сбросить тестовый профиль'));

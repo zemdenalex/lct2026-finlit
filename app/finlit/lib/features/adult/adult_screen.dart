@@ -12,6 +12,7 @@ import '../../domain/ledger/ledger_entry.dart';
 import '../../domain/ledger/ledger_fold.dart';
 import '../../domain/models/profile.dart';
 import '../../domain/models/task.dart';
+import '../../routes.dart';
 import 'parent_questions.dart';
 
 /// Раздел для взрослого (§2.5.12).
@@ -590,6 +591,24 @@ class _DataBlock extends StatelessWidget {
             icon: const Icon(Icons.delete_outline),
             label: const Text('Удалить профиль'),
             onPressed: () => _deleteProfile(context),
+          ),
+          const Divider(height: Gap.xl),
+
+          // §2.5.13: демонстрационный режим предусмотрен «для экспертной
+          // проверки», а эксперт здесь — взрослый. Это его естественное
+          // место: ребёнку тестовый профиль не нужен, а с главного экрана
+          // ссылка на демо показывалась только когда режим уже включён.
+          const Text(
+            'Демонстрационный режим переключает игру на отдельный тестовый '
+            'профиль и открывает экран «Проверка» — список шагов приёмки. '
+            'Игра ребёнка при этом не меняется и ждёт на своём месте.',
+            style: TextStyle(fontSize: 16),
+          ),
+          const SizedBox(height: Gap.sm),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.science_outlined),
+            label: const Text('Демонстрационный режим и проверка'),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.demo),
           ),
           const Divider(height: Gap.xl),
           const _StorageNote(),

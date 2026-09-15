@@ -11,6 +11,10 @@ dependencies:
     sdk: flutter
   provider: ^6.1.2
   path_provider: ^2.1.4
+  # Озвучка ключевых объяснений. Использует системный синтезатор Android,
+  # то есть работает офлайн, если в системе стоит русский голос; если не стоит,
+  # приложение просто не предлагает озвучку — см. lib/core/speaker.dart.
+  flutter_tts: ^4.2.0
 
 dev_dependencies:
   flutter_test:

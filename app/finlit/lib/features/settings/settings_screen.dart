@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/speaker.dart';
 import '../../core/theme.dart';
 import '../../domain/models/profile.dart';
+import '../../routes.dart';
 
 /// Настройки (§3.6).
 ///
@@ -61,19 +63,47 @@ class SettingsScreen extends StatelessWidget {
                   value: s.animationsOn,
                   onChanged: (bool v) => apply(s.copyWith(animationsOn: v)),
                 ),
-                _SwitchRow(
-                  icon: Icons.record_voice_over_outlined,
-                  title: 'Читать вслух',
-                  // Честная подпись: озвучены не все экраны, а объяснения —
-                  // те самые карточки «что изменилось и почему» (§2.2).
-                  // Обещать полную озвучку значило бы обмануть родителя
-                  // семилетки, который читает ещё медленно.
-                  subtitle: 'Озвучиваются ключевые объяснения — карточки о '
-                      'том, что изменилось и почему. Остальной текст '
-                      'читается с экрана.',
-                  value: s.readAloud,
-                  onChanged: (bool v) => apply(s.copyWith(readAloud: v)),
-                ),
+                // 🔴 Переключатель существует, только если озвучка реально
+                // работает. Синтезатор системный: без русского голоса
+                // «Читать вслух» ничего не включает, а тумблер, который
+                // ничего не делает, — это обещание, которое продукт не
+                // выполняет. Лучше честная строка, чем мёртвая ручка.
+                if (Speaker.instance.available)
+                  _SwitchRow(
+                    icon: Icons.record_voice_over_outlined,
+                    title: 'Читать вслух',
+                    // Честная подпись: озвучены не все экраны, а объяснения —
+                    // те самые карточки «что изменилось и почему» (§2.2).
+                    subtitle: 'Ключевые объяснения можно прослушать. '
+                        'Работает офлайн, голосом системы.',
+                    value: s.readAloud,
+                    onChanged: (bool v) => apply(s.copyWith(readAloud: v)),
+                  )
+                else
+                  const _InfoRow(
+                    icon: Icons.voice_over_off_outlined,
+                    title: 'Читать вслух',
+                    subtitle: 'Озвучка недоступна: на устройстве нет русского '
+                        'голоса. Всё, что говорит Финни, написано на экране — '
+                        'без озвучки игра полная.',
+                  ),
+                if (Speaker.instance.available)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        Gap.md, 0, Gap.md, Gap.sm),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.volume_up_outlined),
+                      label: const Text('Проверить голос'),
+                      // Взрослому нужно услышать звук до того, как он отдаст
+                      // телефон ребёнку: громкость, язык и сам факт речи
+                      // проверяются здесь, а не посреди игры.
+                      onPressed: () =>
+                          Speaker.instance.speak('Привет! Я Финни.'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(TapSize.min),
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: Gap.md),
@@ -128,6 +158,19 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Финни, версия $version',
                   subtitle: 'Учебная игра о карманных деньгах для детей '
                       '7–11 лет.',
+                ),
+                // §2.5.13: демонстрационный режим существует «для экспертной
+                // проверки», а найти его эксперт должен с первого запуска.
+                // Единственная ссылка на главном экране показывалась только
+                // когда режим уже включён, — то есть путь внутрь был замкнут
+                // сам на себя. Здесь он открыт всегда.
+                _InfoRow(
+                  icon: Icons.science_outlined,
+                  title: 'Демонстрационный режим (для проверки)',
+                  subtitle: 'Переключает игру на отдельный тестовый профиль '
+                      'и открывает экран «Проверка». Игру ребёнка не трогает: '
+                      'она ждёт на своём месте.',
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.demo),
                 ),
                 const _InfoRow(
                   icon: Icons.lock_outline,
@@ -257,17 +300,21 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: TapSize.min),
       child: ListTile(
+        onTap: onTap,
+        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
         contentPadding: const EdgeInsets.symmetric(
             horizontal: Gap.md, vertical: Gap.xs),
         leading: Icon(icon, size: 26, color: AppColors.primary),

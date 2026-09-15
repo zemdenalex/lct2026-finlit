@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
 import '../domain/game.dart' show ActionResult;
+import 'speaker.dart';
 import '../domain/models/envelope.dart';
 import '../domain/models/pet.dart';
 import 'theme.dart';
@@ -239,8 +243,27 @@ class SectionTile extends StatelessWidget {
   }
 }
 
+/// Хочет ли ребёнок слушать объяснения и может ли устройство их прочитать.
+///
+/// Читается через try/catch: карточку последствия показывают и виджет-тесты,
+/// где провайдера над деревом нет, и падать из-за озвучки она не должна.
+bool _canSpeak(BuildContext context) {
+  if (!Speaker.instance.available) return false;
+  try {
+    return context.read<AppState>().game.profile.settings.readAloud;
+  } on Object {
+    return false;
+  }
+}
+
 /// Карточка последствия (§2.5.9): что изменилось · почему · что дальше.
 Future<void> showFeedback(BuildContext context, ActionResult f) {
+  final bool speak = _canSpeak(context);
+  if (speak) {
+    Speaker.instance.speak(
+      <String>[f.title, f.text, if (f.nextStep != null) f.nextStep!].join('. '),
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -256,10 +279,32 @@ Future<void> showFeedback(BuildContext context, ActionResult f) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text(f.title,
-                  style: Theme.of(ctx).textTheme.headlineSmall),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(f.title,
+                        style: Theme.of(ctx).textTheme.headlineSmall),
+                  ),
+                ),
+                if (speak)
+                  IconButton(
+                    tooltip: 'Прослушать',
+                    iconSize: 30,
+                    constraints: const BoxConstraints(
+                        minWidth: TapSize.min, minHeight: TapSize.min),
+                    icon: const Icon(Icons.volume_up),
+                    onPressed: () => Speaker.instance.speak(
+                      <String>[
+                        f.title,
+                        f.text,
+                        if (f.nextStep != null) f.nextStep!,
+                      ].join('. '),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: Gap.sm),
             Text(f.text, style: Theme.of(ctx).textTheme.bodyLarge),
@@ -287,7 +332,10 @@ Future<void> showFeedback(BuildContext context, ActionResult f) {
             ],
             const SizedBox(height: Gap.lg),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
+              onPressed: () {
+                Speaker.instance.stop();
+                Navigator.of(ctx).pop();
+              },
               child: const Text('Понятно'),
             ),
           ],
