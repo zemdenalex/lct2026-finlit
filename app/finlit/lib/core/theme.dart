@@ -43,7 +43,7 @@ abstract final class AppColors {
 
   static IconData iconOf(Envelope e) => switch (e) {
         Envelope.needs => Icons.restaurant,
-        Envelope.wants => Icons.toys,
+        Envelope.wants => Icons.sports_soccer,
         Envelope.savings => Icons.savings,
       };
 }
