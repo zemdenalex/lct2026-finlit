@@ -68,7 +68,7 @@ List<WeekResult> play(
         reason: 'стратегия «${s.name}» не помещается в доход недели $w');
 
     g.confirmPlan(
-        Split(needs: needsCost, wants: wants, savings: savings));
+        Allocation(needs: needsCost, wants: wants, savings: savings));
 
     // Задания приходят нераспределёнными — каждую монетку надо куда-то деть.
     for (int t = 0; t < tasksPerWeek; t++) {

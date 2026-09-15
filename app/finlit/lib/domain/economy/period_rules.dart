@@ -84,8 +84,8 @@ class PeriodRules {
 
   static PeriodOutcome close({
     required EconomyConfig config,
-    required Split plan,
-    required Split fact,
+    required Allocation plan,
+    required Allocation fact,
     required PetMeters metersAtClose,
     required int tasksCompleted,
     required int depositedThisPeriod,

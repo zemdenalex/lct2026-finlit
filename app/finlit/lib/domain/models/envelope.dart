@@ -24,10 +24,13 @@ enum Envelope {
 
 /// Распределение монеток по трём конвертам.
 ///
+/// Называется Allocation, а не Split: Flutter экспортирует кривую анимации
+/// с именем Split, и коллизия имён ломает строгий анализатор проекта.
+///
 /// Используется и как план (составляется до начала недели, §2.5.5.1),
 /// и как факт (сколько реально ушло из каждого конверта, §2.5.5.3).
-class Split {
-  const Split({this.needs = 0, this.wants = 0, this.savings = 0});
+class Allocation {
+  const Allocation({this.needs = 0, this.wants = 0, this.savings = 0});
 
   final int needs;
   final int wants;
@@ -41,29 +44,29 @@ class Split {
         Envelope.savings => savings,
       };
 
-  Split withEnvelope(Envelope e, int value) => switch (e) {
-        Envelope.needs => Split(needs: value, wants: wants, savings: savings),
-        Envelope.wants => Split(needs: needs, wants: value, savings: savings),
-        Envelope.savings => Split(needs: needs, wants: wants, savings: value),
+  Allocation withEnvelope(Envelope e, int value) => switch (e) {
+        Envelope.needs => Allocation(needs: value, wants: wants, savings: savings),
+        Envelope.wants => Allocation(needs: needs, wants: value, savings: savings),
+        Envelope.savings => Allocation(needs: needs, wants: wants, savings: value),
       };
 
-  Split plus(Envelope e, int delta) => withEnvelope(e, byEnvelope(e) + delta);
+  Allocation plus(Envelope e, int delta) => withEnvelope(e, byEnvelope(e) + delta);
 
   Map<String, Object?> toJson() =>
       <String, Object?>{'needs': needs, 'wants': wants, 'savings': savings};
 
-  static Split fromJson(Map<String, Object?> json) => Split(
+  static Allocation fromJson(Map<String, Object?> json) => Allocation(
         needs: json['needs']! as int,
         wants: json['wants']! as int,
         savings: json['savings']! as int,
       );
 
   @override
-  String toString() => 'Split(нужное: $needs, хочу: $wants, копилка: $savings)';
+  String toString() => 'Allocation(нужное: $needs, хочу: $wants, копилка: $savings)';
 
   @override
   bool operator ==(Object other) =>
-      other is Split &&
+      other is Allocation &&
       other.needs == needs &&
       other.wants == wants &&
       other.savings == savings;

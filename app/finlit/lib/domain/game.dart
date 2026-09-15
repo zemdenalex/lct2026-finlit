@@ -13,10 +13,14 @@ import 'models/task.dart';
 
 /// Короткая обратная связь после действия (§2.5.9).
 ///
+/// Называется ActionResult, а не Feedback, потому что Flutter экспортирует
+/// свой класс Feedback из material — коллизия имён молча превращает наш тип
+/// в dynamic, и строгий анализатор проекта падает на первом же обращении.
+///
 /// Три поля ровно потому, что ТЗ требует трёх вещей: что изменилось,
 /// почему, и что делать дальше.
-class Feedback {
-  const Feedback({required this.title, required this.text, this.nextStep});
+class ActionResult {
+  const ActionResult({required this.title, required this.text, this.nextStep});
 
   final String title;
   final String text;
@@ -67,7 +71,7 @@ class Game {
         : PeriodPhase.closing;
   }
 
-  Split? get currentPlan => _profile.plans[periodNo];
+  Allocation? get currentPlan => _profile.plans[periodNo];
 
   /// История взносов по неделям — для расчёта срока до цели (§2.5.7.4).
   List<int> get depositHistory {
@@ -104,7 +108,7 @@ class Game {
   /// способ завершения и возможную привязку к реальному времени команда
   /// определяет самостоятельно». Пока ребёнка нет, не происходит ничего —
   /// это же снимает главный этический риск питомцевых игр.
-  Feedback startPeriod() {
+  ActionResult startPeriod() {
     final int amount = content.economy.pocketMoney;
     _add((String id) => LedgerEntry(
           id: id,
@@ -114,7 +118,7 @@ class Game {
           unallocated: amount,
           args: <String, Object?>{'amount': amount},
         ));
-    return Feedback(
+    return ActionResult(
       title: 'Пришли карманные',
       text: content.say('income.pocket', <String, Object?>{'amount': amount}),
       nextStep: 'Разложи монетки по трём конвертам',
@@ -122,10 +126,10 @@ class Game {
   }
 
   /// Подтверждение плана (§2.5.5.3). После него план сравнивается с фактом.
-  Feedback confirmPlan(Split plan) {
+  ActionResult confirmPlan(Allocation plan) {
     final int available = snapshot.wallet.unallocated;
     if (plan.total > available) {
-      return Feedback(
+      return ActionResult(
         title: 'Монеток столько нет',
         text: 'Ты разложил ${plan.total}, а есть только $available.',
         nextStep: 'Убери лишнее из любого конверта',
@@ -171,10 +175,10 @@ class Game {
           ));
     }
     _profile = _profile.copyWith(
-      plans: <int, Split>{..._profile.plans, periodNo: plan},
+      plans: <int, Allocation>{..._profile.plans, periodNo: plan},
       unlockedTerms: <String>{..._profile.unlockedTerms, 'budget'},
     );
-    return Feedback(
+    return ActionResult(
       title: 'План на неделю готов',
       text: content.say('plan.confirmed', <String, Object?>{
         'needs': plan.needs,
@@ -190,10 +194,10 @@ class Game {
   /// Через это проходит каждая монетка, пришедшая после подтверждения плана:
   /// заработанное за задание тоже требует решения, куда его деть. Иначе
   /// «заработал» незаметно превращается в «потратил на себя».
-  Feedback allocate(Envelope to, int amount) {
+  ActionResult allocate(Envelope to, int amount) {
     final int free = snapshot.wallet.unallocated;
     if (amount <= 0 || amount > free) {
-      return Feedback(
+      return ActionResult(
         title: 'Столько положить нельзя',
         text: 'Нераспределённых монеток: $free.',
       );
@@ -217,7 +221,7 @@ class Game {
             'remaining': (goal?.price ?? 0) - (snapshot.wallet.savings + amount),
           },
         ));
-    return Feedback(
+    return ActionResult(
       title: 'Разложено',
       text: '$amount монеток отправились в «${to.title}».',
     );
@@ -232,7 +236,7 @@ class Game {
 
   /// Покупка (§2.5.6.3): требует подтверждения, уменьшает баланс,
   /// сохраняется в истории недели.
-  Feedback buy(CatalogItem item) {
+  ActionResult buy(CatalogItem item) {
     final PurchaseDecision d = canBuy(item);
     if (!d.allowed) return declinePurchase(item, d);
 
@@ -260,7 +264,7 @@ class Game {
         unlockedTerms: <String>{..._profile.unlockedTerms, 'change'},
       );
     }
-    return Feedback(
+    return ActionResult(
       title: 'Куплено: ${item.title}',
       text: content.say('purchase.done', <String, Object?>{
         'item': item.title,
@@ -273,7 +277,7 @@ class Game {
 
   /// Отказ по нехватке монеток (§2.5.6.4). Запись в журнал нужна, чтобы шаг 7
   /// Приложения А засчитывался сам, и чтобы ребёнок видел в истории попытку.
-  Feedback declinePurchase(CatalogItem item, [PurchaseDecision? known]) {
+  ActionResult declinePurchase(CatalogItem item, [PurchaseDecision? known]) {
     final PurchaseDecision d = known ?? canBuy(item);
     _add((String id) => LedgerEntry(
           id: id,
@@ -287,7 +291,7 @@ class Game {
             'envelope': item.envelope.title,
           },
         ));
-    return Feedback(
+    return ActionResult(
       title: 'Не хватает ${d.shortfall}',
       text: content.say('purchase.declined', <String, Object?>{
         'item': item.title,
@@ -300,7 +304,7 @@ class Game {
 
   /// Перекладывание между конвертами — то самое действие, которое создаёт
   /// расхождение плана и факта, и единственное, кроме непредвиденного расхода.
-  Feedback move({
+  ActionResult move({
     required Envelope from,
     required Envelope to,
     required int amount,
@@ -309,7 +313,7 @@ class Game {
     final int source =
         from == Envelope.savings ? w.savings : w.envelopes.byEnvelope(from);
     if (amount <= 0 || source < amount) {
-      return const Feedback(
+      return const ActionResult(
         title: 'Столько переложить нельзя',
         text: 'В этом конверте меньше монеток.',
       );
@@ -360,7 +364,7 @@ class Game {
             },
           ));
     }
-    return Feedback(
+    return ActionResult(
       title: 'Переложено',
       text: content.say('envelope.move', <String, Object?>{
         'amount': amount,
@@ -376,13 +380,13 @@ class Game {
       !_profile.unexpectedResolvedPeriods.contains(periodNo) &&
       _profile.plans.containsKey(periodNo);
 
-  Feedback payUnexpected(Envelope from) {
+  ActionResult payUnexpected(Envelope from) {
     final int cost = content.economy.unexpectedCost;
     final Wallet w = snapshot.wallet;
     final int source =
         from == Envelope.savings ? w.savings : w.envelopes.byEnvelope(from);
     if (source < cost) {
-      return Feedback(
+      return ActionResult(
         title: 'Здесь не хватит',
         text: 'В «${from.title}» только $source из $cost монеток.',
         nextStep: 'Возьми из другого конверта или перенеси на следующую неделю',
@@ -409,7 +413,7 @@ class Game {
         'cushion'
       },
     );
-    return Feedback(
+    return ActionResult(
       title: 'Финни согрелся',
       text: content.say('unexpected.paid', <String, Object?>{'amount': cost}),
       nextStep: 'Такие траты случаются у всех — поэтому монетки держат про запас',
@@ -418,7 +422,7 @@ class Game {
 
   /// Четвёртый выход: не платить. Без него это не выбор, а налог
   /// с тремя способами инкассации.
-  Feedback deferUnexpected() {
+  ActionResult deferUnexpected() {
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
@@ -438,7 +442,7 @@ class Game {
         'cushion'
       },
     );
-    return Feedback(
+    return ActionResult(
       title: 'Перенесли на следующую неделю',
       text: content.say('unexpected.deferred'),
       nextStep: 'Финни немного поскучает, но ничего страшного не случится',
@@ -458,7 +462,7 @@ class Game {
         .toList();
   }
 
-  Feedback completeTask(GameTask task, {required bool best}) {
+  ActionResult completeTask(GameTask task, {required bool best}) {
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
@@ -479,7 +483,7 @@ class Game {
         if (task.topic == TaskTopic.savings) 'goal',
       },
     );
-    return Feedback(
+    return ActionResult(
       title: 'Задание выполнено: +${task.reward}',
       // §2.5.8.3: объяснение выдаётся при любом исходе, а не только при верном.
       text: best ? '${task.explainAny} ${task.explainBest}' : task.explainAny,
@@ -488,7 +492,7 @@ class Game {
   }
 
   /// Взрослый открывает дополнительное задание (§2.5.12).
-  Feedback parentUnlockTask() {
+  ActionResult parentUnlockTask() {
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
@@ -498,7 +502,7 @@ class Game {
         ));
     _profile = _profile.copyWith(
         parentUnlockedTasks: _profile.parentUnlockedTasks + 1);
-    return Feedback(
+    return ActionResult(
       title: 'Открыто дополнительное задание',
       text: content.say('parent.unlockedTask'),
     );
@@ -513,8 +517,8 @@ class Game {
 
   /// Закрытие игровой недели (§2.5.5.3, §2.5.10).
   PeriodOutcome closePeriod() {
-    final Split plan = _profile.plans[periodNo] ?? const Split();
-    final Split fact = LedgerFold.factOfPeriod(_ledger, periodNo);
+    final Allocation plan = _profile.plans[periodNo] ?? const Allocation();
+    final Allocation fact = LedgerFold.factOfPeriod(_ledger, periodNo);
     final int tasksDone = _ledger
         .where((LedgerEntry e) =>
             e.periodNo == periodNo && e.kind == LedgerKind.taskReward)

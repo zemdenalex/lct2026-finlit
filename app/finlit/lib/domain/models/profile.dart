@@ -51,7 +51,7 @@ class GameProfile {
         palette: PetPalette.mint,
         accessories: const <String>{},
         goalId: null,
-        plans: const <int, Split>{},
+        plans: const <int, Allocation>{},
         carePoints: 0,
         completedTaskIds: const <String>[],
         unlockedTerms: const <String>{'envelope', 'needs', 'wants', 'savings'},
@@ -69,7 +69,7 @@ class GameProfile {
 
   /// План по номеру игровой недели. Нужен для сравнения плана с фактом
   /// (§2.5.5.3) и для подсчёта очка «План сошёлся».
-  final Map<int, Split> plans;
+  final Map<int, Allocation> plans;
 
   final int carePoints;
 
@@ -95,7 +95,7 @@ class GameProfile {
     PetPalette? palette,
     Set<String>? accessories,
     Object? goalId = _unset,
-    Map<int, Split>? plans,
+    Map<int, Allocation>? plans,
     int? carePoints,
     List<String>? completedTaskIds,
     Set<String>? unlockedTerms,
@@ -129,7 +129,7 @@ class GameProfile {
         'palette': palette.name,
         'accessories': accessories.toList(),
         'goalId': goalId,
-        'plans': plans.map((int k, Split v) =>
+        'plans': plans.map((int k, Allocation v) =>
             MapEntry<String, Object?>(k.toString(), v.toJson())),
         'carePoints': carePoints,
         'completedTaskIds': completedTaskIds,
@@ -147,9 +147,9 @@ class GameProfile {
         accessories: (json['accessories']! as List<Object?>).cast<String>().toSet(),
         goalId: json['goalId'] as String?,
         plans: (json['plans']! as Map<Object?, Object?>).map(
-          (Object? k, Object? v) => MapEntry<int, Split>(
+          (Object? k, Object? v) => MapEntry<int, Allocation>(
             int.parse(k! as String),
-            Split.fromJson((v! as Map<Object?, Object?>).cast<String, Object?>()),
+            Allocation.fromJson((v! as Map<Object?, Object?>).cast<String, Object?>()),
           ),
         ),
         carePoints: json['carePoints']! as int,

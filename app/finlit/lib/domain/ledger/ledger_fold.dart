@@ -11,10 +11,10 @@ class Wallet {
   });
 
   static const Wallet empty =
-      Wallet(envelopes: Split(), savings: 0, unallocated: 0);
+      Wallet(envelopes: Allocation(), savings: 0, unallocated: 0);
 
   /// Монетки, разложенные по конвертам. Накопления сюда не входят.
-  final Split envelopes;
+  final Allocation envelopes;
 
   /// Сумма накоплений. Термины ТЗ: «часть игровой валюты, отложенная
   /// пользователем и учитываемая **отдельно** от доступного баланса».
@@ -66,7 +66,7 @@ class LedgerFold {
     required PetMeters startMeters,
     int carePoints = 0,
   }) {
-    Split envelopes = const Split();
+    Allocation envelopes = const Allocation();
     int savings = 0;
     int unallocated = 0;
     PetMeters meters = startMeters;
@@ -100,7 +100,7 @@ class LedgerFold {
   ///
   /// Учитываются только расходы: покупки и непредвиденный расход. Взносы
   /// в копилку идут в [Envelope.savings] со знаком плюс.
-  static Split factOfPeriod(List<LedgerEntry> entries, int periodNo) {
+  static Allocation factOfPeriod(List<LedgerEntry> entries, int periodNo) {
     int needs = 0;
     int wants = 0;
     int savings = 0;
@@ -125,6 +125,6 @@ class LedgerFold {
           break;
       }
     }
-    return Split(needs: needs, wants: wants, savings: savings);
+    return Allocation(needs: needs, wants: wants, savings: savings);
   }
 }

@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
+import '../../core/finni_art.dart';
+import '../../core/theme.dart';
+import '../../domain/ledger/ledger_fold.dart';
+import '../../domain/models/pet.dart';
+import '../../domain/models/profile.dart';
+import '../../routes.dart';
+
+/// Создание питомца (§2.5.2) — и повторная настройка.
+///
+/// §2.5.2.1 внешний вид, §2.5.2.2 игровое имя. §2.6 требует «не менее 9
+/// визуально различимых комбинаций», а способом проверки называет «создание
+/// двух разных профилей или повторную настройку» — поэтому экран обязан
+/// открываться второй раз и показывать текущий выбор, а не сбрасывать его.
+/// Роль различается по [Navigator.canPop]: вернуться некуда — первый запуск,
+/// есть куда — правка.
+///
+/// Персональных данных здесь нет: имя питомца ими не является (§3.5.1).
+class PetCreateScreen extends StatefulWidget {
+  const PetCreateScreen({super.key});
+
+  @override
+  State<PetCreateScreen> createState() => _PetCreateScreenState();
+}
+
+class _PetCreateScreenState extends State<PetCreateScreen> {
+  /// Готовые имена. 🔴 Для семилетки экранная клавиатура — барьер: поле уже
+  /// заполнено, а рядом лежат варианты в одно касание. Печатать можно,
+  /// но не обязательно.
+  static const List<String> _suggestions = <String>[
+    'Финни',
+    'Монетка',
+    'Пушок',
+    'Тишка',
+    'Умник',
+  ];
+
+  static const String _fallbackName = 'Финни';
+
+  PetSpecies? _species;
+  PetPalette? _palette;
+  TextEditingController? _name;
+
+  /// Имя, с которым экран открылся: к нему возвращает «Оставить как есть».
+  String _initialName = _fallbackName;
+
+  @override
+  void dispose() {
+    _name?.dispose();
+    super.dispose();
+  }
+
+  /// Состояние подхватывается из профиля один раз — иначе повторная настройка
+  /// начиналась бы с котёнка вместо того, что ребёнок уже выбрал.
+  void _ensureInitialised(GameProfile p) {
+    if (_name != null) return;
+    _species = p.species;
+    _palette = p.palette;
+    _initialName = p.petName;
+    _name = TextEditingController(text: p.petName);
+  }
+
+  Future<void> _submit() async {
+    final AppState app = context.read<AppState>();
+    final String typed = _name?.text.trim() ?? '';
+    await app.updateProfile(app.game.profile.copyWith(
+      species: _species,
+      palette: _palette,
+      // Пустое поле — не ошибка и не повод ругаться: имя просто остаётся
+      // прежним. Ребёнок не обязан ничего печатать (§2.2, безопасная ошибка).
+      petName: typed.isEmpty ? _fallbackName : typed,
+    ));
+    if (!mounted) return;
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    await Navigator.pushNamedAndRemoveUntil<void>(
+      context,
+      AppRoutes.home,
+      (Route<dynamic> r) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState app = context.watch<AppState>();
+    if (!app.ready) {
+      return const Scaffold(body: Center(child: Text('Финни')));
+    }
+    _ensureInitialised(app.game.profile);
+
+    final PetSpecies species = _species ?? PetSpecies.cat;
+    final PetPalette palette = _palette ?? PetPalette.mint;
+    final GameSnapshot snap = app.game.snapshot;
+    final bool editing = Navigator.canPop(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(editing ? 'Изменить Финни' : 'Твой Финни'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.xl),
+          children: <Widget>[
+            // Живой предпросмотр: любое касание кнопки видно сразу здесь.
+            Center(
+              child: FinniView(
+                species: species,
+                palette: palette,
+                stage: snap.stage,
+                meters: snap.meters,
+                accessories: app.game.profile.accessories,
+                size: 168,
+              ),
+            ),
+            Center(
+              child: Text(
+                '${species.title}, ${palette.title.toLowerCase()}',
+                style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+              ),
+            ),
+            const SizedBox(height: Gap.md),
+            const _Heading('Кто он'),
+            const SizedBox(height: Gap.sm),
+            Row(
+              children: <Widget>[
+                for (final PetSpecies s in PetSpecies.values) ...<Widget>[
+                  Expanded(
+                    child: _SpeciesButton(
+                      species: s,
+                      palette: palette,
+                      selected: s == species,
+                      onTap: () => setState(() => _species = s),
+                    ),
+                  ),
+                  if (s != PetSpecies.values.last)
+                    const SizedBox(width: Gap.sm),
+                ],
+              ],
+            ),
+            const SizedBox(height: Gap.lg),
+            const _Heading('Какого он цвета'),
+            const SizedBox(height: Gap.sm),
+            // Расцветки строками, а не колонками: «Абрикосовый» — одно длинное
+            // слово, в колонке шириной в треть экрана оно обрезается при
+            // системном увеличении шрифта (§3.6.4).
+            for (final PetPalette p in PetPalette.values) ...<Widget>[
+              _PaletteRow(
+                palette: p,
+                species: species,
+                selected: p == palette,
+                onTap: () => setState(() => _palette = p),
+              ),
+              if (p != PetPalette.values.last) const SizedBox(height: Gap.sm),
+            ],
+            const SizedBox(height: Gap.lg),
+            const _Heading('Как его зовут'),
+            const SizedBox(height: Gap.sm),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 16,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: AppColors.surface,
+                counterText: '',
+                border: OutlineInputBorder(),
+                helperText: 'Имя уже готово — можно ничего не печатать',
+                helperStyle: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: Gap.sm),
+            Wrap(
+              spacing: Gap.sm,
+              runSpacing: Gap.sm,
+              children: <Widget>[
+                for (final String s in _suggestions)
+                  _NameChip(
+                    label: s,
+                    selected: _name?.text.trim() == s,
+                    onTap: () => setState(() {
+                      _name?.text = s;
+                      FocusScope.of(context).unfocus();
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: Gap.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.check),
+              label: Text('Оставить как есть: $_initialName'),
+              onPressed: () => setState(() {
+                _name?.text = _initialName;
+                FocusScope.of(context).unfocus();
+              }),
+            ),
+            const SizedBox(height: Gap.lg),
+            FilledButton(
+              onPressed: _submit,
+              child: Text(editing ? 'Сохранить' : 'Готово'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(text,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+      );
+}
+
+/// Кнопка выбора вида с предпросмотром.
+///
+/// Выбранное отмечено рамкой **и** галочкой с подписью: §3.6.5 запрещает
+/// делать цвет единственным носителем смысла.
+class _SpeciesButton extends StatelessWidget {
+  const _SpeciesButton({
+    required this.species,
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PetSpecies species;
+  final PetPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${species.title}${selected ? ', выбрано' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.needsBg : AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: TapSize.primary + 40),
+            padding: const EdgeInsets.symmetric(
+                horizontal: Gap.xs, vertical: Gap.sm),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? AppColors.needs : AppColors.line,
+                width: selected ? 3 : 2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                FinniView(
+                  species: species,
+                  palette: palette,
+                  stage: PetStage.novice,
+                  meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                  size: 64,
+                ),
+                Text(
+                  species.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                Icon(
+                  selected ? Icons.check_circle : Icons.circle_outlined,
+                  size: 22,
+                  color: selected ? AppColors.needs : AppColors.line,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteRow extends StatelessWidget {
+  const _PaletteRow({
+    required this.palette,
+    required this.species,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PetPalette palette;
+  final PetSpecies species;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final FinniPalette colors = FinniPalette.of(palette);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${palette.title}${selected ? ', выбрано' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.needsBg : AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: TapSize.min),
+            padding: const EdgeInsets.all(Gap.sm),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? AppColors.needs : AppColors.line,
+                width: selected ? 3 : 2,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                FinniView(
+                  species: species,
+                  palette: palette,
+                  stage: PetStage.novice,
+                  meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                  size: 52,
+                ),
+                const SizedBox(width: Gap.sm),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: colors.body,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.shade, width: 2),
+                  ),
+                ),
+                const SizedBox(width: Gap.sm),
+                Expanded(
+                  child: Text(
+                    palette.title,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(
+                  selected ? Icons.check_circle : Icons.circle_outlined,
+                  size: 26,
+                  color: selected ? AppColors.needs : AppColors.line,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NameChip extends StatelessWidget {
+  const _NameChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Назвать $label',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.needsBg : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: TapSize.min),
+            padding: const EdgeInsets.symmetric(
+                horizontal: Gap.md, vertical: Gap.sm),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? AppColors.needs : AppColors.line,
+                width: 2,
+              ),
+            ),
+            child: Text(label,
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      ),
+    );
+  }
+}

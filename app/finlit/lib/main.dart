@@ -1,29 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import 'routes.dart';
-import 'theme.dart';
+import 'app.dart';
+import 'app_state.dart';
+import 'data/storage.dart';
 
-void main() => runApp(const FinlitApp());
-
-/// Application shell.
-///
-/// Deliberately holds no feature logic. The ТЗ lands 15.09 00:00 and can still
-/// change the age range, the platform requirements and the mechanics, so
-/// anything the ТЗ could overturn — lesson content, budget models, reward
-/// mechanics, real screens — is NOT written yet. What is here is only what the
-/// ТЗ cannot overturn: an app that launches, navigates and is themed in one place.
-class FinlitApp extends StatelessWidget {
-  const FinlitApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Финграмотность',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      darkTheme: buildAppTheme(brightness: Brightness.dark),
-      initialRoute: AppRoutes.onboarding,
-      routes: appRoutes,
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final Storage storage = await FileStorage.open();
+  runApp(
+    ChangeNotifierProvider<AppState>(
+      create: (_) => AppState(storage),
+      child: const FinniApp(),
+    ),
+  );
 }

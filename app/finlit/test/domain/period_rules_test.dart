@@ -66,8 +66,8 @@ void main() {
   test('ребёнок, который ничего не купил в «Хочу», получает все три очка', () {
     final PeriodOutcome o = PeriodRules.close(
       config: cfg,
-      plan: const Split(needs: 3, wants: 4, savings: 3),
-      fact: const Split(needs: 3, wants: 0, savings: 3),
+      plan: const Allocation(needs: 3, wants: 4, savings: 3),
+      fact: const Allocation(needs: 3, wants: 0, savings: 3),
       metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 6),
       tasksCompleted: 2,
       depositedThisPeriod: 3,
@@ -79,8 +79,8 @@ void main() {
   test('§2.2 объяснение выдаётся и когда очко не заработано', () {
     final PeriodOutcome o = PeriodRules.close(
       config: cfg,
-      plan: const Split(needs: 3, wants: 2, savings: 5),
-      fact: const Split(needs: 3, wants: 2, savings: 0),
+      plan: const Allocation(needs: 3, wants: 2, savings: 5),
+      fact: const Allocation(needs: 3, wants: 2, savings: 0),
       metersAtClose: const PetMeters(fullness: 1, cleanliness: 1, mood: 5),
       tasksCompleted: 0,
       depositedThisPeriod: 0,
@@ -94,8 +94,8 @@ void main() {
   test('накопление не делает питомца грустным', () {
     final PeriodOutcome saving = PeriodRules.close(
       config: cfg,
-      plan: const Split(needs: 3, wants: 0, savings: 7),
-      fact: const Split(needs: 3, wants: 0, savings: 7),
+      plan: const Allocation(needs: 3, wants: 0, savings: 7),
+      fact: const Allocation(needs: 3, wants: 0, savings: 7),
       metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 5),
       tasksCompleted: 2,
       depositedThisPeriod: 7,

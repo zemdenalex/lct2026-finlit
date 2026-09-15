@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'app_state.dart';
+import 'core/theme.dart';
+import 'routes.dart';
+
+class FinniApp extends StatelessWidget {
+  const FinniApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Финни',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      // 🔴 Тёмной темы нет намеренно — см. комментарий в core/theme.dart.
+      initialRoute: AppRoutes.boot,
+      routes: appRoutes,
+      builder: (BuildContext context, Widget? child) {
+        final MediaQueryData mq = MediaQuery.of(context);
+        return MediaQuery(
+          // §3.6.4: «читаемость сохраняется при системном увеличении шрифта».
+          // Масштаб не отключается, а ограничивается: при 2× детская вёрстка
+          // с крупными кнопками начинает переполняться, и вместо читаемости
+          // получается обрезанный текст.
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(
+              minScaleFactor: 1.0,
+              maxScaleFactor: 1.3,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+  }
+}
+
+/// Экран загрузки: читает профиль с диска и решает, куда вести.
+class BootScreen extends StatefulWidget {
+  const BootScreen({super.key});
+
+  @override
+  State<BootScreen> createState() => _BootScreenState();
+}
+
+class _BootScreenState extends State<BootScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _boot());
+  }
+
+  Future<void> _boot() async {
+    final AppState app = context.read<AppState>();
+    await app.boot();
+    if (!mounted) return;
+    final bool hasPet = app.game.ledger.isNotEmpty ||
+        app.game.profile.plans.isNotEmpty;
+    await Navigator.of(context).pushReplacementNamed<void, void>(
+      hasPet ? AppRoutes.home : AppRoutes.onboarding,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        // Статичная заставка без анимации: бесконечный индикатор не даёт
+        // виджет-тестам сойтись и зря будит GPU на старте, который по §3.4
+        // обязан укладываться в пять секунд.
+        body: Center(
+          child: Text('Финни', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
+        ),
+      );
+}
