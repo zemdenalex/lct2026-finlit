@@ -77,11 +77,15 @@ class _OrderTaskScreenState extends State<OrderTaskScreen> {
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: true,
             itemCount: _items.length,
-            // ignore: deprecated_member_use
             // ⚠ `onReorder` объявлен устаревшим после 3.41.0-0.0.pre в пользу
             // `onReorderItem`. Замену использовать нельзя: её нет в 3.41.7,
             // на которой работает часть команды, а CI собирает 3.47.4.
             // Переключимся, когда у всех будет одна версия SDK.
+            //
+            // 🔴 Директива должна стоять строкой ровно над кодом — комментарии
+            // между ней и строкой её отклеивают, и `flutter analyze` (в отличие
+            // от `dart analyze`) валит сборку даже на info.
+            // ignore: deprecated_member_use
             onReorder: (int oldIndex, int newIndex) {
               if (newIndex > oldIndex) newIndex -= 1;
               _move(oldIndex, newIndex);
