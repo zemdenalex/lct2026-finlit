@@ -69,6 +69,7 @@ abstract final class TapSize {
 }
 
 ThemeData buildAppTheme() {
+  const String family = 'Roboto';
   const ColorScheme scheme = ColorScheme.light(
     primary: AppColors.primary,
     onPrimary: Colors.white,
@@ -85,7 +86,7 @@ ThemeData buildAppTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.bg,
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    fontFamily: 'Roboto',
+    fontFamily: family,
     // §3.6.4 требует не менее 16 sp для основного текста. Это требование
     // заказчика, а не норматив Android: официальной нормы «16 sp» у Material 3
     // нет, 16 — это размер bodyLarge в типошкале. Так и написано в документации.
@@ -110,8 +111,14 @@ ThemeData buildAppTheme() {
       backgroundColor: AppColors.bg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
+      // 🔴 Семейство указывается здесь явно: ThemeData.fontFamily применяется
+      // к textTheme, но не к отдельным TextStyle внутри тем компонентов.
+      // Без этого заголовок экрана рисовался другим шрифтом, чем всё остальное.
       titleTextStyle: TextStyle(
-          fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink),
+          fontFamily: family,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: AppColors.ink),
       iconTheme: IconThemeData(color: AppColors.ink, size: 28),
     ),
     cardTheme: CardThemeData(
@@ -126,7 +133,8 @@ ThemeData buildAppTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(TapSize.primary),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700),
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
@@ -136,7 +144,8 @@ ThemeData buildAppTheme() {
         minimumSize: const Size.fromHeight(TapSize.min),
         foregroundColor: AppColors.ink,
         side: const BorderSide(color: AppColors.line, width: 2),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w600),
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
@@ -144,7 +153,8 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(TapSize.min, TapSize.min),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w600),
       ),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1),

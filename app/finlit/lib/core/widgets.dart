@@ -72,10 +72,16 @@ class MeterRow extends StatelessWidget {
         children: <Widget>[
           Icon(_icon, size: 22, color: AppColors.inkSoft),
           const SizedBox(width: Gap.sm),
-          SizedBox(
-            width: 92,
-            child: Text(meter.label(value),
-                style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+          // Подпись занимает столько, сколько есть: фиксированная колонка
+          // в 92 dp ломала «перекусил бы» на две строки при ширине 360.
+          Expanded(
+            child: Text(
+              meter.label(value),
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: const TextStyle(fontSize: 16, color: AppColors.ink),
+            ),
           ),
           const SizedBox(width: Gap.sm),
           Row(
@@ -142,28 +148,49 @@ class EnvelopeCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           child: Container(
             constraints: BoxConstraints(minHeight: compact ? 72 : TapSize.primary + 24),
-            padding: const EdgeInsets.all(Gap.md),
+            padding: EdgeInsets.all(compact ? Gap.sm : Gap.md),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: c.withValues(alpha: 0.35), width: 2),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: compact
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(AppColors.iconOf(envelope), size: 22, color: c),
-                    const SizedBox(width: Gap.xs),
-                    Expanded(
-                      child: Text(envelope.title,
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: c)),
+                if (compact) ...<Widget>[
+                  // 🔴 Иконка над названием, а не рядом. Три карточки в ряд
+                  // на 360 dp дают около 112 dp на карточку, и «Копилка»
+                  // рядом с иконкой ломалась на три строки. Тесты этого
+                  // не ловили: Text переносит слова, а не переполняется.
+                  Icon(AppColors.iconOf(envelope), size: 22, color: c),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      envelope.title,
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: c),
                     ),
-                  ],
-                ),
+                  ),
+                ] else
+                  Row(
+                    children: <Widget>[
+                      Icon(AppColors.iconOf(envelope), size: 22, color: c),
+                      const SizedBox(width: Gap.xs),
+                      Expanded(
+                        child: Text(envelope.title,
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: c)),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: Gap.xs),
                 Coins(amount, size: compact ? 20 : 24),
                 if (planned != null)
