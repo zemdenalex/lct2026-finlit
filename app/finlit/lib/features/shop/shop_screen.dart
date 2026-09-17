@@ -212,7 +212,11 @@ class _WishQuestion extends StatelessWidget {
           Text('Всё ещё хочешь?',
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: Gap.md),
-          FilledButton(onPressed: onKeep, child: const Text('Да, хочу')),
+          // 🔴 Обе кнопки одного вида. Сначала «Да, хочу» была залитой,
+          // а «Уже не хочу» — контурной, и это молча подталкивало к покупке:
+          // ровно к тому, от чего пауза должна защищать. На экране перекос
+          // был очевиден, в коде — нет.
+          OutlinedButton(onPressed: onKeep, child: const Text('Да, хочу')),
           const SizedBox(height: Gap.sm),
           OutlinedButton(
               onPressed: onDrop, child: const Text('Уже не хочу')),

@@ -113,11 +113,12 @@ class PurchaseRules {
       final int current = meters.byMeter(m);
       final int usable = PetMeters.max - current;
       if (usable == 0) {
-        return 'У Финни ${m.title.toLowerCase()} уже полная. '
-            'Эта покупка её не изменит.';
+        // Без местоимения: «её» не согласуется с «настроением».
+        return 'У Финни ${m.title.toLowerCase()} уже ${m.atMax}. '
+            'Эта покупка ничего не добавит.';
       }
       if (usable < effect) {
-        return 'У Финни ${m.title.toLowerCase()} почти полная. '
+        return 'У Финни ${m.title.toLowerCase()} почти ${m.atMax}. '
             'Пригодится только часть покупки.';
       }
     }
