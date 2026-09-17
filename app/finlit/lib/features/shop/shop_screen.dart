@@ -43,6 +43,21 @@ class ShopScreen extends StatelessWidget {
               _NotPlannedYet(unallocated: w.unallocated),
               const SizedBox(height: Gap.md),
             ],
+            // Вопрос про отложенное стоит выше витрины намеренно: если
+            // спросить после того, как ребёнок уже разглядывает новое,
+            // ответ будет про новое, а не про старое желание.
+            for (final CatalogItem item in g.ripeWishes) ...<Widget>[
+              _WishQuestion(
+                item: item,
+                onKeep: () => _answerWish(context, app, item, keep: true),
+                onDrop: () => _answerWish(context, app, item, keep: false),
+              ),
+              const SizedBox(height: Gap.sm),
+            ],
+            if (g.freshWishes.isNotEmpty) ...<Widget>[
+              _WaitingNote(items: g.freshWishes),
+              const SizedBox(height: Gap.md),
+            ],
             for (final Envelope e in <Envelope>[
               Envelope.needs,
               Envelope.wants
@@ -76,9 +91,17 @@ class ShopScreen extends StatelessWidget {
   ) async {
     final PurchaseDecision d = app.game.canBuy(item);
     if (d.allowed) {
-      final bool yes = await _askToBuy(context, app, item, d) ?? false;
-      if (!yes || !context.mounted) return;
-      await app.act((Game g) => g.buy(item));
+      final _BuyChoice choice =
+          await _askToBuy(context, app, item, d) ?? _BuyChoice.no;
+      if (!context.mounted) return;
+      switch (choice) {
+        case _BuyChoice.buy:
+          await app.act((Game g) => g.buy(item));
+        case _BuyChoice.wait:
+          await app.act((Game g) => g.addToWishList(item));
+        case _BuyChoice.no:
+          return;
+      }
       if (!context.mounted) return;
       await _showResult(context, app);
       return;
@@ -126,10 +149,103 @@ class ShopScreen extends StatelessWidget {
     if (choice != null) await _showResult(context, app);
   }
 
+  Future<void> _answerWish(
+    BuildContext context,
+    AppState app,
+    CatalogItem item, {
+    required bool keep,
+  }) async {
+    await app.act((Game g) => keep ? g.keepWish(item) : g.dropWish(item));
+    if (!context.mounted) return;
+    await _showResult(context, app);
+  }
+
   Future<void> _showResult(BuildContext context, AppState app) async {
     if (!context.mounted) return;
     final ActionResult? f = app.lastFeedback;
     if (f != null) await showFeedback(context, f);
+  }
+}
+
+/// Вопрос о том, что ребёнок отложил неделю назад.
+///
+/// 🔴 Оба ответа равноправны: одинаковые кнопки, одинаковый вес, никакого
+/// «правильного». «Уже не хочу» — не отмена и не проигрыш: именно ради
+/// возможности передумать пауза и существует.
+class _WishQuestion extends StatelessWidget {
+  const _WishQuestion({
+    required this.item,
+    required this.onKeep,
+    required this.onDrop,
+  });
+
+  final CatalogItem item;
+  final VoidCallback onKeep;
+  final VoidCallback onDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(Gap.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(Radii.envelope),
+        border: Border.all(color: AppColors.wants, width: 2),
+        boxShadow: Paper.cut(AppColors.wantsBg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Pictogram(Pic.hand, size: 26, color: AppColors.wants),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  'Неделю назад ты отложил «${item.title}»',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          Text('Всё ещё хочешь?',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: Gap.md),
+          FilledButton(onPressed: onKeep, child: const Text('Да, хочу')),
+          const SizedBox(height: Gap.sm),
+          OutlinedButton(
+              onPressed: onDrop, child: const Text('Уже не хочу')),
+        ],
+      ),
+    );
+  }
+}
+
+/// То, что отложено на этой же неделе. Спрашивать про это рано — пауза
+/// должна быть паузой, — но ребёнок должен видеть, что список не потерялся.
+class _WaitingNote extends StatelessWidget {
+  const _WaitingNote({required this.items});
+
+  final List<CatalogItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final String what =
+        items.map((CatalogItem i) => '«${i.title}»').join(', ');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Pictogram(Pic.clock, size: 22, color: AppColors.inkSoft),
+        const SizedBox(width: Gap.sm),
+        Expanded(
+          child: Text(
+            'Ждёт до следующей недели: $what',
+            style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -345,13 +461,17 @@ class _Choice {
 }
 
 /// §2.5.6.3: покупка требует подтверждения.
-Future<bool?> _askToBuy(
+/// Три ответа на лист покупки. Ожидание — полноценный третий вариант,
+/// а не отказ: у него своя кнопка и свой текст.
+enum _BuyChoice { buy, wait, no }
+
+Future<_BuyChoice?> _askToBuy(
   BuildContext context,
   AppState app,
   CatalogItem item,
   PurchaseDecision d,
 ) {
-  return showModalBottomSheet<bool>(
+  return showModalBottomSheet<_BuyChoice>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -394,11 +514,31 @@ Future<bool?> _askToBuy(
               FilledButton.icon(
                 icon: const Pictogram(Pic.basket, color: Colors.white),
                 label: const Text('Купить'),
-                onPressed: () => Navigator.of(ctx).pop(true),
+                onPressed: () => Navigator.of(ctx).pop(_BuyChoice.buy),
               ),
+              // 🔴 Ожидание предлагается только на дорогих необязательных
+              // вещах. Предлагать подождать ради самой дешёвой наклейки —
+              // ровно тот перегиб, из-за которого правило паузы бросают
+              // в настоящих семьях.
+              if (app.game.canWait(item)) ...<Widget>[
+                const SizedBox(height: Gap.sm),
+                OutlinedButton.icon(
+                  icon: const Pictogram(Pic.hand, color: AppColors.ink),
+                  label: const Text('Подождать неделю'),
+                  onPressed: () => Navigator.of(ctx).pop(_BuyChoice.wait),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: Gap.xs),
+                  child: Text(
+                    'Монетки останутся у тебя. Через неделю спрошу, '
+                    'хочешь ли ты это до сих пор.',
+                    style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                  ),
+                ),
+              ],
               const SizedBox(height: Gap.sm),
               OutlinedButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
+                onPressed: () => Navigator.of(ctx).pop(_BuyChoice.no),
                 child: const Text('Не сейчас'),
               ),
             ],

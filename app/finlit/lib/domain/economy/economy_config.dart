@@ -17,6 +17,7 @@ class EconomyConfig {
     required this.unexpectedPeriod,
     required this.startMeters,
     required this.needsThreshold,
+    required this.wishThreshold,
     required this.scale,
   });
 
@@ -56,6 +57,11 @@ class EconomyConfig {
   /// Порог, с которого «Нужное закрыто»: обе шкалы ухода не ниже этого.
   final int needsThreshold;
 
+  /// С какой цены необязательная вещь предлагает подождать до следующей
+  /// недели. 🔴 Порог в монетках, а не во времени: по практике семей
+  /// правило «ждать всегда» ломается на мелочах и перестаёт соблюдаться.
+  final int wishThreshold;
+
   /// Множитель «числа покрупнее» для 9–11 лет. Базовый режим (7–8 лет)
   /// держит все суммы в пределах двадцати: сложение трёх слагаемых в пределах
   /// 20 — это первый класс, а деление 100 на три части — уже третий.
@@ -85,6 +91,7 @@ class EconomyConfig {
         mood: sm['mood']! as int,
       ),
       needsThreshold: json['needsThreshold']! as int,
+      wishThreshold: (json['wishThreshold']! as int) * scale,
       scale: scale,
     );
   }

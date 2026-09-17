@@ -44,6 +44,26 @@ Game _playEverything(GameContent content, {required bool deferUnexpected}) {
 
     g.buy(need);
 
+    // Список ожидания: отложить, а на следующей неделе — оба ответа.
+    final List<CatalogItem> waitable = content.catalog
+        .where((CatalogItem i) => g.canWait(i))
+        .toList();
+    for (final CatalogItem i in waitable.take(2)) {
+      g.addToWishList(i);
+    }
+    // Отвечаем на всё созревшее, чередуя оба ответа. Считать через
+    // ripeWishes.length нельзя: список укорачивается на каждом ответе.
+    int answered = 0;
+    while (g.ripeWishes.isNotEmpty) {
+      final CatalogItem i = g.ripeWishes.first;
+      if (answered.isEven) {
+        g.keepWish(i);
+      } else {
+        g.dropWish(i);
+      }
+      answered++;
+    }
+
     // Отказ от покупки и покупка, на которую не хватает.
     final CatalogItem want = content.catalog
         .where((CatalogItem i) => !i.isNeed)

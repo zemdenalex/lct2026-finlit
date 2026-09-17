@@ -122,6 +122,11 @@ class LedgerFold {
         case LedgerKind.weeklyDecay:
         case LedgerKind.periodClosed:
         case LedgerKind.parentUnlockedTask:
+        // Список ожидания денег не двигает: отложить, дождаться и передумать
+        // ничего не стоит. Записи нужны истории, а не арифметике.
+        case LedgerKind.wishAdded:
+        case LedgerKind.wishKept:
+        case LedgerKind.wishDropped:
           break;
       }
     }

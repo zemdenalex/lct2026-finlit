@@ -916,7 +916,10 @@ class _EntryRow extends StatelessWidget {
         LedgerKind.unexpectedDeferred ||
         LedgerKind.weeklyDecay ||
         LedgerKind.periodClosed ||
-        LedgerKind.parentUnlockedTask =>
+        LedgerKind.parentUnlockedTask ||
+        LedgerKind.wishAdded ||
+        LedgerKind.wishKept ||
+        LedgerKind.wishDropped =>
           null,
       };
 
@@ -929,6 +932,13 @@ class _EntryRow extends StatelessWidget {
         // а не проступок (§2.5.6.4).
         LedgerKind.purchaseDeclined => Pic.info,
         LedgerKind.envelopeMove => Pic.swap,
+        // Рука — «подожди, не спеши»; она же стоит на самом предложении
+        // подождать, так что знак в истории совпадает с тем, что ребёнок
+        // нажимал.
+        LedgerKind.wishAdded => Pic.hand,
+        LedgerKind.wishKept => Pic.heart,
+        // Не крестик: передумать — не отмена и не ошибка.
+        LedgerKind.wishDropped => Pic.leaf,
         // 🔴 Положить и взять — одна банка, но разные стрелки не нужны:
         // сумма рядом уже со знаком. Одинаковая пиктограмма показывает,
         // что это одна и та же копилка, а не два разных места.

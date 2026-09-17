@@ -425,6 +425,108 @@ class Game {
     );
   }
 
+  // ───────────────────────── список ожидания ─────────────────────────
+  //
+  // 🔴 Главная педагогическая ставка продукта и единственная механика,
+  // которой нет в ТЗ. Причина: «подождать» у нас предлагалось только когда
+  // монеток НЕ ХВАТИЛО, то есть ожидание было следствием нехватки. Вся
+  // практика семейного финансового воспитания — про обратное: про паузу
+  // тогда, когда денег хватает. Именно в этой паузе выясняется, чего
+  // ребёнок хотел на самом деле.
+  //
+  // Ожидание здесь — предложение, а не запрет: купить сейчас можно всегда.
+  // Принудительная пауза превратила бы приём в наказание, а данные о
+  // принуждённом «правильном» поведении говорят, что оно даёт обратный
+  // эффект (Warneken & Tomasello, 2008; Weinstein & Ryan).
+
+  /// Можно ли предложить подождать: вещь необязательная, дорогая по меркам
+  /// недельного дохода и ещё не в списке.
+  bool canWait(CatalogItem item) =>
+      !item.isNeed &&
+      item.price >= content.economy.wishThreshold &&
+      !_profile.wishList.containsKey(item.id);
+
+  /// Вещи из списка, отложенные на прошлых неделях, — про них пора спросить.
+  /// Отложенное на этой же неделе не «созрело»: пауза должна быть паузой.
+  List<CatalogItem> get ripeWishes => _profile.wishList.entries
+      .where((MapEntry<String, int> e) => e.value < periodNo)
+      .map((MapEntry<String, int> e) => content.item(e.key))
+      .toList();
+
+  /// Вещи, отложенные прямо сейчас, — их ещё рано спрашивать.
+  List<CatalogItem> get freshWishes => _profile.wishList.entries
+      .where((MapEntry<String, int> e) => e.value >= periodNo)
+      .map((MapEntry<String, int> e) => content.item(e.key))
+      .toList();
+
+  ActionResult addToWishList(CatalogItem item) {
+    _profile = _profile.copyWith(
+      wishList: <String, int>{..._profile.wishList, item.id: periodNo},
+    );
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.wishAdded,
+          reasonCode: 'wish.added',
+          args: <String, Object?>{'item': item.title},
+        ));
+    return ActionResult(
+      title: 'Подождём до следующей недели',
+      text: content.say('wish.added', <String, Object?>{'item': item.title}),
+      nextStep: 'На следующей неделе спрошу, хочешь ли ты это до сих пор',
+    );
+  }
+
+  /// Ребёнок дождался и подтвердил желание. Монетки не тратятся: вещь просто
+  /// уходит из списка, и купить её можно как обычно.
+  ActionResult keepWish(CatalogItem item) {
+    final Map<String, int> next = Map<String, int>.of(_profile.wishList)
+      ..remove(item.id);
+    _profile = _profile.copyWith(
+      wishList: next,
+      wishKept: _profile.wishKept + 1,
+    );
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.wishKept,
+          reasonCode: 'wish.kept',
+          args: <String, Object?>{'item': item.title},
+        ));
+    return ActionResult(
+      title: 'Значит, правда хотел',
+      text: content.say('wish.kept', <String, Object?>{'item': item.title}),
+      nextStep: 'Теперь можно купить',
+    );
+  }
+
+  /// Ребёнок дождался и передумал. 🔴 Это не проигрыш и нигде не должно
+  /// выглядеть проигрышем: передумать — тоже решение, и притом бесплатное.
+  ActionResult dropWish(CatalogItem item) {
+    final Map<String, int> next = Map<String, int>.of(_profile.wishList)
+      ..remove(item.id);
+    _profile = _profile.copyWith(
+      wishList: next,
+      wishDropped: _profile.wishDropped + 1,
+    );
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.wishDropped,
+          reasonCode: 'wish.dropped',
+          args: <String, Object?>{'item': item.title},
+        ));
+    return ActionResult(
+      title: 'Передумал — и хорошо',
+      text: content.say('wish.dropped', <String, Object?>{'item': item.title}),
+      nextStep: 'Монетки остались у тебя',
+    );
+  }
+
+  /// Сколько раз ребёнок дождался и сколько раз передумал.
+  (int kept, int dropped) get wishTally =>
+      (_profile.wishKept, _profile.wishDropped);
+
   /// Непредвиденный расход этой недели, если он ещё не решён (§2, исключение).
   bool get unexpectedPending =>
       periodNo == content.economy.unexpectedPeriod &&

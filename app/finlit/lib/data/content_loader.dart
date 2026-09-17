@@ -169,6 +169,9 @@ class ContentValidation {
       'period.decay',
       'period.closed',
       'parent.unlockedTask',
+      'wish.added',
+      'wish.kept',
+      'wish.dropped',
     ];
     for (final String key in required) {
       if (!c.copy.containsKey(key)) {

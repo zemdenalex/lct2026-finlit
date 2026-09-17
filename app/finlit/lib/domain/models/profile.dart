@@ -43,6 +43,9 @@ class GameProfile {
     required this.settings,
     required this.unexpectedResolvedPeriods,
     required this.parentUnlockedTasks,
+    required this.wishList,
+    required this.wishKept,
+    required this.wishDropped,
   });
 
   factory GameProfile.fresh({required bool isDemo}) => GameProfile(
@@ -59,6 +62,9 @@ class GameProfile {
         settings: const GameSettings(),
         unexpectedResolvedPeriods: const <int>{},
         parentUnlockedTasks: 0,
+        wishList: const <String, int>{},
+        wishKept: 0,
+        wishDropped: 0,
       );
 
   final String petName;
@@ -89,6 +95,21 @@ class GameProfile {
   /// просьбой к родителю, а §2.1 требует ограниченности ресурсов.
   final int parentUnlockedTasks;
 
+  /// Список ожидания: что ребёнок захотел и отложил до следующей недели,
+  /// и на какой неделе отложил.
+  ///
+  /// 🔴 Ожидание здесь — выбор, а не запрет. Купить сейчас можно всегда:
+  /// принуждённая пауза превращает педагогический приём в наказание, а
+  /// данные (Warneken & Tomasello; Weinstein & Ryan) говорят, что
+  /// принуждение к «правильному» поведению даёт обратный эффект.
+  final Map<String, int> wishList;
+
+  /// Сколько раз ребёнок, дождавшись, подтвердил желание, и сколько раз
+  /// передумал. Это единственный факт, который игра сообщает ребёнку
+  /// о нём самом, а не о его питомце.
+  final int wishKept;
+  final int wishDropped;
+
   GameProfile copyWith({
     String? petName,
     PetSpecies? species,
@@ -103,6 +124,9 @@ class GameProfile {
     GameSettings? settings,
     Set<int>? unexpectedResolvedPeriods,
     int? parentUnlockedTasks,
+    Map<String, int>? wishList,
+    int? wishKept,
+    int? wishDropped,
   }) =>
       GameProfile(
         petName: petName ?? this.petName,
@@ -119,6 +143,9 @@ class GameProfile {
         unexpectedResolvedPeriods:
             unexpectedResolvedPeriods ?? this.unexpectedResolvedPeriods,
         parentUnlockedTasks: parentUnlockedTasks ?? this.parentUnlockedTasks,
+        wishList: wishList ?? this.wishList,
+        wishKept: wishKept ?? this.wishKept,
+        wishDropped: wishDropped ?? this.wishDropped,
       );
 
   static const Object _unset = Object();
@@ -138,6 +165,10 @@ class GameProfile {
         'settings': settings.toJson(),
         'unexpectedResolvedPeriods': unexpectedResolvedPeriods.toList(),
         'parentUnlockedTasks': parentUnlockedTasks,
+        'wishList': wishList.map((String k, int v) =>
+            MapEntry<String, Object?>(k, v)),
+        'wishKept': wishKept,
+        'wishDropped': wishDropped,
       };
 
   static GameProfile fromJson(Map<String, Object?> json) => GameProfile(
@@ -165,6 +196,15 @@ class GameProfile {
                 .cast<int>()
                 .toSet(),
         parentUnlockedTasks: json['parentUnlockedTasks']! as int,
+        // Поля списка ожидания появились позже остальных, поэтому читаются
+        // мягко: сохранённый профиль предыдущей сборки должен открыться,
+        // а не уронить приложение при первом запуске после обновления.
+        wishList: (json['wishList'] as Map<Object?, Object?>? ??
+                const <Object?, Object?>{})
+            .map((Object? k, Object? v) =>
+                MapEntry<String, int>(k! as String, v! as int)),
+        wishKept: json['wishKept'] as int? ?? 0,
+        wishDropped: json['wishDropped'] as int? ?? 0,
       );
 }
 

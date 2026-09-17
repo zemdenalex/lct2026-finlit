@@ -15,6 +15,7 @@ const EconomyConfig cfg = EconomyConfig(
   unexpectedPeriod: 3,
   startMeters: PetMeters(fullness: 4, cleanliness: 4, mood: 7),
   needsThreshold: 4,
+  wishThreshold: 4,
   scale: 1,
 );
 
