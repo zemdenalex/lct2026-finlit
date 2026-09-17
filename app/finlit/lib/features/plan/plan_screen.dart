@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/economy/period_rules.dart';
@@ -201,14 +202,14 @@ class _EnvelopeRow extends StatelessWidget {
         ),
         const SizedBox(width: Gap.sm),
         _StepButton(
-          icon: Icons.remove,
+          icon: Pic.minus,
           envelope: envelope,
           label: 'Убрать монетку из конверта «${envelope.title}»',
           onPressed: canRemove ? onRemove : null,
         ),
         const SizedBox(width: Gap.sm),
         _StepButton(
-          icon: Icons.add,
+          icon: Pic.plus,
           envelope: envelope,
           label: 'Положить монетку в конверт «${envelope.title}»',
           onPressed: canAdd ? onAdd : null,
@@ -227,7 +228,7 @@ class _StepButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final Envelope envelope;
   final String label;
   final VoidCallback? onPressed;
@@ -255,7 +256,8 @@ class _StepButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: on ? c : AppColors.line, width: 2),
             ),
-            child: Icon(icon, size: 30, color: on ? c : AppColors.inkSoft),
+            child: Pictogram(icon,
+                size: 30, color: on ? c : AppColors.inkSoft),
           ),
         ),
       ),
@@ -281,7 +283,7 @@ class _SoftHint extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(Icons.lightbulb_outline, size: 22, color: AppColors.needs),
+          const Pictogram(Pic.bulb, size: 22, color: AppColors.needs),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(
@@ -337,7 +339,7 @@ class _Footer extends StatelessWidget {
               children: <Widget>[
                 // §3.6.5: состояние помечено иконкой и словом, цвет — третий
                 // канал, а не единственный.
-                Icon(ready ? Icons.check_circle : Icons.back_hand_outlined,
+                Pictogram(ready ? Pic.check : Pic.hand,
                     size: 24,
                     color: ready ? AppColors.needs : AppColors.inkSoft),
                 const SizedBox(width: Gap.sm),
@@ -357,7 +359,7 @@ class _Footer extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
           FilledButton.icon(
-            icon: const Icon(Icons.check),
+            icon: const Pictogram(Pic.check, color: Colors.white),
             label: const Text('Готово'),
             onPressed: ready && !busy
                 ? () async {
@@ -379,8 +381,7 @@ class _EmptyWallet extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          const Icon(Icons.account_balance_wallet_outlined,
-              size: 56, color: AppColors.inkSoft),
+          const Pictogram(Pic.wallet, size: 56, color: AppColors.inkSoft),
           const SizedBox(height: Gap.md),
           Text('Раскладывать пока нечего',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -498,7 +499,7 @@ class _FactCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(AppColors.iconOf(envelope), size: 26, color: c),
+                Pictogram(AppColors.picOf(envelope), size: 26, color: c),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Semantics(
@@ -522,7 +523,7 @@ class _FactCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(ok ? Icons.check_circle : Icons.info_outline,
+                Pictogram(ok ? Pic.check : Pic.info,
                     size: 22, color: ok ? AppColors.needs : AppColors.wants),
                 const SizedBox(width: Gap.sm),
                 Expanded(

@@ -3,8 +3,9 @@
   "topic": "budget",
   "kind": "orderAndBuy",
   "title": "Что сначала?",
-  "prompt": "У тебя 6 монеток, а покупок пять. Расставь их по очереди — что купить сначала.",
+  "prompt": "У тебя {budget:монетки}, а покупок пять. Расставь их по очереди — что купить сначала.",
   "reward": 3,
+  "money": ["budget"],
   "params": {
     "budget": 6,
     "items": ["porridge", "water", "ball", "stickers", "veggies"]

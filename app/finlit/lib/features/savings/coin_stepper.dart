@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -43,7 +44,7 @@ class CoinStepper extends StatelessWidget {
     return Row(
       children: <Widget>[
         _StepButton(
-          icon: Icons.remove,
+          icon: Pic.minus,
           tooltip: '$label: меньше на одну',
           onPressed: value > min ? () => onChanged(value - 1) : null,
         ),
@@ -75,7 +76,7 @@ class CoinStepper extends StatelessWidget {
           ),
         ),
         _StepButton(
-          icon: Icons.add,
+          icon: Pic.plus,
           tooltip: '$label: больше на одну',
           onPressed: value < max ? () => onChanged(value + 1) : null,
         ),
@@ -91,7 +92,7 @@ class _StepButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
@@ -106,7 +107,16 @@ class _StepButton extends StatelessWidget {
         tooltip: tooltip,
         onPressed: onPressed,
         iconSize: 30,
-        icon: Icon(icon),
+        // 🔴 Цвет задаётся здесь, а не темой: `Pictogram` рисует вектор
+        // своим пером и про «выключено» от IconButton не узнает. Без этой
+        // ветки недоступная кнопка выглядит доступной.
+        icon: Pictogram(
+          icon,
+          size: 30,
+          color: onPressed == null
+              ? AppColors.inkSoft.withValues(alpha: 0.38)
+              : AppColors.primary,
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@
   "title": "Финни ошибается",
   "prompt": "Финни сам разложил монетки и очень собой доволен. Посмотри, что он предлагает, и исправь.",
   "reward": 3,
+  "money": ["amount", "finniProposal", "mustCover"],
   "params": {
     "amount": 10,
     "finniProposal": { "needs": 0, "wants": 10, "savings": 0 },

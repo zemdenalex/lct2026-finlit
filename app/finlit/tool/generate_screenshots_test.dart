@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'test_fonts.dart';
 import 'package:provider/provider.dart';
 
 /// Черновые скриншоты для карточки RuStore и презентации.
@@ -92,7 +94,11 @@ Future<void> _shoot(
       key: key,
       child: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: MaterialApp(theme: buildAppTheme(), home: screen),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(),
+          home: screen,
+        ),
       ),
     ),
   );
@@ -116,14 +122,17 @@ void main() {
   setUpAll(_loadFonts);
 
   testWidgets('главный экран', (WidgetTester tester) async {
+    await loadAppFonts();
     await _shoot(tester, '1-home', const HomeScreen());
   });
 
   testWidgets('план недели', (WidgetTester tester) async {
+    await loadAppFonts();
     await _shoot(tester, '2-plan', const PlanScreen());
   });
 
   testWidgets('покупки', (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _state();
     await app.act((Game g) =>
         g.confirmPlan(const Allocation(needs: 4, wants: 3, savings: 3)));
@@ -131,6 +140,7 @@ void main() {
   });
 
   testWidgets('копилка и цель', (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _state();
     await app.act((Game g) =>
         g.confirmPlan(const Allocation(needs: 3, wants: 2, savings: 5)));

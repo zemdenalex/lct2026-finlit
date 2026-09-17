@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/game.dart';
@@ -113,28 +114,28 @@ class _Panel extends StatelessWidget {
                 ),
               ),
             _ActionRow(
-              icon: Icons.done_all,
+              icon: Pic.check,
               title: 'Завершить неделю',
               subtitle: 'Считает очки заботы, сравнивает план с фактом и '
                   'переводит игру на следующую неделю.',
               onPressed: demo ? () => _closePeriod(context) : null,
             ),
             _ActionRow(
-              icon: Icons.payments_outlined,
+              icon: Pic.coin,
               title: 'Начислить карманные',
               subtitle: 'Выдаёт карманные новой недели сразу, без ожидания '
                   'календарных сроков.',
               onPressed: demo ? () => _startPeriod(context) : null,
             ),
             _ActionRow(
-              icon: Icons.umbrella_outlined,
+              icon: Pic.umbrella,
               title: 'Вызвать непредвиденный расход',
               subtitle: 'Проматывает игру до недели, на которой Финни '
                   'промочил лапы, и оставляет решение эксперту.',
               onPressed: demo ? () => _toUnexpected(context) : null,
             ),
             _ActionRow(
-              icon: Icons.restart_alt,
+              icon: Pic.undo,
               title: 'Сбросить тестовый профиль',
               subtitle: 'Возвращает тестовый профиль к исходному состоянию. '
                   'Профиля ребёнка не касается.',
@@ -262,7 +263,7 @@ class _ActionRow extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final String subtitle;
   final VoidCallback? onPressed;
@@ -276,7 +277,12 @@ class _ActionRow extends StatelessWidget {
         children: <Widget>[
           OutlinedButton.icon(
             onPressed: onPressed,
-            icon: Icon(icon),
+            // 🔴 Вектор про «выключено» от кнопки не узнаёт: цвет задаётся
+            // вручную, иначе неактивная строка панели выглядит рабочей.
+            icon: Pictogram(icon,
+                color: onPressed == null
+                    ? AppColors.inkSoft.withValues(alpha: 0.38)
+                    : AppColors.primary),
             label: Align(
               alignment: Alignment.centerLeft,
               child: Text(title),
@@ -352,8 +358,8 @@ class _StepTile extends StatelessWidget {
               children: <Widget>[
                 // §3.6.5: смысл несут три канала — иконка, форма и подпись
                 // словами. Цвет только четвёртый.
-                Icon(
-                  done ? Icons.check_circle : Icons.radio_button_unchecked,
+                Pictogram(
+                  done ? Pic.check : Pic.circleEmpty,
                   size: 28,
                   color: accent,
                 ),
@@ -394,7 +400,7 @@ class _StepTile extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Icon(p.done ? Icons.check : Icons.remove,
+                      Pictogram(p.done ? Pic.check : Pic.minus,
                           size: 20,
                           color: p.done ? AppColors.needs : AppColors.inkSoft),
                       const SizedBox(width: Gap.sm),
@@ -417,7 +423,7 @@ class _StepTile extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () =>
                     Navigator.pushNamed(context, step.route!),
-                icon: const Icon(Icons.open_in_new),
+                icon: const Pictogram(Pic.external, color: AppColors.primary),
                 label: const Text('Открыть экран'),
                 style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(TapSize.min)),
@@ -442,7 +448,7 @@ class _Tag extends StatelessWidget {
       padding:
           const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
       decoration: BoxDecoration(
-        color: strong ? AppColors.needsBg : AppColors.bg,
+        color: strong ? AppColors.needsBg : AppColors.paper,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
             color: strong ? AppColors.needs : AppColors.line, width: 1.5),

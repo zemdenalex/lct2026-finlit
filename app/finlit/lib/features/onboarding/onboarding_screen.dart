@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/finni_art.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../domain/models/envelope.dart';
 import '../../domain/models/pet.dart';
@@ -43,19 +45,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _finish();
       return;
     }
-    // Без анимации при выключенных анимациях (§3.6.7) — но переход страницы
-    // это не украшение, а обратная связь, поэтому длительность короткая.
-    _pages.animateToPage(
-      _index + 1,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
-    );
+    _goTo(_index + 1);
   }
 
   void _back() {
     if (_index == 0) return;
+    _goTo(_index - 1);
+  }
+
+  /// Переход к странице знакомства.
+  ///
+  /// 🔴 §3.6.7: при выключённых анимациях (или системном «уменьшить
+  /// движение») страница меняется мгновенно. Ветка нужна именно ветка:
+  /// [PageController.animateToPage] с нулевой длительностью не «не
+  /// анимирует», а падает на assert внутри DrivenScrollActivity.
+  void _goTo(int page) {
+    if (!context.motionOn) {
+      _pages.jumpToPage(page);
+      return;
+    }
+    // Переход страницы — не украшение, а обратная связь на нажатие, поэтому
+    // длительность короткая.
     _pages.animateToPage(
-      _index - 1,
+      page,
       duration: const Duration(milliseconds: 240),
       curve: Curves.easeOut,
     );
@@ -123,7 +135,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         leading: canPop
             ? IconButton(
                 tooltip: 'Закрыть подсказку',
-                icon: const Icon(Icons.close),
+                icon: const Pictogram(Pic.cross, color: AppColors.ink),
                 onPressed: () => Navigator.pop(context),
               )
             : null,
@@ -250,7 +262,7 @@ class _EnvelopesPicture extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.of(e), width: 3),
                   ),
-                  child: Icon(AppColors.iconOf(e),
+                  child: Pictogram(AppColors.picOf(e),
                       size: 40, color: AppColors.of(e)),
                 ),
                 const SizedBox(height: Gap.sm),
@@ -298,7 +310,7 @@ class _DecisionsPicture extends StatelessWidget {
               ),
               child: Row(
                 children: <Widget>[
-                  Icon(AppColors.iconOf(e), size: 30, color: AppColors.of(e)),
+                  Pictogram(AppColors.picOf(e), size: 30, color: AppColors.of(e)),
                   const SizedBox(width: Gap.md),
                   Expanded(
                     child: Text(
@@ -324,17 +336,17 @@ class _CoinsPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
-        const Icon(Icons.task_alt, size: 64, color: AppColors.needs),
+        const Pictogram(Pic.task, size: 64, color: AppColors.needs),
         const SizedBox(height: Gap.sm),
-        const Icon(Icons.arrow_downward, size: 32, color: AppColors.inkSoft),
+        const Pictogram(Pic.arrowDown, size: 32, color: AppColors.inkSoft),
         const SizedBox(height: Gap.sm),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: Gap.xs,
           children: List<Widget>.generate(
             5,
-            (int i) => Icon(
-              Icons.monetization_on,
+            (int i) => Pictogram(
+              Pic.coin,
               size: 40,
               // Последние монетки полупрозрачные: видно, что они кончаются.
               color: AppColors.coin.withValues(alpha: i < 3 ? 1 : 0.35),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/economy/savings_rules.dart';
@@ -135,7 +136,7 @@ class _GoalPicker extends StatelessWidget {
         ],
         const SizedBox(height: Gap.sm),
         OutlinedButton.icon(
-          icon: const Icon(Icons.edit_outlined),
+          icon: const Pictogram(Pic.pencil, color: AppColors.primary),
           label: const Text('Своя цель'),
           onPressed: () => _openCustom(context),
         ),
@@ -200,7 +201,8 @@ class _GoalOption extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(goalIcon(goal.icon), size: 32, color: AppColors.savings),
+                Pictogram(goalPic(goal.icon),
+                    size: 32, color: AppColors.savings),
                 const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(
@@ -220,7 +222,7 @@ class _GoalOption extends StatelessWidget {
                         const Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Icon(Icons.favorite_border,
+                            Pictogram(Pic.heart,
                                 size: 18, color: AppColors.needs),
                             SizedBox(width: Gap.xs),
                             Expanded(
@@ -313,7 +315,10 @@ class _CustomGoalSheetState extends State<_CustomGoalSheet> {
               onPressed: prices.isEmpty || titles.isEmpty
                   ? null
                   : () => Navigator.of(context)
-                      .pop(CustomGoals.idFor(_title, prices[_price])),
+                      // В идентификатор уходят номера выбранных вариантов,
+                      // а не само число: цена должна браться из контента,
+                      // иначе она застынет в старом масштабе.
+                      .pop(CustomGoals.idFor(_title, _price)),
               child: const Text('Выбрать эту цель'),
             ),
           ],
@@ -363,10 +368,7 @@ class _ChoiceRow extends StatelessWidget {
             child: Row(
               mainAxisSize: shrink ? MainAxisSize.min : MainAxisSize.max,
               children: <Widget>[
-                Icon(
-                    selected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
+                Pictogram(selected ? Pic.check : Pic.circleEmpty,
                     size: 24,
                     color: selected ? AppColors.savings : AppColors.inkSoft),
                 const SizedBox(width: Gap.sm),
@@ -416,7 +418,8 @@ class _GoalBlock extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(goalIcon(goal.icon), size: 30, color: AppColors.savings),
+                    Pictogram(goalPic(goal.icon),
+                        size: 30, color: AppColors.savings),
                     const SizedBox(width: Gap.sm),
                     Expanded(
                       child: Semantics(
@@ -458,7 +461,8 @@ class _GoalBlock extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Icon(Icons.schedule, size: 20, color: AppColors.inkSoft),
+                    const Pictogram(Pic.clock,
+                        size: 20, color: AppColors.inkSoft),
                     const SizedBox(width: Gap.sm),
                     Expanded(
                       child: Text(forecastSentence(f),
@@ -473,7 +477,7 @@ class _GoalBlock extends StatelessWidget {
         ),
         const SizedBox(height: Gap.md),
         FilledButton.icon(
-          icon: const Icon(Icons.savings),
+          icon: const Pictogram(Pic.jar, color: Colors.white),
           label: const Text('Отложить монетки'),
           onPressed:
               depositable > 0 ? () => _openDeposit(context, app) : null,
@@ -489,7 +493,7 @@ class _GoalBlock extends StatelessWidget {
           ),
         const SizedBox(height: Gap.sm),
         OutlinedButton.icon(
-          icon: const Icon(Icons.undo),
+          icon: const Pictogram(Pic.undo, color: AppColors.primary),
           label: const Text('Взять из копилки'),
           onPressed:
               w.savings > 0 ? () => _openWithdraw(context, app, goal) : null,
@@ -582,7 +586,7 @@ class _BigCoinChart extends StatelessWidget {
             ),
             // Закрашенная монетка отличается не только цветом (§3.6.5).
             child: on
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
+                ? const Pictogram(Pic.check, size: 14, color: Colors.white)
                 : null,
           );
         }),
@@ -852,7 +856,8 @@ class _UnexpectedCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.umbrella, size: 28, color: AppColors.savings),
+                const Pictogram(Pic.umbrella,
+                    size: 28, color: AppColors.savings),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Semantics(
@@ -871,7 +876,7 @@ class _UnexpectedCard extends StatelessWidget {
             ),
             const SizedBox(height: Gap.md),
             _ChoiceButton(
-              icon: Icons.savings,
+              icon: Pic.jar,
               // Сумма прямо в подписи: ребёнок видит цену решения до нажатия,
               // а не после. Заодно кнопка не путается с «Взять из копилки»
               // у цели — это разные действия.
@@ -880,19 +885,19 @@ class _UnexpectedCard extends StatelessWidget {
             ),
             const SizedBox(height: Gap.sm),
             _ChoiceButton(
-              icon: Icons.toys,
+              icon: Pic.ball,
               label: 'Взять $cost из конверта «Хочу»',
               onPressed: () => _pay(context, Envelope.wants),
             ),
             const SizedBox(height: Gap.sm),
             _ChoiceButton(
-              icon: Icons.task_alt,
+              icon: Pic.task,
               label: 'Выполнить задание и заработать',
               onPressed: () => Navigator.pushNamed(context, AppRoutes.tasks),
             ),
             const SizedBox(height: Gap.sm),
             _ChoiceButton(
-              icon: Icons.home_outlined,
+              icon: Pic.house,
               label: 'Обойтись домашним пледом и перенести на следующую неделю',
               onPressed: () => _defer(context),
             ),
@@ -929,7 +934,7 @@ class _ChoiceButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String label;
   final VoidCallback onPressed;
 
@@ -944,7 +949,7 @@ class _ChoiceButton extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 24, color: AppColors.primary),
+          Pictogram(icon, size: 24, color: AppColors.primary),
           const SizedBox(width: Gap.sm),
           Expanded(child: Text(label, textAlign: TextAlign.left)),
         ],
@@ -955,12 +960,12 @@ class _ChoiceButton extends StatelessWidget {
 
 // ───────────────────────── общие мелочи ─────────────────────────
 
-/// Иконка цели по ключу из контента. Растровых картинок в проекте нет.
-IconData goalIcon(String key) => switch (key) {
-      'zoo' => Icons.pets,
-      'house' => Icons.cottage,
-      'scooter' => Icons.electric_scooter,
-      _ => Icons.flag,
+/// Пиктограмма цели по ключу из контента. Растровых картинок в проекте нет.
+Pic goalPic(String key) => switch (key) {
+      'zoo' => Pic.paw,
+      'house' => Pic.house,
+      'scooter' => Pic.scooter,
+      _ => Pic.flag,
     };
 
 String weekWord(int n) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../domain/content.dart';
 
@@ -63,8 +64,8 @@ class _TermCard extends StatelessWidget {
               const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.md),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           // Иконка, а не только цвет (§3.6.5).
-          leading: Icon(
-            met ? Icons.menu_book : Icons.lock_open_outlined,
+          leading: Pictogram(
+            met ? Pic.dictionary : Pic.lockOpen,
             size: 28,
             color: met ? AppColors.primary : AppColors.inkSoft,
           ),

@@ -51,6 +51,24 @@ class Game {
   GameProfile get profile => _profile;
   List<LedgerEntry> get ledger => List<LedgerEntry>.unmodifiable(_ledger);
 
+  /// Та же игра, но на другом наборе контента — режим «числа покрупнее»
+  /// меняет весь контент целиком (§2.5.8.4).
+  ///
+  /// 🔴 Журнал переносится полностью и намеренно. Баланс — это свёртка
+  /// журнала (`LedgerFold`), а не отдельное поле: потерять журнал значит
+  /// обнулить кошелёк, копилку и показатели питомца, то есть нарушить
+  /// §3.4.6 «без потери прогресса». Записи остаются в тех монетках, в
+  /// которых были сделаны, — накопленное не пропадает и не умножается,
+  /// ровно как обещает диалог подтверждения в настройках.
+  ///
+  /// Список копируется: [ledger] отдаёт неизменяемое представление, а новой
+  /// игре нужен список, в который она сможет дописывать.
+  Game withContent(GameContent next) => Game(
+        content: next,
+        profile: _profile,
+        ledger: List<LedgerEntry>.of(_ledger),
+      );
+
   GameSnapshot get snapshot => LedgerFold.fold(
         _ledger,
         startMeters: content.economy.startMeters,
@@ -61,14 +79,23 @@ class Game {
 
   Goal? get goal => content.goal(_profile.goalId);
 
+  /// Пришли ли карманные за текущую игровую неделю.
+  bool get pocketMoneyReceived => _ledger.any((LedgerEntry e) =>
+      e.periodNo == periodNo && e.kind == LedgerKind.pocketMoney);
+
   /// Что сейчас делать: планировать неделю, жить внутри неё или закрывать.
+  ///
+  /// 🔴 Фаза выводится из факта начисления карманных, а не из остатка в
+  /// кошельке. Раньше условием было `unallocated > 0`, и монетки за задание,
+  /// выполненное до начала недели, сами переводили игру в планирование:
+  /// ребёнок раскладывал их по конвертам, фаза становилась `living`, и
+  /// `startPeriod()` за эту неделю не вызывался уже никогда — карманные
+  /// пропадали навсегда (§2.5.4.2, §3.4.6 «без потери прогресса»).
   PeriodPhase get phase {
     if (_profile.plans.containsKey(periodNo)) {
       return PeriodPhase.living;
     }
-    return snapshot.wallet.unallocated > 0
-        ? PeriodPhase.planning
-        : PeriodPhase.closing;
+    return pocketMoneyReceived ? PeriodPhase.planning : PeriodPhase.closing;
   }
 
   Allocation? get currentPlan => _profile.plans[periodNo];
@@ -109,6 +136,15 @@ class Game {
   /// определяет самостоятельно». Пока ребёнка нет, не происходит ничего —
   /// это же снимает главный этический риск питомцевых игр.
   ActionResult startPeriod() {
+    // 🔴 Карманные за неделю приходят ровно один раз. Без этой защиты
+    // повторное касание кнопки удваивает доход.
+    if (pocketMoneyReceived) {
+      return const ActionResult(
+        title: 'Неделя уже началась',
+        text: 'Карманные за эту неделю уже пришли.',
+        nextStep: 'Разложи монетки по трём конвертам',
+      );
+    }
     final int amount = content.economy.pocketMoney;
     _add((String id) => LedgerEntry(
           id: id,
@@ -128,6 +164,18 @@ class Game {
   /// Подтверждение плана (§2.5.5.3). После него план сравнивается с фактом.
   ActionResult confirmPlan(Allocation plan) {
     final int available = snapshot.wallet.unallocated;
+    // 🔴 Проверять одну лишь сумму недостаточно. План «нужное 10, хочу −3,
+    // копилка 5» даёт total = 12 и проходил проверку, уводя конверт «Хочу»
+    // в минус — §2.5.6.4 запрещает отрицательный баланс при любом вводе.
+    // Со степперов такой план не приходит, но инвариант держит домен,
+    // а не экран.
+    if (plan.needs < 0 || plan.wants < 0 || plan.savings < 0) {
+      return const ActionResult(
+        title: 'В конверте не может быть меньше нуля',
+        text: 'Монеток в конверте не бывает меньше, чем нисколько.',
+        nextStep: 'Разложи заново',
+      );
+    }
     if (plan.total > available) {
       return ActionResult(
         title: 'Монеток столько нет',
@@ -154,10 +202,13 @@ class Game {
             id: id,
             periodNo: periodNo,
             kind: LedgerKind.planConfirmed,
-            reasonCode: 'plan.confirmed',
+            // 🔴 Свой ключ, а не чужой. Раньше здесь переиспользовался
+            // 'plan.confirmed' с пустыми подстановками, и в истории недели
+            // ребёнок видел сырой шаблон «{needs} {wants} {savings}».
+            reasonCode: 'plan.envelope',
             envelope: e,
             coins: v,
-            args: const <String, Object?>{},
+            args: <String, Object?>{'envelope': e.title, 'amount': v},
           ));
     }
     if (plan.savings > 0) {

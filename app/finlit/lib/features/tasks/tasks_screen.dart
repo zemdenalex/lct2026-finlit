@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../domain/models/task.dart';
 import 'allocate_task_screen.dart';
@@ -93,7 +94,8 @@ class _TaskCard extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Icon(kindIcon(task.kind), size: 30, color: AppColors.primary),
+                Pictogram(kindPic(task.kind), size: 30,
+                    color: AppColors.primary),
                 const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(
@@ -109,7 +111,8 @@ class _TaskCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, size: 28),
+                const Pictogram(Pic.arrowRight,
+                    size: 28, color: AppColors.inkSoft),
               ],
             ),
           ),
@@ -139,8 +142,8 @@ String kindTitle(TaskKind kind) => switch (kind) {
       TaskKind.numericInput => 'Посчитать',
     };
 
-IconData kindIcon(TaskKind kind) => switch (kind) {
-      TaskKind.allocate => Icons.account_balance_wallet,
-      TaskKind.orderAndBuy => Icons.format_list_numbered,
-      TaskKind.numericInput => Icons.calculate_outlined,
+Pic kindPic(TaskKind kind) => switch (kind) {
+      TaskKind.allocate => Pic.wallet,
+      TaskKind.orderAndBuy => Pic.list,
+      TaskKind.numericInput => Pic.calc,
     };

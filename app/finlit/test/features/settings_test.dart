@@ -31,7 +31,12 @@ void main() {
   // В виджет-тестах платформенного канала нет, поэтому состояние задаётся явно.
   setUp(() => Speaker.instance.debugSetAvailable(value: true));
 
-  testWidgets('§3.6.7 звуки и анимации выключаются и переживают перезапуск', (
+  // 🔴 Здесь проверяется только то, что переключатель записывает флаг и флаг
+  // переживает перезапуск. Что флаг на что-то влияет — отдельный файл,
+  // test/features/sound_and_motion_test.dart: раньше этот тест назывался
+  // «звуки и анимации выключаются» и был единственным, а выключалось при
+  // этом ровно ничего.
+  testWidgets('§3.6.7 переключатели пишут флаги в профиль и на диск', (
     WidgetTester tester,
   ) async {
     tallScreen(tester);
@@ -127,6 +132,11 @@ void main() {
     expect(app.game.profile.settings.bigNumbers, isTrue);
     expect(app.content.economy.pocketMoney, greaterThan(pocketBefore),
         reason: 'переключатель меняет scale и перезагружает игровые числа');
+    // 🔴 И экран, и движок — иначе проверяется ровно та половина, которая
+    // работала: контент умножался, а игра продолжала считать по старому.
+    // Весь режим целиком — test/features/big_numbers_test.dart.
+    expect(app.game.content.economy.pocketMoney,
+        app.content.economy.pocketMoney);
   });
 
   testWidgets('§3.5 возрастная маркировка и данные только на устройстве', (

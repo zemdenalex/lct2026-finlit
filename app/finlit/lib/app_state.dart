@@ -24,7 +24,6 @@ class AppState extends ChangeNotifier {
 
   final Storage _storage;
 
-  GameContent? _content;
   Game? _game;
   bool _demoMode = false;
   ActionResult? _lastFeedback;
@@ -32,7 +31,15 @@ class AppState extends ChangeNotifier {
   PetStage? _stageBefore;
 
   bool get ready => _game != null;
-  GameContent get content => _content!;
+
+  /// Контент, по которому идёт игра.
+  ///
+  /// 🔴 Одно поле, а не два. Раньше AppState держал свой `_content`, а [Game]
+  /// — свой, и при смене масштаба обновлялся только первый: экран показывал
+  /// цену каши 10, движок списывал 2, а карманные приходили старые. Теперь
+  /// расходиться нечему — контент у экрана и у движка один и тот же объект,
+  /// и это проверяется тестом (`identical`).
+  GameContent get content => _game!.content;
   Game get game => _game!;
   bool get demoMode => _demoMode;
   ActionResult? get lastFeedback => _lastFeedback;
@@ -47,32 +54,40 @@ class AppState extends ChangeNotifier {
     return before == game.snapshot.stage ? null : game.snapshot.stage;
   }
 
-  Future<void> boot() async {
-    await _loadContent();
-    final Map<String, Object?>? saved = await _storage.read(_kMain);
+  Future<void> boot() => _openProfile(_kMain, isDemo: false);
+
+  /// Открывает профиль из хранилища и подбирает под него контент.
+  ///
+  /// 🔴 Порядок именно такой: сначала профиль, потом контент. Масштаб «чисел
+  /// покрупнее» лежит в настройках профиля, и узнать его можно только после
+  /// чтения. Раньше контент грузился первым, а масштаб брался из ещё не
+  /// созданной игры и потому всегда равнялся единице: флаг сохранялся, а
+  /// после перезапуска не применялся ни разу.
+  Future<void> _openProfile(String key, {required bool isDemo}) async {
+    final Map<String, Object?>? saved = await _storage.read(key);
+    final GameProfile profile = saved == null
+        ? GameProfile.fresh(isDemo: isDemo)
+        : GameProfile.fromJson((saved['profile']! as Map<Object?, Object?>)
+            .cast<String, Object?>());
+    final GameContent loaded = await _loadContent(profile.settings.scale);
     _game = saved == null
-        ? Game(content: content, profile: GameProfile.fresh(isDemo: false))
-        : Game.fromJson(saved, content);
-    CustomGoals.restore(content, _game!.profile.goalId);
+        ? Game(content: loaded, profile: profile)
+        : Game.fromJson(saved, loaded);
+    CustomGoals.restore(loaded, profile.goalId);
     notifyListeners();
   }
 
-  Future<void> _loadContent() async {
-    final int scale = _game?.profile.settings.scale ?? 1;
-    _content = await ContentLoader(rootBundle.loadString).load(scale: scale);
-  }
+  Future<GameContent> _loadContent(int scale) =>
+      ContentLoader(rootBundle.loadString).load(scale: scale);
 
   /// Переключение между игрой ребёнка и тестовым профилем (§2.5.13).
   Future<void> setDemoMode(bool on) async {
     if (_demoMode == on) return;
     await save();
     _demoMode = on;
-    final Map<String, Object?>? saved = await _storage.read(on ? _kDemo : _kMain);
-    _game = saved == null
-        ? Game(content: content, profile: GameProfile.fresh(isDemo: on))
-        : Game.fromJson(saved, content);
-    CustomGoals.restore(content, _game!.profile.goalId);
-    notifyListeners();
+    // У тестового профиля свои настройки, в том числе свой масштаб чисел,
+    // поэтому контент перечитывается вместе с профилем.
+    await _openProfile(on ? _kDemo : _kMain, isDemo: on);
   }
 
   Future<void> save() async {
@@ -83,20 +98,23 @@ class AppState extends ChangeNotifier {
   /// Сброс тестового профиля к исходному состоянию (§2.5.13).
   Future<void> resetDemoProfile() async {
     await _storage.delete(_kDemo);
-    if (_demoMode) {
-      _game = Game(content: content, profile: GameProfile.fresh(isDemo: true));
-      notifyListeners();
-    }
+    // Сброшенный профиль — это профиль с обычными числами, значит и контент
+    // ему нужен обычный: иначе экраны остались бы в масштабе стёртой игры.
+    if (_demoMode) await _openProfile(_kDemo, isDemo: true);
   }
 
-  /// Удаление профиля ребёнка. Доступно взрослому без обращения к
-  /// разработчику (§3.5, предпоследний пункт).
-  Future<void> deleteChildProfile() async {
-    await _storage.delete(_kMain);
-    if (!_demoMode) {
-      _game = Game(content: content, profile: GameProfile.fresh(isDemo: false));
-      notifyListeners();
-    }
+  /// Удаление профиля, в котором игра идёт прямо сейчас. Доступно взрослому
+  /// без обращения к разработчику (§3.5, предпоследний пункт).
+  ///
+  /// 🔴 Удаляется именно активный профиль, а не всегда файл ребёнка. Раньше
+  /// метод стирал `_kMain` при любом режиме, а пересоздавал состояние только
+  /// вне демонстрационного: взрослый, зашедший сюда с включённым демо-режимом,
+  /// уничтожал игру ребёнка молча — на экране не менялось ничего, а сообщение
+  /// уверяло, что Финни остался на месте.
+  Future<void> deleteActiveProfile() async {
+    final String key = _demoMode ? _kDemo : _kMain;
+    await _storage.delete(key);
+    await _openProfile(key, isDemo: _demoMode);
   }
 
   /// Любое игровое действие проходит здесь: результат становится карточкой
@@ -117,10 +135,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateProfile(GameProfile p) async {
-    final bool scaleChanged =
-        p.settings.scale != game.profile.settings.scale;
+    final bool scaleChanged = p.settings.scale != game.profile.settings.scale;
     game.updateProfile(p);
-    if (scaleChanged) await _loadContent();
+    if (scaleChanged) {
+      // 🔴 Контент и движок меняются одним шагом. Перечитать контент мало:
+      // пока игра держала старый, диалог обещал «вместо 10 монеток — 50»,
+      // на витрине стояли новые цены, а начислялись и списывались старые
+      // монетки. Журнал при пересоздании переносится целиком — накопленное
+      // остаётся, как и обещано в том же диалоге.
+      final GameContent next = await _loadContent(p.settings.scale);
+      _game = game.withContent(next);
+      CustomGoals.restore(next, p.goalId);
+    }
     await save();
     notifyListeners();
   }

@@ -24,6 +24,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'test_fonts.dart';
 import 'package:provider/provider.dart';
 
 /// Покадровый проход по приложению для видео.
@@ -205,6 +207,7 @@ void main() {
 
   testWidgets('шаги 1–3: знакомство и создание питомца',
       (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh();
 
     await _shoot(tester, app, 'Шаг 1', 'Знакомство: кто такой Финни',
@@ -239,6 +242,7 @@ void main() {
 
   testWidgets('шаги 4–5: карманные и план недели',
       (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh();
     await app.act((Game g) => g.startPeriod());
 
@@ -256,6 +260,7 @@ void main() {
   });
 
   testWidgets('шаг 6: задания', (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh(demo: true);
     await app.act((Game g) => g.startPeriod());
     await app.act((Game g) =>
@@ -279,6 +284,7 @@ void main() {
 
   testWidgets('шаг 7: покупки и нехватка монеток',
       (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh();
     await app.act((Game g) => g.startPeriod());
     await app.act((Game g) =>
@@ -312,6 +318,7 @@ void main() {
   });
 
   testWidgets('шаг 8: цель и копилка', (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh();
     await app.act((Game g) => g.startPeriod());
 
@@ -330,6 +337,7 @@ void main() {
 
   testWidgets('шаги 9–10: итоги недели и рост Финни',
       (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh(demo: true);
     for (int week = 1; week <= 3; week++) {
       await app.act((Game g) => g.startPeriod());
@@ -379,6 +387,7 @@ void main() {
 
   testWidgets('шаг 12: взрослый, настройки, проверка',
       (WidgetTester tester) async {
+    await loadAppFonts();
     final AppState app = await _fresh(demo: true);
     await app.act((Game g) => g.startPeriod());
     await app.act((Game g) =>

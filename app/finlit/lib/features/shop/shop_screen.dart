@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/economy/purchase_rules.dart';
@@ -151,7 +152,7 @@ class _NotPlannedYet extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(Icons.info_outline, size: 22, color: AppColors.savings),
+          const Pictogram(Pic.info, size: 22, color: AppColors.savings),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(
@@ -187,7 +188,7 @@ class _SectionHeader extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(AppColors.iconOf(envelope), size: 28, color: c),
+              Pictogram(AppColors.picOf(envelope), size: 28, color: c),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
@@ -258,7 +259,7 @@ class _ItemCard extends StatelessWidget {
                     color: AppColors.bgOf(item.envelope),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(shopIcon(item.icon), size: 26, color: c),
+                  child: Pictogram(shopPic(item.icon), size: 26, color: c),
                 ),
                 const SizedBox(width: Gap.md),
                 Expanded(
@@ -286,7 +287,7 @@ class _ItemCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            const Icon(Icons.info_outline,
+                            const Pictogram(Pic.info,
                                 size: 16, color: AppColors.inkSoft),
                             const SizedBox(width: 2),
                             Flexible(
@@ -311,20 +312,21 @@ class _ItemCard extends StatelessWidget {
   }
 }
 
-/// Иконка по строковому ключу из каталога. Рисуется шрифтом, без картинок:
-/// растровые ассеты пришлось бы готовить в трёх плотностях, а ключ в JSON
-/// позволяет добавить позицию каталога без единой правки кода (§2.5.14).
-IconData shopIcon(String key) => switch (key) {
-      'bowl' => Icons.ramen_dining,
-      'drop' => Icons.water_drop,
-      'apple' => Icons.eco,
-      'bath' => Icons.bathtub,
-      'star' => Icons.star,
-      'ball' => Icons.sports_soccer,
-      'book' => Icons.menu_book,
-      'hat' => Icons.checkroom,
-      'cake' => Icons.cake,
-      _ => Icons.shopping_bag,
+/// Пиктограмма по строковому ключу из каталога. Рисуется вектором, без
+/// картинок: растровые ассеты пришлось бы готовить в трёх плотностях, а ключ
+/// в JSON позволяет добавить позицию каталога без единой правки кода
+/// (§2.5.14).
+Pic shopPic(String key) => switch (key) {
+      'bowl' => Pic.bowl,
+      'drop' => Pic.drop,
+      'apple' => Pic.apple,
+      'bath' => Pic.bath,
+      'star' => Pic.sticker,
+      'ball' => Pic.ball,
+      'book' => Pic.book,
+      'hat' => Pic.hat,
+      'cake' => Pic.cake,
+      _ => Pic.basket,
     };
 
 // ─────────────────────────────── листы ───────────────────────────────
@@ -370,22 +372,27 @@ Future<bool?> _askToBuy(
               _SheetTitle(item: item),
               const SizedBox(height: Gap.md),
               _SheetLine(
-                icon: Icons.monetization_on,
+                icon: Pic.coin,
                 text: 'Цена: ${item.price} ${Coins.word(item.price)}',
               ),
               _SheetLine(
-                icon: AppColors.iconOf(item.envelope),
+                icon: AppColors.picOf(item.envelope),
                 text: 'Спишется из конверта «${item.envelope.title}». '
                     'Сейчас там $inEnvelope ${Coins.word(inEnvelope)}',
               ),
-              _SheetLine(icon: Icons.favorite_outline, text: item.hint),
+              // Подсказка о предмете идёт без значка: сердечко рядом с ней
+              // не обозначало ничего, кроме «тут тоже строчка».
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.sm),
+                child: Text(item.hint, style: const TextStyle(fontSize: 16)),
+              ),
               if (d.wastedWarning != null) ...<Widget>[
                 const SizedBox(height: Gap.sm),
                 _Warning(text: d.wastedWarning!),
               ],
               const SizedBox(height: Gap.lg),
               FilledButton.icon(
-                icon: const Icon(Icons.shopping_cart_checkout),
+                icon: const Pictogram(Pic.basket, color: Colors.white),
                 label: const Text('Купить'),
                 onPressed: () => Navigator.of(ctx).pop(true),
               ),
@@ -462,7 +469,7 @@ Future<_Choice?> _askWhatInstead(
               const SizedBox(height: Gap.sm),
               for (final ShortfallOption o in options) ...<Widget>[
                 _OptionTile(
-                  icon: _optionIcon(o),
+                  icon: _optionPic(o),
                   title: _optionTitle(o, d.shortfall),
                   subtitle: _optionSubtitle(o, g, d.shortfall),
                   onTap: () => Navigator.of(ctx).pop(_Choice.option(o)),
@@ -471,7 +478,7 @@ Future<_Choice?> _askWhatInstead(
               ],
               if (w.unallocated > 0) ...<Widget>[
                 _OptionTile(
-                  icon: Icons.account_balance_wallet,
+                  icon: Pic.wallet,
                   title: 'Разложить монетки по конвертам',
                   subtitle: '${w.unallocated} ${Coins.word(w.unallocated)} '
                       'ещё ждут своего конверта.',
@@ -487,12 +494,12 @@ Future<_Choice?> _askWhatInstead(
   );
 }
 
-IconData _optionIcon(ShortfallOption o) => switch (o) {
-      ShortfallOption.waitForNextWeek => Icons.schedule,
-      ShortfallOption.moveFromSavings => Icons.savings,
-      ShortfallOption.moveFromNeeds => Icons.restaurant,
-      ShortfallOption.moveFromWants => Icons.toys,
-      ShortfallOption.doTask => Icons.task_alt,
+Pic _optionPic(ShortfallOption o) => switch (o) {
+      ShortfallOption.waitForNextWeek => Pic.clock,
+      ShortfallOption.moveFromSavings => Pic.jar,
+      ShortfallOption.moveFromNeeds => Pic.bowl,
+      ShortfallOption.moveFromWants => Pic.ball,
+      ShortfallOption.doTask => Pic.task,
     };
 
 String _optionTitle(ShortfallOption o, int shortfall) => switch (o) {
@@ -555,7 +562,7 @@ class _OptionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -567,7 +574,7 @@ class _OptionTile extends StatelessWidget {
       label: '$title. $subtitle',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.bg,
+        color: AppColors.paper,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -582,7 +589,7 @@ class _OptionTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(icon, size: 26, color: AppColors.primary),
+                Pictogram(icon, size: 26, color: AppColors.primary),
                 const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(
@@ -625,7 +632,7 @@ class _SheetTitle extends StatelessWidget {
             color: AppColors.bgOf(item.envelope),
             shape: BoxShape.circle,
           ),
-          child: Icon(shopIcon(item.icon), size: 28, color: c),
+          child: Pictogram(shopPic(item.icon), size: 28, color: c),
         ),
         const SizedBox(width: Gap.md),
         Expanded(
@@ -643,7 +650,7 @@ class _SheetTitle extends StatelessWidget {
 class _SheetLine extends StatelessWidget {
   const _SheetLine({required this.icon, required this.text});
 
-  final IconData icon;
+  final Pic icon;
   final String text;
 
   @override
@@ -653,7 +660,7 @@ class _SheetLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 22, color: AppColors.inkSoft),
+          Pictogram(icon, size: 22, color: AppColors.inkSoft),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(text, style: const TextStyle(fontSize: 16)),
@@ -683,7 +690,7 @@ class _Warning extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(Icons.info_outline, size: 22, color: AppColors.wants),
+          const Pictogram(Pic.info, size: 22, color: AppColors.wants),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(text, style: const TextStyle(fontSize: 16)),

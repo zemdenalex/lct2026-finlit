@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_fonts.dart';
+
 /// Генератор иконки для карточки RuStore.
 ///
 /// Это не тест, а инструмент: он лежит в `tool/`, а не в `test/`, поэтому
@@ -26,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// строгий вариант): PNG ровно 512 × 512, **без прозрачных участков**, ≤ 1 МБ.
 void main() {
   testWidgets('иконка 512×512 для карточки RuStore', (WidgetTester tester) async {
+    await loadAppFonts();
     const double size = 512;
     final GlobalKey key = GlobalKey();
 

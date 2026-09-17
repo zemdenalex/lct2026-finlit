@@ -1,33 +1,43 @@
 import 'package:flutter/material.dart';
 
 import '../domain/models/envelope.dart';
+import 'icons.dart';
 
-/// Токены оформления.
+/// Токены оформления. Направление — «Тетрадь и конверты»,
+/// см. `docs/dizayn-napravlenie.md`.
 ///
 /// 🔴 Тема только светлая. Тёмная означала бы второй набор цветов и второй
 /// прогон проверки контраста — при том, что дети играют днём, а §3.6
 /// требует единообразного контраста, а не двух тем. Это осознанный отказ,
 /// записанный в журнал решений.
 abstract final class AppColors {
-  static const Color bg = Color(0xFFFFF8EF);
+  /// Бумага в клетку, а не тёплый крем. Тёплый бежевый фон — самый частый
+  /// признак сгенерированного макета; здесь фон холодный и отсылает к
+  /// тетрадному листу, на котором ребёнок и считает.
+  static const Color paper = Color(0xFFF5F7FC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color ink = Color(0xFF1F2430);
-  static const Color inkSoft = Color(0xFF5A6472);
-  static const Color line = Color(0xFFE6DFD4);
 
-  static const Color primary = Color(0xFF1D5FCB);
+  /// Клетка. Появляется только там, где идёт счёт монеток, — не как фактура.
+  static const Color grid = Color(0xFFDDE4F4);
+
+  static const Color ink = Color(0xFF1E2749);
+  static const Color inkSoft = Color(0xFF5A6486);
+  static const Color line = Color(0xFFC8D2E8);
+
+  static const Color primary = Color(0xFF2B44C7);
 
   /// У каждого конверта свой цвет — но цвет **никогда не единственный**
-  /// носитель смысла (§3.6.5): рядом всегда иконка и подпись словами.
-  static const Color needs = Color(0xFF1B7F4B);
-  static const Color wants = Color(0xFFC2410C);
-  static const Color savings = Color(0xFF6D28D9);
+  /// носитель смысла (§3.6.5): рядом всегда пиктограмма и подпись словами.
+  static const Color needs = Color(0xFF1F7A58);
+  static const Color wants = Color(0xFFD4376A);
+  static const Color savings = Color(0xFF4B3BB5);
 
-  static const Color needsBg = Color(0xFFE8F5EE);
-  static const Color wantsBg = Color(0xFFFDEEE6);
-  static const Color savingsBg = Color(0xFFF0EAFB);
+  static const Color needsBg = Color(0xFFE4F2EC);
+  static const Color wantsBg = Color(0xFFFBE7EE);
+  static const Color savingsBg = Color(0xFFE9E7F8);
 
-  static const Color coin = Color(0xFFB8860B);
+  static const Color coin = Color(0xFFDFA22C);
+  static const Color coinDeep = Color(0xFFA8720F);
 
   static Color of(Envelope e) => switch (e) {
         Envelope.needs => needs,
@@ -41,10 +51,13 @@ abstract final class AppColors {
         Envelope.savings => savingsBg,
       };
 
-  static IconData iconOf(Envelope e) => switch (e) {
-        Envelope.needs => Icons.restaurant,
-        Envelope.wants => Icons.sports_soccer,
-        Envelope.savings => Icons.savings,
+  /// 🔴 Токены больше не выдают `IconData`. Material-иконки нарисованы для
+  /// взрослых интерфейсов: «Нужное» выглядело столовым прибором из ресторана,
+  /// а монетка — долларом. Весь набор рисуется вектором, см. `icons.dart`.
+  static Pic picOf(Envelope e) => switch (e) {
+        Envelope.needs => Pic.bowl,
+        Envelope.wants => Pic.ball,
+        Envelope.savings => Pic.jar,
       };
 }
 
@@ -58,6 +71,22 @@ abstract final class Gap {
   static const double xl = 32;
 }
 
+/// Скругления назначены по роли, а не одно на всё.
+///
+/// Одинаковый радиус на карточке, кнопке и поле ввода — тот самый «набор
+/// одинаковых карточек», по которому макет и опознаётся как шаблонный.
+/// Здесь конверт мягче кнопки, а кнопка мягче поля.
+abstract final class Radii {
+  /// Конверты и карточки предметов: мягкие, как бумага.
+  static const double envelope = 22;
+
+  /// Кнопки: собраннее.
+  static const double button = 14;
+
+  /// Поля, чипы и мелкие плашки: почти прямые углы.
+  static const double chip = 8;
+}
+
 /// Минимальные размеры интерактивных элементов.
 ///
 /// §3.6.3 рекомендует 48×48 dp. Для семилетки этого мало: берём 56 как
@@ -68,8 +97,22 @@ abstract final class TapSize {
   static const double primary = 64;
 }
 
+/// Глубина «бумажной аппликации»: сплошной сдвинутый край вместо размытия.
+///
+/// 🔴 Размытая серая тень `rgba(0,0,0,.1)` под каждой карточкой — признак
+/// шаблонного макета. Здесь под элементом лежит второй лист того же цвета,
+/// сдвинутый на пару пикселей: так выглядит вырезанная и наклеенная бумага,
+/// и так тень остаётся видимой при включённой высокой контрастности.
+abstract final class Paper {
+  static List<BoxShadow> cut(Color edge, {double depth = 3}) =>
+      <BoxShadow>[BoxShadow(color: edge, offset: Offset(0, depth))];
+
+  /// Край для белой поверхности на бумажном фоне.
+  static const Color edge = Color(0xFFD3DBEC);
+}
+
 ThemeData buildAppTheme() {
-  const String family = 'Roboto';
+  const String family = AppType.family;
   const ColorScheme scheme = ColorScheme.light(
     primary: AppColors.primary,
     onPrimary: Colors.white,
@@ -84,7 +127,7 @@ ThemeData buildAppTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.bg,
+    scaffoldBackgroundColor: AppColors.paper,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     fontFamily: family,
     // §3.6.4 требует не менее 16 sp для основного текста. Это требование
@@ -92,23 +135,31 @@ ThemeData buildAppTheme() {
     // нет, 16 — это размер bodyLarge в типошкале. Так и написано в документации.
     textTheme: const TextTheme(
       displaySmall: TextStyle(
-          fontSize: 30, fontWeight: FontWeight.w800, color: AppColors.ink),
+          fontSize: 32,
+          fontWeight: FontWeight.w800,
+          height: 1.1,
+          letterSpacing: -0.5,
+          color: AppColors.ink),
       headlineMedium: TextStyle(
-          fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink),
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          height: 1.15,
+          letterSpacing: -0.3,
+          color: AppColors.ink),
       headlineSmall: TextStyle(
           fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
       titleLarge: TextStyle(
           fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink),
       titleMedium: TextStyle(
           fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink),
-      bodyLarge: TextStyle(fontSize: 18, height: 1.35, color: AppColors.ink),
-      bodyMedium: TextStyle(fontSize: 16, height: 1.35, color: AppColors.ink),
+      bodyLarge: TextStyle(fontSize: 20, height: 1.5, color: AppColors.ink),
+      bodyMedium: TextStyle(fontSize: 18, height: 1.5, color: AppColors.ink),
       labelLarge: TextStyle(
           fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
     ),
     appBarTheme: const AppBarTheme(
       centerTitle: false,
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       // 🔴 Семейство указывается здесь явно: ThemeData.fontFamily применяется
@@ -118,6 +169,7 @@ ThemeData buildAppTheme() {
           fontFamily: family,
           fontSize: 22,
           fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
           color: AppColors.ink),
       iconTheme: IconThemeData(color: AppColors.ink, size: 28),
     ),
@@ -126,7 +178,7 @@ ThemeData buildAppTheme() {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(Radii.envelope),
         side: const BorderSide(color: AppColors.line),
       ),
     ),
@@ -135,8 +187,8 @@ ThemeData buildAppTheme() {
         minimumSize: const Size.fromHeight(TapSize.primary),
         textStyle: const TextStyle(
             fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.button)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -146,8 +198,8 @@ ThemeData buildAppTheme() {
         side: const BorderSide(color: AppColors.line, width: 2),
         textStyle: const TextStyle(
             fontFamily: family, fontSize: 18, fontWeight: FontWeight.w600),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.button)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -160,3 +212,23 @@ ThemeData buildAppTheme() {
     dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1),
   );
 }
+
+/// Гарнитура приложения.
+///
+/// Вынесена отдельно, потому что смена шрифта — это одна строка здесь и
+/// раздел `fonts:` в pubspec, а не правка полутора сотен мест.
+abstract final class AppType {
+  static const String family = 'Onest';
+}
+
+/// 🔴 Про кегль. §3.6.4 требует «не менее 16 sp», и это пол, а не норма.
+/// Единственный типографский параметр с сильной доказательной базой у детей —
+/// именно размер: Wilkins и др. (2009) на детях 7–9 лет получили +9 % скорости
+/// понимания от увеличения кегля на 19 %, а Hughes & Wilkins (2000) показали,
+/// что на мелком тексте растёт число ошибок во всех возрастах. Поэтому основной
+/// текст здесь 18–20 sp, а не 16.
+///
+/// Обратное решение, тоже по данным: **межбуквенный интервал не трогаем**.
+/// Разрядка помогает только детям с дислексией, а Galliussi и др. (2020) на 128
+/// детях показали, что увеличенный межбуквенный без межсловного — худший из
+/// четырёх вариантов и замедляет всех. Значение по умолчанию оставлено как есть.

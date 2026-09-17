@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/models/catalog_item.dart';
@@ -172,7 +173,7 @@ class _OrderRow extends StatelessWidget {
               height: 32,
               alignment: Alignment.center,
               decoration: const BoxDecoration(
-                  color: AppColors.bg, shape: BoxShape.circle),
+                  color: AppColors.paper, shape: BoxShape.circle),
               child: Text('$position',
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w800)),
@@ -193,7 +194,7 @@ class _OrderRow extends StatelessWidget {
                     const SizedBox(width: Gap.sm),
                     // Обязательная покупка отличается не только цветом:
                     // рядом иконка и слово (§3.6.5).
-                    Icon(AppColors.iconOf(item.envelope), size: 16, color: c),
+                    Pictogram(AppColors.picOf(item.envelope), size: 16, color: c),
                     const SizedBox(width: 2),
                     Flexible(
                       child: Text(item.envelope.title,
@@ -211,12 +212,12 @@ class _OrderRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _ArrowButton(
-                icon: Icons.keyboard_arrow_up,
+                icon: Pic.caretUp,
                 tooltip: 'Поднять выше: ${item.title}',
                 onPressed: onUp,
               ),
               _ArrowButton(
-                icon: Icons.keyboard_arrow_down,
+                icon: Pic.caretDown,
                 tooltip: 'Опустить ниже: ${item.title}',
                 onPressed: onDown,
               ),
@@ -235,7 +236,7 @@ class _ArrowButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
@@ -250,7 +251,16 @@ class _ArrowButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: onPressed,
           iconSize: 30,
-          icon: Icon(icon),
+          // 🔴 Выключенное состояние красится вручную: вектор рисуется
+          // своим пером и подсветку IconButton не наследует. Верхняя
+          // карточка не поднимается выше — и стрелка должна это показать.
+          icon: Pictogram(
+            icon,
+            size: 30,
+            color: onPressed == null
+                ? AppColors.inkSoft.withValues(alpha: 0.38)
+                : AppColors.primary,
+          ),
         ),
       );
 }

@@ -3,8 +3,9 @@
   "topic": "payments",
   "kind": "orderAndBuy",
   "title": "Собери корзину",
-  "prompt": "У тебя 5 монеток. Расставь покупки по очереди и посмотри, на что хватит.",
+  "prompt": "У тебя {budget:монетки}. Расставь покупки по очереди и посмотри, на что хватит.",
   "reward": 3,
+  "money": ["budget"],
   "params": {
     "budget": 5,
     "items": ["veggies", "bath", "book", "stickers", "cake"]

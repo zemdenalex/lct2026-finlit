@@ -2,6 +2,7 @@ import 'economy/economy_config.dart';
 import 'models/catalog_item.dart';
 import 'models/goal.dart';
 import 'models/task.dart';
+import 'phrases.dart';
 
 class GlossaryTerm {
   const GlossaryTerm({
@@ -67,13 +68,9 @@ class GameContent {
   /// Текст объяснения с подстановками. Отсутствующий ключ — это дефект
   /// контента, а не повод молча показать пустоту: возвращаем ключ,
   /// и тест валидности контента ловит такие случаи до сборки.
-  String say(String reasonCode, [Map<String, Object?> args = const <String, Object?>{}]) {
-    String text = copy[reasonCode] ?? reasonCode;
-    args.forEach((String k, Object? v) {
-      text = text.replaceAll('{$k}', '$v');
-    });
-    return text;
-  }
+  String say(String reasonCode,
+          [Map<String, Object?> args = const <String, Object?>{}]) =>
+      Phrases.fill(copy[reasonCode] ?? reasonCode, args);
 
   /// Разбор из уже прочитанных JSON-карт. Чтение файлов — в data/,
   /// чтобы домен оставался чистым Dart без Flutter.

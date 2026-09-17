@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/finni_art.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/economy/savings_rules.dart';
@@ -43,18 +45,18 @@ class HomeScreen extends StatelessWidget {
           if (app.demoMode)
             IconButton(
               tooltip: 'Демонстрационный режим',
-              icon: const Icon(Icons.science),
+              icon: const Pictogram(Pic.flask, color: AppColors.primary),
               onPressed: () => Navigator.pushNamed(context, AppRoutes.demo),
             ),
           IconButton(
             tooltip: 'Подсказка',
-            icon: const Icon(Icons.help_outline),
+            icon: const Pictogram(Pic.question, color: AppColors.primary),
             onPressed: () =>
                 Navigator.pushNamed(context, AppRoutes.onboarding),
           ),
           IconButton(
             tooltip: 'Настройки',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Pictogram(Pic.sliders, color: AppColors.primary),
             onPressed: () => Navigator.pushNamed(context, AppRoutes.settings),
           ),
         ],
@@ -209,7 +211,7 @@ class _GoalBlock extends StatelessWidget {
       return Card(
         child: ListTile(
           contentPadding: const EdgeInsets.all(Gap.md),
-          leading: const Icon(Icons.flag_outlined,
+          leading: const Pictogram(Pic.flag,
               size: 32, color: AppColors.savings),
           title: const Text('Цель пока не выбрана',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
@@ -231,7 +233,7 @@ class _GoalBlock extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.flag, size: 26, color: AppColors.savings),
+                const Pictogram(Pic.flag, size: 26, color: AppColors.savings),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Semantics(
@@ -332,13 +334,13 @@ class _TaskBlock extends StatelessWidget {
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.all(Gap.md),
-        leading:
-            const Icon(Icons.task_alt, size: 32, color: AppColors.needs),
+        leading: const Pictogram(Pic.task, size: 32, color: AppColors.needs),
         title: Text(t.title,
             style:
                 const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         subtitle: Text('${t.topic.title} · награда ${t.reward}'),
-        trailing: const Icon(Icons.chevron_right, size: 28),
+        trailing: const Pictogram(Pic.arrowRight,
+            size: 28, color: AppColors.inkSoft),
         onTap: () => Navigator.pushNamed(context, AppRoutes.tasks),
       ),
     );
@@ -358,19 +360,20 @@ class _MainAction extends StatelessWidget {
     if (g.unexpectedPending) {
       return FilledButton.icon(
         style: FilledButton.styleFrom(backgroundColor: AppColors.wants),
-        icon: const Icon(Icons.umbrella),
+        icon: const Pictogram(Pic.umbrella, color: Colors.white),
         label: const Text('У Финни промокли лапы'),
         onPressed: () => Navigator.pushNamed(context, AppRoutes.savings),
       );
     }
     return switch (g.phase) {
       PeriodPhase.closing => FilledButton.icon(
-          icon: const Icon(Icons.play_arrow),
+          icon: const Pictogram(Pic.play, color: Colors.white),
           label: const Text('Начать новую неделю'),
           onPressed: () async {
             await app.act((Game game) => game.startPeriod());
             if (context.mounted && app.lastFeedback != null) {
-              await showFeedback(context, app.lastFeedback!);
+              // Карманные пришли — это главное «получилось» недели.
+              await showFeedback(context, app.lastFeedback!, cue: Cue.earn);
             }
             if (context.mounted) {
               await Navigator.pushNamed(context, AppRoutes.plan);
@@ -378,12 +381,12 @@ class _MainAction extends StatelessWidget {
           },
         ),
       PeriodPhase.planning => FilledButton.icon(
-          icon: const Icon(Icons.account_balance_wallet),
+          icon: const Pictogram(Pic.wallet, color: Colors.white),
           label: const Text('Разложить монетки'),
           onPressed: () => Navigator.pushNamed(context, AppRoutes.plan),
         ),
       PeriodPhase.living => FilledButton.icon(
-          icon: const Icon(Icons.done_all),
+          icon: const Pictogram(Pic.check, color: Colors.white),
           label: const Text('Завершить неделю'),
           onPressed: () async {
             await app.closePeriod();
@@ -403,15 +406,14 @@ class _Sections extends StatelessWidget {
   Widget build(BuildContext context) {
     // §2.5.3.2: с главного экрана доступны план бюджета, задания, покупки,
     // накопления, прогресс и раздел для взрослого.
-    const List<(IconData, String, String)> items =
-        <(IconData, String, String)>[
-      (Icons.account_balance_wallet, 'План', AppRoutes.plan),
-      (Icons.storefront, 'Покупки', AppRoutes.shop),
-      (Icons.task_alt, 'Задания', AppRoutes.tasks),
-      (Icons.savings, 'Копилка', AppRoutes.savings),
-      (Icons.timeline, 'Прогресс', AppRoutes.progress),
-      (Icons.menu_book, 'Словарик', AppRoutes.glossary),
-      (Icons.family_restroom, 'Взрослым', AppRoutes.adult),
+    const List<(Pic, String, String)> items = <(Pic, String, String)>[
+      (Pic.wallet, 'План', AppRoutes.plan),
+      (Pic.shop, 'Покупки', AppRoutes.shop),
+      (Pic.task, 'Задания', AppRoutes.tasks),
+      (Pic.jar, 'Копилка', AppRoutes.savings),
+      (Pic.chart, 'Прогресс', AppRoutes.progress),
+      (Pic.dictionary, 'Словарик', AppRoutes.glossary),
+      (Pic.family, 'Взрослым', AppRoutes.adult),
     ];
     return GridView.count(
       crossAxisCount: 3,
@@ -421,7 +423,7 @@ class _Sections extends StatelessWidget {
       crossAxisSpacing: Gap.sm,
       childAspectRatio: 1.0,
       children: <Widget>[
-        for (final (IconData i, String t, String r) in items)
+        for (final (Pic i, String t, String r) in items)
           SectionTile(
             icon: i,
             title: t,

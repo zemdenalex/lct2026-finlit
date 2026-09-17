@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/finni_art.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/content.dart';
@@ -136,7 +137,7 @@ class _Section extends StatelessWidget {
 
   final String title;
   final Widget child;
-  final IconData? icon;
+  final Pic? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +150,7 @@ class _Section extends StatelessWidget {
             Row(
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Icon(icon, size: 26, color: AppColors.primary),
+                  Pictogram(icon!, size: 26, color: AppColors.primary),
                   const SizedBox(width: Gap.sm),
                 ],
                 Expanded(
@@ -183,7 +184,7 @@ class _OutcomeBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Section(
-      icon: Icons.emoji_events_outlined,
+      icon: Pic.trophy,
       title: periodNo == null
           ? 'Итоги недели'
           : 'Итоги недели $periodNo',
@@ -236,8 +237,8 @@ class _CarePointRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(
-            point.earned ? Icons.check_circle : Icons.circle_outlined,
+          Pictogram(
+            point.earned ? Pic.check : Pic.circleEmpty,
             size: 28,
             color: point.earned ? AppColors.needs : AppColors.inkSoft,
           ),
@@ -300,7 +301,7 @@ class _DeviationRow extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(AppColors.iconOf(e), size: 22, color: AppColors.of(e)),
+                Pictogram(AppColors.picOf(e), size: 22, color: AppColors.of(e)),
                 const SizedBox(width: Gap.xs),
                 Expanded(
                   child: Text(
@@ -311,10 +312,8 @@ class _DeviationRow extends StatelessWidget {
                         color: AppColors.of(e)),
                   ),
                 ),
-                Icon(
-                  deviation.withinNorm
-                      ? Icons.check_circle
-                      : Icons.info_outline,
+                Pictogram(
+                  deviation.withinNorm ? Pic.check : Pic.info,
                   size: 22,
                   color: deviation.withinNorm
                       ? AppColors.needs
@@ -383,7 +382,7 @@ class _MoodBlock extends StatelessWidget {
     }
 
     return _Section(
-      icon: Icons.mood,
+      icon: Pic.smile,
       title: 'Почему у ${p.petName} такое настроение',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,19 +403,11 @@ class _MoodBlock extends StatelessWidget {
             const SizedBox(height: Gap.xs),
           ],
           const SizedBox(height: Gap.sm),
+          // Причины идут списком абзацев без значка-маркера: стрелка перед
+          // каждой строкой ничего не сообщала, а на 360 dp отъедала колонку
+          // под текст, который и так переносится.
           for (final String r in reasons) ...<Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Icon(Icons.subdirectory_arrow_right,
-                    size: 20, color: AppColors.inkSoft),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(r,
-                      style: const TextStyle(fontSize: 16, height: 1.3)),
-                ),
-              ],
-            ),
+            Text(r, style: const TextStyle(fontSize: 16, height: 1.3)),
             const SizedBox(height: Gap.sm),
           ],
         ],
@@ -439,7 +430,7 @@ class _StagesBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Section(
-      icon: Icons.auto_awesome,
+      icon: Pic.spark,
       title: 'Как растёт ${profile.petName}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,7 +527,7 @@ class _StageRow extends StatelessWidget {
                       ),
                       if (current) ...<Widget>[
                         const SizedBox(width: Gap.xs),
-                        const Icon(Icons.star,
+                        const Pictogram(Pic.star,
                             size: 20, color: AppColors.needs),
                       ],
                     ],
@@ -581,7 +572,7 @@ class _GoalBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     if (goal == null || forecast == null) {
       return const _Section(
-        icon: Icons.flag_outlined,
+        icon: Pic.flag,
         title: 'Цель',
         child: Text(
           'Цель пока не выбрана. Её можно выбрать в «Копилке» — так видно, '
@@ -594,7 +585,7 @@ class _GoalBlock extends StatelessWidget {
     final Goal g = goal!;
     final GoalForecast f = forecast!;
     return _Section(
-      icon: Icons.flag,
+      icon: Pic.flag,
       title: g.title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -694,7 +685,7 @@ class _DoneTasksBlock extends StatelessWidget {
     }
 
     return _Section(
-      icon: Icons.task_alt,
+      icon: Pic.task,
       title: 'Выполненные задания',
       child: byTopic.isEmpty
           ? const Text(
@@ -725,7 +716,7 @@ class _DoneTasksBlock extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            const Icon(Icons.check,
+                            const Pictogram(Pic.check,
                                 size: 20, color: AppColors.needs),
                             const SizedBox(width: Gap.sm),
                             Expanded(
@@ -781,7 +772,7 @@ class _HistoryBlock extends StatelessWidget {
     }
 
     return _Section(
-      icon: Icons.history,
+      icon: Pic.history,
       title: 'Что происходило',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -888,7 +879,7 @@ class _EntryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(_icon(entry.kind), size: 24, color: tint),
+          Pictogram(_pic(entry.kind), size: 24, color: tint),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(text,
@@ -929,21 +920,23 @@ class _EntryRow extends StatelessWidget {
           null,
       };
 
-  static IconData _icon(LedgerKind k) => switch (k) {
-        LedgerKind.pocketMoney => Icons.account_balance_wallet,
-        LedgerKind.taskReward => Icons.task_alt,
-        LedgerKind.planConfirmed => Icons.checklist,
-        LedgerKind.purchase => Icons.shopping_basket,
+  static Pic _pic(LedgerKind k) => switch (k) {
+        LedgerKind.pocketMoney => Pic.wallet,
+        LedgerKind.taskReward => Pic.task,
+        LedgerKind.planConfirmed => Pic.list,
+        LedgerKind.purchase => Pic.basket,
         // Не «запрещено»: попытка купить — это нормальная попытка,
         // а не проступок (§2.5.6.4).
-        LedgerKind.purchaseDeclined => Icons.info_outline,
-        LedgerKind.envelopeMove => Icons.swap_horiz,
-        LedgerKind.savingsDeposit => Icons.savings,
-        LedgerKind.savingsWithdraw => Icons.savings_outlined,
-        LedgerKind.unexpectedCost => Icons.umbrella,
-        LedgerKind.unexpectedDeferred => Icons.schedule,
-        LedgerKind.weeklyDecay => Icons.hourglass_bottom,
-        LedgerKind.periodClosed => Icons.flag,
-        LedgerKind.parentUnlockedTask => Icons.family_restroom,
+        LedgerKind.purchaseDeclined => Pic.info,
+        LedgerKind.envelopeMove => Pic.swap,
+        // 🔴 Положить и взять — одна банка, но разные стрелки не нужны:
+        // сумма рядом уже со знаком. Одинаковая пиктограмма показывает,
+        // что это одна и та же копилка, а не два разных места.
+        LedgerKind.savingsDeposit || LedgerKind.savingsWithdraw => Pic.jar,
+        LedgerKind.unexpectedCost => Pic.umbrella,
+        LedgerKind.unexpectedDeferred => Pic.clock,
+        LedgerKind.weeklyDecay => Pic.clock,
+        LedgerKind.periodClosed => Pic.flag,
+        LedgerKind.parentUnlockedTask => Pic.family,
       };
 }

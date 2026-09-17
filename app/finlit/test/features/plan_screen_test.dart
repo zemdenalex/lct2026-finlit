@@ -210,13 +210,16 @@ void main() {
 
     // Конверты должны быть достижимы: на узком экране с крупным шрифтом
     // список прокручивается, но нижняя полоса не имеет права занять его весь.
+    // 🔴 Ищем по подписи для чтения с экрана, а не по значку: значков
+    // Material в приложении больше нет, пиктограммы рисуются вектором и
+    // `find.byIcon` про них ничего не знает.
     await tester.dragUntilVisible(
-      find.byIcon(Icons.add),
+      plus(Envelope.needs),
       find.byType(ListView),
       const Offset(0, -80),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.tap(plus(Envelope.needs));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

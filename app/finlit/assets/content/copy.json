@@ -14,5 +14,6 @@
   "period.closed": "Неделя {periodNo} закончилась. Очков заботы за неделю: {points}.",
   "parent.unlockedTask": "Взрослый открыл дополнительное задание. Выполни его — и получишь монетки.",
   "stage.up": "Финни подрос в умении! Теперь он {stage}.",
-  "goal.reached": "Цель «{goal}» набрана! В копилке было {savings} монеток."
+  "goal.reached": "Цель «{goal}» набрана! В копилке было {savings} монеток.",
+  "plan.envelope": "В конверт «{envelope}» легло {amount}."
 }

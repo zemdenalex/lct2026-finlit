@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/game.dart';
@@ -64,7 +66,8 @@ Future<void> finishTask(
   final AppState app = context.read<AppState>();
   await app.act((Game g) => g.completeTask(task, best: best));
   if (context.mounted && app.lastFeedback != null) {
-    await showFeedback(context, app.lastFeedback!);
+    // За задание приходят монетки — отклик тот же, что у карманных.
+    await showFeedback(context, app.lastFeedback!, cue: Cue.earn);
   }
 }
 
@@ -158,7 +161,7 @@ class TaskOutcomePanel extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Icon(Icons.calculate_outlined,
+                const Pictogram(Pic.calc,
                     size: 22, color: AppColors.savings),
                 const SizedBox(width: Gap.sm),
                 Expanded(
@@ -178,10 +181,10 @@ class TaskOutcomePanel extends StatelessWidget {
 /// Реплика Финни. Только его слова — и никогда о его страданиях:
 /// это Parasocial relationship pressure из таксономии Radesky (2022).
 class FinniSays extends StatelessWidget {
-  const FinniSays({super.key, required this.text, this.icon = Icons.pets});
+  const FinniSays({super.key, required this.text, this.icon = Pic.paw});
 
   final String text;
-  final IconData icon;
+  final Pic icon;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +198,7 @@ class FinniSays extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 26, color: AppColors.needs),
+          Pictogram(icon, size: 26, color: AppColors.needs),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text('Финни: $text',
@@ -230,7 +233,7 @@ class TaskChoiceButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String label;
   final VoidCallback? onPressed;
 
@@ -245,7 +248,7 @@ class TaskChoiceButton extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 24, color: AppColors.primary),
+          Pictogram(icon, size: 24, color: AppColors.primary),
           const SizedBox(width: Gap.sm),
           Expanded(child: Text(label, textAlign: TextAlign.left)),
         ],

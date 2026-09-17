@@ -99,6 +99,50 @@ class ContentValidation {
       }
     }
 
+    // §2.5.8.4, «числа покрупнее»: каждое число задания должно быть объявлено
+    // либо монетками (умножается), либо не монетками (не умножается).
+    //
+    // 🔴 Молчаливого умолчания здесь нет намеренно. Пока классификации не
+    // было, множитель применялся только к награде: при масштабе 5 задание
+    // «Что сначала?» давало бюджет 6 на каталог, где каша стоит 10, — и
+    // становилось непроходимым. Забыть классифицировать новый параметр
+    // теперь нельзя: сборка упадёт здесь.
+    for (final GameTask t in c.tasks) {
+      final Set<String> declared = <String>{...t.moneyParams, ...t.plainParams};
+      t.params.forEach((String key, Object? value) {
+        final bool numeric = value is int ||
+            (value is Map<Object?, Object?> &&
+                value.values.every((Object? v) => v is int));
+        if (numeric && !declared.contains(key)) {
+          issues.add('Задание ${t.id}: число «$key» не отнесено ни к money, '
+              'ни к plain — в режиме «числа покрупнее» оно разойдётся с ценами');
+        }
+      });
+      for (final String key in declared) {
+        if (!t.params.containsKey(key)) {
+          issues.add('Задание ${t.id}: объявлен параметр «$key», '
+              'которого нет в params');
+        }
+      }
+    }
+
+    // Тексты заданий собираются подстановкой чисел из params. Оставшаяся
+    // фигурная скобка — это либо опечатка в ключе, либо число, которого
+    // в параметрах нет; и то и другое ребёнок увидит на экране.
+    for (final GameTask t in c.tasks) {
+      final List<String> texts = <String>[
+        t.prompt,
+        t.explainAny,
+        t.explainBest,
+        ...t.params.values.whereType<String>(),
+      ];
+      for (final String text in texts) {
+        if (text.contains('{') || text.contains('}')) {
+          issues.add('Задание ${t.id}: незаполненная подстановка в «$text»');
+        }
+      }
+    }
+
     // §2.5.6.2: перед покупкой видно предполагаемое влияние на питомца.
     for (final CatalogItem i in c.catalog) {
       if (i.hint.trim().isEmpty) {
@@ -114,6 +158,7 @@ class ContentValidation {
       'income.pocket',
       'income.task',
       'plan.confirmed',
+      'plan.envelope',
       'purchase.done',
       'purchase.declined',
       'envelope.move',

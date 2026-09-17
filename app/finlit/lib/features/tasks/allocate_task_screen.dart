@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/models/envelope.dart';
@@ -83,7 +84,7 @@ class _SplitBodyState extends State<_SplitBody> {
             const FinniSays(
                 text: 'Понял! Сначала еда, потом всё остальное. '
                     'Спасибо, что объяснил.',
-                icon: Icons.emoji_emotions_outlined),
+                icon: Pic.smile),
             const SizedBox(height: Gap.md),
           ],
           TaskOutcomePanel(
@@ -187,7 +188,7 @@ class _EnvelopeStepper extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(AppColors.iconOf(envelope), size: 24, color: c),
+              Pictogram(AppColors.picOf(envelope), size: 24, color: c),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(envelope.title,
@@ -255,7 +256,7 @@ class _SourceBodyState extends State<_SourceBody> {
           const SizedBox(height: Gap.md),
           for (int i = 0; i < sources.length; i++) ...<Widget>[
             TaskChoiceButton(
-              icon: AppColors.iconOf(sources[i]),
+              icon: AppColors.picOf(sources[i]),
               label: 'Взять из «${sources[i].title}»',
               // 🔴 Лучший исход — первый источник в списке: в контенте первым
               // стоит тот, который ребёнок готовил заранее (для «Дождливого
@@ -273,7 +274,7 @@ class _SourceBodyState extends State<_SourceBody> {
           // остальные. Без него это не выбор, а налог со способами оплаты.
           if (widget.params.flag('allowDefer') && deferLabel != null)
             TaskChoiceButton(
-              icon: Icons.home_outlined,
+              icon: Pic.house,
               label: deferLabel,
               onPressed: () => _finish(
                 'Ты обошёлся тем, что есть дома, и перенёс покупку '

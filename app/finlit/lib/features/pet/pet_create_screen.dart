@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/finni_art.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../domain/ledger/ledger_fold.dart';
 import '../../domain/models/pet.dart';
@@ -193,7 +194,7 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
             ),
             const SizedBox(height: Gap.sm),
             OutlinedButton.icon(
-              icon: const Icon(Icons.check),
+              icon: const Pictogram(Pic.check, color: AppColors.primary),
               label: Text('Оставить как есть: $_initialName'),
               onPressed: () => setState(() {
                 _name?.text = _initialName;
@@ -282,8 +283,8 @@ class _SpeciesButton extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w600),
                 ),
-                Icon(
-                  selected ? Icons.check_circle : Icons.circle_outlined,
+                Pictogram(
+                  selected ? Pic.check : Pic.circleEmpty,
                   size: 22,
                   color: selected ? AppColors.needs : AppColors.line,
                 ),
@@ -360,8 +361,8 @@ class _PaletteRow extends StatelessWidget {
                         fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                 ),
-                Icon(
-                  selected ? Icons.check_circle : Icons.circle_outlined,
+                Pictogram(
+                  selected ? Pic.check : Pic.circleEmpty,
                   size: 26,
                   color: selected ? AppColors.needs : AppColors.line,
                 ),

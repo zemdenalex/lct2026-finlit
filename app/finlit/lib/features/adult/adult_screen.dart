@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/game.dart';
@@ -147,7 +148,8 @@ class _GateButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(TapSize.primary),
       ),
-      icon: Icon(unlocked ? Icons.lock_outline : Icons.lock_open),
+      icon: Pictogram(unlocked ? Pic.lock : Pic.lockOpen,
+          color: Colors.white),
       label: Text(unlocked ? 'Выйти в детский режим' : 'Войти в раздел'),
       onPressed: onPressed,
     );
@@ -250,7 +252,7 @@ class _Block extends StatelessWidget {
     this.subtitle,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final String? subtitle;
   final Widget child;
@@ -266,7 +268,7 @@ class _Block extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(icon, size: 26, color: AppColors.primary),
+                Pictogram(icon, size: 26, color: AppColors.primary),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Semantics(
@@ -300,7 +302,7 @@ class _TeachingBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const _Block(
-      icon: Icons.school_outlined,
+      icon: Pic.school,
       title: 'Чему учит приложение',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +403,7 @@ class _TopicsBlock extends StatelessWidget {
     final int points = g.snapshot.carePoints;
 
     return _Block(
-      icon: Icons.checklist_rtl,
+      icon: Pic.list,
       title: 'Пройденные темы',
       subtitle: 'Темы, которых ребёнок уже касался. Это не оценка и не '
           'проверка знаний.',
@@ -432,7 +434,7 @@ class _TopicsBlock extends StatelessWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Icon(Icons.done,
+                              const Pictogram(Pic.check,
                                   size: 20, color: AppColors.needs),
                               const SizedBox(width: Gap.sm),
                               Expanded(
@@ -488,7 +490,7 @@ class _QuestionsBlock extends StatelessWidget {
         : 'По текущей игровой неделе (№ ${g.periodNo})';
 
     return _Block(
-      icon: Icons.forum_outlined,
+      icon: Pic.speech,
       title: 'О чём спросить',
       subtitle: '$when. Вопросы открытые: у них нет правильного ответа, '
           'который нужно угадать.',
@@ -533,7 +535,7 @@ class _DataBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Block(
-      icon: Icons.tune,
+      icon: Pic.sliders,
       title: 'Управление',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,7 +557,7 @@ class _DataBlock extends StatelessWidget {
                   fontSize: 15, color: AppColors.inkSoft)),
           const SizedBox(height: Gap.sm),
           FilledButton.icon(
-            icon: const Icon(Icons.add_task),
+            icon: const Pictogram(Pic.task, color: Colors.white),
             label: const Text('Открыть дополнительное задание'),
             onPressed: () async {
               await app.act((Game g) => g.parentUnlockTask());
@@ -577,7 +579,7 @@ class _DataBlock extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
           OutlinedButton.icon(
-            icon: const Icon(Icons.restart_alt),
+            icon: const Pictogram(Pic.undo, color: AppColors.primary),
             label: const Text('Сбросить прогресс'),
             onPressed: () => _resetProgress(context),
           ),
@@ -588,7 +590,8 @@ class _DataBlock extends StatelessWidget {
               side: BorderSide(
                   color: Theme.of(context).colorScheme.error, width: 2),
             ),
-            icon: const Icon(Icons.delete_outline),
+            icon: Pictogram(Pic.trash,
+                color: Theme.of(context).colorScheme.error),
             label: const Text('Удалить профиль'),
             onPressed: () => _deleteProfile(context),
           ),
@@ -606,7 +609,7 @@ class _DataBlock extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
           OutlinedButton.icon(
-            icon: const Icon(Icons.science_outlined),
+            icon: const Pictogram(Pic.flask, color: AppColors.primary),
             label: const Text('Демонстрационный режим и проверка'),
             onPressed: () => Navigator.pushNamed(context, AppRoutes.demo),
           ),
@@ -630,37 +633,49 @@ class _DataBlock extends StatelessWidget {
 
     final GameProfile before = app.game.profile;
     final bool demo = app.demoMode;
-    await app.deleteChildProfile();
+    await app.deleteActiveProfile();
     // Сброс прогресса — не то же самое, что удаление профиля: питомца,
     // которого ребёнок выбирал и называл, терять незачем. Настройки
     // доступности тем более: они не прогресс.
-    if (!demo) {
-      await app.updateProfile(
-        GameProfile.fresh(isDemo: false).copyWith(
-          petName: before.petName,
-          species: before.species,
-          palette: before.palette,
-          settings: before.settings,
-        ),
-      );
-    }
+    await app.updateProfile(
+      GameProfile.fresh(isDemo: demo).copyWith(
+        petName: before.petName,
+        species: before.species,
+        palette: before.palette,
+        settings: before.settings,
+      ),
+    );
     if (!context.mounted) return;
-    _say(context, 'Прогресс сброшен. Финни остался на месте.');
+    _say(
+      context,
+      demo
+          ? 'Прогресс тестового профиля сброшен. Игра ребёнка не тронута.'
+          : 'Прогресс сброшен. Финни остался на месте.',
+    );
   }
 
   Future<void> _deleteProfile(BuildContext context) async {
+    final bool demo = app.demoMode;
     final bool ok = await _confirm(
       context,
-      title: 'Удалить профиль?',
-      body: 'Будет удалено всё: питомец, его имя и внешний вид, монетки, '
-          'копилка, цель и история недель. Данные хранятся только на этом '
-          'устройстве, восстановить их будет неоткуда.',
+      title: demo ? 'Удалить тестовый профиль?' : 'Удалить профиль?',
+      body: demo
+          ? 'Будет удалён тестовый профиль демонстрационного режима. Игра '
+              'ребёнка останется на своём месте: она хранится отдельно.'
+          : 'Будет удалено всё: питомец, его имя и внешний вид, монетки, '
+              'копилка, цель и история недель. Данные хранятся только на этом '
+              'устройстве, восстановить их будет неоткуда.',
       action: 'Удалить',
     );
     if (!ok || !context.mounted) return;
-    await app.deleteChildProfile();
+    await app.deleteActiveProfile();
     if (!context.mounted) return;
-    _say(context, 'Профиль удалён. Игра начнётся заново.');
+    _say(
+      context,
+      demo
+          ? 'Тестовый профиль удалён. Игра ребёнка не тронута.'
+          : 'Профиль удалён. Игра начнётся заново.',
+    );
   }
 
   void _say(BuildContext context, String text) {
@@ -722,20 +737,13 @@ class _StorageNote extends StatelessWidget {
         const Text('Какие данные хранит приложение',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         const SizedBox(height: Gap.sm),
+        // Замок перед каждой из шести строк не добавлял ни одного смысла —
+        // он повторял заголовок блока шесть раз подряд. Строки читаются
+        // списком; значок стоял тут только для красоты.
         for (final String f in facts)
           Padding(
             padding: const EdgeInsets.only(bottom: Gap.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Icon(Icons.lock_outline,
-                    size: 20, color: AppColors.inkSoft),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(f, style: const TextStyle(fontSize: 16)),
-                ),
-              ],
-            ),
+            child: Text(f, style: const TextStyle(fontSize: 16)),
           ),
       ],
     );

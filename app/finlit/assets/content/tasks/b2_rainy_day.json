@@ -3,8 +3,9 @@
   "topic": "savings",
   "kind": "allocate",
   "title": "Дождливый день",
-  "prompt": "Финни промочил лапы. Нужны тёплый плед и чай — 3 монетки. Откуда их взять?",
+  "prompt": "Финни промочил лапы. Нужны тёплый плед и чай — {amount:монетки}. Откуда их взять?",
   "reward": 4,
+  "money": ["amount"],
   "params": {
     "amount": 3,
     "sources": ["savings", "wants"],

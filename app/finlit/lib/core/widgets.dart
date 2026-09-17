@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../domain/game.dart' show ActionResult;
+import 'feel.dart';
+import 'icons.dart';
 import 'speaker.dart';
 import '../domain/models/envelope.dart';
 import '../domain/models/pet.dart';
@@ -26,8 +30,7 @@ class Coins extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.monetization_on,
-              size: size, color: color ?? AppColors.coin),
+          Pictogram(Pic.coin, size: size, color: color ?? AppColors.coin),
           const SizedBox(width: Gap.xs),
           Text('$amount',
               style: TextStyle(
@@ -84,7 +87,7 @@ class MeterRow extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: <Widget>[
-          Icon(_icon, size: 22, color: AppColors.inkSoft),
+          Pictogram(_pic, size: 22, color: AppColors.inkSoft),
           const SizedBox(width: Gap.sm),
           // Подпись занимает столько, сколько есть: фиксированная колонка
           // в 92 dp ломала «перекусил бы» на две строки при ширине 360.
@@ -122,10 +125,10 @@ class MeterRow extends StatelessWidget {
     );
   }
 
-  IconData get _icon => switch (meter) {
-        Meter.fullness => Icons.restaurant,
-        Meter.cleanliness => Icons.water_drop,
-        Meter.mood => Icons.mood,
+  Pic get _pic => switch (meter) {
+        Meter.fullness => Pic.bowl,
+        Meter.cleanliness => Pic.drop,
+        Meter.mood => Pic.smile,
       };
 }
 
@@ -178,7 +181,7 @@ class EnvelopeCard extends StatelessWidget {
                   // на 360 dp дают около 112 dp на карточку, и «Копилка»
                   // рядом с иконкой ломалась на три строки. Тесты этого
                   // не ловили: Text переносит слова, а не переполняется.
-                  Icon(AppColors.iconOf(envelope), size: 22, color: c),
+                  Pictogram(AppColors.picOf(envelope), size: 22, color: c),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -194,7 +197,7 @@ class EnvelopeCard extends StatelessWidget {
                 ] else
                   Row(
                     children: <Widget>[
-                      Icon(AppColors.iconOf(envelope), size: 22, color: c),
+                      Pictogram(AppColors.picOf(envelope), size: 22, color: c),
                       const SizedBox(width: Gap.xs),
                       Expanded(
                         child: Text(envelope.title,
@@ -233,7 +236,7 @@ class SectionTile extends StatelessWidget {
     this.badge,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final VoidCallback onTap;
   final String? badge;
@@ -261,7 +264,7 @@ class SectionTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Icon(icon, size: 30, color: AppColors.primary),
+                Pictogram(icon, size: 30, color: AppColors.primary),
                 const SizedBox(height: Gap.xs),
                 Text(title,
                     textAlign: TextAlign.center,
@@ -290,6 +293,10 @@ class SectionTile extends StatelessWidget {
 /// где провайдера над деревом нет, и падать из-за озвучки она не должна.
 bool _canSpeak(BuildContext context) {
   if (!Speaker.instance.available) return false;
+  // 🔴 «Звуки» выключают и голос тоже. Раньше речь висела только на
+  // `readAloud`, и ребёнок, выключивший звуки, продолжал слушать Финни:
+  // §3.6.7 обещает тишину, а приложение её не давало.
+  if (!context.soundOn) return false;
   try {
     return context.read<AppState>().game.profile.settings.readAloud;
   } on Object {
@@ -298,7 +305,16 @@ bool _canSpeak(BuildContext context) {
 }
 
 /// Карточка последствия (§2.5.9): что изменилось · почему · что дальше.
-Future<void> showFeedback(BuildContext context, ActionResult f) {
+///
+/// Здесь же — единственный отклик на действие: карточка показывается после
+/// каждого игрового события, поэтому новый экран получает звук §3.6.7
+/// даром и не может забыть его подключить.
+Future<void> showFeedback(
+  BuildContext context,
+  ActionResult f, {
+  Cue cue = Cue.done,
+}) {
+  unawaited(context.cue(cue));
   final bool speak = _canSpeak(context);
   if (speak) {
     Speaker.instance.speak(
@@ -310,6 +326,11 @@ Future<void> showFeedback(BuildContext context, ActionResult f) {
     showDragHandle: true,
     isScrollControlled: true,
     backgroundColor: AppColors.surface,
+    // §3.6.7: с выключёнными анимациями карточка не выезжает, а появляется.
+    sheetAnimationStyle: AnimationStyle(
+      duration: context.motion(const Duration(milliseconds: 250)),
+      reverseDuration: context.motion(const Duration(milliseconds: 200)),
+    ),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -336,7 +357,8 @@ Future<void> showFeedback(BuildContext context, ActionResult f) {
                     iconSize: 30,
                     constraints: const BoxConstraints(
                         minWidth: TapSize.min, minHeight: TapSize.min),
-                    icon: const Icon(Icons.volume_up),
+                    icon: const Pictogram(Pic.sound,
+                        size: 30, color: AppColors.primary),
                     onPressed: () => Speaker.instance.speak(
                       <String>[
                         f.title,
@@ -360,7 +382,7 @@ Future<void> showFeedback(BuildContext context, ActionResult f) {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Icon(Icons.arrow_forward,
+                    const Pictogram(Pic.arrowRight,
                         size: 22, color: AppColors.needs),
                     const SizedBox(width: Gap.sm),
                     Expanded(

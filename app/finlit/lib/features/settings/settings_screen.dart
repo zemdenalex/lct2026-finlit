@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/icons.dart';
 import '../../core/speaker.dart';
 import '../../core/theme.dart';
 import '../../domain/models/profile.dart';
@@ -49,17 +50,26 @@ class SettingsScreen extends StatelessWidget {
               title: 'Как играть',
               children: <Widget>[
                 _SwitchRow(
-                  icon: Icons.volume_up_outlined,
+                  icon: Pic.sound,
                   title: 'Звуки',
-                  subtitle: 'Короткие звуки при монетках и покупках.',
+                  // Подпись описывает ровно то, что есть: системный щелчок и
+                  // короткая вибрация. Музыки и озвученных эффектов в игре
+                  // нет, и обещать их подписью нельзя.
+                  subtitle: 'Щелчок и короткая вибрация, когда монетки '
+                      'приходят и уходят. Выключено — игра молчит совсем, '
+                      'включая чтение вслух.',
                   value: s.soundOn,
                   onChanged: (bool v) => apply(s.copyWith(soundOn: v)),
                 ),
                 _SwitchRow(
-                  icon: Icons.animation,
+                  icon: Pic.motion,
                   title: 'Анимации',
-                  subtitle: 'Движение Финни и монеток. Выключите, если '
-                      'движение отвлекает или укачивает.',
+                  // Тоже по факту: движутся листание знакомства и карточка
+                  // «что изменилось». Никаких летающих монеток в игре нет.
+                  subtitle: 'Плавное листание страниц и выезжающие карточки. '
+                      'Выключите, если движение отвлекает или укачивает. '
+                      'Если движение выключено в настройках телефона, игра '
+                      'не двигается в любом случае.',
                   value: s.animationsOn,
                   onChanged: (bool v) => apply(s.copyWith(animationsOn: v)),
                 ),
@@ -70,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
                 // выполняет. Лучше честная строка, чем мёртвая ручка.
                 if (Speaker.instance.available)
                   _SwitchRow(
-                    icon: Icons.record_voice_over_outlined,
+                    icon: Pic.speak,
                     title: 'Читать вслух',
                     // Честная подпись: озвучены не все экраны, а объяснения —
                     // те самые карточки «что изменилось и почему» (§2.2).
@@ -81,18 +91,29 @@ class SettingsScreen extends StatelessWidget {
                   )
                 else
                   const _InfoRow(
-                    icon: Icons.voice_over_off_outlined,
+                    icon: Pic.speakOff,
                     title: 'Читать вслух',
                     subtitle: 'Озвучка недоступна: на устройстве нет русского '
                         'голоса. Всё, что говорит Финни, написано на экране — '
                         'без озвучки игра полная.',
                   ),
-                if (Speaker.instance.available)
+                // 🔴 Со снятыми «Звуками» приложение молчит целиком, и кнопка
+                // проверки замолчала бы вместе с ним — взрослый решил бы, что
+                // озвучка сломана. Вместо мёртвой кнопки — строка с причиной.
+                if (Speaker.instance.available && !s.soundOn)
+                  const _InfoRow(
+                    icon: Pic.soundOff,
+                    title: 'Голос сейчас молчит',
+                    subtitle: 'Пока «Звуки» выключены, Финни не говорит вслух. '
+                        'Включите звуки, чтобы проверить голос.',
+                  ),
+                if (Speaker.instance.available && s.soundOn)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                         Gap.md, 0, Gap.md, Gap.sm),
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.volume_up_outlined),
+                      icon: const Pictogram(Pic.sound,
+                          color: AppColors.primary),
                       label: const Text('Проверить голос'),
                       // Взрослому нужно услышать звук до того, как он отдаст
                       // телефон ребёнку: громкость, язык и сам факт речи
@@ -111,7 +132,7 @@ class SettingsScreen extends StatelessWidget {
             // передаётся только звуком». Это свойство приложения, а не
             // переключатель, поэтому оно здесь написано, а не включается.
             const _Note(
-              icon: Icons.hearing_disabled_outlined,
+              icon: Pic.soundOff,
               text: 'Со звуком и без звука игра одинаковая: всё важное — '
                   'сколько монеток, что изменилось и почему — всегда написано '
                   'на экране. Звук ничего не сообщает в одиночку.',
@@ -121,7 +142,7 @@ class SettingsScreen extends StatelessWidget {
               title: 'Числа',
               children: <Widget>[
                 _SwitchRow(
-                  icon: Icons.calculate_outlined,
+                  icon: Pic.calc,
                   title: 'Числа покрупнее',
                   subtitle: 'Для тех, кто уже уверенно считает до ста.',
                   value: s.bigNumbers,
@@ -142,19 +163,19 @@ class SettingsScreen extends StatelessWidget {
               title: 'О приложении',
               children: <Widget>[
                 const _InfoRow(
-                  icon: Icons.family_restroom,
+                  icon: Pic.family,
                   title: 'Возрастная маркировка 0+',
                   subtitle: 'Игра без насилия, азарта, рекламы и покупок '
                       'внутри приложения.',
                 ),
                 const _InfoRow(
-                  icon: Icons.phonelink_lock_outlined,
+                  icon: Pic.lock,
                   title: 'Данные только на устройстве',
                   subtitle: 'Приложение работает без сети и без аккаунта. '
                       'Ничего никуда не отправляется.',
                 ),
                 const _InfoRow(
-                  icon: Icons.info_outline,
+                  icon: Pic.info,
                   title: 'Финни, версия $version',
                   subtitle: 'Учебная игра о карманных деньгах для детей '
                       '7–11 лет.',
@@ -165,7 +186,7 @@ class SettingsScreen extends StatelessWidget {
                 // когда режим уже включён, — то есть путь внутрь был замкнут
                 // сам на себя. Здесь он открыт всегда.
                 _InfoRow(
-                  icon: Icons.science_outlined,
+                  icon: Pic.flask,
                   title: 'Демонстрационный режим (для проверки)',
                   subtitle: 'Переключает игру на отдельный тестовый профиль '
                       'и открывает экран «Проверка». Игру ребёнка не трогает: '
@@ -173,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => Navigator.pushNamed(context, AppRoutes.demo),
                 ),
                 const _InfoRow(
-                  icon: Icons.lock_outline,
+                  icon: Pic.lock,
                   title: 'Раздел для взрослого',
                   // Ссылки наружу в детской части запрещены §3.5, поэтому
                   // это подсказка, а не кнопка: путь к разделу один и тот же
@@ -268,7 +289,7 @@ class _SwitchRow extends StatelessWidget {
     required this.onChanged,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final String subtitle;
   final bool value;
@@ -283,7 +304,7 @@ class _SwitchRow extends StatelessWidget {
         onChanged: onChanged,
         contentPadding: const EdgeInsets.symmetric(
             horizontal: Gap.md, vertical: Gap.xs),
-        secondary: Icon(icon, size: 26, color: AppColors.primary),
+        secondary: Pictogram(icon, size: 26, color: AppColors.primary),
         title: Text(title,
             style:
                 const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
@@ -303,7 +324,7 @@ class _InfoRow extends StatelessWidget {
     this.onTap,
   });
 
-  final IconData icon;
+  final Pic icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
@@ -314,10 +335,12 @@ class _InfoRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: TapSize.min),
       child: ListTile(
         onTap: onTap,
-        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
+        trailing: onTap == null
+            ? null
+            : const Pictogram(Pic.arrowRight, color: AppColors.inkSoft),
         contentPadding: const EdgeInsets.symmetric(
             horizontal: Gap.md, vertical: Gap.xs),
-        leading: Icon(icon, size: 26, color: AppColors.primary),
+        leading: Pictogram(icon, size: 26, color: AppColors.primary),
         title: Text(title,
             style:
                 const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
@@ -331,7 +354,7 @@ class _InfoRow extends StatelessWidget {
 class _Note extends StatelessWidget {
   const _Note({required this.icon, required this.text});
 
-  final IconData icon;
+  final Pic icon;
   final String text;
 
   @override
@@ -345,7 +368,7 @@ class _Note extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 24, color: AppColors.needs),
+          Pictogram(icon, size: 24, color: AppColors.needs),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(text, style: const TextStyle(fontSize: 16)),

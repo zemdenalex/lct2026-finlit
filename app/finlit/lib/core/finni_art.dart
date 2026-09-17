@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../domain/models/pet.dart';
@@ -95,12 +96,16 @@ class _FinniPainter extends CustomPainter {
     final double s = size.shortestSide;
     final Offset c = Offset(size.width / 2, size.height / 2);
 
-    // Стадия развития видна и по росту, и по деталям — размер не единственный
-    // признак, иначе на скриншоте разницы не будет.
-    final double grow = switch (stage) {
-      PetStage.novice => 0.86,
-      PetStage.saver => 0.94,
-      PetStage.planner => 1.0,
+    // 🔴 Стадия меняет не масштаб, а пропорции. Разница в 14 % по размеру
+    // на статичном экране не видна вовсе: рядом не с чем сравнить. Видно
+    // другое — что у малыша голова больше туловища, а к третьей стадии
+    // силуэт вытягивается. Это тот же приём, которым отличают детёныша
+    // от взрослого во всей мультипликации.
+    final ({double grow, double headK, double bodyK, double gap}) f =
+        switch (stage) {
+      PetStage.novice => (grow: 0.90, headK: 0.295, bodyK: 0.190, gap: 0.075),
+      PetStage.saver => (grow: 0.96, headK: 0.265, bodyK: 0.225, gap: 0.110),
+      PetStage.planner => (grow: 1.00, headK: 0.240, bodyK: 0.250, gap: 0.140),
     };
 
     final Paint body = Paint()..color = palette.body;
@@ -108,10 +113,13 @@ class _FinniPainter extends CustomPainter {
     final Paint belly = Paint()..color = palette.belly;
     final Paint ink = Paint()..color = const Color(0xFF2B2B33);
 
-    final double headR = s * 0.26 * grow;
-    final Offset head = c.translate(0, -s * 0.10 * grow);
-    final double bodyR = s * 0.23 * grow;
-    final Offset torso = c.translate(0, s * 0.19 * grow);
+    /// Настроение как непрерывная величина, а не два состояния.
+    final double joy = (meters.mood / PetMeters.max).clamp(0.0, 1.0);
+
+    final double headR = s * f.headK * f.grow;
+    final Offset head = c.translate(0, -s * f.gap * f.grow);
+    final double bodyR = s * f.bodyK * f.grow;
+    final Offset torso = c.translate(0, s * (f.gap + 0.09) * f.grow);
 
     _tail(canvas, torso, bodyR, shade, body);
 
@@ -129,21 +137,36 @@ class _FinniPainter extends CustomPainter {
       belly,
     );
 
-    // Лапы
-    for (final double dx in <double>[-0.55, 0.55]) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: torso.translate(bodyR * dx, bodyR * 0.85),
-          width: bodyR * 0.62,
-          height: bodyR * 0.40,
-        ),
-        shade,
-      );
-    }
+    // 🔴 Лапы намеренно разные. Идеальная симметрия читается как значок,
+    // а не как существо: одна лапа вынесена вперёд и чуть крупнее, и этого
+    // хватает, чтобы поза перестала быть чертёжной.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: torso.translate(-bodyR * 0.62, bodyR * 0.88),
+        width: bodyR * 0.70,
+        height: bodyR * 0.44,
+      ),
+      shade,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: torso.translate(bodyR * 0.50, bodyR * 0.82),
+        width: bodyR * 0.58,
+        height: bodyR * 0.38,
+      ),
+      shade,
+    );
+
+    // Голова наклонена, и тем сильнее, чем лучше настроение. Наклон —
+    // самый дешёвый способ показать живое; он же не даёт лицу совпасть
+    // с вертикальной осью туловища.
+    final double tilt = (0.10 + 0.11 * joy) * (species == PetSpecies.owl ? 0.6 : 1.0);
+    canvas.save();
+    canvas.translate(head.dx, head.dy);
+    canvas.rotate(-tilt);
+    canvas.translate(-head.dx, -head.dy);
 
     _ears(canvas, head, headR, body, shade);
-
-    // Голова
     canvas.drawCircle(head, headR, body);
 
     if (species == PetSpecies.fox) {
@@ -156,10 +179,13 @@ class _FinniPainter extends CustomPainter {
       );
     }
 
-    _face(canvas, head, headR, ink);
-    _muzzle(canvas, head, headR, ink, belly);
+    _face(canvas, head, headR, ink, joy);
+    _muzzle(canvas, head, headR, ink, belly, joy);
 
     if (accessories.contains('hat')) _hat(canvas, head, headR);
+    canvas.restore();
+
+    if (stage == PetStage.saver) _heldCoin(canvas, torso, bodyR);
     if (stage == PetStage.planner) _piggyBank(canvas, torso, bodyR, shade);
   }
 
@@ -167,12 +193,15 @@ class _FinniPainter extends CustomPainter {
     final Path tail = Path();
     switch (species) {
       case PetSpecies.cat:
+        // 🔴 Хвост уходит от туловища и не возвращается к нему. В первой
+        // версии оба конца упирались в бок, и силуэт читался как ручка
+        // кружки, а не как кот.
         tail
-          ..moveTo(torso.dx + r * 0.85, torso.dy + r * 0.2)
+          ..moveTo(torso.dx + r * 0.80, torso.dy + r * 0.55)
           ..cubicTo(
-            torso.dx + r * 1.9, torso.dy + r * 0.1,
-            torso.dx + r * 1.7, torso.dy - r * 1.2,
-            torso.dx + r * 0.95, torso.dy - r * 0.95,
+            torso.dx + r * 1.95, torso.dy + r * 0.60,
+            torso.dx + r * 2.05, torso.dy - r * 0.70,
+            torso.dx + r * 1.35, torso.dy - r * 1.15,
           );
         canvas.drawPath(
           tail,
@@ -245,18 +274,30 @@ class _FinniPainter extends CustomPainter {
     }
   }
 
-  void _face(Canvas canvas, Offset head, double r, Paint ink) {
-    final bool sleepy = meters.fullness <= 3 || meters.mood <= 3;
+  void _face(Canvas canvas, Offset head, double r, Paint ink, double joy) {
+    // Голод читается по лицу раньше, чем по шкале: это и есть обратная
+    // связь, которую §2.5.9.1 требует делать заметной.
+    final bool droopy = meters.fullness <= 3 || meters.mood <= 3;
     final double eyeDx = r * (species == PetSpecies.owl ? 0.40 : 0.33);
     final double eyeDy = -r * 0.06;
-    final double eyeR = r * (species == PetSpecies.owl ? 0.20 : 0.13);
+
+    // Глаза раскрываются вместе с настроением: у довольного питомца зрачок
+    // крупнее. Разница небольшая, но именно она отличает «рад» от «терпит».
+    final double base = r * (species == PetSpecies.owl ? 0.20 : 0.13);
+    final double eyeR = base * (0.88 + 0.24 * joy);
+
+    final Paint stroke = Paint()
+      ..color = ink.color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.07
+      ..strokeCap = StrokeCap.round;
 
     for (final double sgn in <double>[-1, 1]) {
       final Offset e = head.translate(sgn * eyeDx, eyeDy);
       if (species == PetSpecies.owl) {
         canvas.drawCircle(e, eyeR * 1.5, Paint()..color = palette.belly);
       }
-      if (sleepy) {
+      if (droopy) {
         // Прикрытые глаза — «задумался», а не «страдает». §3.5 запрещает
         // запугивать; ни в одном состоянии Финни не плачет.
         canvas.drawArc(
@@ -264,24 +305,60 @@ class _FinniPainter extends CustomPainter {
           math.pi,
           math.pi,
           false,
-          Paint()
-            ..color = ink.color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = r * 0.075
-            ..strokeCap = StrokeCap.round,
+          stroke,
         );
       } else {
         canvas.drawCircle(e, eyeR, ink);
+        // Два блика, а не один: крупный сверху и маленький снизу. Один блик
+        // читается как дефект печати, два — как влажный живой глаз.
         canvas.drawCircle(
-          e.translate(eyeR * 0.32, -eyeR * 0.32),
-          eyeR * 0.34,
+          e.translate(eyeR * 0.34, -eyeR * 0.34),
+          eyeR * 0.36,
           Paint()..color = Colors.white,
+        );
+        canvas.drawCircle(
+          e.translate(-eyeR * 0.30, eyeR * 0.36),
+          eyeR * 0.15,
+          Paint()..color = Colors.white.withValues(alpha: 0.75),
+        );
+      }
+
+      // 🔴 Бровь — симметричная дуга, поднятая над глазом целиком, и её
+      // высота растёт с настроением. Наклонной она не бывает ни при каком
+      // состоянии: поднятый внешний край читается как злость, поднятый
+      // внутренний — как обида. Первая версия наклоняла внешний край, и
+      // на листе превью довольный лис выглядел рассерженным.
+      final double lift = eyeR * (1.55 + 0.75 * joy);
+      final double arch = eyeR * (0.30 + 0.45 * joy);
+      final double halfW = eyeR * 1.05;
+      canvas.drawPath(
+        Path()
+          ..moveTo(e.dx - halfW, e.dy - lift)
+          ..quadraticBezierTo(e.dx, e.dy - lift - arch, e.dx + halfW, e.dy - lift),
+        stroke,
+      );
+    }
+
+    // Румянец появляется только на верхнем краю настроения — это награда,
+    // а не постоянная деталь.
+    if (joy >= 0.8) {
+      final Paint blush = Paint()
+        ..color = const Color(0xFFE8748C).withValues(alpha: 0.35);
+      for (final double sgn in <double>[-1, 1]) {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: head.translate(sgn * r * 0.62, r * 0.22),
+            width: r * 0.34,
+            height: r * 0.20,
+          ),
+          blush,
         );
       }
     }
   }
 
-  void _muzzle(Canvas canvas, Offset head, double r, Paint ink, Paint belly) {
+  void _muzzle(
+      Canvas canvas, Offset head, double r, Paint ink, Paint belly, double joy) {
     final Offset m = head.translate(0, r * 0.34);
     if (species == PetSpecies.owl) {
       final Path beak = Path()
@@ -301,9 +378,10 @@ class _FinniPainter extends CustomPainter {
       ..strokeWidth = r * 0.065
       ..strokeCap = StrokeCap.round;
 
-    final bool happy = meters.mood >= 7;
-    final double mouthW = r * 0.30;
-    final double curve = happy ? r * 0.20 : r * 0.06;
+    // Улыбка растёт плавно. Вниз рот не загибается ни при каком настроении:
+    // грустный питомец — это механика вины, а §3.5 её запрещает.
+    final double mouthW = r * (0.24 + 0.10 * joy);
+    final double curve = r * (0.03 + 0.21 * joy);
     final Path mouth = Path()
       ..moveTo(m.dx - mouthW, m.dy + r * 0.10)
       ..quadraticBezierTo(m.dx, m.dy + r * 0.10 + curve, m.dx + mouthW,
@@ -311,11 +389,13 @@ class _FinniPainter extends CustomPainter {
     canvas.drawPath(mouth, line);
 
     if (species == PetSpecies.cat) {
+      // Усы подняты к носу и укорочены: в первой версии они шли через
+      // линию рта, и улыбка пропадала в них целиком.
       for (final double sgn in <double>[-1, 1]) {
-        for (final double dy in <double>[-0.06, 0.06]) {
+        for (final double dy in <double>[-0.10, 0.02]) {
           canvas.drawLine(
-            m.translate(sgn * r * 0.22, r * dy),
-            m.translate(sgn * r * 0.78, r * (dy * 2.2 - 0.04)),
+            m.translate(sgn * r * 0.20, r * (dy - 0.06)),
+            m.translate(sgn * r * 0.70, r * (dy * 1.8 - 0.14)),
             line,
           );
         }
@@ -342,25 +422,85 @@ class _FinniPainter extends CustomPainter {
         Paint()..color = const Color(0xFFFFE08A));
   }
 
+  /// У второй стадии появляется монетка в лапе: «уже откладывает».
+  void _heldCoin(Canvas canvas, Offset torso, double r) {
+    // Монетка держится перед животом обеими лапами. В первой версии она
+    // лежала под лапой и читалась не как монетка, а как третья ступня.
+    final Offset p = torso.translate(0, r * 0.52);
+    final double cr = r * 0.40;
+    canvas.drawCircle(p, cr, Paint()..color = const Color(0xFFDFA22C));
+    canvas.drawCircle(
+      p,
+      cr * 0.74,
+      Paint()
+        ..color = const Color(0xFFA8720F)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.055,
+    );
+    // Лапы поверх монетки — иначе она выглядит приклеенной.
+    for (final double sgn in <double>[-1, 1]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: p.translate(sgn * cr * 0.92, cr * 0.16),
+          width: r * 0.40,
+          height: r * 0.30,
+        ),
+        Paint()..color = palette.shade,
+      );
+    }
+  }
+
   /// У третьей стадии появляется своя копилка — признак, который видно
   /// на статичном скриншоте, а не только по размеру.
   void _piggyBank(Canvas canvas, Offset torso, double r, Paint shade) {
-    final Offset p = torso.translate(-r * 1.15, r * 0.55);
+    // 🔴 Это банка-копилка, а не сундук. Прямоугольник со щелью, который был
+    // здесь раньше, на листе превью читался как жёлтый чемоданчик. Форма
+    // намеренно повторяет пиктограмму конверта «Копилка» (Pic.jar):
+    // один и тот же предмет в интерфейсе и на питомце.
+    final Offset p = torso.translate(-r * 0.98, r * 0.62);
+    final double w = r * 0.66;
+    final double h = r * 0.74;
+
+    final Paint glass = Paint()..color = const Color(0xFFBFD4EE);
+    final Paint rim = Paint()..color = const Color(0xFF7D93B5);
+
+    // Тулово банки — со скруглёнными плечиками.
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromCenter(center: p.translate(0, h * 0.10), width: w, height: h * 0.80),
+        topLeft: Radius.circular(w * 0.34),
+        topRight: Radius.circular(w * 0.34),
+        bottomLeft: Radius.circular(w * 0.22),
+        bottomRight: Radius.circular(w * 0.22),
+      ),
+      glass,
+    );
+    // Крышка и щель для монетки.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: p, width: r * 0.72, height: r * 0.58),
-        Radius.circular(r * 0.16),
+        Rect.fromCenter(
+            center: p.translate(0, -h * 0.36), width: w * 0.82, height: h * 0.20),
+        Radius.circular(w * 0.09),
       ),
-      Paint()..color = const Color(0xFFE9B949),
+      rim,
     );
     canvas.drawLine(
-      p.translate(-r * 0.16, -r * 0.20),
-      p.translate(r * 0.16, -r * 0.20),
+      p.translate(-w * 0.20, -h * 0.36),
+      p.translate(w * 0.20, -h * 0.36),
       Paint()
-        ..color = const Color(0xFF8A6A12)
-        ..strokeWidth = r * 0.07
+        ..color = const Color(0xFF2B2B33)
+        ..strokeWidth = r * 0.055
         ..strokeCap = StrokeCap.round,
     );
+    // Монетки внутри — видно, что копилка не пустая.
+    for (final (double dx, double dy) in <(double, double)>[
+      (-0.18, 0.22),
+      (0.16, 0.14),
+      (0.00, 0.30),
+    ]) {
+      canvas.drawCircle(p.translate(w * dx, h * dy), w * 0.17,
+          Paint()..color = const Color(0xFFDFA22C));
+    }
   }
 
   @override
@@ -369,5 +509,5 @@ class _FinniPainter extends CustomPainter {
       old.palette.body != palette.body ||
       old.stage != stage ||
       old.meters != meters ||
-      old.accessories.length != accessories.length;
+      !setEquals(old.accessories, accessories);
 }
