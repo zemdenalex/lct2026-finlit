@@ -103,19 +103,32 @@ class _StepButton extends StatelessWidget {
     return SizedBox(
       width: TapSize.primary,
       height: TapSize.primary,
-      child: IconButton.filledTonal(
+      // 🔴 Не `IconButton.filledTonal`. Он берёт заливку из тональной схемы
+      // Material — у нашей палитры это насыщенный сине-фиолетовый, — а
+      // `Pictogram` рисует знак своим пером и про эту заливку не знает.
+      // На экране получался тёмный минус на тёмном круге: прочитать нельзя,
+      // и ни на что не похоже на соседнем экране плана, где степперы —
+      // светлые плашки с цветной рамкой. Здесь ровно такие же.
+      child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
         iconSize: 30,
-        // 🔴 Цвет задаётся здесь, а не темой: `Pictogram` рисует вектор
-        // своим пером и про «выключено» от IconButton не узнает. Без этой
-        // ветки недоступная кнопка выглядит доступной.
+        style: IconButton.styleFrom(
+          backgroundColor:
+              onPressed == null ? AppColors.surface : AppColors.savingsBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.button),
+            side: BorderSide(
+              color: onPressed == null ? AppColors.line : AppColors.savings,
+              width: 2,
+            ),
+          ),
+        ),
+        // Перо тоже гаснет: недоступная кнопка не должна выглядеть рабочей.
         icon: Pictogram(
           icon,
           size: 30,
-          color: onPressed == null
-              ? AppColors.inkSoft.withValues(alpha: 0.38)
-              : AppColors.primary,
+          color: onPressed == null ? AppColors.inkSoft : AppColors.savings,
         ),
       ),
     );
