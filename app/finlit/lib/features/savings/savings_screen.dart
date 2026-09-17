@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -26,18 +29,45 @@ class SavingsScreen extends StatefulWidget {
   State<SavingsScreen> createState() => _SavingsScreenState();
 }
 
-class _SavingsScreenState extends State<SavingsScreen> {
+class _SavingsScreenState extends State<SavingsScreen>
+    with SingleTickerProviderStateMixin {
   /// Ребёнок нажал «Выбрать другую цель» — показываем список поверх
   /// уже выбранной цели, не сбрасывая её.
   bool _pickingGoal = false;
 
+  /// Единственный праздник за игру: цель набрана.
+  ///
+  /// 🔴 Запускается из обработчика взноса, а не из build по сравнению
+  /// «стало/было»: build случается и от чужих причин — поворота экрана,
+  /// смены настроек, возврата с другого экрана, — и монетки разлетались бы
+  /// повторно там, где ребёнок ничего не делал. §6: движение отвечает
+  /// на действие.
+  /// 🔴 Создаётся в initState: ленивое поле, до которого впервые дошли
+  /// из dispose (цель не выбрана — блока с копилкой в дереве не было),
+  /// создаёт тикер на отсоединённом элементе и роняет экран.
+  late final AnimationController _cheer;
+
   @override
   void initState() {
     super.initState();
+    _cheer = AnimationController(vsync: this, duration: Motion.cheer);
     final AppState app = context.read<AppState>();
     if (app.ready) {
       CustomGoals.restore(app.content, app.game.profile.goalId);
     }
+  }
+
+  @override
+  void dispose() {
+    _cheer.dispose();
+    super.dispose();
+  }
+
+  void _celebrate() {
+    if (!mounted) return;
+    _cheer
+      ..duration = context.motion(Motion.cheer)
+      ..forward(from: 0);
   }
 
   @override
@@ -76,6 +106,8 @@ class _SavingsScreenState extends State<SavingsScreen> {
               _GoalBlock(
                 app: app,
                 goal: goal,
+                cheer: _cheer,
+                onReached: _celebrate,
                 onChangeGoal: () => setState(() => _pickingGoal = true),
               ),
           ],
@@ -393,11 +425,20 @@ class _GoalBlock extends StatelessWidget {
   const _GoalBlock({
     required this.app,
     required this.goal,
+    required this.cheer,
+    required this.onReached,
     required this.onChangeGoal,
   });
 
   final AppState app;
   final Goal goal;
+
+  /// Разлёт монеток: 0 — покой, 1 — всё уже осыпалось.
+  final Animation<double> cheer;
+
+  /// Взнос, после которого цели хватило.
+  final VoidCallback onReached;
+
   final VoidCallback onChangeGoal;
 
   @override
@@ -410,70 +451,92 @@ class _GoalBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(Gap.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Pictogram(goalPic(goal.icon),
-                        size: 30, color: AppColors.savings),
-                    const SizedBox(width: Gap.sm),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(goal.title,
-                            style: Theme.of(context).textTheme.titleLarge),
-                      ),
-                    ),
-                  ],
-                ),
-                if (goal.isExperience)
-                  const Padding(
-                    padding: EdgeInsets.only(top: Gap.xs),
-                    child: Text(
-                      'Копить можно не только на вещи. Впечатление — тоже цель.',
-                      style: TextStyle(fontSize: 15, color: AppColors.needs),
-                    ),
-                  ),
-                const SizedBox(height: Gap.md),
-                // Карта монеток. Не украшение: Whitebread & Bingham (2013)
-                // рекомендуют «tangible activities such as making a savings
-                // chart… colouring in some coins on the chart».
-                _BigCoinChart(saved: w.savings, total: goal.price),
-                const SizedBox(height: Gap.md),
-                // §2.5.7.2: стоимость, накопленное и оставшийся объём — рядом.
-                Text('Накоплено ${w.savings} из ${goal.price}',
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: Gap.xs),
-                Text(
-                  f.reached
-                      ? 'Цель набрана! Можно выбрать следующую.'
-                      : 'Осталось ${f.remaining} ${Coins.word(f.remaining)}',
-                  style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
-                ),
-                const SizedBox(height: Gap.sm),
-                // §2.5.7.4: срок — только из средней суммы пополнения.
-                // Если считать не из чего, показывается причина, а не число.
-                Row(
+        Stack(
+          children: <Widget>[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Gap.md),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Pictogram(Pic.clock,
-                        size: 20, color: AppColors.inkSoft),
-                    const SizedBox(width: Gap.sm),
-                    Expanded(
-                      child: Text(forecastSentence(f),
-                          style: const TextStyle(
-                              fontSize: 16, color: AppColors.inkSoft)),
+                    Row(
+                      children: <Widget>[
+                        Pictogram(goalPic(goal.icon),
+                            size: 30, color: AppColors.savings),
+                        const SizedBox(width: Gap.sm),
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(goal.title,
+                                style: Theme.of(context).textTheme.titleLarge),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (goal.isExperience)
+                      const Padding(
+                        padding: EdgeInsets.only(top: Gap.xs),
+                        child: Text(
+                          'Копить можно не только на вещи. Впечатление — тоже цель.',
+                          style: TextStyle(fontSize: 15, color: AppColors.needs),
+                        ),
+                      ),
+                    const SizedBox(height: Gap.md),
+                    // Карта монеток. Не украшение: Whitebread & Bingham (2013)
+                    // рекомендуют «tangible activities such as making a savings
+                    // chart… colouring in some coins on the chart».
+                    _BigCoinChart(saved: w.savings, total: goal.price),
+                    const SizedBox(height: Gap.md),
+                    // §2.5.7.2: стоимость, накопленное и оставшийся объём — рядом.
+                    // Сумма досчитывает до нового значения: «стало на три
+                    // больше» видно тогда, когда число прошло через эти три.
+                    Semantics(
+                      label: 'Накоплено ${w.savings} из ${goal.price}',
+                      excludeSemantics: true,
+                      child: CountUp(
+                        value: w.savings,
+                        builder: (BuildContext c, int shown) => Text(
+                            'Накоплено $shown из ${goal.price}',
+                            style: const TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    const SizedBox(height: Gap.xs),
+                    Text(
+                      f.reached
+                          ? 'Цель набрана! Можно выбрать следующую.'
+                          : 'Осталось ${f.remaining} ${Coins.word(f.remaining)}',
+                      style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                    ),
+                    const SizedBox(height: Gap.sm),
+                    // §2.5.7.4: срок — только из средней суммы пополнения.
+                    // Если считать не из чего, показывается причина, а не число.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Pictogram(Pic.clock,
+                            size: 20, color: AppColors.inkSoft),
+                        const SizedBox(width: Gap.sm),
+                        Expanded(
+                          child: Text(forecastSentence(f),
+                              style: const TextStyle(
+                                  fontSize: 16, color: AppColors.inkSoft)),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
+            // 🔴 Слой поверх карточки и без перехвата касаний: монетки
+            // разлетаются, а ребёнок в это время уже может нажать
+            // «Отложить монетки» ещё раз.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _GoalCheer(cheer)),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: Gap.md),
         FilledButton.icon(
@@ -524,15 +587,21 @@ class _GoalBlock extends StatelessWidget {
       builder: (BuildContext ctx) => _DepositSheet(app: app),
     );
     if (intent == null || !context.mounted) return;
+    final bool was = app.game.forecast?.reached ?? false;
     await app.act((Game g) => intent.from == null
         // §2.5.7.3: монетки, которые ещё не разложены, уходят в копилку
         // как распределение; уже разложенные — как перекладывание.
         ? g.allocate(Envelope.savings, intent.amount)
         : g.move(
             from: intent.from!, to: Envelope.savings, amount: intent.amount));
+    final bool justReached = !was && (app.game.forecast?.reached ?? false);
     if (context.mounted && app.lastFeedback != null) {
       await showFeedback(context, app.lastFeedback!);
     }
+    // 🔴 После карточки последствия, а не до. Карточка — модальный лист
+    // с затемнением: запущенный раньше разлёт монеток ребёнок досмотрел бы
+    // сквозь серую пелену, то есть не досмотрел бы.
+    if (justReached) onReached();
   }
 
   Future<void> _openWithdraw(
@@ -593,6 +662,53 @@ class _BigCoinChart extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Разлёт монеток над копилкой: цель набрана.
+///
+/// 🔴 Ровно один проход, 600 мс, и ничего больше. Ни цикла, ни конфетти
+/// на весь экран: §6 запрещает движение само по себе, а WCAG 2.3.3 —
+/// крупное движение через поле зрения. Здесь движется десяток кружков
+/// в пределах карточки.
+class _GoalCheer extends CustomPainter {
+  _GoalCheer(this.t) : super(repaint: t);
+
+  static const int _count = 10;
+
+  final Animation<double> t;
+
+  final Paint _coin = Paint()..color = AppColors.coin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double v = t.value;
+    // В покое (0) и после (1) не рисуется ничего: слой всегда в дереве,
+    // но существует он только эти 600 мс.
+    if (v <= 0 || v >= 1) return;
+
+    final Offset from = Offset(size.width / 2, size.height * 0.34);
+    final double reach = math.min(size.width, size.height) * 0.42;
+    final double fade = (1 - v) * (1 - v);
+    final double spread = Curves.easeOutCubic.transform(v);
+
+    for (int i = 0; i < _count; i++) {
+      // Углы считаются, а не берутся случайно: случайность в painter'е
+      // означала бы новую картинку на каждом кадре.
+      final double a = -math.pi / 2 + (i - (_count - 1) / 2) * 0.42;
+      final double r = reach * spread * (0.7 + 0.3 * (i.isEven ? 1 : 0.6));
+      final Offset p = from +
+          Offset(math.cos(a) * r, math.sin(a) * r) +
+          // Монетки не улетают вверх навсегда: к концу их тянет вниз.
+          Offset(0, reach * 0.35 * v * v);
+      // 🔴 Прозрачность — в самой краске, а не виджетом Opacity:
+      // Opacity поднимает saveLayer, самый дорогой вызов во фреймворке.
+      _coin.color = AppColors.coin.withValues(alpha: fade);
+      canvas.drawCircle(p, 6 - 2 * v, _coin);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GoalCheer old) => old.t != t;
 }
 
 // ───────────────────────── отложить ─────────────────────────

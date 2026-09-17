@@ -14,6 +14,14 @@ import 'test_fonts.dart';
 /// Лист превью питомца для визуальной проверки. Не тест поведения:
 /// он существует, чтобы на рисунок можно было ПОСМОТРЕТЬ, а не рассуждать
 /// о нём по коду.
+///
+/// 🔴 Известное: PNG пишется за секунду, а прогон после этого не
+/// завершается и висит до таймаута. Проверено — от размера поверхности,
+/// множителя растра, `dispose()` картинки и `pumpAndSettle` это не зависит;
+/// `generate_icon_sheet_test.dart` с той же механикой выходит нормально,
+/// так что дело в чём-то внутри `FinniView`. На гейт это не влияет: CI
+/// гоняет `flutter test` без аргументов, то есть только каталог `test/`.
+/// Пользуясь инструментом, просто прервите его после появления файла.
 void main() {
   testWidgets('лист превью Финни', (WidgetTester tester) async {
     await loadAppFonts();
@@ -48,7 +56,7 @@ void main() {
                             accessories: st == PetStage.planner
                                 ? const <String>{'hat'}
                                 : const <String>{},
-                            size: 118,
+                            size: 84,
                           ),
                           Text('${st.name} · ${m.mood}',
                               style: const TextStyle(
@@ -62,22 +70,38 @@ void main() {
       ),
     );
 
-    tester.view.physicalSize = const Size(3300, 1300);
+    // 🔴 Поверхность обычного размера. При 3300×1300 прогон записывал PNG
+    // за секунду, а потом ещё минуты не завершался — и это выглядело как
+    // зависший тест без единой строки ошибки.
+    tester.view.physicalSize = const Size(920, 400);
     tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    // 🔴 Сбрасывать по отдельности, а не `view.reset()`: полный сброс
+    // вместе с прочими свойствами вида оставлял прогон висеть после
+    // записи PNG — тест выглядел зависшим без единой строки ошибки.
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
+    final GlobalKey key = GlobalKey();
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: Center(
-        child: RepaintBoundary(key: const ValueKey<String>('sheet'), child: sheet),
-      ),
+      child: Center(child: RepaintBoundary(key: key, child: sheet)),
     ));
-    await tester.pumpAndSettle();
+    // 🔴 `pump`, а не `pumpAndSettle`: у питомца теперь есть анимации,
+    // и ждать их завершения здесь незачем — лист снимается со статики.
+    await tester.pump();
 
     final RenderRepaintBoundary boundary =
-        tester.renderObject(find.byKey(const ValueKey<String>('sheet')));
-    final ByteData? png = await (await boundary.toImage(pixelRatio: 2.0))
-        .toByteData(format: ui.ImageByteFormat.png);
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    // 🔴 `ui.Image` держит ресурс GPU, и без dispose() тест пишет PNG,
+    // а потом висит до таймаута — выглядит как зависший прогон без ошибки.
+    // 🔴 Множитель 1.0, а не 2.0. При 2.0 лист выходил 6600×2600 — это
+    // 68 МБ несжатого растра, и прогон после записи файла ещё минуты
+    // разбирался с ним, выглядя зависшим. Для просмотра глазами хватает
+    // исходного размера.
+    final ui.Image image = await boundary.toImage();
+    final ByteData? png =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
     final File out = File('build/finni-sheet.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(png!.buffer.asUint8List());

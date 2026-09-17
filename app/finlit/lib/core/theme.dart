@@ -97,6 +97,59 @@ abstract final class TapSize {
   static const double primary = 64;
 }
 
+/// Тайминги и кривые движения (§6 «Визуального направления»).
+///
+/// 🔴 Из диапазонов Material 3 здесь всегда взята **верхняя** граница.
+/// Взрослому хватает 200 мс, чтобы понять, что произошло; семилетке нужно
+/// успеть проследить за предметом глазами — иначе движение не объясняет
+/// изменение, а просто мелькает. Ровно поэтому монетка летит полсекунды,
+/// а не 200 мс, как в интерфейсе для взрослых.
+///
+/// 🔴 Ни одна из этих длительностей не берётся напрямую: экран спрашивает
+/// `context.motion(Motion.x)` — там решается, движение сейчас разрешено
+/// или длительность обнуляется (`lib/core/feel.dart`).
+abstract final class Motion {
+  /// Нажатие, галочка: подтверждение касания.
+  static const Duration tap = Duration(milliseconds: 180);
+
+  /// Смена состояния карточки.
+  static const Duration state = Duration(milliseconds: 300);
+
+  /// Появление элемента.
+  static const Duration enter = Duration(milliseconds: 380);
+
+  /// Перелёт монетки из рук в конверт.
+  static const Duration flight = Duration(milliseconds: 500);
+
+  /// Одна точка показателя. Общая длительность — столько на каждую
+  /// загоревшуюся точку, а не на всю шкалу.
+  static const Duration meterDot = Duration(milliseconds: 180);
+
+  /// Счётчик суммы досчитывает до нового числа.
+  static const Duration count = Duration(milliseconds: 360);
+
+  /// Финни подрос: новая стадия развития.
+  static const Duration stageUp = Duration(milliseconds: 520);
+
+  /// Финни отвечает на действие ребёнка — один кивок.
+  static const Duration nod = Duration(milliseconds: 460);
+
+  /// Цель набрана: единственный праздник за игру.
+  static const Duration cheer = Duration(milliseconds: 600);
+
+  /// Кривая нажатия.
+  static const Curve tapCurve = Easing.standard;
+
+  /// Предмет летит и останавливается в новом месте.
+  static const Curve travel = Easing.emphasizedDecelerate;
+
+  /// Рост стадии: перелёт и возврат, «живое» движение.
+  static const Curve stageCurve = Curves.elasticOut;
+
+  /// Кивок: короткий перелёт через положение покоя.
+  static const Curve nodCurve = Curves.easeOutBack;
+}
+
 /// Глубина «бумажной аппликации»: сплошной сдвинутый край вместо размытия.
 ///
 /// 🔴 Размытая серая тень `rgba(0,0,0,.1)` под каждой карточкой — признак

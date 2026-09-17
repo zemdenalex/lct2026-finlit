@@ -73,17 +73,80 @@ class Coins extends StatelessWidget {
 ///
 /// §3.6.5: цвет не единственный носитель смысла — рядом иконка, подпись
 /// словами и заполненные точки, которые видно в градациях серого.
-class MeterRow extends StatelessWidget {
+///
+/// Точки загораются по одной (§6 «Движения»): показатель вырос на две —
+/// видно, что загорелись именно две, и какие. Мгновенная перерисовка этого
+/// не показывает: число точек меняется, а что изменилось — нет.
+class MeterRow extends StatefulWidget {
   const MeterRow({super.key, required this.meter, required this.value});
 
   final Meter meter;
   final int value;
 
+  /// Сколько точек горит при таком значении. Одна точка — два очка.
+  static int dotsOf(int value) => (value / 2).round().clamp(0, 5);
+
+  @override
+  State<MeterRow> createState() => _MeterRowState();
+}
+
+class _MeterRowState extends State<MeterRow>
+    with SingleTickerProviderStateMixin {
+  /// 🔴 Создаётся в initState, а не лениво при объявлении: поле, до которого
+  /// впервые дошли из dispose, создаёт тикер на уже отсоединённом элементе.
+  late final AnimationController _fill;
+
+  /// Сколько точек горело до роста — с них начинается заливка.
+  late int _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _fill = AnimationController(
+      vsync: this,
+      duration: Motion.meterDot,
+      // 1 — покой: точки уже на местах. Первый кадр экрана ничего не
+      // разжигает, иначе шкала «наливалась» бы при каждом открытии экрана,
+      // а §6 разрешает движение только в ответ на действие.
+      value: 1,
+    );
+    _from = MeterRow.dotsOf(widget.value);
+  }
+
+  @override
+  void didUpdateWidget(MeterRow old) {
+    super.didUpdateWidget(old);
+    final int before = MeterRow.dotsOf(old.value);
+    final int now = MeterRow.dotsOf(widget.value);
+    if (now == before) return;
+    // 🔴 Без setState: didUpdateWidget вызывается внутри перестроения, и
+    // следом кадр всё равно строится заново — второй запрос только помечал
+    // бы элемент грязным посреди сборки.
+    //
+    // Убавление показывается сразу: «стало меньше» — не радость, растягивать
+    // её на секунду незачем.
+    if (now < before) {
+      _from = now;
+      _fill.value = 1;
+      return;
+    }
+    _from = before;
+    _fill
+      ..duration = context.motion(Motion.meterDot * (now - before))
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fill.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final int filled = (value / 2).round().clamp(0, 5);
     return Semantics(
-      label: '${meter.title}: ${meter.label(value)}, $value из ${PetMeters.max}',
+      label: '${widget.meter.title}: ${widget.meter.label(widget.value)}, '
+          '${widget.value} из ${PetMeters.max}',
       excludeSemantics: true,
       child: Row(
         children: <Widget>[
@@ -93,7 +156,7 @@ class MeterRow extends StatelessWidget {
           // в 92 dp ломала «перекусил бы» на две строки при ширине 360.
           Expanded(
             child: Text(
-              meter.label(value),
+              widget.meter.label(widget.value),
               maxLines: 1,
               overflow: TextOverflow.fade,
               softWrap: false,
@@ -101,35 +164,95 @@ class MeterRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Gap.sm),
-          Row(
-            children: List<Widget>.generate(5, (int i) {
-              final bool on = i < filled;
-              return Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: on ? AppColors.primary : Colors.transparent,
-                    border: Border.all(
-                        color: on ? AppColors.primary : AppColors.line,
-                        width: 2),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              );
-            }),
+          // 🔴 Точки рисует painter, а не пять Container'ов: кадр заливки
+          // не проходит ни build, ни layout — только repaint по тику.
+          CustomPaint(
+            size: const Size(_MeterDots.width, _MeterDots.dot),
+            painter: _MeterDots(
+              progress: _fill,
+              from: _from,
+              to: MeterRow.dotsOf(widget.value),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Pic get _pic => switch (meter) {
+  Pic get _pic => switch (widget.meter) {
         Meter.fullness => Pic.bowl,
         Meter.cleanliness => Pic.drop,
         Meter.mood => Pic.smile,
       };
+}
+
+/// Пять точек показателя: от [from] загоревшихся к [to].
+class _MeterDots extends CustomPainter {
+  _MeterDots({
+    required this.progress,
+    required this.from,
+    required this.to,
+  }) : super(repaint: progress);
+
+  static const double dot = 14;
+  static const double step = 18;
+  static const double width = step * 5;
+
+  final Animation<double> progress;
+  final int from;
+  final int to;
+
+  // 🔴 Paint'ы — поля, а не локальные переменные: `paint()` на анимации
+  // вызывается каждый кадр, и создание объекта там — мусор на ровном месте.
+  final Paint _ring = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
+  final Paint _core = Paint()
+    ..style = PaintingStyle.fill
+    ..color = AppColors.primary;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double lit = from + (to - from) * progress.value;
+    for (int i = 0; i < 5; i++) {
+      // Сколько залито именно в этой точке: 0 — пустая, 1 — горит.
+      final double k = (lit - i).clamp(0.0, 1.0);
+      final Offset c = Offset(i * step + dot / 2, size.height / 2);
+      _ring.color = Color.lerp(AppColors.line, AppColors.primary, k)!;
+      canvas.drawCircle(c, dot / 2 - 1, _ring);
+      if (k > 0) canvas.drawCircle(c, dot / 2 * k, _core);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MeterDots old) =>
+      old.from != from || old.to != to || old.progress != progress;
+}
+
+/// Число, которое досчитывает до нового значения, а не прыгает.
+///
+/// Конечное значение всегда равно модели: анимируется только показ. Подпись
+/// («монетки») берётся из [value], а не из промежуточного числа — иначе
+/// слово мигало бы на каждом кадре.
+class CountUp extends StatelessWidget {
+  const CountUp({super.key, required this.value, required this.builder});
+
+  final int value;
+  final Widget Function(BuildContext context, int shown) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      // begin не задан: первый показ числа — не событие, досчитывать
+      // от нуля при открытии экрана было бы тем самым «движением само
+      // по себе», которое §6 запрещает.
+      tween: Tween<double>(end: value.toDouble()),
+      duration: context.motion(Motion.count),
+      curve: Motion.travel,
+      builder: (BuildContext c, double v, Widget? _) =>
+          builder(c, v.round()),
+    );
+  }
 }
 
 /// Конверт: цвет, иконка, название, сумма. Четыре канала смысла вместо одного.

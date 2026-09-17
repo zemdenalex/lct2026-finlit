@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/finni_art.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
@@ -27,7 +28,8 @@ class PetCreateScreen extends StatefulWidget {
   State<PetCreateScreen> createState() => _PetCreateScreenState();
 }
 
-class _PetCreateScreenState extends State<PetCreateScreen> {
+class _PetCreateScreenState extends State<PetCreateScreen>
+    with SingleTickerProviderStateMixin {
   /// Готовые имена. 🔴 Для семилетки экранная клавиатура — барьер: поле уже
   /// заполнено, а рядом лежат варианты в одно касание. Печатать можно,
   /// но не обязательно.
@@ -45,12 +47,41 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
   PetPalette? _palette;
   TextEditingController? _name;
 
+  /// Кивок предпросмотра в ответ на выбор.
+  ///
+  /// 🔴 Значение покоя — 1, а не 0: пока ребёнок ничего не выбрал, Финни
+  /// обязан сидеть неподвижно. Анимация здесь запускается только из
+  /// обработчика касания — §6 «ничего не двигается само по себе».
+  /// 🔴 Создаётся в initState, а не лениво: до неготового состояния экран
+  /// возвращает заглушку, и первым обращением к полю оказался бы dispose —
+  /// тикер на отсоединённом элементе.
+  late final AnimationController _nodding;
+  late final CurvedAnimation _nod;
+
+  @override
+  void initState() {
+    super.initState();
+    _nodding =
+        AnimationController(vsync: this, duration: Motion.nod, value: 1);
+    _nod = CurvedAnimation(parent: _nodding, curve: Motion.nodCurve);
+  }
+
+  /// Ребёнок выбрал другого зверя или другой цвет — Финни отвечает кивком.
+  void _answer(VoidCallback change) {
+    setState(change);
+    _nodding
+      ..duration = context.motion(Motion.nod)
+      ..forward(from: 0);
+  }
+
   /// Имя, с которым экран открылся: к нему возвращает «Оставить как есть».
   String _initialName = _fallbackName;
 
   @override
   void dispose() {
     _name?.dispose();
+    _nod.dispose();
+    _nodding.dispose();
     super.dispose();
   }
 
@@ -108,6 +139,8 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.xl),
           children: <Widget>[
             // Живой предпросмотр: любое касание кнопки видно сразу здесь.
+            // И не только видно — Финни отвечает кивком, иначе выбор
+            // выглядит как переключение картинки в каталоге.
             Center(
               child: FinniView(
                 species: species,
@@ -116,6 +149,7 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
                 meters: snap.meters,
                 accessories: app.game.profile.accessories,
                 size: 168,
+                hop: _nod,
               ),
             ),
             Center(
@@ -135,7 +169,7 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
                       species: s,
                       palette: palette,
                       selected: s == species,
-                      onTap: () => setState(() => _species = s),
+                      onTap: () => _answer(() => _species = s),
                     ),
                   ),
                   if (s != PetSpecies.values.last)
@@ -154,7 +188,7 @@ class _PetCreateScreenState extends State<PetCreateScreen> {
                 palette: p,
                 species: species,
                 selected: p == palette,
-                onTap: () => setState(() => _palette = p),
+                onTap: () => _answer(() => _palette = p),
               ),
               if (p != PetPalette.values.last) const SizedBox(height: Gap.sm),
             ],

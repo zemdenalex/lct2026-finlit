@@ -42,6 +42,8 @@ class FinniView extends StatelessWidget {
     required this.meters,
     this.accessories = const <String>{},
     this.size = 180,
+    this.grow,
+    this.hop,
   });
 
   final PetSpecies species;
@@ -50,6 +52,17 @@ class FinniView extends StatelessWidget {
   final PetMeters meters;
   final Set<String> accessories;
   final double size;
+
+  /// Рост на новую стадию: 0 — начало движения, 1 — покой.
+  ///
+  /// Кривую задаёт вызывающий экран ([Motion.stageCurve] с перелётом), здесь
+  /// значение только читается. Не задан — Финни не растёт: §6 разрешает
+  /// движение исключительно в ответ на действие ребёнка, поэтому по
+  /// умолчанию питомец неподвижен.
+  final Animation<double>? grow;
+
+  /// Кивок в ответ на действие: 0 — начало, 1 — покой.
+  final Animation<double>? hop;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +82,8 @@ class FinniView extends StatelessWidget {
             stage: stage,
             meters: meters,
             accessories: accessories,
+            grow: grow,
+            hop: hop,
           ),
         ),
       ),
@@ -77,24 +92,45 @@ class FinniView extends StatelessWidget {
 }
 
 class _FinniPainter extends CustomPainter {
+  /// 🔴 `repaint` — единственный способ анимировать здесь: кадр движения
+  /// тогда не проходит ни build, ни layout, а только перерисовку. Оборачивать
+  /// питомца в `Transform`/`AnimatedBuilder` было бы перестроением дерева
+  /// на каждый кадр ради двух чисел.
   _FinniPainter({
     required this.species,
     required this.palette,
     required this.stage,
     required this.meters,
     required this.accessories,
-  });
+    this.grow,
+    this.hop,
+  }) : super(repaint: Listenable.merge(<Listenable?>[grow, hop]));
 
   final PetSpecies species;
   final FinniPalette palette;
   final PetStage stage;
   final PetMeters meters;
   final Set<String> accessories;
+  final Animation<double>? grow;
+  final Animation<double>? hop;
 
   @override
   void paint(Canvas canvas, Size size) {
     final double s = size.shortestSide;
     final Offset c = Offset(size.width / 2, size.height / 2);
+
+    // Рост и кивок — это преобразование холста, а не другая картинка:
+    // ни одна из формул ниже про них не знает.
+    //
+    // Масштаб держится в пределах 0.86…1.03 (перелёт кривой): крупнее —
+    // и Финни вылезет за отведённый ему квадрат, а список его обрежет.
+    final double scale = grow == null ? 1.0 : 0.86 + 0.14 * grow!.value;
+    // Кивок: сначала пригнулся, потом вернулся с перелётом вверх.
+    final double nod = hop == null ? 0.0 : s * 0.05 * (1 - hop!.value);
+    canvas.save();
+    canvas.translate(c.dx, c.dy + nod);
+    canvas.scale(scale);
+    canvas.translate(-c.dx, -c.dy);
 
     // 🔴 Стадия меняет не масштаб, а пропорции. Разница в 14 % по размеру
     // на статичном экране не видна вовсе: рядом не с чем сравнить. Видно
@@ -187,6 +223,8 @@ class _FinniPainter extends CustomPainter {
 
     if (stage == PetStage.saver) _heldCoin(canvas, torso, bodyR);
     if (stage == PetStage.planner) _piggyBank(canvas, torso, bodyR, shade);
+
+    canvas.restore();
   }
 
   void _tail(Canvas canvas, Offset torso, double r, Paint shade, Paint body) {
@@ -505,6 +543,8 @@ class _FinniPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FinniPainter old) =>
+      old.grow != grow ||
+      old.hop != hop ||
       old.species != species ||
       old.palette.body != palette.body ||
       old.stage != stage ||

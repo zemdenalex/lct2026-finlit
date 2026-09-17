@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/finni_art.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
@@ -33,9 +34,57 @@ class ProgressScreen extends StatefulWidget {
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
-class _ProgressScreenState extends State<ProgressScreen> {
+class _ProgressScreenState extends State<ProgressScreen>
+    with SingleTickerProviderStateMixin {
   /// Выбранная неделя истории. null — «та, что закрылась последней».
   int? _period;
+
+  /// Стадия, на которую Финни перешёл только что.
+  ///
+  /// 🔴 Забирается ровно один раз и именно здесь. Экран прогресса —
+  /// единственный, который открывается **после** закрытия недели, а очки
+  /// заботы начисляются только там: на главном экране питомец успел бы
+  /// подрасти за кадром, пока ребёнок читает итоги.
+  PetStage? _stageUp;
+
+  /// 🔴 Создаётся в initState, а не лениво при объявлении: поле, до которого
+  /// впервые дошли из dispose (стадия не менялась — карточки в дереве не
+  /// было), создало бы тикер на уже отсоединённом элементе и уронило тест.
+  late final AnimationController _grow;
+
+  /// Перелёт: Финни чуть проскакивает свой новый размер и возвращается.
+  /// Так рост читается как событие, а не как смена картинки.
+  late final CurvedAnimation _growCurve;
+
+  bool _grown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _grow = AnimationController(vsync: this, duration: Motion.stageUp);
+    _growCurve = CurvedAnimation(parent: _grow, curve: Motion.stageCurve);
+    final AppState app = context.read<AppState>();
+    if (app.ready) _stageUp = app.takeStageUp();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_grown || _stageUp == null) return;
+    _grown = true;
+    // Нулевая длительность — это не «быстрый рост», а его отсутствие:
+    // Финни сразу нужного размера, карточка на месте (§3.6.7).
+    _grow
+      ..duration = context.motion(Motion.stageUp)
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _growCurve.dispose();
+    _grow.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +106,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.xl),
           children: <Widget>[
+            // Новая стадия — первым, до итогов: это единственное, что
+            // случается не каждую неделю, и ради этого стоит поднять глаза.
+            if (_stageUp != null) ...<Widget>[
+              _StageUpCard(
+                petName: g.profile.petName,
+                stage: _stageUp!,
+                profile: g.profile,
+                meters: snap.meters,
+                grow: _growCurve,
+              ),
+              const SizedBox(height: Gap.md),
+            ],
             if (outcome != null) ...<Widget>[
               _OutcomeBlock(outcome: outcome, periodNo: closed),
               const SizedBox(height: Gap.md),
@@ -167,6 +228,70 @@ class _Section extends StatelessWidget {
             ),
             const SizedBox(height: Gap.sm),
             child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «Финни научился» (§2.5.10): стадия сменилась на этой неделе.
+///
+/// Формулировка про умение, а не про рост, — как и в самих стадиях:
+/// ребёнок здесь учитель, и научился Финни благодаря ему.
+class _StageUpCard extends StatelessWidget {
+  const _StageUpCard({
+    required this.petName,
+    required this.stage,
+    required this.profile,
+    required this.meters,
+    required this.grow,
+  });
+
+  final String petName;
+  final PetStage stage;
+  final GameProfile profile;
+  final PetMeters meters;
+  final Animation<double> grow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Gap.md),
+        child: Row(
+          children: <Widget>[
+            FinniView(
+              species: profile.species,
+              palette: profile.palette,
+              stage: stage,
+              meters: meters,
+              accessories: profile.accessories,
+              size: 96,
+              grow: grow,
+            ),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Semantics(
+                    header: true,
+                    child: Text('$petName научился!',
+                        style: Theme.of(context).textTheme.titleLarge),
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  Text(stage.title,
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.savings)),
+                  const SizedBox(height: Gap.xs),
+                  Text(stage.description,
+                      style: const TextStyle(fontSize: 16, height: 1.3)),
+                ],
+              ),
+            ),
           ],
         ),
       ),

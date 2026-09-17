@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/feel.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -87,20 +91,109 @@ class _Editor extends StatefulWidget {
   State<_Editor> createState() => _EditorState();
 }
 
-class _EditorState extends State<_Editor> {
+class _EditorState extends State<_Editor> with TickerProviderStateMixin {
   /// Черновик плана. Живёт в состоянии экрана, потому что §2.5.5.3 разрешает
   /// менять план сколько угодно **до** подтверждения: в журнал попадает
   /// только подтверждённый.
   Allocation _draft = const Allocation();
   bool _busy = false;
 
+  /// Монетки, которые сейчас летят. Пока монетка в воздухе, её уже нет
+  /// в счётчике «осталось разложить», но ещё нет и в конверте — ровно так,
+  /// как если бы ребёнок держал её в руке.
+  final List<_Flight> _flights = <_Flight>[];
+
+  /// Сколько монеток летит в каждый конверт: на столько число в конверте
+  /// отстаёт от черновика.
+  final Map<Envelope, int> _inFlight = <Envelope, int>{};
+
+  /// Откуда и куда лететь. Координаты берутся с настоящих виджетов, а не
+  /// задаются числами: конверты переезжают от длины подсказки и масштаба
+  /// шрифта, и захардкоженная точка прилёта разъехалась бы с карточкой.
+  final GlobalKey _field = GlobalKey();
+  final GlobalKey _purse = GlobalKey();
+  final Map<Envelope, GlobalKey> _cards = <Envelope, GlobalKey>{
+    for (final Envelope e in Envelope.values) e: GlobalKey(),
+  };
+
   int get _left => widget.available - _draft.total;
+
+  /// Сколько монеток показывать в конверте прямо сейчас.
+  int _shown(Envelope e) =>
+      (_draft.byEnvelope(e) - (_inFlight[e] ?? 0)).clamp(0, widget.available);
+
+  @override
+  void dispose() {
+    for (final _Flight f in _flights) {
+      f.kill();
+    }
+    super.dispose();
+  }
 
   void _change(Envelope e, int delta) {
     if (delta > 0 && _left <= 0) return;
     if (delta < 0 && _draft.byEnvelope(e) <= 0) return;
     setState(() => _draft = _draft.plus(e, delta));
+    // 🔴 Модель меняется сразу, а не по прилёту: ребёнок бьёт по «+1»
+    // быстрее, чем летит монетка, и если ждать посадки, счётчик «осталось»
+    // разрешит разложить больше, чем есть. Анимация показывает изменение,
+    // а не выполняет его.
+    if (delta > 0) _launch(e);
   }
+
+  /// Запускает монетку от счётчика к конверту.
+  void _launch(Envelope e) {
+    if (!context.motionOn) return;
+    final RenderBox? field = _box(_field);
+    final RenderBox? purse = _box(_purse);
+    final RenderBox? card = _box(_cards[e]!);
+    if (field == null || purse == null || card == null) return;
+
+    Offset centre(RenderBox b) =>
+        field.globalToLocal(b.localToGlobal(b.size.center(Offset.zero)));
+
+    final _Flight f = _Flight(
+      envelope: e,
+      from: centre(purse),
+      to: centre(card),
+      controller: AnimationController(
+        vsync: this,
+        duration: context.motion(Motion.flight),
+      ),
+    );
+    f.controller.addStatusListener((AnimationStatus s) {
+      if (s == AnimationStatus.completed) _land(f);
+    });
+    setState(() {
+      _flights.add(f);
+      _inFlight.update(e, (int n) => n + 1, ifAbsent: () => 1);
+    });
+    f.controller.forward();
+  }
+
+  /// Монетка долетела — теперь число в конверте растёт.
+  void _land(_Flight f) {
+    if (!mounted) {
+      f.kill();
+      return;
+    }
+    setState(() {
+      _flights.remove(f);
+      final int n = (_inFlight[f.envelope] ?? 1) - 1;
+      if (n <= 0) {
+        _inFlight.remove(f.envelope);
+      } else {
+        _inFlight[f.envelope] = n;
+      }
+    });
+    // 🔴 Контроллер нельзя освобождать изнутри его же слушателя статуса:
+    // тикер в этот момент ещё договаривает кадр. Отдельной микрозадачей —
+    // можно, и к концу тика от него не остаётся ничего.
+    scheduleMicrotask(f.kill);
+  }
+
+  RenderBox? _box(GlobalKey key) =>
+      key.currentContext?.findRenderObject() as RenderBox?;
 
   /// Подсказка про еду и воду. Возвращает null, когда показывать нечего:
   /// это именно подсказка, а не проверка — подтверждение она не блокирует.
@@ -119,63 +212,149 @@ class _EditorState extends State<_Editor> {
       return _EmptyWallet();
     }
 
-    return Column(
+    return Stack(
+      key: _field,
       children: <Widget>[
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.lg),
-            children: <Widget>[
-              Semantics(
-                header: true,
-                child: Text(
-                  'Разложи ${widget.available} ${Coins.word(widget.available)}',
-                  style: t.displaySmall,
-                ),
-              ),
-              const SizedBox(height: Gap.xs),
-              Text('Сначала «Нужное», потом «Копилка».', style: t.bodyMedium),
-              const SizedBox(height: Gap.lg),
-              for (final Envelope e in Envelope.values) ...<Widget>[
-                _EnvelopeRow(
-                  envelope: e,
-                  amount: _draft.byEnvelope(e),
-                  canAdd: _left > 0,
-                  canRemove: _draft.byEnvelope(e) > 0,
-                  onAdd: () => _change(e, 1),
-                  onRemove: () => _change(e, -1),
-                ),
-                const SizedBox(height: Gap.xs),
-                Text(e.hint,
-                    style: const TextStyle(
-                        fontSize: 15, color: AppColors.inkSoft)),
-                if (e == Envelope.needs && _needsHint != null) ...<Widget>[
-                  const SizedBox(height: Gap.sm),
-                  _SoftHint(text: _needsHint!),
+        Column(
+          children: <Widget>[
+            Expanded(
+              child: ListView(
+                padding:
+                    const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.lg),
+                children: <Widget>[
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Разложи ${widget.available} '
+                      '${Coins.word(widget.available)}',
+                      style: t.displaySmall,
+                    ),
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  Text('Сначала «Нужное», потом «Копилка».',
+                      style: t.bodyMedium),
+                  const SizedBox(height: Gap.lg),
+                  for (final Envelope e in Envelope.values) ...<Widget>[
+                    _EnvelopeRow(
+                      cardKey: _cards[e]!,
+                      envelope: e,
+                      amount: _shown(e),
+                      canAdd: _left > 0,
+                      canRemove: _draft.byEnvelope(e) > 0,
+                      onAdd: () => _change(e, 1),
+                      onRemove: () => _change(e, -1),
+                    ),
+                    const SizedBox(height: Gap.xs),
+                    Text(e.hint,
+                        style: const TextStyle(
+                            fontSize: 15, color: AppColors.inkSoft)),
+                    if (e == Envelope.needs && _needsHint != null) ...<Widget>[
+                      const SizedBox(height: Gap.sm),
+                      _SoftHint(text: _needsHint!),
+                    ],
+                    const SizedBox(height: Gap.md),
+                  ],
                 ],
-                const SizedBox(height: Gap.md),
-              ],
-            ],
+              ),
+            ),
+            _Footer(
+              purseKey: _purse,
+              left: _left,
+              busy: _busy,
+              onConfirm: () async {
+                setState(() => _busy = true);
+                await widget.onConfirm(_draft);
+                if (mounted) setState(() => _busy = false);
+              },
+            ),
+          ],
+        ),
+        // 🔴 IgnorePointer — обязателен: пока монетка летит, ребёнок уже
+        // тычет в «+1» снова, и слой с анимацией не имеет права перехватить
+        // это касание. Анимация показывает, а не распоряжается.
+        if (_flights.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _CoinsInFlight(_flights)),
+            ),
           ),
-        ),
-        _Footer(
-          left: _left,
-          busy: _busy,
-          onConfirm: () async {
-            setState(() => _busy = true);
-            await widget.onConfirm(_draft);
-            if (mounted) setState(() => _busy = false);
-          },
-        ),
       ],
     );
   }
 }
 
-/// Конверт и две кнопки. Слайдера и поля ввода здесь нет намеренно:
-/// семилетка не печатает и не попадает в тонкую ручку слайдера,
-/// а шаг в одну монетку делает результат предсказуемым.
+/// Одна монетка в полёте: откуда, куда и сколько ей осталось.
+class _Flight {
+  _Flight({
+    required this.envelope,
+    required this.from,
+    required this.to,
+    required this.controller,
+  });
+
+  final Envelope envelope;
+  final Offset from;
+  final Offset to;
+  final AnimationController controller;
+
+  bool _dead = false;
+
+  void kill() {
+    if (_dead) return;
+    _dead = true;
+    controller.dispose();
+  }
+}
+
+/// Слой с летящими монетками.
+///
+/// 🔴 Рисуется painter'ом по `repaint`, а не виджетами с `Positioned`:
+/// иначе каждый кадр полёта проходил бы build и layout всего экрана плана —
+/// трёх конвертов, подсказок и нижней полосы. Здесь кадр — это две
+/// окружности.
+class _CoinsInFlight extends CustomPainter {
+  _CoinsInFlight(this.flights)
+      : super(
+          repaint: Listenable.merge(<Listenable>[
+            for (final _Flight f in flights) f.controller,
+          ]),
+        );
+
+  final List<_Flight> flights;
+
+  final Paint _body = Paint()..color = AppColors.coin;
+  final Paint _rim = Paint()
+    ..color = AppColors.coinDeep
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final _Flight f in flights) {
+      final double t = Motion.travel.transform(f.controller.value);
+      // Дуга, а не прямая: по прямой монетка читается как подсказка-стрелка,
+      // по дуге — как брошенный предмет. Квадратичная Безье считается
+      // тремя умножениями, Path в кадре для этого не нужен.
+      final Offset lift = Offset(
+        (f.from.dx + f.to.dx) / 2,
+        math.min(f.from.dy, f.to.dy) - 48,
+      );
+      final double u = 1 - t;
+      final Offset p = f.from * (u * u) + lift * (2 * u * t) + f.to * (t * t);
+      // Монетка чуть уменьшается к концу — «уходит внутрь» конверта.
+      final double r = 11 - 2 * t;
+      canvas.drawCircle(p, r, _body);
+      canvas.drawCircle(p, r, _rim);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoinsInFlight old) => true;
+}
+
 class _EnvelopeRow extends StatelessWidget {
   const _EnvelopeRow({
+    required this.cardKey,
     required this.envelope,
     required this.amount,
     required this.canAdd,
@@ -183,6 +362,9 @@ class _EnvelopeRow extends StatelessWidget {
     required this.onAdd,
     required this.onRemove,
   });
+
+  /// Точка прилёта монетки — сама карточка конверта.
+  final GlobalKey cardKey;
 
   final Envelope envelope;
   final int amount;
@@ -197,8 +379,11 @@ class _EnvelopeRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Expanded(
-          child:
-              EnvelopeCard(envelope: envelope, amount: amount, compact: true),
+          child: EnvelopeCard(
+              key: cardKey,
+              envelope: envelope,
+              amount: amount,
+              compact: true),
         ),
         const SizedBox(width: Gap.sm),
         _StepButton(
@@ -309,10 +494,14 @@ class _SoftHint extends StatelessWidget {
 /// это и есть экран.
 class _Footer extends StatelessWidget {
   const _Footer({
+    required this.purseKey,
     required this.left,
     required this.busy,
     required this.onConfirm,
   });
+
+  /// Точка вылета монетки — счётчик «осталось разложить».
+  final GlobalKey purseKey;
 
   final int left;
   final bool busy;
@@ -339,14 +528,18 @@ class _Footer extends StatelessWidget {
               children: <Widget>[
                 // §3.6.5: состояние помечено иконкой и словом, цвет — третий
                 // канал, а не единственный.
-                Pictogram(ready ? Pic.check : Pic.hand,
+                // 🔴 Кошелёк, а не ладонь. Ладонь в этом наборе означает
+                // «подожди, не спеши» и стоит на предложении отложить
+                // покупку; здесь же речь о том, что монетки ещё в кошельке
+                // и ждут решения. Один знак — одно значение.
+                Pictogram(ready ? Pic.check : Pic.wallet,
                     size: 24,
                     color: ready ? AppColors.needs : AppColors.inkSoft),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Text('Осталось разложить', style: t.titleMedium),
                 ),
-                Coins(left, size: 24),
+                Coins(left, key: purseKey, size: 24),
               ],
             ),
           ),
