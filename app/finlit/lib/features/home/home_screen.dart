@@ -389,6 +389,12 @@ class _MainAction extends StatelessWidget {
           icon: const Pictogram(Pic.check, color: Colors.white),
           label: const Text('Завершить неделю'),
           onPressed: () async {
+            // §3.6.8: действие, заметно меняющее прогресс, требует
+            // подтверждения. Закрытие недели необратимо — начисляются очки
+            // заботы, затухают показатели, приходит новая неделя, — а до
+            // сих пор оно случалось от одного касания.
+            final bool ok = await _confirmCloseWeek(context, app) ?? false;
+            if (!ok || !context.mounted) return;
             await app.closePeriod();
             if (context.mounted) {
               await Navigator.pushNamed(context, AppRoutes.progress);
@@ -397,6 +403,38 @@ class _MainAction extends StatelessWidget {
         ),
     };
   }
+}
+
+/// Подтверждение закрытия недели. Текст называет, что именно изменится,
+/// а не спрашивает «вы уверены?»: семилетка на «уверены?» отвечает «да»
+/// не читая.
+Future<bool?> _confirmCloseWeek(BuildContext context, AppState app) {
+  final int left = app.game.snapshot.wallet.unallocated;
+  return showDialog<bool>(
+    context: context,
+    builder: (BuildContext ctx) => AlertDialog(
+      title: const Text('Закончить неделю?', style: TextStyle(fontSize: 22)),
+      content: Text(
+        left > 0
+            ? 'У тебя ещё $left ${Coins.word(left)} не разложены по '
+                'конвертам. Неделя закончится, Финни подведёт итоги, и '
+                'вернуться назад будет нельзя.'
+            : 'Финни подведёт итоги недели, покажет, что получилось, и '
+                'начнётся новая неделя. Вернуться назад будет нельзя.',
+        style: const TextStyle(fontSize: 16),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Ещё не всё'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Закончить'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Sections extends StatelessWidget {
