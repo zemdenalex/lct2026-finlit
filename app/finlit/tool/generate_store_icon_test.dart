@@ -52,7 +52,9 @@ void main() {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
+                // Фон иконки — та же бумага, что в приложении. Тёплый крем остался
+                // от прежней палитры и с новым оформлением не совпадал.
+                colors: <Color>[Color(0xFFEDF1FA), Color(0xFFBECCEA)],
               ),
             ),
             child: const Center(
@@ -61,7 +63,9 @@ void main() {
                 palette: PetPalette.mint,
                 stage: PetStage.saver,
                 meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
-                size: 430,
+                // 🔴 Питомец не должен упираться в край: на круглой маске Android
+                // срезаются углы, и лапы уходили за границу.
+                size: 360,
               ),
             ),
           ),
