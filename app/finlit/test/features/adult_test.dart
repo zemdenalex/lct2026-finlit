@@ -7,6 +7,7 @@ import 'package:finlit/domain/models/envelope.dart';
 import 'package:finlit/features/adult/adult_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:finlit/features/adult/parent_questions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -268,5 +269,43 @@ void main() {
     expect(app.game.snapshot.wallet.everything, moneyBefore,
         reason: '§2.1: монетки от взрослого обнулили бы ограниченность '
             'ресурсов');
+  });
+
+  test('вопросы ребёнка взрослому не спрашивают про деньги семьи', () {
+    // 🔴 Ребёнку, у которого дома не хватает, вопрос «сколько ты
+    // зарабатываешь» или «хватает ли нам» делает хуже, а не лучше.
+    // Разговор про выбор работает, разговор про нехватку пугает.
+    // Совпадение ищется по началу слова, а не по подстроке: «долго»
+    // содержит «долг», и грубая проверка ловила безобидный вопрос.
+    final List<RegExp> forbidden = <RegExp>[
+      RegExp(r'\bзарабатыва'),
+      RegExp(r'\bзарплат'),
+      RegExp(r'\bхватает ли'),
+      RegExp(r'\bсколько денег'),
+      RegExp(r'\bсколько у нас'),
+      RegExp(r'\bдолг(и|ов|а|у|ом)?\b'),
+      RegExp(r'\bкредит'),
+      RegExp(r'\bбедн'),
+    ];
+    for (final ChildQuestion q in ChildQuestions.all) {
+      final String text = '${q.ask} ${q.why}'.toLowerCase();
+      for (final RegExp bad in forbidden) {
+        expect(bad.hasMatch(text), isFalse,
+            reason: 'вопрос «${q.ask}» затрагивает нехватку денег в семье');
+      }
+    }
+  });
+
+  test('вопрос недели не меняется при повторном открытии экрана', () {
+    for (int period = 1; period <= 12; period++) {
+      expect(ChildQuestions.ofPeriod(period).ask,
+          ChildQuestions.ofPeriod(period).ask);
+    }
+    // И за пять игровых недель вопросы не повторяются.
+    final Set<String> seen = <String>{};
+    for (int period = 1; period <= 5; period++) {
+      seen.add(ChildQuestions.ofPeriod(period).ask);
+    }
+    expect(seen.length, 5);
   });
 }

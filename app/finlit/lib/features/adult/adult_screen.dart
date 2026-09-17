@@ -520,6 +520,67 @@ class _QuestionsBlock extends StatelessWidget {
                 ),
               ),
             ),
+          const Divider(height: Gap.xl),
+          _ChildAsksYou(question: ChildQuestions.ofPeriod(g.periodNo)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 🔴 Обратное направление разговора. Всё остальное в этом разделе
+/// подсказывает взрослому, о чём спросить ребёнка, — то есть оставляет
+/// взрослого проверяющим. Здесь наоборот: ребёнок спрашивает взрослого,
+/// и отвечать придётся про себя.
+///
+/// Это не украшение: самое надёжное, что даёт финансовое образование по
+/// данным испытаний, — не знания и не самоконтроль, а разговоры о деньгах
+/// дома. А передаётся отношение к деньгам не тем, что взрослый делает,
+/// а тем, что он об этом рассказывает.
+class _ChildAsksYou extends StatelessWidget {
+  const _ChildAsksYou({required this.question});
+
+  final ChildQuestion question;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(Gap.md),
+      decoration: BoxDecoration(
+        color: AppColors.needsBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.needs, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Pictogram(Pic.family, size: 22, color: AppColors.needs),
+              const SizedBox(width: Gap.sm),
+              // Expanded обязателен: на 360 dp при увеличенном системном
+              // шрифте строка не помещается, и Row переполняется.
+              const Expanded(
+                child: Text('А это ребёнок спросит у вас',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.needs)),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          Text(question.ask,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          const SizedBox(height: Gap.xs),
+          Text(question.why,
+              style: const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+          const SizedBox(height: Gap.sm),
+          const Text(
+            'Отвечать про суммы не нужно и не стоит: разговор про выбор '
+            'работает, разговор про нехватку — пугает.',
+            style: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+          ),
         ],
       ),
     );
