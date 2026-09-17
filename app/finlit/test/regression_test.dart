@@ -1,5 +1,6 @@
 import 'package:finlit/app_state.dart';
 import 'package:finlit/data/storage.dart';
+import 'package:finlit/domain/economy/period_rules.dart';
 import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/ledger/ledger_entry.dart';
 import 'package:finlit/domain/ledger/ledger_fold.dart';
@@ -132,5 +133,36 @@ void main() {
     expect(second.game.goal?.id, 'scooter', reason: 'цель');
     expect(after.stage, before.stage, reason: 'прогресс питомца');
     expect(second.game.periodNo, first.game.periodNo);
+  });
+
+  testWidgets('§2.5.11.1 итоги недели переживают перезапуск',
+      (WidgetTester tester) async {
+    final MemoryStorage storage = MemoryStorage();
+
+    final AppState first = AppState(storage);
+    await first.boot();
+    await first.act((Game g) => g.startPeriod());
+    await first.act((Game g) => g.confirmPlan(Allocation(
+        needs: g.snapshot.wallet.unallocated, wants: 0, savings: 0)));
+    await first.act((Game g) => g.completeTask(first.content.tasks.first,
+        best: true));
+    await first.act((Game g) =>
+        g.allocate(Envelope.savings, first.game.snapshot.wallet.unallocated));
+    await first.closePeriod();
+
+    final PeriodOutcome before = first.lastOutcome!;
+    expect(before.carePoints, isNotEmpty);
+
+    // Приложение закрыли и открыли заново: поле в памяти пропало,
+    // но итог обязан быть виден — §2.5.11.1 требует итоги последнего
+    // периода, а не «итоги, пока не выключал».
+    final AppState second = AppState(storage);
+    await second.boot();
+    final PeriodOutcome? after = second.lastOutcome;
+
+    expect(after, isNotNull, reason: 'итоги недели исчезли после перезапуска');
+    expect(after!.points, before.points);
+    expect(after.carePoints.length, before.carePoints.length);
+    expect(after.deviations.length, before.deviations.length);
   });
 }

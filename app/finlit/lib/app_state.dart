@@ -43,7 +43,13 @@ class AppState extends ChangeNotifier {
   Game get game => _game!;
   bool get demoMode => _demoMode;
   ActionResult? get lastFeedback => _lastFeedback;
-  PeriodOutcome? get lastOutcome => _lastOutcome;
+  /// Итоги последней закрытой недели (§2.5.11.1).
+  ///
+  /// 🔴 Поле в памяти — только кеш только что закрытой недели. Если его нет
+  /// (например, приложение перезапустили), итог пересчитывается из журнала:
+  /// иначе блок «Итоги недели» исчезал после каждого перезапуска.
+  PeriodOutcome? get lastOutcome =>
+      _lastOutcome ?? _game?.outcomeOfPeriod((_game!.periodNo) - 1);
 
   /// Стадия сменилась после последнего действия — экран показывает карточку
   /// «Финни научился» (§2.5.10, третий пункт).

@@ -671,6 +671,42 @@ class Game {
     );
   }
 
+  /// Итоги уже закрытой недели, пересчитанные из журнала.
+  ///
+  /// 🔴 Итог недели нигде не хранится — он вычисляется. Раньше он жил полем
+  /// в памяти приложения, и после перезапуска блок «Итоги недели» с очками
+  /// заботы и разбором плана исчезал, хотя §2.5.11.1 требует показывать
+  /// итоги последнего периода. Хранить его было бы вторым источником правды
+  /// рядом с журналом — ровно тем, против чего построена вся архитектура.
+  PeriodOutcome? outcomeOfPeriod(int n) {
+    final bool closed = _ledger.any((LedgerEntry e) =>
+        e.periodNo == n && e.kind == LedgerKind.periodClosed);
+    if (!closed) return null;
+
+    // Показатели берутся такими, какими были в момент закрытия: затухание
+    // записано уже следующей неделей, поэтому достаточно отсечь её.
+    final List<LedgerEntry> upToClose =
+        _ledger.where((LedgerEntry e) => e.periodNo <= n).toList();
+
+    return PeriodRules.close(
+      config: content.economy,
+      plan: _profile.plans[n] ?? const Allocation(),
+      fact: LedgerFold.factOfPeriod(_ledger, n),
+      metersAtClose: LedgerFold.fold(
+        upToClose,
+        startMeters: content.economy.startMeters,
+      ).meters,
+      tasksCompleted: _ledger
+          .where((LedgerEntry e) =>
+              e.periodNo == n && e.kind == LedgerKind.taskReward)
+          .length,
+      depositedThisPeriod: _ledger
+          .where((LedgerEntry e) => e.periodNo == n)
+          .fold<int>(
+              0, (int a, LedgerEntry e) => a + (e.savings > 0 ? e.savings : 0)),
+    );
+  }
+
   /// Закрытие игровой недели (§2.5.5.3, §2.5.10).
   PeriodOutcome closePeriod() {
     final Allocation plan = _profile.plans[periodNo] ?? const Allocation();
