@@ -97,4 +97,63 @@ void main() {
           reason: 'RuStore: иконка не тяжелее 1 МБ');
     });
   });
+
+  testWidgets('передний слой адаптивной иконки Android',
+      (WidgetTester tester) async {
+    await loadAppFonts();
+
+    // 🔴 Android рисует иконку приложения по своей маске: холст 108 dp,
+    // видно центральные 72 dp, гарантированно не срежется только 66 dp.
+    // Пока в проекте лежал один квадратный PNG без слоёв, лаунчер вписывал
+    // его в круг «как есть» — на экране телефона получалась наклейка внутри
+    // белого кольца. Это видно только на устройстве: в тестах и на карточке
+    // магазина иконка выглядела нормально.
+    const double canvas = 432; // 108 dp × 4 (xxxhdpi)
+    const double safe = canvas * 0.55; // с запасом внутри безопасной зоны
+    final GlobalKey key = GlobalKey();
+
+    tester.view.physicalSize = const Size(canvas, canvas);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: canvas,
+            height: canvas,
+            // Передний слой прозрачен: фон — отдельный слой, его задаёт
+            // система, и именно он позволяет маске быть любой формы.
+            child: const Center(
+              child: FinniView(
+                species: PetSpecies.cat,
+                palette: PetPalette.mint,
+                stage: PetStage.saver,
+                meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                size: safe,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.runAsync(() async {
+      final RenderRepaintBoundary boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage();
+      final ByteData? png =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      final File out = File('build/ic_launcher_foreground.png');
+      await out.create(recursive: true);
+      await out.writeAsBytes(png!.buffer.asUint8List());
+      // ignore: avoid_print
+      print('Передний слой: ${out.path}, ${image.width}×${image.height}');
+      expect(image.width, 432);
+    });
+  });
 }
