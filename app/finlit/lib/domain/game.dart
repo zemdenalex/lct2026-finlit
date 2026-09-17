@@ -462,6 +462,9 @@ class Game {
   ActionResult addToWishList(CatalogItem item) {
     _profile = _profile.copyWith(
       wishList: <String, int>{..._profile.wishList, item.id: periodNo},
+      // Термин открывается ровно в тот момент, когда ребёнок впервые им
+      // воспользовался (§2.5.11.2): словарь идёт за игрой, а не впереди неё.
+      unlockedTerms: <String>{..._profile.unlockedTerms, 'wishlist'},
     );
     _add((String id) => LedgerEntry(
           id: id,
