@@ -504,14 +504,18 @@ def gen_test_inventory() -> str:
 def gen_dependency_check() -> str:
     lock = (APP / "pubspec.lock").read_text(encoding="utf-8")
     blocks = re.split(r"\n(?=  \w)", lock)
-    rows = []
+    rows, from_sdk = [], []
     for block in blocks:
         name = re.match(r"\s*([\w_]+):", block)
         kind = re.search(r'dependency:\s*"?(direct main|direct dev)"?', block)
         version = re.search(r'version:\s*"?([^"\n]+)"?', block)
-        if name and kind and version:
-            rows.append((name.group(1), version.group(1).strip(),
-                         "основная" if kind.group(1) == "direct main" else "только разработка"))
+        if not (name and kind and version):
+            continue
+        role = "основная" if kind.group(1) == "direct main" else "только разработка"
+        if re.search(r"source:\s*sdk", block):
+            from_sdk.append(name.group(1))
+        else:
+            rows.append((name.group(1), version.group(1).strip(), role))
     rows.sort()
     out = [
         "## Сверка версий прямых зависимостей на момент сборки документа", "",
@@ -521,7 +525,12 @@ def gen_dependency_check() -> str:
         "| Пакет | Версия в `pubspec.lock` | Назначение |", "|---|---|---|",
     ]
     out += [f"| `{n}` | {v} | {k} |" for n, v, k in rows]
-    out += ["", "Транзитивные зависимости в этой таблице не перечислены — их разбор "
+    out += [""]
+    if from_sdk:
+        out += ["Вместе с Flutter SDK поставляются и собственной версии не имеют: "
+                + ", ".join(f"`{n}`" for n in sorted(from_sdk))
+                + ". Их лицензия — лицензия самого Flutter SDK, BSD-3-Clause.", ""]
+    out += ["Транзитивные зависимости в этой таблице не перечислены — их разбор "
             "и лицензии в тексте выше.", ""]
     return "\n".join(out)
 
