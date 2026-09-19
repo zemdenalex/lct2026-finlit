@@ -6,15 +6,22 @@ name: CI
 # one branch for 14 days, a broken main has to surface in minutes, not at the
 # next person's `flutter run`.
 #
-# The APK build is deliberately NOT on every push: the first Android build pulls
-# the NDK (~9 GB locally), and a CI job that is slow or flaky on disk gets
+# The Android build is deliberately NOT on every push: the first Android build
+# pulls the NDK (~9 GB locally), and a CI job that is slow or flaky on disk gets
 # ignored, which is worse than no CI. It runs on demand instead — Actions tab →
 # "CI" → "Run workflow".
 #
-# Release signing is not wired into CI on purpose. The keystore lives outside the
-# repo (see docs/sborka-i-dostavka.md); putting it into Actions secrets is a
-# decision about who can sign builds, and nobody has taken it. CI therefore
-# produces DEBUG artifacts only — never hand a CI artifact to the jury.
+# 🔴 Release signing is not wired into CI on purpose. The keystore lives outside
+# the repo (see docs/sborka-i-dostavka.md); putting it into Actions secrets is a
+# decision about who can sign builds, and nobody has taken it. Every artifact
+# this workflow produces is therefore signed with the throwaway ANDROID DEBUG
+# key — never hand one to the jury. The jury's build is made locally.
+#
+# The on-demand job still builds the *release* variant, because that is the one
+# §8.2 grades for reproducibility. Building it on a clean runner is the only
+# check we have that the documented commands work on a machine that is not
+# Denis's — it is what caught AGP 9.1.0 being incompatible with this Flutter's
+# Gradle plugin.
 
 on:
   push:
@@ -23,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       build_apk:
-        description: 'Also build a debug APK artifact'
+        description: 'Also build Android artifacts (release variant, debug-signed)'
         type: boolean
         default: true
 
@@ -57,6 +64,7 @@ jobs:
         continue-on-error: true
         run: dart format --output=none --set-exit-if-changed .
 
+      # No arguments on purpose: the gate must look at test/ and tool/ too.
       - name: Analyze
         working-directory: ${{ env.APP_DIR }}
         run: flutter analyze
@@ -65,8 +73,8 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: flutter test
 
-  apk:
-    name: Debug APK
+  android:
+    name: Android release build (debug-signed)
     needs: analyze
     if: github.event_name == 'workflow_dispatch' && inputs.build_apk
     runs-on: ubuntu-latest
@@ -84,13 +92,57 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Build debug APK
+      # 🔴 `flutter build appbundle --release` verifies its own output with
+      # apkanalyzer, which lives in the cmdline-tools SDK component. Without it
+      # the build fails with "failed to strip debug symbols from native
+      # libraries" — a message that points at the NDK and at flutter doctor,
+      # neither of which is the cause. Fail here instead, with the real reason.
+      - name: Check cmdline-tools is present
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" ]; then
+            echo "::error::apkanalyzer not found in \$ANDROID_HOME/cmdline-tools/latest/bin."
+            echo "::error::The appbundle build needs it. Install the 'Android SDK Command-line Tools (latest)' component."
+            exit 1
+          fi
+          echo "apkanalyzer: OK"
+
+      - name: Dependencies
         working-directory: ${{ env.APP_DIR }}
-        run: flutter build apk --debug
+        run: flutter pub get
+
+      # GeneratedPluginRegistrant.java is generated and gitignored, so a fresh
+      # runner has none — this only guards against a cached one going stale.
+      # See docs/sborka-i-dostavka.md, "Грабли".
+      - name: Drop the generated plugin registrant
+        working-directory: ${{ env.APP_DIR }}
+        run: rm -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+      - name: Build release APK
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build apk --release
+
+      - name: Build release AAB
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build appbundle --release
+
+      # Prints the signer so the log always says, in plain text, which key the
+      # artifact carries. On CI this must read "CN=Android Debug": if it ever
+      # reads anything else, a keystore leaked into the repo or into secrets.
+      - name: Show which key signed it
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs -v build/app/outputs/flutter-apk/app-release.apk \
+            | grep -E "Verified using|certificate DN|key size"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: finlit-debug-apk
-          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-debug.apk
+          # The name is the warning. These are release-mode builds signed with
+          # the Android debug key: fine for smoke-testing a branch on a phone,
+          # not for the jury and not for RuStore.
+          name: finlit-release-DEBUG-SIGNED-do-not-ship
+          path: |
+            ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+            ${{ env.APP_DIR }}/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14

@@ -22,10 +22,16 @@ class Speaker {
 
   FlutterTts? _tts;
   bool _checked = false;
-  bool _available = false;
+  final ValueNotifier<bool> _available = ValueNotifier<bool>(false);
 
   /// Доступна ли озвучка на этом устройстве. До первой проверки — false.
-  bool get available => _available;
+  bool get available => _available.value;
+
+  /// 🔴 Доступность наблюдаемая, а не просто поле. Проверка голоса больше не
+  /// блокирует запуск (см. `main.dart`), поэтому первые кадры рисуются, когда
+  /// ответа от системы ещё нет. Экран, которому важно предложить озвучку,
+  /// подписывается и перерисовывается сам, когда ответ придёт.
+  ValueListenable<bool> get availability => _available;
 
   /// Проверяет наличие русского голоса. Вызывается один раз при запуске;
   /// любая ошибка означает «озвучки нет», а не падение.
@@ -43,7 +49,7 @@ class Speaker {
       await tts.setSpeechRate(0.42);
       await tts.setPitch(1.05);
       _tts = tts;
-      _available = true;
+      _available.value = true;
     } on Object catch (e) {
       // В виджет-тестах канала платформы нет — это нормальный путь, а не сбой.
       debugPrint('Озвучка недоступна: $e');
@@ -73,6 +79,6 @@ class Speaker {
   @visibleForTesting
   void debugSetAvailable({required bool value}) {
     _checked = true;
-    _available = value;
+    _available.value = value;
   }
 }

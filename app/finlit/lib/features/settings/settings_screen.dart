@@ -73,58 +73,72 @@ class SettingsScreen extends StatelessWidget {
                   value: s.animationsOn,
                   onChanged: (bool v) => apply(s.copyWith(animationsOn: v)),
                 ),
-                // 🔴 Переключатель существует, только если озвучка реально
-                // работает. Синтезатор системный: без русского голоса
-                // «Читать вслух» ничего не включает, а тумблер, который
-                // ничего не делает, — это обещание, которое продукт не
-                // выполняет. Лучше честная строка, чем мёртвая ручка.
-                if (Speaker.instance.available)
-                  _SwitchRow(
-                    icon: Pic.speak,
-                    title: 'Читать вслух',
-                    // Честная подпись: озвучены не все экраны, а объяснения —
-                    // те самые карточки «что изменилось и почему» (§2.2).
-                    subtitle: 'Ключевые объяснения можно прослушать. '
-                        'Работает офлайн, голосом системы.',
-                    value: s.readAloud,
-                    onChanged: (bool v) => apply(s.copyWith(readAloud: v)),
-                  )
-                else
-                  const _InfoRow(
-                    icon: Pic.speakOff,
-                    title: 'Читать вслух',
-                    subtitle: 'Озвучка недоступна: на устройстве нет русского '
-                        'голоса. Всё, что говорит Финни, написано на экране — '
-                        'без озвучки игра полная.',
-                  ),
-                // 🔴 Со снятыми «Звуками» приложение молчит целиком, и кнопка
-                // проверки замолчала бы вместе с ним — взрослый решил бы, что
-                // озвучка сломана. Вместо мёртвой кнопки — строка с причиной.
-                if (Speaker.instance.available && !s.soundOn)
-                  const _InfoRow(
-                    icon: Pic.soundOff,
-                    title: 'Голос сейчас молчит',
-                    subtitle: 'Пока «Звуки» выключены, Финни не говорит вслух. '
-                        'Включите звуки, чтобы проверить голос.',
-                  ),
-                if (Speaker.instance.available && s.soundOn)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                        Gap.md, 0, Gap.md, Gap.sm),
-                    child: OutlinedButton.icon(
-                      icon: const Pictogram(Pic.sound,
-                          color: AppColors.primary),
-                      label: const Text('Проверить голос'),
-                      // Взрослому нужно услышать звук до того, как он отдаст
-                      // телефон ребёнку: громкость, язык и сам факт речи
-                      // проверяются здесь, а не посреди игры.
-                      onPressed: () =>
-                          Speaker.instance.speak('Привет! Я Финни.'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(TapSize.min),
+                // 🔴 Подписка, а не разовое чтение. Проверка голоса теперь
+                // идёт после первого кадра, чтобы не задерживать запуск
+                // (§3.4.5), — значит, на момент первой сборки этого экрана
+                // ответа от системы может ещё не быть. Без подписки взрослый
+                // увидел бы «озвучка недоступна» на рабочем устройстве.
+                ValueListenableBuilder<bool>(
+                  valueListenable: Speaker.instance.availability,
+                  builder: (BuildContext context, bool canSpeak, _) =>
+                      Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                  // 🔴 Переключатель существует, только если озвучка реально
+                  // работает. Синтезатор системный: без русского голоса
+                  // «Читать вслух» ничего не включает, а тумблер, который
+                  // ничего не делает, — это обещание, которое продукт не
+                  // выполняет. Лучше честная строка, чем мёртвая ручка.
+                  if (canSpeak)
+                    _SwitchRow(
+                      icon: Pic.speak,
+                      title: 'Читать вслух',
+                      // Честная подпись: озвучены не все экраны, а объяснения —
+                      // те самые карточки «что изменилось и почему» (§2.2).
+                      subtitle: 'Ключевые объяснения можно прослушать. '
+                          'Работает офлайн, голосом системы.',
+                      value: s.readAloud,
+                      onChanged: (bool v) => apply(s.copyWith(readAloud: v)),
+                    )
+                  else
+                    const _InfoRow(
+                      icon: Pic.speakOff,
+                      title: 'Читать вслух',
+                      subtitle: 'Озвучка недоступна: на устройстве нет русского '
+                          'голоса. Всё, что говорит Финни, написано на экране — '
+                          'без озвучки игра полная.',
+                    ),
+                  // 🔴 Со снятыми «Звуками» приложение молчит целиком, и кнопка
+                  // проверки замолчала бы вместе с ним — взрослый решил бы, что
+                  // озвучка сломана. Вместо мёртвой кнопки — строка с причиной.
+                  if (canSpeak && !s.soundOn)
+                    const _InfoRow(
+                      icon: Pic.soundOff,
+                      title: 'Голос сейчас молчит',
+                      subtitle: 'Пока «Звуки» выключены, Финни не говорит вслух. '
+                          'Включите звуки, чтобы проверить голос.',
+                    ),
+                  if (canSpeak && s.soundOn)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          Gap.md, 0, Gap.md, Gap.sm),
+                      child: OutlinedButton.icon(
+                        icon: const Pictogram(Pic.sound,
+                            color: AppColors.primary),
+                        label: const Text('Проверить голос'),
+                        // Взрослому нужно услышать звук до того, как он отдаст
+                        // телефон ребёнку: громкость, язык и сам факт речи
+                        // проверяются здесь, а не посреди игры.
+                        onPressed: () =>
+                            Speaker.instance.speak('Привет! Я Финни.'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(TapSize.min),
+                        ),
                       ),
                     ),
+                    ],
                   ),
+                ),
               ],
             ),
             const SizedBox(height: Gap.md),

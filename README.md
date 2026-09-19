@@ -137,12 +137,40 @@ flutter run
 ```
 
 Нужен Android SDK и Flutter **не ниже 3.41.7** (Dart 3.11.5) — `pubspec.yaml` допускает
-`sdk: '>=3.5.0 <4.0.0'`, и на 3.41.7 проект собирается и проходит все 166 тестов.
-Релиз для жюри собирается на **3.47.4**, её же гоняет CI. Сборка APK:
-`flutter build apk --debug`. Подробности пути до жюри — [docs/sborka-i-dostavka.md](docs/sborka-i-dostavka.md).
+`sdk: '>=3.5.0 <4.0.0'`, и на 3.41.7 проект собирается, проходит все тесты и даёт
+подписанный релиз. CI закреплён на **3.47.4**.
 
 🔴 Требование к каркасу: **запуск одной командой**, и проверка этого — развернуть с нуля на
 чистой машине и засечь время. Дольше 15 минут — это не заготовка, а иллюзия заготовки.
+
+## Скачать готовую сборку
+
+Ставить приложение из исходников не нужно. Подписанный релизный APK — на
+**[странице скачивания](docs/download/index.html)**: крупная кнопка, QR-код на телефон,
+шаги установки. Файлы лежат в [релизах](https://github.com/zemdenalex/lct2026-finlit/releases/latest).
+
+Требуется Android 8.0 или новее, среда разработки не нужна. Что делать после
+установки — [инструкция проверки](docs/instrukciya-proverki.md).
+
+## Собрать релиз самостоятельно
+
+Требования к окружению, версии инструментов, генерация ключа подписи и пошаговая
+инструкция со замеренными временами и размерами — в
+**[docs/sborka-i-dostavka.md](docs/sborka-i-dostavka.md)** (§5 п.2 ТЗ). Коротко:
+
+```bash
+cd app/finlit
+cp android/key.properties.example android/key.properties   # заполнить своими значениями
+flutter pub get
+flutter clean
+rm -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+flutter build apk --release        # → build/app/outputs/flutter-apk/app-release.apk
+flutter build appbundle --release  # → build/app/outputs/bundle/release/app-release.aab
+```
+
+🔴 Без `android/key.properties` сборка **не падает**, а молча подписывает релиз
+отладочным ключом. Такой APK нельзя ни отдавать жюри, ни грузить в RuStore —
+как отличить одно от другого, написано там же.
 
 ## Договорённости команды
 

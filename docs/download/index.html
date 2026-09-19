@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Питомец Финни — скачать сборку</title>
+<meta name="description" content="Подписанный релизный APK приложения «Питомец Финни» для Android 8.0 и новее.">
+<!--
+  Страница скачивания сборки для жюри.
+
+  ПОЧЕМУ ОНА ЕСТЬ. Жюри не собирает проект из репозитория: экспертиза идёт по
+  установленному приложению. Ссылка на репозиторий — это не способ получить APK,
+  а способ получить исходники.
+
+  ПОЧЕМУ САМ ФАЙЛ НЕ ЛЕЖИТ РЯДОМ С ЭТОЙ СТРАНИЦЕЙ. APK весит ~50 МБ. Положить
+  его в git — значит навсегда оставить в истории по 50 МБ на каждую сборку;
+  правила команды это запрещают (docs/kak-rabotaem.md). Поэтому бинарь живёт
+  в GitHub Releases — там у него есть тег, дата и номер версии, — а эта
+  страница только ведёт к нему.
+
+  ПОЧЕМУ ССЫЛКИ НЕ НАДО ПРАВИТЬ К КАЖДОМУ РЕЛИЗУ. Все ссылки идут через
+  /releases/latest/download/<имя>, и GitHub сам отдаёт файл из последнего
+  релиза. Условие одно: имена файлов в релизе не меняются от версии к версии
+  (без номера версии внутри имени). Версию и дату страница подтягивает из
+  публичного API и показывает наверху.
+
+  🔴 Артефакт из CI сюда не годится: он debug-сборка и подписан отладочным
+  ключом. Релиз собирается по docs/sborka-i-dostavka.md.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #F5F7FC;
+    --grid: #DDE4F4;
+    --card: #FFFFFF;
+    --ink: #1E2749;
+    --ink-soft: #5A6486;
+    --needs: #1F7A58;
+    --wants: #D4376A;
+    --savings: #4B3BB5;
+    --coin: #DFA22C;
+    --line: #C9D3EA;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141A2E;
+      --grid: #1E2749;
+      --card: #1B2238;
+      --ink: #EEF2FB;
+      --ink-soft: #A6B0CC;
+      --needs: #4FC79B;
+      --wants: #FF7BA6;
+      --savings: #9D93F5;
+      --coin: #F0BE5A;
+      --line: #2C3760;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 16px 64px;
+    font-family: Onest, "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--ink);
+    background-color: var(--paper);
+    /* Клетка тетради — тот же приём, что в приложении. */
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { padding: 40px 0 8px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.25rem; margin: 36px 0 12px; }
+  .sub { color: var(--ink-soft); margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    margin: 20px 0;
+  }
+  .main-grab { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; }
+  .main-grab > div:first-child { flex: 1 1 260px; min-width: 0; }
+  .btn {
+    display: inline-block;
+    background: var(--savings);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 14px 22px;
+    border-radius: 10px;
+    /* 🔴 Палец, а не мышь: не меньше 48 dp по высоте. */
+    min-height: 48px;
+  }
+  .btn:hover, .btn:focus-visible { background: var(--ink); }
+  :focus-visible { outline: 3px solid var(--coin); outline-offset: 2px; }
+  .qr { width: 160px; height: 160px; flex: 0 0 auto; border-radius: 10px; background: #fff; padding: 8px; border: 1px solid var(--line); }
+  .qr svg { display: block; width: 100%; height: 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-soft); font-weight: 600; }
+  td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+  a { color: var(--savings); }
+  @media (prefers-color-scheme: dark) { a { color: var(--wants); } }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88rem;
+  }
+  pre {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    overflow-x: auto;
+  }
+  ol, ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  .note { border-left: 4px solid var(--coin); padding-left: 14px; color: var(--ink-soft); }
+  footer { margin-top: 44px; color: var(--ink-soft); font-size: 0.9rem; }
+  .meta { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Питомец Финни</h1>
+  <p class="sub">Игровой сервис финансовой грамотности для детей 7–11 лет.<br>
+  Задача №6 Департамента финансов Москвы, ЛЦТ&nbsp;2026.</p>
+</header>
+
+<div class="card">
+  <p class="sub meta" id="release-meta">Версия и дата сборки — на <a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest">странице последнего релиза</a>.</p>
+  <div class="main-grab">
+    <div>
+      <p style="margin-top:0"><strong>Для обычного современного телефона</strong> — 64-битный ARM.
+      Если не уверены, какой у вас процессор, берите <a href="#vse-fajly">универсальный файл</a>: он подойдёт всегда.</p>
+      <a class="btn" id="dl-arm64"
+         href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-arm64-v8a-release.apk">
+         Скачать APK для Android</a>
+      <p class="sub" style="margin-bottom:0">Android 8.0 и новее. Среда разработки не нужна.</p>
+    </div>
+    <div class="qr" aria-hidden="false">
+      <!-- QR ведёт прямо на файл arm64: открыть страницу на ноутбуке, навести телефон, поставить. -->
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" shape-rendering="crispEdges" role="img" aria-label="QR-код: прямая ссылка на APK для arm64-v8a"><rect width="45" height="45" fill="#fff"/><path fill="#1E2749" d="M2 2h7v1h-7zM12 2h1v1h-1zM14 2h2v1h-2zM17 2h1v1h-1zM20 2h3v1h-3zM25 2h1v1h-1zM30 2h1v1h-1zM32 2h3v1h-3zM36 2h7v1h-7zM2 3h1v1h-1zM8 3h1v1h-1zM11 3h3v1h-3zM15 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM28 3h3v1h-3zM36 3h1v1h-1zM42 3h1v1h-1zM2 4h1v1h-1zM4 4h3v1h-3zM8 4h1v1h-1zM10 4h3v1h-3zM15 4h1v1h-1zM17 4h1v1h-1zM22 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM30 4h1v1h-1zM34 4h1v1h-1zM36 4h1v1h-1zM38 4h3v1h-3zM42 4h1v1h-1zM2 5h1v1h-1zM4 5h3v1h-3zM8 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM17 5h2v1h-2zM20 5h6v1h-6zM27 5h1v1h-1zM31 5h1v1h-1zM34 5h1v1h-1zM36 5h1v1h-1zM38 5h3v1h-3zM42 5h1v1h-1zM2 6h1v1h-1zM4 6h3v1h-3zM8 6h1v1h-1zM10 6h2v1h-2zM15 6h4v1h-4zM21 6h2v1h-2zM25 6h1v1h-1zM30 6h1v1h-1zM32 6h2v1h-2zM36 6h1v1h-1zM38 6h3v1h-3zM42 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h4v1h-4zM15 7h3v1h-3zM22 7h1v1h-1zM24 7h1v1h-1zM27 7h1v1h-1zM29 7h3v1h-3zM36 7h1v1h-1zM42 7h1v1h-1zM2 8h7v1h-7zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM30 8h1v1h-1zM32 8h1v1h-1zM34 8h1v1h-1zM36 8h7v1h-7zM10 9h5v1h-5zM17 9h2v1h-2zM23 9h3v1h-3zM29 9h1v1h-1zM2 10h1v1h-1zM4 10h5v1h-5zM11 10h2v1h-2zM14 10h2v1h-2zM17 10h3v1h-3zM24 10h4v1h-4zM31 10h1v1h-1zM36 10h5v1h-5zM3 11h3v1h-3zM7 11h1v1h-1zM9 11h2v1h-2zM12 11h3v1h-3zM16 11h3v1h-3zM20 11h8v1h-8zM30 11h1v1h-1zM32 11h3v1h-3zM36 11h3v1h-3zM40 11h1v1h-1zM42 11h1v1h-1zM4 12h5v1h-5zM11 12h3v1h-3zM19 12h2v1h-2zM27 12h6v1h-6zM34 12h5v1h-5zM41 12h1v1h-1zM4 13h3v1h-3zM9 13h2v1h-2zM14 13h1v1h-1zM16 13h1v1h-1zM22 13h2v1h-2zM29 13h2v1h-2zM32 13h4v1h-4zM37 13h3v1h-3zM41 13h2v1h-2zM4 14h2v1h-2zM8 14h2v1h-2zM14 14h6v1h-6zM24 14h6v1h-6zM31 14h3v1h-3zM39 14h2v1h-2zM2 15h1v1h-1zM4 15h3v1h-3zM9 15h1v1h-1zM12 15h7v1h-7zM20 15h1v1h-1zM22 15h1v1h-1zM26 15h1v1h-1zM30 15h2v1h-2zM33 15h7v1h-7zM41 15h2v1h-2zM2 16h2v1h-2zM5 16h4v1h-4zM10 16h3v1h-3zM14 16h1v1h-1zM16 16h3v1h-3zM20 16h2v1h-2zM24 16h1v1h-1zM29 16h3v1h-3zM35 16h1v1h-1zM38 16h2v1h-2zM5 17h1v1h-1zM7 17h1v1h-1zM12 17h1v1h-1zM16 17h1v1h-1zM18 17h1v1h-1zM21 17h3v1h-3zM25 17h2v1h-2zM28 17h1v1h-1zM33 17h1v1h-1zM36 17h2v1h-2zM39 17h1v1h-1zM42 17h1v1h-1zM4 18h1v1h-1zM8 18h3v1h-3zM13 18h1v1h-1zM16 18h2v1h-2zM19 18h1v1h-1zM21 18h1v1h-1zM24 18h6v1h-6zM31 18h1v1h-1zM35 18h1v1h-1zM37 18h1v1h-1zM39 18h2v1h-2zM42 18h1v1h-1zM3 19h1v1h-1zM6 19h1v1h-1zM9 19h2v1h-2zM13 19h2v1h-2zM16 19h4v1h-4zM21 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM30 19h2v1h-2zM33 19h2v1h-2zM36 19h7v1h-7zM2 20h1v1h-1zM6 20h1v1h-1zM8 20h1v1h-1zM10 20h2v1h-2zM13 20h1v1h-1zM15 20h2v1h-2zM18 20h2v1h-2zM23 20h1v1h-1zM26 20h4v1h-4zM34 20h2v1h-2zM38 20h1v1h-1zM2 21h1v1h-1zM6 21h2v1h-2zM9 21h1v1h-1zM12 21h2v1h-2zM17 21h4v1h-4zM22 21h4v1h-4zM29 21h2v1h-2zM32 21h3v1h-3zM36 21h1v1h-1zM38 21h2v1h-2zM41 21h1v1h-1zM2 22h1v1h-1zM8 22h1v1h-1zM11 22h1v1h-1zM14 22h2v1h-2zM17 22h2v1h-2zM23 22h1v1h-1zM26 22h3v1h-3zM31 22h1v1h-1zM33 22h2v1h-2zM37 22h1v1h-1zM40 22h1v1h-1zM42 22h1v1h-1zM2 23h2v1h-2zM5 23h3v1h-3zM9 23h2v1h-2zM18 23h5v1h-5zM24 23h4v1h-4zM30 23h4v1h-4zM36 23h1v1h-1zM38 23h2v1h-2zM41 23h2v1h-2zM2 24h3v1h-3zM7 24h3v1h-3zM11 24h1v1h-1zM15 24h3v1h-3zM19 24h1v1h-1zM22 24h1v1h-1zM26 24h4v1h-4zM32 24h1v1h-1zM35 24h1v1h-1zM4 25h3v1h-3zM9 25h1v1h-1zM11 25h1v1h-1zM15 25h1v1h-1zM17 25h1v1h-1zM20 25h1v1h-1zM22 25h2v1h-2zM30 25h1v1h-1zM33 25h1v1h-1zM36 25h3v1h-3zM41 25h2v1h-2zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h1v1h-1zM11 26h1v1h-1zM14 26h1v1h-1zM16 26h4v1h-4zM24 26h1v1h-1zM26 26h6v1h-6zM40 26h2v1h-2zM4 27h4v1h-4zM9 27h1v1h-1zM11 27h5v1h-5zM17 27h2v1h-2zM20 27h4v1h-4zM25 27h1v1h-1zM27 27h1v1h-1zM30 27h1v1h-1zM33 27h1v1h-1zM36 27h4v1h-4zM42 27h1v1h-1zM2 28h3v1h-3zM7 28h3v1h-3zM12 28h1v1h-1zM22 28h3v1h-3zM28 28h2v1h-2zM31 28h1v1h-1zM34 28h2v1h-2zM38 28h1v1h-1zM41 28h1v1h-1zM3 29h1v1h-1zM7 29h1v1h-1zM9 29h1v1h-1zM12 29h4v1h-4zM17 29h1v1h-1zM22 29h4v1h-4zM29 29h1v1h-1zM32 29h3v1h-3zM37 29h3v1h-3zM3 30h4v1h-4zM8 30h1v1h-1zM10 30h1v1h-1zM14 30h2v1h-2zM19 30h1v1h-1zM21 30h2v1h-2zM24 30h5v1h-5zM30 30h6v1h-6zM39 30h2v1h-2zM42 30h1v1h-1zM2 31h3v1h-3zM7 31h1v1h-1zM10 31h1v1h-1zM15 31h2v1h-2zM18 31h1v1h-1zM25 31h1v1h-1zM30 31h1v1h-1zM32 31h7v1h-7zM40 31h3v1h-3zM2 32h1v1h-1zM5 32h2v1h-2zM8 32h1v1h-1zM10 32h2v1h-2zM15 32h1v1h-1zM17 32h4v1h-4zM22 32h3v1h-3zM26 32h1v1h-1zM28 32h4v1h-4zM34 32h4v1h-4zM41 32h1v1h-1zM2 33h1v1h-1zM7 33h1v1h-1zM12 33h1v1h-1zM15 33h1v1h-1zM20 33h1v1h-1zM23 33h1v1h-1zM26 33h1v1h-1zM29 33h1v1h-1zM34 33h4v1h-4zM42 33h1v1h-1zM2 34h1v1h-1zM4 34h5v1h-5zM11 34h1v1h-1zM13 34h2v1h-2zM16 34h4v1h-4zM22 34h1v1h-1zM24 34h1v1h-1zM26 34h2v1h-2zM29 34h1v1h-1zM31 34h1v1h-1zM33 34h6v1h-6zM40 34h2v1h-2zM10 35h2v1h-2zM17 35h2v1h-2zM20 35h3v1h-3zM25 35h1v1h-1zM30 35h1v1h-1zM32 35h1v1h-1zM34 35h1v1h-1zM38 35h1v1h-1zM41 35h2v1h-2zM2 36h7v1h-7zM11 36h1v1h-1zM13 36h2v1h-2zM16 36h1v1h-1zM18 36h1v1h-1zM20 36h1v1h-1zM22 36h1v1h-1zM24 36h1v1h-1zM29 36h1v1h-1zM33 36h2v1h-2zM36 36h1v1h-1zM38 36h2v1h-2zM2 37h1v1h-1zM8 37h1v1h-1zM10 37h1v1h-1zM16 37h1v1h-1zM18 37h1v1h-1zM25 37h1v1h-1zM28 37h1v1h-1zM30 37h1v1h-1zM34 37h1v1h-1zM38 37h2v1h-2zM2 38h1v1h-1zM4 38h3v1h-3zM8 38h1v1h-1zM10 38h2v1h-2zM13 38h2v1h-2zM16 38h1v1h-1zM18 38h1v1h-1zM20 38h2v1h-2zM23 38h3v1h-3zM27 38h2v1h-2zM31 38h1v1h-1zM34 38h8v1h-8zM2 39h1v1h-1zM4 39h3v1h-3zM8 39h1v1h-1zM10 39h1v1h-1zM13 39h1v1h-1zM15 39h1v1h-1zM17 39h1v1h-1zM19 39h1v1h-1zM21 39h3v1h-3zM25 39h1v1h-1zM28 39h1v1h-1zM30 39h1v1h-1zM32 39h1v1h-1zM35 39h1v1h-1zM37 39h1v1h-1zM39 39h4v1h-4zM2 40h1v1h-1zM4 40h3v1h-3zM8 40h1v1h-1zM10 40h3v1h-3zM14 40h1v1h-1zM16 40h1v1h-1zM23 40h2v1h-2zM27 40h1v1h-1zM29 40h2v1h-2zM33 40h1v1h-1zM35 40h5v1h-5zM2 41h1v1h-1zM8 41h1v1h-1zM15 41h2v1h-2zM19 41h1v1h-1zM22 41h3v1h-3zM26 41h1v1h-1zM28 41h3v1h-3zM32 41h3v1h-3zM38 41h2v1h-2zM41 41h1v1h-1zM2 42h7v1h-7zM10 42h2v1h-2zM13 42h1v1h-1zM15 42h1v1h-1zM18 42h1v1h-1zM21 42h1v1h-1zM24 42h5v1h-5zM31 42h1v1h-1zM35 42h1v1h-1zM37 42h4v1h-4z"/></svg>
+    </div>
+  </div>
+</div>
+
+<h2 id="vse-fajly">Все файлы релиза</h2>
+<table>
+  <thead>
+    <tr><th>Файл</th><th>Кому</th><th>Размер</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-arm64-v8a-release.apk">finlit-arm64-v8a-release.apk</a></td>
+      <td>современные телефоны (64-бит ARM)</td>
+      <td>17,7 МБ</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-universal-release.apk">finlit-universal-release.apk</a></td>
+      <td>подойдёт любому устройству</td>
+      <td>50,5 МБ</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-armeabi-v7a-release.apk">finlit-armeabi-v7a-release.apk</a></td>
+      <td>старые 32-битные телефоны</td>
+      <td>15,1 МБ</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-x86_64-release.apk">finlit-x86_64-release.apk</a></td>
+      <td>эмулятор на компьютере</td>
+      <td>19,1 МБ</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest/download/finlit-release.aab">finlit-release.aab</a></td>
+      <td>для загрузки в RuStore, не для установки на телефон</td>
+      <td>42,0 МБ</td>
+    </tr>
+  </tbody>
+</table>
+<p class="sub">Размеры — замер сборки 0.1.0; у следующих версий они меняются, точные значения показаны на странице релиза.</p>
+
+<h2>Как установить</h2>
+<ol>
+  <li>Скачать APK на телефон — по кнопке выше или наведя камеру на QR-код.</li>
+  <li>Открыть скачанный файл. Android спросит разрешение ставить приложения из этого источника
+      («Установка неизвестных приложений» → разрешить для браузера или файлового менеджера).
+      Это обычный шаг для любого APK вне магазина.</li>
+  <li>Нажать «Установить», затем «Открыть».</li>
+</ol>
+<p class="note">Приложение не запрашивает ни одного разрешения Android, не ходит в сеть
+и не собирает никаких данных. Весь прогресс лежит на самом устройстве.</p>
+
+<h2>Проверить, что файл наш</h2>
+<p>Подпись APK проверяется <code>apksigner</code> из Android SDK:</p>
+<pre><code>apksigner verify --print-certs -v finlit-arm64-v8a-release.apk</code></pre>
+<p>Отпечаток сертификата команды опубликован на <a href="https://github.com/zemdenalex/lct2026-finlit/releases/latest">странице релиза</a>
+рядом с файлами, там же лежат контрольные суммы <code>SHA256SUMS</code>.</p>
+
+<h2>Дальше</h2>
+<ul>
+  <li><a href="https://github.com/zemdenalex/lct2026-finlit/blob/main/docs/instrukciya-proverki.md">Инструкция проверки</a> — пятиминутный маршрут эксперта: демонстрационный режим, сброс профиля, тестовые данные.</li>
+  <li><a href="https://github.com/zemdenalex/lct2026-finlit/blob/main/docs/sborka-i-dostavka.md">Сборка и доставка</a> — как собрать этот же APK у себя.</li>
+  <li><a href="https://github.com/zemdenalex/lct2026-finlit">Репозиторий</a> — полный исходный код без обфускации.</li>
+</ul>
+
+<footer>
+  <p>Сборка подписана ключом команды. Отладочные сборки из CI по этой ссылке не публикуются.</p>
+</footer>
+
+</div>
+
+<script>
+// Версия, дата и размеры — из публичного API GitHub, чтобы страницу не надо было
+// править к каждому релизу. Если запрос не прошёл (нет сети, лимит API), наверху
+// остаётся исходная строка со ссылкой на релиз — страница не ломается.
+(function () {
+  var box = document.getElementById('release-meta');
+  fetch('https://api.github.com/repos/zemdenalex/lct2026-finlit/releases/latest', {
+    headers: { Accept: 'application/vnd.github+json' }
+  })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (rel) {
+      var d = new Date(rel.published_at || rel.created_at);
+      var date = isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+      box.textContent = 'Версия ' + (rel.tag_name || rel.name || '—') + (date ? ' · собрана ' + date : '');
+      (rel.assets || []).forEach(function (a) {
+        var link = document.querySelector('a[href$="' + a.name + '"]');
+        if (link && link.closest('td')) {
+          var size = link.closest('tr').lastElementChild;
+          size.textContent = (a.size / 1e6).toFixed(1).replace('.', ',') + ' МБ';
+        }
+      });
+    })
+    .catch(function () { /* оставляем статичную строку со ссылкой */ });
+})();
+</script>
+</body>
+</html>
