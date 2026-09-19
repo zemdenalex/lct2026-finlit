@@ -140,6 +140,9 @@ class _ProgressScreenState extends State<ProgressScreen>
             const SizedBox(height: Gap.md),
             _DoneTasksBlock(profile: g.profile, content: app.content),
             const SizedBox(height: Gap.md),
+            _WishTallyBlock(
+                key: _WishTallyBlock.blockKey, tally: g.wishTally),
+            const SizedBox(height: Gap.md),
             _HistoryBlock(
               content: app.content,
               entries: LedgerFold.ofPeriod(g.ledger, selected),
@@ -682,6 +685,106 @@ class _StageRow extends StatelessWidget {
 }
 
 /// §2.5.11.1: прогресс по текущей цели.
+/// Сколько раз ребёнок дождался и сколько раз передумал.
+///
+/// 🔴 Единственное место во всей игре, где число рассказывает ребёнку о нём
+/// самом, а не о питомце. Всё остальное на этом экране — про Финни: его
+/// настроение, его стадия, его цель. А это — про то, как человек обходится
+/// со своими желаниями, и узнать такое про себя больше неоткуда.
+///
+/// 🔴 Ни один из двух ответов не назван правильным, и числа не сравниваются
+/// между собой словами вроде «чаще» или «всего лишь». §8.1 отдельной строкой
+/// оценивает «отсутствие давления, стыда и манипулятивных механик», а
+/// «передумал всего 2 раза из 9» — это ровно стыд, выданный за статистику.
+class _WishTallyBlock extends StatelessWidget {
+  const _WishTallyBlock({super.key, required this.tally});
+
+  /// Ключ нужен тесту: он проверяет формулировки **этого** блока, а не всего
+  /// экрана, иначе ловит чужие слова из соседних карточек.
+  static const Key blockKey = ValueKey<String>('wish-tally');
+
+  final (int kept, int dropped) tally;
+
+  @override
+  Widget build(BuildContext context) {
+    final int kept = tally.$1;
+    final int dropped = tally.$2;
+    final int total = kept + dropped;
+
+    return _Section(
+      icon: Pic.hand,
+      title: 'Что ты решал про «хочу»',
+      child: total == 0
+          // Пустое состояние объясняет механику, а не извиняется за пустоту.
+          ? const Text(
+              'Когда захочешь что-то дорогое, можно не покупать сразу, '
+              'а подождать неделю. Через неделю я спрошу, хочется ли ещё. '
+              'Здесь будет видно, что ты тогда решал.',
+              style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Ты откладывал покупку $total ${Coins.timesWord(total)}.',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: Gap.sm),
+                _TallyRow(
+                  pic: Pic.heart,
+                  color: AppColors.wants,
+                  count: kept,
+                  text: 'через неделю всё ещё хотелось',
+                ),
+                const SizedBox(height: Gap.xs),
+                _TallyRow(
+                  pic: Pic.leaf,
+                  color: AppColors.needs,
+                  count: dropped,
+                  text: 'через неделю уже не хотелось',
+                ),
+                const SizedBox(height: Gap.sm),
+                const Text(
+                  'И то и другое — нормально. Желание, которое пережило '
+                  'неделю, скорее всего настоящее.',
+                  style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _TallyRow extends StatelessWidget {
+  const _TallyRow({
+    required this.pic,
+    required this.color,
+    required this.count,
+    required this.text,
+  });
+
+  final Pic pic;
+  final Color color;
+  final int count;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Pictogram(pic, size: 22, color: color),
+        const SizedBox(width: Gap.sm),
+        // 🔴 Expanded обязателен: на 360 dp при увеличенном системном шрифте
+        // строка не помещается и Row переполняется.
+        Expanded(
+          child: Text('$count — $text', style: const TextStyle(fontSize: 17)),
+        ),
+      ],
+    );
+  }
+}
+
 class _GoalBlock extends StatelessWidget {
   const _GoalBlock({
     required this.goal,

@@ -14,6 +14,9 @@ abstract final class Phrases {
   static String coinWord(int n) =>
       _pick(n, 'монетка', 'монетки', 'монеток');
 
+  /// «раз / раза / раз» по числу: «1 раз», «2 раза», «5 раз».
+  static String timesWord(int n) => _pick(n, 'раз', 'раза', 'раз');
+
   /// «неделя / недели / недель» по числу.
   static String weekWord(int n) => _pick(n, 'неделя', 'недели', 'недель');
 

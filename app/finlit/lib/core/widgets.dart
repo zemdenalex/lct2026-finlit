@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../domain/game.dart' show ActionResult;
+import '../domain/phrases.dart';
 import 'feel.dart';
 import 'icons.dart';
 import 'speaker.dart';
@@ -51,6 +52,9 @@ class Coins extends StatelessWidget {
     if (m10 >= 2 && m10 <= 4) return 'монетки';
     return 'монеток';
   }
+
+  /// «раз / раза / раз» — для числа решений, а не монеток.
+  static String timesWord(int n) => Phrases.timesWord(n);
 
   static String word(int n) => _word(n);
 
