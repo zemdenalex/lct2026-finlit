@@ -75,6 +75,7 @@
   h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
   h2 { font-size: 1.25rem; margin: 36px 0 12px; }
   .sub { color: var(--ink-soft); margin: 0; }
+  #release-meta { margin-bottom: 16px; }
   .card {
     background: var(--card);
     border: 1px solid var(--line);
@@ -100,9 +101,18 @@
   :focus-visible { outline: 3px solid var(--coin); outline-offset: 2px; }
   .qr { width: 160px; height: 160px; flex: 0 0 auto; border-radius: 10px; background: #fff; padding: 8px; border: 1px solid var(--line); }
   .qr svg { display: block; width: 100%; height: 100%; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  /* 🔴 Таблица с длинными именами файлов на телефоне утаскивала вправо всю
+     страницу — вместе с текстом соседних разделов. Горизонтальная прокрутка
+     живёт внутри обёртки, а не у body. */
+  .tablewrap { overflow-x: auto; }
+  /* min-width: на узком экране таблица прокручивается внутри обёртки. Без него
+     колонка с именами файлов сжимается до трёх букв и режет их посреди слова. */
+  table { border-collapse: collapse; width: 100%; min-width: 440px; font-size: 0.95rem; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--ink-soft); font-weight: 600; }
+  /* break-word, а не anywhere: перенос идёт по дефисам внутри имени файла,
+     а не по любой букве. */
+  td:first-child { overflow-wrap: break-word; }
   td:last-child, th:last-child { text-align: right; white-space: nowrap; }
   a { color: var(--savings); }
   @media (prefers-color-scheme: dark) { a { color: var(--wants); } }
@@ -152,6 +162,7 @@
 </div>
 
 <h2 id="vse-fajly">Все файлы релиза</h2>
+<div class="tablewrap">
 <table>
   <thead>
     <tr><th>Файл</th><th>Кому</th><th>Размер</th></tr>
@@ -184,6 +195,7 @@
     </tr>
   </tbody>
 </table>
+</div>
 <p class="sub">Размеры — замер сборки 0.1.0; у следующих версий они меняются, точные значения показаны на странице релиза.</p>
 
 <h2>Как установить</h2>
