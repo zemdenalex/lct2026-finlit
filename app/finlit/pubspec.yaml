@@ -20,6 +20,15 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Замер кадров и отклика на устройстве (§3.4). Тесты лежат в
+  # integration_test/ и в обычный `flutter test` не попадают — запускаются
+  # только через `flutter drive`, см. docs/proizvoditelnost.md.
+  integration_test:
+    sdk: flutter
+  # Хостовая половина того же замера: сводку кадров умеет считать только
+  # flutter_driver, и запускается он на машине, а не на устройстве.
+  flutter_driver:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
