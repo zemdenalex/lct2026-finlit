@@ -247,9 +247,9 @@ lib/data/storage.dart
 Дополняет [docs/sborka-i-dostavka.md](sborka-i-dostavka.md). Здесь — то, что выяснилось
 15.09 и меняет настройки.
 
-🔴 **`minSdk` выставить явно в 26.** Сейчас берётся `flutter.minSdkVersion`, а это
-**24**, не 26. ТЗ §3.1.1 требует Android 8.0 = API 26. Пока в манифесте 24, документация
-и сборка расходятся, и RuStore подтянет в карточку «Android 7.0».
+✅ **`minSdk` выставлен явно в 26** — `android/app/build.gradle.kts`, строка 45.
+Было `flutter.minSdkVersion`, а это **24**, не 26; ТЗ §3.1.1 требует Android 8.0 = API 26,
+и с 24 RuStore подтянул бы в карточку «Android 7.0». Закрыто 16.09.
 
 🔴 **В RuStore грузить universal APK, не `--split-per-abi`.** Flutter подменяет
 `versionCode` для сплитов по формуле `ABI × 1000 + versionCode` (armeabi-v7a → 1,
@@ -271,7 +271,12 @@ release по умолчанию — это минификация Java/Kotlin-ч
 push. Раньше здесь было написано, что локальная сборка падает на version solving; это
 перестало быть правдой в тот же день, когда правку внесли.
 
-**Измеренные размеры** (hello-world, release, R8 по умолчанию):
+⚠ **Числа ниже — прикидка по hello-world от 15.09, а не замер нашей сборки.**
+Настоящие размеры релиза замерены отдельно и лежат в
+[sborka-i-dostavka.md](sborka-i-dostavka.md); если расходятся — верить тому файлу,
+он считает по artefact'у, а не по оценке.
+
+**Прикидка размеров** (hello-world, release, R8 по умолчанию):
 
 | Сборка | Размер |
 |---|---|
