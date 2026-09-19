@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -37,7 +38,12 @@ android {
 
     defaultConfig {
         applicationId = "ru.lct2026.finlit"
-        minSdk = flutter.minSdkVersion
+        // 🔴 Выставлено явно, а не через flutter.minSdkVersion.
+        // Дефолт Flutter — 24 (Android 7.0), а ТЗ §3.1.1 требует Android 8.0.
+        // Пока здесь дефолт, манифест, документация и карточка RuStore
+        // расходятся: консоль подтягивает минимальную версию из манифеста
+        // и показала бы «Android 7.0».
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter.
