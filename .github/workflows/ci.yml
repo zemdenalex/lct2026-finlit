@@ -35,7 +35,16 @@ on:
         default: true
 
 env:
-  FLUTTER_VERSION: '3.47.4'
+  # 🔴 Pinned to the version the artifact is actually verified on, not to the
+  # newest stable. Everything we can point a judge at — the emulator run, the
+  # measured APK and AAB sizes, the twelve steps of Appendix A walked by hand —
+  # happened on 3.41.7. A build checked on one toolchain and shipped from
+  # another is not a reproducible build, and §8.2 scores reproducibility.
+  #
+  # Changing this number means re-measuring the sizes in
+  # docs/sborka-i-dostavka.md and re-running the device walkthrough. Do not
+  # bump it in the last week before a deadline.
+  FLUTTER_VERSION: '3.41.7'
   # The Flutter project is not at the repo root: the repo also holds the team
   # docs, and server/ if the ТЗ ends up requiring one.
   APP_DIR: app/finlit

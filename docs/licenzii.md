@@ -34,7 +34,7 @@ flutter pub deps --style=compact      # версии зависимостей и
 
 | Пакет | Версия | Лицензия | Зачем |
 |---|---|---|---|
-| Flutter SDK | 3.47.4 на CI · 3.41.7 на машине разработчика | BSD-3-Clause | Фреймворк |
+| Flutter SDK | 3.41.7 — одна версия и на CI, и на машине разработчика | BSD-3-Clause | Фреймворк |
 | Dart SDK | 3.13.3 на CI · 3.11.5 локально | BSD-3-Clause | Язык и рантайм |
 | [`provider`]( https://pub.dev/packages/provider ) | 6.1.5+1 | MIT | Прокидывание состояния в дерево виджетов |
 | [`path_provider`]( https://pub.dev/packages/path_provider ) | 2.1.6 | BSD-3-Clause | Приватный каталог приложения для файла профиля |
