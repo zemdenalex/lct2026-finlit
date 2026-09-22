@@ -24,4 +24,12 @@ Future<void> loadAppFonts() async {
               ByteData.sublistView(f.readAsBytesSync()))))
         .load();
   }
+  for (final String weight in <String>['SemiBold', 'ExtraBold']) {
+    final File f = File('assets/fonts/Unbounded-$weight.ttf');
+    if (!f.existsSync()) continue;
+    await (FontLoader('Unbounded')
+          ..addFont(Future<ByteData>.value(
+              ByteData.sublistView(f.readAsBytesSync()))))
+        .load();
+  }
 }

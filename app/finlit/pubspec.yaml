@@ -54,3 +54,14 @@ flutter:
           weight: 700
         - asset: assets/fonts/Onest-ExtraBold.ttf
           weight: 800
+    # Unbounded, SIL OFL 1.1 (assets/fonts/OFL-Unbounded.txt) — только числа
+    # и короткие заголовки. Проверен так же, как Onest: по cmap все 66 русских
+    # букв и ₽, «д/т/и» в прямом начертании прямые. Вариативный файл разрезан
+    # на два статических начертания и урезан до латиницы, кириллицы, цифр
+    # и пунктуации — 68 КБ на начертание вместо 400.
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Unbounded-ExtraBold.ttf
+          weight: 800
