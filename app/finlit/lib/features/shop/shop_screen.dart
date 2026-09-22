@@ -103,7 +103,8 @@ class ShopScreen extends StatelessWidget {
           return;
       }
       if (!context.mounted) return;
-      await _showResult(context, app);
+      await _showResult(context, app,
+          bought: choice == _BuyChoice.buy ? item : null);
       return;
     }
 
@@ -125,7 +126,7 @@ class ShopScreen extends StatelessWidget {
         return g.buy(item);
       });
       if (!context.mounted) return;
-      await _showResult(context, app);
+      await _showResult(context, app, bought: item);
       return;
     }
 
@@ -160,10 +161,20 @@ class ShopScreen extends StatelessWidget {
     await _showResult(context, app);
   }
 
-  Future<void> _showResult(BuildContext context, AppState app) async {
+  /// Карточка последствия. После покупки Финни держит купленное в лапках:
+  /// 🔴 покупка не исчезает в списке, она появляется у персонажа — а то,
+  /// что остаётся, потом и в комнате на главном.
+  Future<void> _showResult(BuildContext context, AppState app,
+      {CatalogItem? bought}) async {
     if (!context.mounted) return;
     final ActionResult? f = app.lastFeedback;
-    if (f != null) await showFeedback(context, f);
+    if (f == null) return;
+    await showFeedback(
+      context,
+      f,
+      holding: bought == null ? null : shopPic(bought.icon),
+      holdingColor: bought == null ? null : AppColors.of(bought.envelope),
+    );
   }
 }
 
@@ -324,7 +335,7 @@ class _SectionHeader extends StatelessWidget {
           ),
           const SizedBox(height: Gap.xs),
           Text(envelope.hint,
-              style: const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
         ],
       ),
     );
@@ -357,17 +368,18 @@ class _ItemCard extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        shape: const LedgeBorder(
+          radius: Radii.envelope,
+          edge: Paper.edge,
+          side: BorderSide(color: Paper.edge, width: 1.5),
+        ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.envelope)),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.primary),
-            padding: const EdgeInsets.all(Gap.md),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.line, width: 2),
-            ),
+            padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.md + 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -386,37 +398,43 @@ class _ItemCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(item.title,
-                          style: Theme.of(context).textTheme.titleMedium),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(item.title,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: Gap.sm),
+                          Coins(item.price),
+                        ],
+                      ),
                       const SizedBox(height: 2),
                       Text(item.hint,
                           style: const TextStyle(
-                              fontSize: 15, color: AppColors.inkSoft)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Gap.sm),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      Coins(item.price),
-                      if (short) ...<Widget>[
-                        const SizedBox(height: Gap.xs),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                              fontSize: 16, color: AppColors.inkSoft)),
+                      if (item.keeps || short) ...<Widget>[
+                        const SizedBox(height: Gap.sm),
+                        Wrap(
+                          spacing: Gap.sm,
+                          runSpacing: Gap.xs,
                           children: <Widget>[
-                            const Pictogram(Pic.info,
-                                size: 16, color: AppColors.inkSoft),
-                            const SizedBox(width: 2),
-                            Flexible(
-                              child: Text(
-                                'не хватает ${decision.shortfall}',
-                                style: const TextStyle(
-                                    fontSize: 14, color: AppColors.inkSoft),
-                              ),
-                            ),
+                            // Вещь останется: её будет видно в комнате
+                            // Финни. Это и есть «влияние на питомца» из
+                            // §2.5.6.2 — не только сейчас, но и потом.
+                            if (item.keeps)
+                              const _Tag(
+                                  pic: Pic.house,
+                                  text: 'останется в комнате',
+                                  color: AppColors.savings,
+                                  bg: AppColors.savingsBg),
+                            if (short)
+                              _Tag(
+                                  pic: Pic.info,
+                                  text: 'не хватает ${decision.shortfall}',
+                                  color: AppColors.ink,
+                                  bg: AppColors.grid),
                           ],
                         ),
                       ],
@@ -427,6 +445,44 @@ class _ItemCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Метка под товаром: пиктограмма и два-три слова на плашке.
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.pic,
+    required this.text,
+    required this.color,
+    required this.bg,
+  });
+
+  final Pic pic;
+  final String text;
+  final Color color;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm + 2, 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Pictogram(pic, size: 18, color: color),
+          const SizedBox(width: Gap.xs),
+          Flexible(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+          ),
+        ],
       ),
     );
   }
@@ -516,7 +572,7 @@ Future<_BuyChoice?> _askToBuy(
               ],
               const SizedBox(height: Gap.lg),
               FilledButton.icon(
-                icon: const Pictogram(Pic.basket, color: Colors.white),
+                icon: const Pictogram(Pic.basket, color: AppColors.onAction),
                 label: const Text('Купить'),
                 onPressed: () => Navigator.of(ctx).pop(_BuyChoice.buy),
               ),
@@ -745,7 +801,7 @@ class _OptionTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(subtitle,
                           style: const TextStyle(
-                              fontSize: 15, color: AppColors.inkSoft)),
+                              fontSize: 16, color: AppColors.inkSoft)),
                     ],
                   ),
                 ),

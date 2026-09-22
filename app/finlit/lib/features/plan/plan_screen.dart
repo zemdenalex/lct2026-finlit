@@ -227,13 +227,13 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                     child: Text(
                       'Разложи ${widget.available} '
                       '${Coins.word(widget.available)}',
-                      style: t.displaySmall,
+                      style: t.headlineMedium,
                     ),
                   ),
                   const SizedBox(height: Gap.xs),
                   Text('Сначала «Нужное», потом «Копилка».',
                       style: t.bodyMedium),
-                  const SizedBox(height: Gap.lg),
+                  const SizedBox(height: Gap.md),
                   for (final Envelope e in Envelope.values) ...<Widget>[
                     _EnvelopeRow(
                       cardKey: _cards[e]!,
@@ -246,13 +246,14 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                     ),
                     const SizedBox(height: Gap.xs),
                     Text(e.hint,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontSize: 15, color: AppColors.inkSoft)),
+                            fontSize: 16, color: AppColors.inkSoft)),
                     if (e == Envelope.needs && _needsHint != null) ...<Widget>[
                       const SizedBox(height: Gap.sm),
                       _SoftHint(text: _needsHint!),
                     ],
-                    const SizedBox(height: Gap.md),
+                    const SizedBox(height: Gap.lg),
                   ],
                 ],
               ),
@@ -375,22 +376,25 @@ class _EnvelopeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Счётчик: «−» слева, конверт посередине, «+» справа — как у любого
+    // счётчика в игре. Раньше обе кнопки стояли справа рядом, и «−»
+    // легко нажималась вместо «+».
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
+        _StepButton(
+          icon: Pic.minus,
+          envelope: envelope,
+          label: 'Убрать монетку из конверта «${envelope.title}»',
+          onPressed: canRemove ? onRemove : null,
+        ),
+        const SizedBox(width: Gap.sm),
         Expanded(
           child: EnvelopeCard(
               key: cardKey,
               envelope: envelope,
               amount: amount,
               compact: true),
-        ),
-        const SizedBox(width: Gap.sm),
-        _StepButton(
-          icon: Pic.minus,
-          envelope: envelope,
-          label: 'Убрать монетку из конверта «${envelope.title}»',
-          onPressed: canRemove ? onRemove : null,
         ),
         const SizedBox(width: Gap.sm),
         _StepButton(
@@ -428,19 +432,21 @@ class _StepButton extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: on ? AppColors.bgOf(envelope) : AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: on ? AppColors.surface : AppColors.grid,
+        shape: LedgeBorder(
+          radius: Radii.button,
+          depth: on ? 4 : 0,
+          edge: c,
+          side: BorderSide(color: on ? c : AppColors.line, width: 2),
+        ),
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(16),
+          customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.button)),
           child: Container(
             width: TapSize.min,
-            height: TapSize.min,
+            height: TapSize.min + 8,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: on ? c : AppColors.line, width: 2),
-            ),
             child: Pictogram(icon,
                 size: 30, color: on ? c : AppColors.inkSoft),
           ),
@@ -472,8 +478,7 @@ class _SoftHint extends StatelessWidget {
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text(
-              '$text Можно положить меньше — тогда Финни проголодается, '
-              'и это поправимо на следующей неделе.',
+              '$text Меньше — Финни проголодается, но это поправимо.',
               style: const TextStyle(fontSize: 16),
             ),
           ),
@@ -552,7 +557,7 @@ class _Footer extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
           FilledButton.icon(
-            icon: const Pictogram(Pic.check, color: Colors.white),
+            icon: const Pictogram(Pic.check, color: AppColors.onAction),
             label: const Text('Готово'),
             onPressed: ready && !busy
                 ? () async {
@@ -626,7 +631,7 @@ class _PlanVsFact extends StatelessWidget {
         const SizedBox(height: Gap.xs),
         Text(
           'Разница до $tolerance ${Coins.word(tolerance)} — это нормально.',
-          style: const TextStyle(fontSize: 15, color: AppColors.inkSoft),
+          style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
         ),
         const SizedBox(height: Gap.md),
         for (final Envelope e in Envelope.values) ...<Widget>[
@@ -730,7 +735,7 @@ class _FactCard extends StatelessWidget {
               const SizedBox(height: Gap.xs),
               Text(note,
                   style:
-                      const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+                      const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
             ],
           ],
         ),

@@ -32,11 +32,13 @@ Future<AppState> freshWeek() async {
   return app;
 }
 
-/// Высокое окно: каталог длинный, а ListView строит детей лениво.
+/// Высокое окно: каталог длинный, а ListView строит детей лениво. Высота
+/// с запасом: тестовый шрифт рисует каждую букву квадратом, и подписи
+/// переносятся на больше строк, чем на телефоне.
 Future<void> pumpShop(
   WidgetTester tester,
   AppState app, {
-  Size size = const Size(400, 2400),
+  Size size = const Size(400, 3600),
   double textScale = 1.0,
 }) async {
   tester.view.physicalSize = size;

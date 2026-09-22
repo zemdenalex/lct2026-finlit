@@ -134,13 +134,13 @@ class RoomPainter extends CustomPainter {
 }
 
 class _Room {
-  _Room(this.c, this.size, this.scene)
+  _Room(this.c, this.size, this.scene, {double? lineScale})
       : w = size.width,
         h = size.height,
         line = Paint()
           ..color = AppColors.ink
           ..style = PaintingStyle.stroke
-          ..strokeWidth = size.width * 0.007
+          ..strokeWidth = (lineScale ?? size.width) * 0.007
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round;
 
@@ -437,13 +437,14 @@ class _Room {
 
   // ───────────────────────────── мечта ─────────────────────────────
 
-  void _goal() {
-    final Rect box = Rect.fromLTRB(
-      RoomLayout.goalBox.left * w,
-      RoomLayout.goalBox.top * h,
-      RoomLayout.goalBox.right * w,
-      RoomLayout.goalBox.bottom * h,
-    );
+  void _goal([Rect? at]) {
+    final Rect box = at ??
+        Rect.fromLTRB(
+          RoomLayout.goalBox.left * w,
+          RoomLayout.goalBox.top * h,
+          RoomLayout.goalBox.right * w,
+          RoomLayout.goalBox.bottom * h,
+        );
     final Path shape = _goalShape(scene.goal?.icon, box);
 
     if (scene.goal == null) {
@@ -699,4 +700,80 @@ class _RoomViewState extends State<RoomView>
       },
     );
   }
+}
+
+/// Мечта отдельно от комнаты — крупно, на кусочке стены и пола. Тот же
+/// рисунок, что стоит в комнате на главном: одна картинка мечты на всё
+/// приложение, а не «иконка цели» в одном месте и чертёж в другом.
+class DreamArt extends StatelessWidget {
+  const DreamArt({super.key, required this.goal, required this.saved, this.height = 150});
+
+  final Goal goal;
+  final int saved;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: CustomPaint(painter: _DreamPainter(goal, saved)),
+      ),
+    );
+  }
+}
+
+class _DreamPainter extends CustomPainter {
+  _DreamPainter(this.goal, this.saved);
+
+  final Goal goal;
+  final int saved;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final RRect frame = RRect.fromRectAndRadius(
+        Offset.zero & size, const Radius.circular(Radii.chip));
+    canvas.save();
+    canvas.clipRRect(frame);
+    canvas.drawRect(Offset.zero & size, Paint()..color = SceneColors.wall);
+    final Paint plank = Paint()
+      ..color = SceneColors.wallLine
+      ..strokeWidth = 2;
+    for (double x = size.width * 0.08; x < size.width; x += size.width * 0.12) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), plank);
+    }
+    final double floor = size.height * 0.86;
+    canvas.drawRect(Rect.fromLTRB(0, floor, size.width, size.height),
+        Paint()..color = SceneColors.floor);
+    final double bh = size.height * 0.76;
+    final double bw = bh * 0.9;
+    final Rect box = Rect.fromLTWH(
+        (size.width - bw) / 2, floor - bh, bw, bh);
+    _Room(
+      canvas,
+      size,
+      RoomScene(
+        stage: PetStage.novice,
+        keepsakes: const <(CatalogItem, int)>[],
+        goal: goal,
+        saved: saved,
+      ),
+      lineScale: bw / 0.26,
+    )._goal(box);
+    canvas.drawLine(Offset(0, floor), Offset(size.width, floor), Paint()
+      ..color = AppColors.ink
+      ..strokeWidth = 2);
+    canvas.restore();
+    canvas.drawRRect(
+        frame,
+        Paint()
+          ..color = AppColors.ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(_DreamPainter old) =>
+      old.goal.id != goal.id || old.saved != saved || old.goal.price != goal.price;
 }

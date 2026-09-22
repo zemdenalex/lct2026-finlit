@@ -8,6 +8,7 @@ import '../../core/feel.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/world_art.dart';
 import '../../domain/economy/savings_rules.dart';
 import '../../domain/game.dart';
 import '../../domain/ledger/ledger_fold.dart';
@@ -262,7 +263,7 @@ class _GoalOption extends StatelessWidget {
                                 'Копить можно не только на вещи. '
                                 'Впечатление — тоже цель.',
                                 style: TextStyle(
-                                    fontSize: 15, color: AppColors.needs),
+                                    fontSize: 16, color: AppColors.needs),
                               ),
                             ),
                           ],
@@ -473,12 +474,15 @@ class _GoalBlock extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: Gap.sm),
+                    // Мечта — тем же чертежом, что стоит в комнате Финни.
+                    DreamArt(goal: goal, saved: w.savings),
                     if (goal.isExperience)
                       const Padding(
                         padding: EdgeInsets.only(top: Gap.xs),
                         child: Text(
                           'Копить можно не только на вещи. Впечатление — тоже цель.',
-                          style: TextStyle(fontSize: 15, color: AppColors.needs),
+                          style: TextStyle(fontSize: 16, color: AppColors.needs),
                         ),
                       ),
                     const SizedBox(height: Gap.md),
@@ -540,7 +544,7 @@ class _GoalBlock extends StatelessWidget {
         ),
         const SizedBox(height: Gap.md),
         FilledButton.icon(
-          icon: const Pictogram(Pic.jar, color: Colors.white),
+          icon: const Pictogram(Pic.jar, color: AppColors.onAction),
           label: const Text('Отложить монетки'),
           onPressed:
               depositable > 0 ? () => _openDeposit(context, app) : null,
@@ -551,7 +555,7 @@ class _GoalBlock extends StatelessWidget {
             child: Text(
               'Сейчас откладывать нечего — монетки придут в начале недели '
               'или за задание.',
-              style: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+              style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
             ),
           ),
         const SizedBox(height: Gap.sm),
@@ -566,7 +570,7 @@ class _GoalBlock extends StatelessWidget {
             padding: EdgeInsets.only(top: Gap.xs),
             child: Text(
               'В копилке пока пусто — брать нечего.',
-              style: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+              style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
             ),
           ),
         const SizedBox(height: Gap.sm),
@@ -596,7 +600,8 @@ class _GoalBlock extends StatelessWidget {
             from: intent.from!, to: Envelope.savings, amount: intent.amount));
     final bool justReached = !was && (app.game.forecast?.reached ?? false);
     if (context.mounted && app.lastFeedback != null) {
-      await showFeedback(context, app.lastFeedback!);
+      // Взнос — решение в пользу мечты, и Финни ему радуется.
+      await showFeedback(context, app.lastFeedback!, cheer: true);
     }
     // 🔴 После карточки последствия, а не до. Карточка — модальный лист
     // с затемнением: запущенный раньше разлёт монеток ребёнок досмотрел бы
@@ -655,7 +660,7 @@ class _BigCoinChart extends StatelessWidget {
             ),
             // Закрашенная монетка отличается не только цветом (§3.6.5).
             child: on
-                ? const Pictogram(Pic.check, size: 14, color: Colors.white)
+                ? const Pictogram(Pic.check, size: 14, color: AppColors.ink)
                 : null,
           );
         }),
