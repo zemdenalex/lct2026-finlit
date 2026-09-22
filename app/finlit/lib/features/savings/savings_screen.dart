@@ -218,24 +218,22 @@ class _GoalOption extends StatelessWidget {
       label: '${goal.title}, ${goal.price} ${Coins.word(goal.price)}'
           '${goal.isExperience ? ', это впечатление, а не вещь' : ''}',
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.primary),
-            padding: const EdgeInsets.all(Gap.md),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.line, width: 2),
-            ),
+            padding: const EdgeInsets.fromLTRB(Gap.sm + 4, Gap.sm + 4, Gap.md, Gap.md + 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Pictogram(goalPic(goal.icon),
-                    size: 32, color: AppColors.savings),
+                // Сама вещь — тем же рисунком, что встанет в комнату.
+                // Желанное видно до выбора, а не только название.
+                SizedBox(
+                  width: 96,
+                  child: DreamArt(goal: goal, saved: goal.price, height: 96),
+                ),
                 const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(

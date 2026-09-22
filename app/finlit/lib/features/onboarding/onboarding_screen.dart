@@ -192,7 +192,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 /// использование изображений), поэтому картинки — это сцена, Финни и
 /// пиктограммы, нарисованные кодом.
 class _Slide {
-  const _Slide({required this.title, required this.text, required this.picture});
+  const _Slide(
+      {required this.title, required this.text, required this.picture});
 
   final String title;
   final String text;
@@ -260,16 +261,26 @@ class _ScenePicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.scene),
-      child: RoomView(
-        scene: const RoomScene(
-          stage: PetStage.novice,
-          keepsakes: <(CatalogItem, int)>[],
+    // На низком экране (360×640) комната во всю ширину оставляла фразе
+    // одну строку над кнопкой. Ширина сцены ограничена высотой экрана:
+    // под картинкой всегда остаётся место для заголовка и фразы.
+    final double maxW =
+        (MediaQuery.sizeOf(context).height - 380) / RoomLayout.aspect;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW.clamp(200.0, 600.0)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Radii.scene),
+          child: RoomView(
+            scene: const RoomScene(
+              stage: PetStage.novice,
+              keepsakes: <(CatalogItem, int)>[],
+            ),
+            species: species,
+            palette: palette,
+            meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+          ),
         ),
-        species: species,
-        palette: palette,
-        meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
       ),
     );
   }
@@ -293,7 +304,8 @@ class _EnvelopesPicture extends StatelessWidget {
             children: <Widget>[
               SizedBox(
                 width: 116,
-                child: EnvelopeCard(envelope: e, amount: e.index + 2, compact: true),
+                child: EnvelopeCard(
+                    envelope: e, amount: e.index + 2, compact: true),
               ),
               const SizedBox(width: Gap.md),
               Expanded(
@@ -321,8 +333,11 @@ class _DecisionsPicture extends StatelessWidget {
     const List<(Envelope, String, String)> decisions =
         <(Envelope, String, String)>[
       (Envelope.needs, 'Потратить на нужное', 'Финни сыт и в чистоте'),
-      (Envelope.wants, 'Потратить на то, что хочется',
-          'вещь появится в комнате'),
+      (
+        Envelope.wants,
+        'Потратить на то, что хочется',
+        'вещь появится в комнате'
+      ),
       (Envelope.savings, 'Отложить в копилку', 'мечта станет ближе'),
     ];
     return Column(
@@ -332,7 +347,8 @@ class _DecisionsPicture extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: Gap.sm + 2),
             child: Container(
               constraints: const BoxConstraints(minHeight: TapSize.min),
-              padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm + 4, Gap.md, Gap.sm + 4),
+              padding: const EdgeInsets.fromLTRB(
+                  Gap.md, Gap.sm + 4, Gap.md, Gap.sm + 4),
               decoration: BoxDecoration(
                 color: AppColors.bgOf(e),
                 borderRadius: BorderRadius.circular(Radii.envelope),
@@ -341,7 +357,8 @@ class _DecisionsPicture extends StatelessWidget {
               ),
               child: Row(
                 children: <Widget>[
-                  Pictogram(AppColors.picOf(e), size: 32, color: AppColors.of(e)),
+                  Pictogram(AppColors.picOf(e),
+                      size: 32, color: AppColors.of(e)),
                   const SizedBox(width: Gap.md),
                   Expanded(
                     child: Column(
