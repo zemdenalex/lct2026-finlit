@@ -88,6 +88,12 @@ class ShopScreen extends StatelessWidget {
                       .where((CatalogItem i) => i.envelope == e)
                       .toList(),
                   decide: g.canBuy,
+                  owned: (CatalogItem i) {
+                    for (final (CatalogItem k, int n) in g.keepsakes) {
+                      if (k.id == i.id) return n;
+                    }
+                    return 0;
+                  },
                   onTap: (CatalogItem i) => _openItem(context, app, i),
                 ),
               const SizedBox(height: Gap.md),
@@ -198,6 +204,7 @@ class ShopScreen extends StatelessWidget {
               keepsakes: g.keepsakes,
               goal: g.goal,
               saved: g.snapshot.wallet.savings,
+              fresh: bought.icon,
             )
           : null,
     );
@@ -239,7 +246,7 @@ class _WishQuestion extends StatelessWidget {
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  'Неделю назад ты отложил «${item.title}»',
+                  'Неделю назад «${item.title}» отправилось ждать',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -423,7 +430,7 @@ class _ItemCard extends StatelessWidget {
                                     ?.copyWith(fontWeight: FontWeight.w800)),
                           ),
                           const SizedBox(width: Gap.sm),
-                          _PriceTag(price: item.price),
+                          _PriceTag(price: item.price, muted: short),
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -468,8 +475,15 @@ class _ItemCard extends StatelessWidget {
 
 /// Витрина «Хочу»: вещи по две в ряд, в ряду одной высоты.
 class _Shelf extends StatelessWidget {
-  const _Shelf(
-      {required this.items, required this.decide, required this.onTap});
+  const _Shelf({
+    required this.items,
+    required this.decide,
+    required this.owned,
+    required this.onTap,
+  });
+
+  /// Сколько таких вещей уже стоит в комнате.
+  final int Function(CatalogItem) owned;
 
   final List<CatalogItem> items;
   final PurchaseDecision Function(CatalogItem) decide;
@@ -489,6 +503,7 @@ class _Shelf extends StatelessWidget {
                     child: k < items.length
                         ? _ShelfTile(
                             item: items[k],
+                            owned: owned(items[k]),
                             decision: decide(items[k]),
                             onTap: () => onTap(items[k]),
                           )
@@ -511,7 +526,12 @@ class _ShelfTile extends StatelessWidget {
     required this.item,
     required this.decision,
     required this.onTap,
+    this.owned = 0,
   });
+
+  /// Сколько таких уже в комнате: вещь можно купить ещё раз, но ребёнок
+  /// должен видеть, что одна у Финни уже есть.
+  final int owned;
 
   final CatalogItem item;
   final PurchaseDecision decision;
@@ -525,7 +545,7 @@ class _ShelfTile extends StatelessWidget {
       button: true,
       label: '${item.title}, ${item.price} ${Coins.word(item.price)}, '
           'конверт «${item.envelope.title}». ${item.hint}'
-          '${item.keeps ? '. Останется в комнате' : ''}'
+          '${item.keeps ? (owned > 0 ? '. В комнате уже $owned' : '. Останется в комнате') : ''}'
           '${short ? '. Не хватает ${decision.shortfall}' : ''}',
       excludeSemantics: true,
       child: Material(
@@ -565,7 +585,7 @@ class _ShelfTile extends StatelessWidget {
                         alignment: Alignment.topRight,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: _PriceTag(price: item.price),
+                          child: _PriceTag(price: item.price, muted: short),
                         ),
                       ),
                     ),
@@ -584,9 +604,9 @@ class _ShelfTile extends StatelessWidget {
                 const Spacer(),
                 if (item.keeps || short) const SizedBox(height: Gap.sm),
                 if (item.keeps)
-                  const _Tag(
+                  _Tag(
                       pic: Pic.house,
-                      text: 'в комнату',
+                      text: owned > 0 ? 'в комнате: $owned' : 'в комнату',
                       color: AppColors.savings,
                       bg: AppColors.savingsBg),
                 if (item.keeps && short) const SizedBox(height: Gap.xs),
@@ -608,20 +628,25 @@ class _ShelfTile extends StatelessWidget {
 /// Ценник — золотой, с уступом, как игровая кнопка покупки: сразу видно,
 /// что вещь можно взять, и сколько она стоит.
 class _PriceTag extends StatelessWidget {
-  const _PriceTag({required this.price});
+  const _PriceTag({required this.price, this.muted = false});
 
   final int price;
+
+  /// Монеток не хватает — ценник спокойный, серый, без уступа: вещь
+  /// открывается и объясняет варианты, но не выглядит «купи меня».
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm + 2, 6),
-      decoration: const ShapeDecoration(
-        color: AppColors.action,
+      decoration: ShapeDecoration(
+        color: muted ? AppColors.grid : AppColors.action,
         shape: LedgeBorder(
           radius: Radii.chip,
-          depth: 3,
-          side: BorderSide(color: AppColors.actionEdge, width: 1.5),
+          depth: muted ? 0 : 3,
+          side: BorderSide(
+              color: muted ? AppColors.line : AppColors.actionEdge, width: 1.5),
         ),
       ),
       child: Coins(price, size: 18),

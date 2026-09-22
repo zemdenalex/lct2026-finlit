@@ -175,6 +175,7 @@ void main() {
               keepsakes: app.game.keepsakes,
               goal: app.game.goal,
               saved: app.game.snapshot.wallet.savings,
+              fresh: 'star',
             )));
         await t.pumpAndSettle();
       });

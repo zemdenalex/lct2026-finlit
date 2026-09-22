@@ -36,11 +36,19 @@ class TasksScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.xl),
           children: <Widget>[
             SceneHeader(
+              // 🔴 Честно про лимит: если монеток осталось меньше, чем
+              // стоит одно задание, их принесёт только следующее
+              // выполненное — остальные будут ради интереса. Иначе чипы
+              // «+1» на всех карточках обещали монетку, которой не будет.
               say: app.game.earnCapReached
                   ? 'Монетки за задания на этой неделе кончились. '
                       'Но разобраться всё равно интересно!'
-                  : 'За задания — монетки. На этой неделе можно '
-                      'заработать ещё ${app.game.earnLeft}.',
+                  : _onlyOneMorePaid(app.game)
+                      ? 'Осталась последняя подработка: '
+                          '${app.game.earnLeft} ${Coins.word(app.game.earnLeft)} '
+                          'принесёт следующее задание. Остальные — ради интереса.'
+                      : 'За задания — монетки. На этой неделе можно '
+                          'заработать ещё ${app.game.earnLeft}.',
             ),
             const SizedBox(height: Gap.md),
             _EarningsPanel(game: app.game),
@@ -72,6 +80,15 @@ class TasksScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Лимит подработки кончится на первом же задании.
+bool _onlyOneMorePaid(Game g) {
+  int least = 1 << 30;
+  for (final GameTask t in g.availableTasks) {
+    if (t.reward < least) least = t.reward;
+  }
+  return g.earnLeft > 0 && g.earnLeft <= least;
 }
 
 /// Сколько монеток принесёт задание прямо сейчас — с учётом лимита недели.
