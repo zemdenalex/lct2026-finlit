@@ -42,7 +42,7 @@ class GlossaryScreen extends StatelessWidget {
   }
 }
 
-class _TermCard extends StatelessWidget {
+class _TermCard extends StatefulWidget {
   const _TermCard({required this.term, required this.met});
 
   final GlossaryTerm term;
@@ -51,7 +51,16 @@ class _TermCard extends StatelessWidget {
   final bool met;
 
   @override
+  State<_TermCard> createState() => _TermCardState();
+}
+
+class _TermCardState extends State<_TermCard> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
+    final GlossaryTerm term = widget.term;
+    final bool met = widget.met;
     return Card(
       child: Theme(
         // Убираем разделители ExpansionTile: карточка уже в рамке, и две
@@ -63,6 +72,11 @@ class _TermCard extends StatelessWidget {
           childrenPadding:
               const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.md),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          // 🔴 Своя стрелка вместо системной: у ExpansionTile по умолчанию
+          // Material-иконка, а их в продукте нет ни одной (см. icons.dart).
+          trailing: Pictogram(_open ? Pic.caretUp : Pic.caretDown,
+              size: 26, color: AppColors.primary),
+          onExpansionChanged: (bool v) => setState(() => _open = v),
           // Иконка, а не только цвет (§3.6.5).
           leading: Pictogram(
             met ? Pic.dictionary : Pic.lockOpen,

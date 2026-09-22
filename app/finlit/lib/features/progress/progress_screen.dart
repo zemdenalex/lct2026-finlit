@@ -464,7 +464,7 @@ class _DeviationRow extends StatelessWidget {
             ),
             const SizedBox(height: Gap.xs),
             Text(
-              'По плану ${deviation.planned} · вышло ${deviation.actual}',
+              'По плану ${deviation.planned}, вышло ${deviation.actual}',
               style: const TextStyle(fontSize: 16),
             ),
             Text(
@@ -997,7 +997,7 @@ class _DoneTasksBlock extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 e.value > 1
-                                    ? '${e.key} · ${e.value} раза'
+                                    ? '${e.key}, ${e.value} ${Coins.timesWord(e.value)}'
                                     : e.key,
                                 style: const TextStyle(fontSize: 16),
                               ),

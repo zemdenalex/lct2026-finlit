@@ -368,6 +368,17 @@ ThemeData _buildTheme() {
       labelLarge: const TextStyle(
           fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
     ),
+    // 🔴 Стрелка «назад» и крестик — свои, а не системные: у AppBar по
+    // умолчанию Material-иконки, и они стояли в шапке каждого экрана —
+    // ровно то «офисное» место, где их видно первыми.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (BuildContext context) => Transform.flip(
+        flipX: true,
+        child: const Pictogram(Pic.arrowRight, size: 28, color: AppColors.ink),
+      ),
+      closeButtonIconBuilder: (BuildContext context) =>
+          const Pictogram(Pic.cross, size: 28, color: AppColors.ink),
+    ),
     appBarTheme: AppBarTheme(
       centerTitle: false,
       backgroundColor: AppColors.paper,
