@@ -157,6 +157,9 @@ class ContentValidation {
     const List<String> required = <String>[
       'income.pocket',
       'income.task',
+      'earn.partial',
+      'earn.capReached',
+      'trust.grew',
       'plan.confirmed',
       'plan.envelope',
       'purchase.done',

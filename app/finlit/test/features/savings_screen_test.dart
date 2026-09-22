@@ -134,8 +134,11 @@ void main() {
     // Доходим до недели непредвиденного расхода (economy.json: неделя 3).
     for (int i = 0; i < 3; i++) {
       await app.act((Game g) => g.startPeriod());
-      await app.act((Game g) =>
-          g.confirmPlan(const Allocation(needs: 3, wants: 2, savings: 5)));
+      // План — из того, что реально пришло: с 19.09 бюджет от родителей
+      // зависит от стадии Финни (10 → 8 → 6), и фиксированные 10 на третьей
+      // неделе могли не поместиться.
+      await app.act((Game g) => g.confirmPlan(Allocation(
+          needs: 3, wants: 2, savings: g.snapshot.wallet.unallocated - 5)));
       if (i < 2) await app.closePeriod();
     }
     expect(app.game.unexpectedPending, isTrue);
@@ -155,11 +158,15 @@ void main() {
         find.text('Обойтись домашним пледом и перенести на следующую неделю');
     expect(defer, findsOneWidget);
 
+    // Сравниваем до и после, а не с готовым числом: сумма в копилке
+    // зависит от того, сколько доверили родители на каждой стадии, а
+    // проверяется здесь ровно одно — что перенос ничего не списывает.
+    final int savingsBefore = app.game.snapshot.wallet.savings;
     await tester.tap(defer);
     await tester.pumpAndSettle();
 
     expect(app.game.unexpectedPending, isFalse);
-    expect(app.game.snapshot.wallet.savings, 15,
+    expect(app.game.snapshot.wallet.savings, savingsBefore,
         reason: 'перенос ничего не списывает');
   });
 

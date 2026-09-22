@@ -57,6 +57,16 @@ List<WeekResult> play(
   for (int w = 1; w <= weeks; w++) {
     g.startPeriod();
 
+    // 🔴 Сначала подработка, потом план. С 19.09 база недели — это то, что
+    // доверили родители, и на поздних стадиях она меньше (10 → 8 → 6):
+    // остальное ребёнок зарабатывает сам. Раньше прогон планировал неделю
+    // до заданий и складывал заработанное в копилку — при старой экономике
+    // базы хватало на всё. Теперь на третьей стадии без подработки хотелки
+    // не помещаются, и это ровно то, чему экономика должна учить.
+    for (int t = 0; t < tasksPerWeek; t++) {
+      g.completeTask(content.tasks[t % content.tasks.length], best: true);
+    }
+
     final List<String> needIds = s.buysOnWeek(w);
     final int needsCost = needIds.fold<int>(
         0, (int a, String id) => a + content.item(id).price);
@@ -69,13 +79,6 @@ List<WeekResult> play(
 
     g.confirmPlan(
         Allocation(needs: needsCost, wants: wants, savings: savings));
-
-    // Задания приходят нераспределёнными — каждую монетку надо куда-то деть.
-    for (int t = 0; t < tasksPerWeek; t++) {
-      final GameTask reward = content.tasks[t % content.tasks.length];
-      g.completeTask(reward, best: true);
-      g.allocate(Envelope.savings, g.snapshot.wallet.unallocated);
-    }
 
     for (final String id in needIds) {
       g.buy(content.item(id));

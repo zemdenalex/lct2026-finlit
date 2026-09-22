@@ -1,4 +1,5 @@
 import 'content.dart';
+import 'economy/economy_config.dart';
 import 'economy/period_rules.dart';
 import 'economy/purchase_rules.dart';
 import 'economy/savings_rules.dart';
@@ -79,6 +80,42 @@ class Game {
 
   Goal? get goal => content.goal(_profile.goalId);
 
+  // ───────────────────── доверие и подработка ─────────────────────
+  //
+  // 🔴 Решение команды 19.09 («вариант 4»). До него задание платило при
+  // каждом прохождении, то есть любое задание можно было фармить бесконечно,
+  // и §2.1 «за один игровой период нельзя купить всё сразу» держался только
+  // на том, что ребёнку лень. Теперь у недели есть потолок: бюджет от
+  // родителей плюс ограниченная подработка.
+
+  /// Уровень доверия на текущей стадии Финни.
+  TrustLevel get trust => content.economy.trustFor(snapshot.stage);
+
+  /// Сколько на этой неделе дают родители.
+  int get trustBudget => trust.fromParents;
+
+  /// Сколько взрослый открыл дополнительных подработок на этой неделе.
+  int get _parentUnlocksThisPeriod => _ledger
+      .where((LedgerEntry e) =>
+          e.periodNo == periodNo && e.kind == LedgerKind.parentUnlockedTask)
+      .length;
+
+  /// Лимит подработки на этой неделе: по стадии плюс то, что открыл взрослый.
+  int get earnCap =>
+      trust.earnCap +
+      _parentUnlocksThisPeriod * content.economy.parentBonusCap;
+
+  /// Сколько уже заработано заданиями на этой неделе.
+  int get earnedThisPeriod => _ledger
+      .where((LedgerEntry e) =>
+          e.periodNo == periodNo && e.kind == LedgerKind.taskReward)
+      .fold<int>(0, (int a, LedgerEntry e) => a + e.unallocated);
+
+  /// Сколько ещё можно заработать на этой неделе.
+  int get earnLeft => (earnCap - earnedThisPeriod).clamp(0, earnCap);
+
+  bool get earnCapReached => earnLeft == 0;
+
   /// Пришли ли карманные за текущую игровую неделю.
   bool get pocketMoneyReceived => _ledger.any((LedgerEntry e) =>
       e.periodNo == periodNo && e.kind == LedgerKind.pocketMoney);
@@ -145,18 +182,20 @@ class Game {
         nextStep: 'Разложи монетки по трём конвертам',
       );
     }
-    final int amount = content.economy.pocketMoney;
+    final int amount = trustBudget;
+    final int cap = earnCap;
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
           kind: LedgerKind.pocketMoney,
           reasonCode: 'income.pocket',
           unallocated: amount,
-          args: <String, Object?>{'amount': amount},
+          args: <String, Object?>{'amount': amount, 'cap': cap},
         ));
     return ActionResult(
-      title: 'Пришли карманные',
-      text: content.say('income.pocket', <String, Object?>{'amount': amount}),
+      title: 'Бюджет на неделю',
+      text: content.say(
+          'income.pocket', <String, Object?>{'amount': amount, 'cap': cap}),
       nextStep: 'Разложи монетки по трём конвертам',
     );
   }
@@ -620,16 +659,26 @@ class Game {
   }
 
   ActionResult completeTask(GameTask task, {required bool best}) {
+    // 🔴 Платится не больше остатка недельного лимита. Задание при этом
+    // засчитывается всегда: запись о нём попадает в журнал даже с нулём
+    // монеток. Учёба не должна зависеть от того, осталась ли подработка, —
+    // иначе ребёнок, у которого лимит кончился, перестал бы заниматься.
+    final int cap = earnCap;
+    final int pay = task.reward < earnLeft ? task.reward : earnLeft;
+    final String reason = pay == task.reward
+        ? 'income.task'
+        : (pay > 0 ? 'earn.partial' : 'earn.capReached');
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
           kind: LedgerKind.taskReward,
-          reasonCode: 'income.task',
-          unallocated: task.reward,
+          reasonCode: reason,
+          unallocated: pay,
           args: <String, Object?>{
             'task': task.title,
             'taskId': task.id,
-            'amount': task.reward,
+            'amount': pay,
+            'cap': cap,
           },
         ));
     _profile = _profile.copyWith(
@@ -640,11 +689,17 @@ class Game {
         if (task.topic == TaskTopic.savings) 'goal',
       },
     );
+    final String explain =
+        best ? '${task.explainAny} ${task.explainBest}' : task.explainAny;
     return ActionResult(
-      title: 'Задание выполнено: +${task.reward}',
+      title: pay > 0 ? 'Задание выполнено: +$pay' : 'Задание выполнено',
       // §2.5.8.3: объяснение выдаётся при любом исходе, а не только при верном.
-      text: best ? '${task.explainAny} ${task.explainBest}' : task.explainAny,
-      nextStep: 'Положи монетки в один из конвертов',
+      text: pay == task.reward
+          ? explain
+          : '$explain ${content.say(reason, <String, Object?>{'task': task.title, 'amount': pay, 'cap': cap})}',
+      nextStep: pay > 0
+          ? 'Положи монетки в один из конвертов'
+          : 'Монетки за задания снова пойдут со следующей недели',
     );
   }
 
@@ -655,13 +710,14 @@ class Game {
           periodNo: periodNo,
           kind: LedgerKind.parentUnlockedTask,
           reasonCode: 'parent.unlockedTask',
-          args: const <String, Object?>{},
+          args: <String, Object?>{'bonus': content.economy.parentBonusCap},
         ));
     _profile = _profile.copyWith(
         parentUnlockedTasks: _profile.parentUnlockedTasks + 1);
     return ActionResult(
-      title: 'Открыто дополнительное задание',
-      text: content.say('parent.unlockedTask'),
+      title: 'Открыта дополнительная подработка',
+      text: content.say('parent.unlockedTask',
+          <String, Object?>{'bonus': content.economy.parentBonusCap}),
     );
   }
 

@@ -16,6 +16,12 @@ const EconomyConfig cfg = EconomyConfig(
   startMeters: PetMeters(fullness: 4, cleanliness: 4, mood: 7),
   needsThreshold: 4,
   wishThreshold: 4,
+  trust: <PetStage, TrustLevel>{
+    PetStage.novice: TrustLevel(fromParents: 10, earnCap: 4),
+    PetStage.saver: TrustLevel(fromParents: 8, earnCap: 7),
+    PetStage.planner: TrustLevel(fromParents: 6, earnCap: 10),
+  },
+  parentBonusCap: 3,
   scale: 1,
 );
 
