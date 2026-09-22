@@ -77,7 +77,9 @@ abstract final class AppColors {
   /// а монетка — долларом. Весь набор рисуется вектором, см. `icons.dart`.
   static Pic picOf(Envelope e) => switch (e) {
         Envelope.needs => Pic.bowl,
-        Envelope.wants => Pic.ball,
+        // Сердце, а не мячик: мячик — конкретная вещь из «Хочу», и
+        // категория с вещью выглядели одинаково.
+        Envelope.wants => Pic.heart,
         Envelope.savings => Pic.jar,
       };
 }

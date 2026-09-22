@@ -285,11 +285,11 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 14,
+      height: 16,
       decoration: BoxDecoration(
-        color: AppColors.savingsBg,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: AppColors.ink, width: 1.5),
+        color: const Color(0xFFD9D4F4),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.ink, width: 2),
       ),
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
@@ -378,7 +378,6 @@ class _WalletBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final Game g = app.game;
     final Wallet w = snap.wallet;
-    final Allocation? plan = g.currentPlan;
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,7 +421,10 @@ class _WalletBlock extends StatelessWidget {
                     amount: e == Envelope.savings
                         ? w.savings
                         : w.envelopes.byEnvelope(e),
-                    planned: plan?.byEnvelope(e),
+                    // 🔴 Без «план N»: в конверте лежит остаток за все
+                    // недели, а план — только этой. Рядом они читались как
+                    // «потратил больше плана» («Хочу 7, план 2»). Сравнение
+                    // плана с фактом — на экране плана.
                     onTap: () => Navigator.pushNamed(
                       context,
                       e == Envelope.savings ? AppRoutes.savings : AppRoutes.shop,

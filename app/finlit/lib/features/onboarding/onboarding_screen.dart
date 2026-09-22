@@ -305,7 +305,7 @@ class _EnvelopesPicture extends StatelessWidget {
               SizedBox(
                 width: 116,
                 child: EnvelopeCard(
-                    envelope: e, amount: e.index + 2, compact: true),
+                    envelope: e, amount: const <int>[4, 4, 5][e.index], compact: true),
               ),
               const SizedBox(width: Gap.md),
               Expanded(
@@ -397,7 +397,8 @@ class _CoinsPicture extends StatelessWidget {
           Text('Например, неделя Финни',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           SizedBox(height: Gap.md),
-          // Пример, а не данные игры: 10 от родителей, 3 из 4 заработано.
+          // Пример, а не данные игры: 10 от родителей и 3 за задания — те же
+          // 13 монеток, что разложены в конверты на второй странице.
           TrustBar(fromParents: 10, earnCap: 4, earned: 3),
         ],
       ),

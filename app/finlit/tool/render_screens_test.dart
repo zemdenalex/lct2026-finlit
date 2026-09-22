@@ -187,8 +187,10 @@ void main() {
       await app.closePeriod();
       await app.act((Game g) => g.startPeriod());
       final int all = app.game.snapshot.wallet.unallocated;
+      // Реалистичная неделя: еда и вода, немного на «Хочу», остальное
+      // в копилку — Хранитель копилки откладывает.
       await app.act((Game g) =>
-          g.confirmPlan(Allocation(needs: 4, wants: 2, savings: all - 6)));
+          g.confirmPlan(Allocation(needs: 3, wants: 1, savings: all - 4)));
       await app.act((Game g) => g.buy(app.content.catalog
           .firstWhere((CatalogItem i) => i.id == 'porridge')));
       await app.act((Game g) => g.buy(

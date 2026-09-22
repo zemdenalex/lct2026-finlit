@@ -423,7 +423,7 @@ class _DeviationRow extends StatelessWidget {
     // на перерасход. Факт, без оценки.
     final String verdict = deviation.withinNorm
         ? (!saving && deviation.actual < deviation.planned
-            ? 'потратил меньше — монетки остались'
+            ? 'потрачено меньше — монетки остались'
             : 'как задумано')
         : saving
             ? 'отложилось меньше, чем задумано'

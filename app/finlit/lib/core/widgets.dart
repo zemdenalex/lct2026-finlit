@@ -631,9 +631,9 @@ class TrustBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final int left = math.max(0, earnCap - earned);
     final String legend = left > 0
-        ? '$fromParents от родителей, $earned заработал сам, '
+        ? '$fromParents от родителей, $earned за задания, '
             'можно ещё $left'
-        : '$fromParents от родителей, $earned заработал сам. '
+        : '$fromParents от родителей, $earned за задания. '
             'Больше на этой неделе заработать нельзя';
     return Semantics(
       label: legend,
@@ -665,7 +665,7 @@ class TrustBar extends StatelessWidget {
                 _Legend(
                   swatch: AppColors.coin,
                   pic: Pic.task,
-                  text: '$earned заработал сам',
+                  text: '$earned за задания',
                 ),
                 _Legend(
                   dashed: true,
