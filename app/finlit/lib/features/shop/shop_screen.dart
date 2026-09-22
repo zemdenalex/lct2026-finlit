@@ -656,10 +656,17 @@ class _Tag extends StatelessWidget {
         children: <Widget>[
           Pictogram(pic, size: 18, color: color),
           const SizedBox(width: Gap.xs),
+          // Метка не рвётся на строки: «не хватает / 2» по отдельности
+          // теряли смысл. Узкая плитка — метка чуть мельче, но целая.
           Flexible(
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(text,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700, color: color)),
+            ),
           ),
         ],
       ),

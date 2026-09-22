@@ -261,7 +261,8 @@ void main() {
 
     expect(c.page, closeTo(1.0, 0.001),
         reason: 'страница обязана смениться без промежуточных кадров');
-    expect(find.text('Монетки живут в трёх конвертах.'), findsOneWidget);
+    expect(find.textContaining('Монетки живут в трёх конвертах.'),
+        findsOneWidget);
   });
 
   testWidgets('§3.6.7 с анимациями та же страница едет, а не прыгает', (

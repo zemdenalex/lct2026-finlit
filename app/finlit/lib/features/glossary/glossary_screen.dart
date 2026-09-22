@@ -22,8 +22,14 @@ class GlossaryScreen extends StatelessWidget {
     if (!app.ready) {
       return const Scaffold(body: Center(child: Text('Словарик')));
     }
-    final List<GlossaryTerm> terms = app.content.glossary;
     final Set<String> unlocked = app.game.profile.unlockedTerms;
+    // Встреченные — сверху, в прежнем порядке; невстреченные — группой
+    // ниже. Вперемешку «замки» разрывали список знакомых слов.
+    final List<GlossaryTerm> terms = <GlossaryTerm>[
+      ...app.content.glossary.where((GlossaryTerm t) => unlocked.contains(t.id)),
+      ...app.content.glossary
+          .where((GlossaryTerm t) => !unlocked.contains(t.id)),
+    ];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Словарик')),

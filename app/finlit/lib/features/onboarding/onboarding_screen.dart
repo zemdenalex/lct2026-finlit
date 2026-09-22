@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/world_art.dart';
 import '../../domain/models/catalog_item.dart';
+import '../../domain/models/goal.dart';
 import '../../domain/models/envelope.dart';
 import '../../domain/models/pet.dart';
 import '../../domain/models/profile.dart';
@@ -107,16 +108,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         picture: _ScenePicture(species: species, palette: palette),
       ),
       const _Slide(
-        title: 'Три конверта',
-        text: 'Монетки живут в трёх конвертах.',
-        picture: _EnvelopesPicture(),
-      ),
-      const _Slide(
         // §2.5.1.1 дословно: три типа решений — потратить на обязательное,
         // потратить на желаемое, отложить. У каждого — своё последствие.
-        title: 'Три решения',
-        text: 'Каждую монетку ты решаешь, куда отправить.',
+        // 🔴 Конверты и решения — одна страница: на двух подряд они
+        // повторяли одно и то же (третья критика).
+        title: 'Три конверта',
+        text: 'Монетки живут в трёх конвертах. Каждую ты решаешь, куда '
+            'отправить.',
         picture: _DecisionsPicture(),
+      ),
+      _Slide(
+        // Освободившаяся страница — обещание: зачем всё это. Мечта стоит
+        // в комнате и проявляется по мере накоплений.
+        title: 'Мечта в комнате',
+        text: 'Выбери, на что копить, — оно встанет в комнате и будет '
+            'проявляться, пока откладываешь.',
+        picture: _ScenePicture(
+            species: species, palette: palette, withDream: true),
       ),
       const _Slide(
         title: 'Откуда монетки',
@@ -254,10 +262,25 @@ class _SlideView extends StatelessWidget {
 /// Комната Финни — пустая, с чертежом мечты: сразу видно, во что
 /// превращаются решения.
 class _ScenePicture extends StatelessWidget {
-  const _ScenePicture({required this.species, required this.palette});
+  const _ScenePicture({
+    required this.species,
+    required this.palette,
+    this.withDream = false,
+  });
 
   final PetSpecies species;
   final PetPalette palette;
+
+  /// Показать мечту, накопленную наполовину, — страница-обещание.
+  final bool withDream;
+
+  static const Goal _house = Goal(
+    id: 'house',
+    title: 'Домик',
+    price: 30,
+    isExperience: false,
+    icon: 'house',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -272,9 +295,11 @@ class _ScenePicture extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Radii.scene),
           child: RoomView(
-            scene: const RoomScene(
+            scene: RoomScene(
               stage: PetStage.novice,
-              keepsakes: <(CatalogItem, int)>[],
+              keepsakes: const <(CatalogItem, int)>[],
+              goal: withDream ? _house : null,
+              saved: withDream ? 14 : 0,
             ),
             species: species,
             palette: palette,
@@ -282,44 +307,6 @@ class _ScenePicture extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Три конверта — настоящей формы, с тем, что в них кладут.
-class _EnvelopesPicture extends StatelessWidget {
-  const _EnvelopesPicture();
-
-  @override
-  Widget build(BuildContext context) {
-    const List<(Envelope, String)> what = <(Envelope, String)>[
-      (Envelope.needs, 'еда, вода, чистота'),
-      (Envelope.wants, 'игрушки и радости'),
-      (Envelope.savings, 'на мечту'),
-    ];
-    return Column(
-      children: <Widget>[
-        for (final (Envelope e, String hint) in what) ...<Widget>[
-          Row(
-            children: <Widget>[
-              SizedBox(
-                width: 116,
-                child: EnvelopeCard(
-                    envelope: e, amount: const <int>[4, 4, 5][e.index], compact: true),
-              ),
-              const SizedBox(width: Gap.md),
-              Expanded(
-                child: Text(hint,
-                    style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.ink)),
-              ),
-            ],
-          ),
-          const SizedBox(height: Gap.sm + 4),
-        ],
-      ],
     );
   }
 }

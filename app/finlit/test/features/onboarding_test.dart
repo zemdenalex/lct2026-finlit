@@ -62,8 +62,7 @@ void main() {
     await tester.pumpWidget(wrap(app, const OnboardingScreen()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Дальше'));
-    await tester.pumpAndSettle();
+    // Три решения — на второй странице, рядом с конвертами.
     await tester.tap(find.text('Дальше'));
     await tester.pumpAndSettle();
 
