@@ -218,21 +218,11 @@ class _PicPainter extends CustomPainter {
         // пустого кружка Pic.circleEmpty шар отличается заливкой.
         canvas.drawCircle(p(12, 12), 8.6 * u, soft);
         canvas.drawCircle(p(12, 12), 8.6 * u, line);
-        // Шов — одна дуга поперёк, смещённая от центра.
-        canvas.drawPath(
-          Path()
-            ..moveTo(4.2 * u, 14.2 * u)
-            ..quadraticBezierTo(12 * u, 9.4 * u, 19.8 * u, 14.2 * u),
-          thin,
-        );
-        // Блик в левом верхнем углу — то, что делает круг шаром.
-        canvas.drawArc(
-          r(6.4, 6.4, 8.0, 8.0),
-          math.pi * 1.08,
-          math.pi * 0.44,
-          false,
-          thin,
-        );
+        // 🔴 Полоса поперёк — две прямые хорды, как у мячика в комнате
+        // Финни. Дуга-шов с бликом над ней читалась грустным лицом:
+        // «Хочу» было подписано хмурой мордочкой.
+        canvas.drawLine(p(3.9, 10.2), p(20.1, 10.2), thin);
+        canvas.drawLine(p(3.9, 13.8), p(20.1, 13.8), thin);
 
       case Pic.book:
         canvas.drawPath(
@@ -285,25 +275,30 @@ class _PicPainter extends CustomPainter {
         }
 
       case Pic.cake:
-        // Волна глазури и подставка — иначе это коробка с палочкой.
-        final Path cake = Path()
-          ..moveTo(3.6 * u, 12.4 * u)
-          ..quadraticBezierTo(6.3 * u, 10.6 * u, 9 * u, 12.4 * u)
-          ..quadraticBezierTo(11.7 * u, 14.2 * u, 14.4 * u, 12.4 * u)
-          ..quadraticBezierTo(17.7 * u, 10.4 * u, 20.4 * u, 12.4 * u)
-          ..lineTo(20.4 * u, 18 * u)
-          ..quadraticBezierTo(20.4 * u, 19.4 * u, 19 * u, 19.4 * u)
-          ..lineTo(5 * u, 19.4 * u)
-          ..quadraticBezierTo(3.6 * u, 19.4 * u, 3.6 * u, 18 * u)
-          ..close();
-        canvas.drawPath(cake, soft);
-        canvas.drawPath(cake, line);
-        canvas.drawLine(p(2.4, 19.4), p(21.6, 19.4), line);
-        canvas.drawLine(p(12, 7.6), p(12, 12.9), line);
+        // 🔴 Два яруса: широкий низ и узкий верх со свечой. Один ярус
+        // с волной глазури читался лотком со стрелкой «скачать».
+        final RRect low = RRect.fromRectAndRadius(
+            r(3.4, 13.2, 17.2, 6.2), Radius.circular(1.6 * u));
+        final RRect top = RRect.fromRectAndRadius(
+            r(6.6, 8.4, 10.8, 4.8), Radius.circular(1.4 * u));
+        for (final RRect tier in <RRect>[low, top]) {
+          canvas.drawRRect(tier, soft);
+          canvas.drawRRect(tier, line);
+        }
+        // Капли глазури по краю нижнего яруса.
+        canvas.drawPath(
+          Path()
+            ..moveTo(3.6 * u, 15.6 * u)
+            ..quadraticBezierTo(6.3 * u, 17.4 * u, 9 * u, 15.6 * u)
+            ..quadraticBezierTo(12 * u, 17.4 * u, 15 * u, 15.6 * u)
+            ..quadraticBezierTo(17.7 * u, 17.4 * u, 20.4 * u, 15.6 * u),
+          thin,
+        );
+        canvas.drawLine(p(12, 4.8), p(12, 8.4), line);
         final Path flame = Path()
-          ..moveTo(12 * u, 3.4 * u)
-          ..quadraticBezierTo(14.8 * u, 5.6 * u, 12 * u, 7.6 * u)
-          ..quadraticBezierTo(9.2 * u, 5.6 * u, 12 * u, 3.4 * u)
+          ..moveTo(12 * u, 1.4 * u)
+          ..quadraticBezierTo(14.2 * u, 3.4 * u, 12 * u, 4.8 * u)
+          ..quadraticBezierTo(9.8 * u, 3.4 * u, 12 * u, 1.4 * u)
           ..close();
         canvas.drawPath(flame, fill);
 

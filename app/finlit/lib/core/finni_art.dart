@@ -316,39 +316,22 @@ class _Pen {
   /// хвост-опахало выше головы, кисточки на ушах и щёки. Хвост закручен
   /// над спиной — это и силуэт, и характер: белка «держит запасы при себе».
   void _squirrel() {
-    // Хвост — за всем остальным. Собран из кругов вдоль изгиба: их
-    // объединение даёт пушистый, «зубчатый» край, по которому хвост и
-    // читается как беличий, а не как ручка кружки.
-    // Ось S-образная: низ хвоста лежит у бедра, середина прижата к спине,
-    // кончик загибается **наружу**. Загнутый к голове кончик замыкал
-    // силуэт в бублик.
+    // Хвост — за всем остальным. Плавный плюмаж по S-образной оси: низ
+    // лежит у бедра, середина прижата к спине, кончик загибается **наружу**.
+    // 🔴 Не объединение кругов: «бугристый» край читался как гусеница или
+    // кактус. Здесь край гладкий, а пушистость дают четыре пряди-зубца
+    // на внешней стороне.
     const List<(double, double, double)> spine = <(double, double, double)>[
-      (0.57, 0.83, 0.085), (0.68, 0.80, 0.11), (0.77, 0.71, 0.12),
-      (0.80, 0.59, 0.12), (0.78, 0.47, 0.115), (0.755, 0.36, 0.11),
-      (0.76, 0.26, 0.105), (0.815, 0.175, 0.095), (0.885, 0.15, 0.075),
-      (0.925, 0.20, 0.052),
+      (0.56, 0.84, 0.065), (0.67, 0.81, 0.09), (0.76, 0.72, 0.105),
+      (0.79, 0.60, 0.11), (0.77, 0.48, 0.105), (0.745, 0.37, 0.10),
+      (0.75, 0.27, 0.09), (0.80, 0.19, 0.08), (0.865, 0.16, 0.062),
+      (0.905, 0.19, 0.045), (0.905, 0.24, 0.03),
     ];
-    Path tail = Path();
-    for (final (double x, double y, double r) in spine) {
-      tail = Path.combine(PathOperation.union, tail,
-          Path()..addOval(Rect.fromCircle(center: o(x, y), radius: r * s)));
-    }
-    fill(tail, pal.shade);
-    // Мех — три коротких пряди цвета тела вдоль внутреннего края: хвост
-    // пушится, но не превращается в полосатое кольцо.
-    final Paint fur = Paint()
-      ..color = pal.body
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.028
-      ..strokeCap = StrokeCap.round;
-    for (final (double x1, double y1, double x2, double y2)
-        in <(double, double, double, double)>[
-      (0.76, 0.75, 0.82, 0.67),
-      (0.82, 0.52, 0.81, 0.43),
-      (0.79, 0.28, 0.83, 0.21),
-    ]) {
-      c.drawLine(o(x1, y1), o(x2, y2), fur);
-    }
+    _plume(spine, pal.shade);
+    // Светлая «опушка» на загнутом кончике — как у настоящей белки, и по ней
+    // видно, что кончик завит наружу.
+    c.drawCircle(o(0.895, 0.175), s * 0.035,
+        Paint()..color = pal.body.withValues(alpha: 0.9));
 
     // Туловище и бедро: белка сидит, и крупное заднее бедро — половина
     // её силуэта.
@@ -358,32 +341,36 @@ class _Pen {
     _feet(0.36, 0.555, 0.885);
 
     // Уши с кисточками — позади головы. Короткие: длинное ухо
-    // превращает белку в зайца.
+    // превращает белку в зайца. Кисточка — крупная, из трёх прядей:
+    // главная примета белки, и видно её должно быть даже на иконке.
     for (final double sgn in <double>[-1, 1]) {
       double x(double dx) => 0.44 + sgn * dx;
       final Path ear = path((Path p) {
-        moveTo(p, x(0.15), 0.33);
-        quad(p, x(0.18), 0.23, x(0.155), 0.18);
-        quad(p, x(0.08), 0.21, x(0.05), 0.29);
+        moveTo(p, x(0.155), 0.33);
+        quad(p, x(0.175), 0.26, x(0.155), 0.215);
+        quad(p, x(0.085), 0.235, x(0.055), 0.295);
         p.close();
       });
       fill(ear, pal.body);
       fill(
           path((Path p) {
-            moveTo(p, x(0.135), 0.30);
-            quad(p, x(0.155), 0.245, x(0.145), 0.215);
-            quad(p, x(0.095), 0.235, x(0.08), 0.285);
+            moveTo(p, x(0.13), 0.30);
+            quad(p, x(0.15), 0.255, x(0.14), 0.235);
+            quad(p, x(0.095), 0.25, x(0.08), 0.29);
             p.close();
           }),
           pal.belly,
           stroke: false);
-      // Кисточка — крупный язычок пламени на кончике уха.
+      // Кисточка — «кисть»: узкая у кончика уха и широкая, с двумя
+      // вырезами, вверху. Продолжение уха той же ширины читалось как
+      // длинное заячье ухо.
       fill(
           path((Path p) {
-            moveTo(p, x(0.18), 0.205);
-            quad(p, x(0.215), 0.12, x(0.175), 0.075);
-            quad(p, x(0.165), 0.13, x(0.115), 0.19);
-            quad(p, x(0.15), 0.215, x(0.18), 0.205);
+            moveTo(p, x(0.13), 0.235);
+            quad(p, x(0.115), 0.17, x(0.15), 0.115);
+            lineTo(p, x(0.165), 0.15);
+            lineTo(p, x(0.195), 0.12);
+            quad(p, x(0.20), 0.19, x(0.175), 0.235);
             p.close();
           }),
           pal.shade);
@@ -403,8 +390,8 @@ class _Pen {
     _blush(0.315, 0.565, 0.475);
     _nose(0.44, 0.458, 0.042, 0.03);
     _mouth(0.44, 0.49, 0.055, teeth: true);
-    _gear(chestX: 0.445, chestY: 0.625, hipX: 0.60, hipY: 0.80,
-        shoulderX: 0.33, shoulderY: 0.58);
+    _gear(chestX: 0.445, chestY: 0.64, hipX: 0.60, hipY: 0.80,
+        shoulderX: 0.33, shoulderY: 0.60, neckY: 0.59, neckW: 0.22);
     _hat(0.44, 0.255, 0.30);
   }
 
@@ -485,8 +472,8 @@ class _Pen {
     _blush(0.30, 0.58, 0.48);
     _nose(0.44, 0.51, 0.05, 0.034);
     _mouth(0.44, 0.535, 0.05);
-    _gear(chestX: 0.45, chestY: 0.655, hipX: 0.59, hipY: 0.80,
-        shoulderX: 0.34, shoulderY: 0.60);
+    _gear(chestX: 0.45, chestY: 0.67, hipX: 0.59, hipY: 0.80,
+        shoulderX: 0.34, shoulderY: 0.62, neckY: 0.605, neckW: 0.20);
     _hat(0.44, 0.27, 0.28);
   }
 
@@ -505,14 +492,16 @@ class _Pen {
       c.restore();
     }
 
-    // Пёрышки-«ушки».
+    // Пёрышки на макушке — короткие и отогнутые наружу, как у настоящей
+    // совы. Высокие треугольники прошлой версии читались кошачьими ушами.
     for (final double sgn in <double>[-1, 1]) {
       double x(double dx) => 0.45 + sgn * dx;
       fill(
           path((Path p) {
-            moveTo(p, x(0.19), 0.38);
-            quad(p, x(0.25), 0.22, x(0.21), 0.14);
-            quad(p, x(0.14), 0.22, x(0.08), 0.30);
+            moveTo(p, x(0.20), 0.335);
+            quad(p, x(0.245), 0.28, x(0.255), 0.235);
+            quad(p, x(0.20), 0.255, x(0.14), 0.30);
+            quad(p, x(0.17), 0.31, x(0.20), 0.335);
             p.close();
           }),
           pal.shade);
@@ -558,12 +547,66 @@ class _Pen {
           p.close();
         }),
         const Color(0xFFF0A13A));
-    _gear(chestX: 0.45, chestY: 0.66, hipX: 0.62, hipY: 0.80,
-        shoulderX: 0.31, shoulderY: 0.58);
+    _gear(chestX: 0.45, chestY: 0.68, hipX: 0.62, hipY: 0.80,
+        shoulderX: 0.31, shoulderY: 0.62, neckY: 0.575, neckW: 0.28);
     _hat(0.45, 0.29, 0.30);
   }
 
   // ─────────────────────────────── общее ───────────────────────────────
+
+  /// Плюмаж по оси: точки (x, y, радиус) → гладкий контур с округлым
+  /// кончиком и прядями-зубцами на внешней стороне в точках [tufts].
+  void _plume(List<(double, double, double)> spine, Color color) {
+    // Плотное объединение кругов: между опорными точками — по пять
+    // промежуточных. Край получается мягким, почти гладким: редкие круги
+    // давали «бугры», и хвост читался гусеницей.
+    Path tail = Path();
+    for (int i = 0; i < spine.length - 1; i++) {
+      final (double x0, double y0, double r0) = spine[i];
+      final (double x1, double y1, double r1) = spine[i + 1];
+      for (int k = 0; k < 5; k++) {
+        final double t = k / 5;
+        tail = Path.combine(
+            PathOperation.union,
+            tail,
+            Path()
+              ..addOval(Rect.fromCircle(
+                  center: o(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t),
+                  radius: (r0 + (r1 - r0) * t) * s)));
+      }
+    }
+    final (double lx, double ly, double lr) = spine.last;
+    tail = Path.combine(PathOperation.union, tail,
+        Path()..addOval(Rect.fromCircle(center: o(lx, ly), radius: lr * s)));
+    // Пушистость — три мягких бугра только по внешнему краю: хвост
+    // гладкий у спины и «лохматый» снаружи, как настоящий.
+    for (final int i in <int>[1, 3, 5, 7]) {
+      final (double x, double y, double r) = spine[i];
+      tail = Path.combine(
+          PathOperation.union,
+          tail,
+          Path()
+            ..addOval(Rect.fromCircle(
+                center: o(x + r * 0.72, y + r * 0.1), radius: r * 0.55 * s)));
+    }
+    fill(tail, color);
+  }
+
+  /// Шарф — знак Копилкина и Хранителя: виден с первого взгляда, даже на
+  /// маленьком портрете, в отличие от монетки в лапках.
+  void _scarf(double x, double y, double w) {
+    const Color knit = Color(0xFF4B3BB5);
+    final RRect band = RRect.fromRectAndRadius(
+        ov(x, y, w, 0.055), Radius.circular(s * 0.027));
+    c.drawRRect(band, Paint()..color = knit);
+    final Paint stripe = Paint()
+      ..color = const Color(0xFF8E80E6)
+      ..strokeWidth = s * 0.012;
+    for (final double k in <double>[-0.25, 0.0, 0.25]) {
+      c.drawLine(o(x + w * k, y - 0.018), o(x + w * k, y + 0.018), stripe);
+    }
+    c.drawRRect(band, line);
+  }
 
   void _feet(double left, double right, double y, {Color? color}) {
     oval(left, y, 0.14, 0.055, color ?? pal.shade);
@@ -640,7 +683,6 @@ class _Pen {
           quad(p, x, y + curve, x + w * 0.7, y);
         }),
         line);
-    if (teeth && joy >= 0.45 && !calm) _teeth(x, y + curve * 0.45);
   }
 
   /// Два передних зуба — белка.
@@ -674,6 +716,8 @@ class _Pen {
     required double hipY,
     required double shoulderX,
     required double shoulderY,
+    required double neckY,
+    required double neckW,
   }) {
     if (look.stage == PetStage.planner) {
       // Ремень через грудь и сумка на боку с монеткой-застёжкой.
@@ -720,10 +764,12 @@ class _Pen {
         arm(o(chestX + sgn * 0.11, chestY - 0.01),
             o(chestX + sgn * 0.25, chestY - 0.12));
       }
+      if (look.stage != PetStage.novice) _scarf(chestX, neckY, neckW);
       return;
     }
 
     final bool coin = look.stage != PetStage.novice && !look.holds;
+    if (look.stage != PetStage.novice) _scarf(chestX, neckY, neckW);
     if (coin) {
       // Своя монетка в лапках.
       c.drawCircle(o(chestX, chestY), s * 0.058, Paint()..color = AppColors.coin);
