@@ -383,9 +383,13 @@ ThemeData _buildTheme() {
       color: AppColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.envelope),
-        side: const BorderSide(color: AppColors.line, width: 1.5),
+      // Тот же уступ, что у панелей: карточка на любом экране — «плашка на
+      // столе», и экран, собранный из Card, не выпадает из языка.
+      shape: const LedgeBorder(
+        radius: Radii.envelope,
+        depth: 4,
+        edge: Paper.edge,
+        side: BorderSide(color: Paper.edge, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(

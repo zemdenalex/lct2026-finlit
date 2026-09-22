@@ -296,7 +296,7 @@ class _ActionRow extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2, left: Gap.xs),
             child: Text(subtitle,
                 style:
-                    const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+                    const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
           ),
         ],
       ),
@@ -370,7 +370,7 @@ class _StepTile extends StatelessWidget {
                     children: <Widget>[
                       Text('Шаг ${step.no}',
                           style: const TextStyle(
-                              fontSize: 15, color: AppColors.inkSoft)),
+                              fontSize: 16, color: AppColors.inkSoft)),
                       Text(step.title,
                           style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.w600)),
@@ -417,7 +417,7 @@ class _StepTile extends StatelessWidget {
             const SizedBox(height: Gap.sm),
             Text(step.evidence,
                 style:
-                    const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+                    const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
             if (step.route != null) ...<Widget>[
               const SizedBox(height: Gap.sm),
               OutlinedButton.icon(
@@ -456,7 +456,7 @@ class _Tag extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
           color: strong ? AppColors.needs : AppColors.inkSoft,
         ),

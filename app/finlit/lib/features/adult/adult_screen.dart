@@ -149,7 +149,7 @@ class _GateButton extends StatelessWidget {
         minimumSize: const Size.fromHeight(TapSize.primary),
       ),
       icon: Pictogram(unlocked ? Pic.lock : Pic.lockOpen,
-          color: Colors.white),
+          color: AppColors.onAction),
       label: Text(unlocked ? 'Выйти в детский режим' : 'Войти в раздел'),
       onPressed: onPressed,
     );
@@ -206,7 +206,7 @@ class _Barrier extends StatelessWidget {
                     // но и текстом.
                     errorText:
                         state._wrong ? 'Не сходится. Вот другой пример.' : null,
-                    errorStyle: const TextStyle(fontSize: 15),
+                    errorStyle: const TextStyle(fontSize: 16),
                     border: const OutlineInputBorder(),
                     constraints:
                         const BoxConstraints(minHeight: TapSize.min),
@@ -368,7 +368,7 @@ class _Quote extends StatelessWidget {
           const SizedBox(height: Gap.xs),
           Text(source,
               style:
-                  const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+                  const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
         ],
       ),
     );
@@ -511,7 +511,7 @@ class _QuestionsBlock extends StatelessWidget {
                   children: <Widget>[
                     Text(q.about,
                         style: const TextStyle(
-                            fontSize: 15, color: AppColors.inkSoft)),
+                            fontSize: 16, color: AppColors.inkSoft)),
                     const SizedBox(height: Gap.xs),
                     Text(q.ask,
                         style: const TextStyle(
@@ -563,7 +563,7 @@ class _ChildAsksYou extends StatelessWidget {
               const Expanded(
                 child: Text('А это ребёнок спросит у вас',
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: AppColors.needs)),
               ),
@@ -574,12 +574,12 @@ class _ChildAsksYou extends StatelessWidget {
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
           const SizedBox(height: Gap.xs),
           Text(question.why,
-              style: const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
           const SizedBox(height: Gap.sm),
           const Text(
             'Отвечать про суммы не нужно и не стоит: разговор про выбор '
             'работает, разговор про нехватку — пугает.',
-            style: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+            style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
           ),
         ],
       ),
@@ -615,10 +615,10 @@ class _DataBlock extends StatelessWidget {
           Text('Дополнительных заданий открыто: '
               '${app.game.profile.parentUnlockedTasks}',
               style: const TextStyle(
-                  fontSize: 15, color: AppColors.inkSoft)),
+                  fontSize: 16, color: AppColors.inkSoft)),
           const SizedBox(height: Gap.sm),
           FilledButton.icon(
-            icon: const Pictogram(Pic.task, color: Colors.white),
+            icon: const Pictogram(Pic.task, color: AppColors.onAction),
             label: const Text('Открыть дополнительное задание'),
             onPressed: () async {
               await app.act((Game g) => g.parentUnlockTask());

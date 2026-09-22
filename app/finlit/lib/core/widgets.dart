@@ -642,7 +642,7 @@ class TrustBar extends StatelessWidget {
                 ),
                 _Legend(
                   swatch: AppColors.coin,
-                  text: '$earned сам',
+                  text: '$earned заработано',
                 ),
                 _Legend(
                   dashed: true,
@@ -680,8 +680,12 @@ class _Legend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Gap.xs),
-        Text(text,
-            style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+        // Flexible: при крупном шрифте подпись длиннее ширины экрана и
+        // должна переноситься, а не вылезать за край.
+        Flexible(
+          child: Text(text,
+              style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+        ),
       ],
     );
   }

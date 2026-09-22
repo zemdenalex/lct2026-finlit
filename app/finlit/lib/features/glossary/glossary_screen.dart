@@ -81,7 +81,7 @@ class _TermCard extends StatelessWidget {
               ? null
               : const Text(
                   'откроется, когда встретится в игре',
-                  style: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+                  style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
                 ),
           children: <Widget>[
             Text(
