@@ -180,7 +180,7 @@ void main() {
     expect(find.text('По плану'), findsNWidgets(3));
     expect(find.text('Потрачено'), findsNWidgets(2));
     expect(find.text('Отложено'), findsOneWidget);
-    expect(find.text('в норме'), findsNWidgets(3),
+    expect(find.text('по плану'), findsNWidgets(3),
         reason: '🔴 недорасход по «Хочу» нарушением не считается — '
             'норма в PeriodRules асимметрична');
   });

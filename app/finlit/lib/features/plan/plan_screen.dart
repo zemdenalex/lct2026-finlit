@@ -231,7 +231,7 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                     ),
                   ),
                   const SizedBox(height: Gap.xs),
-                  Text('Сначала «Нужное», потом «Копилка».',
+                  Text('Сначала «Нужное», потом «Копилка», остальное — в «Хочу».',
                       style: t.bodyMedium),
                   const SizedBox(height: Gap.md),
                   for (final Envelope e in Envelope.values) ...<Widget>[
@@ -630,7 +630,7 @@ class _PlanVsFact extends StatelessWidget {
         ),
         const SizedBox(height: Gap.xs),
         Text(
-          'Разница до $tolerance ${Coins.word(tolerance)} — это нормально.',
+          'Если разница не больше $tolerance, это всё ещё по плану.',
           style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
         ),
         const SizedBox(height: Gap.md),
@@ -675,14 +675,15 @@ class _FactCard extends StatelessWidget {
     final bool isSavings = envelope == Envelope.savings;
     final Color c = AppColors.of(envelope);
     final String status = ok
-        ? 'в норме'
+        ? 'по плану'
         : isSavings
             ? 'отложено меньше плана'
             : 'ушло больше плана';
     final String? note = ok
         ? (!isSavings && actual < planned
-            ? 'Часть монеток осталась нетронутой. Перенести покупку '
-                'на другую неделю — не ошибка.'
+            ? (envelope == Envelope.needs
+                ? 'Часть монеток на нужное осталась — они пригодятся.'
+                : 'Не всё, что хотел, купил. Перенести покупку — не ошибка.')
             : null)
         : isSavings
             ? 'В копилку ушло меньше, чем задумано. Даже одна монетка '

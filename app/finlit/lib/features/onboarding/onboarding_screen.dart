@@ -102,7 +102,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         // §2.5.1.1: цель игры. «Учитесь вместе», а не «ухаживай»: ребёнок
         // здесь напарник, который умеет, а не тот, кого отчитывают.
         title: 'Это $petName',
-        text: 'Вы вместе учитесь обращаться с монетками. '
+        text: 'Ты учишь его обращаться с монетками. '
             'От твоих решений меняется его комната.',
         picture: _ScenePicture(species: species, palette: palette),
       ),
@@ -120,8 +120,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       const _Slide(
         title: 'Откуда монетки',
-        text: 'Часть доверяют родители, остальные вы зарабатываете за '
-            'задания. Когда монетки кончились — до следующей недели.',
+        text: 'Часть монеток доверяют родители, остальные ты зарабатываешь '
+            'за задания. Кончились — новые будут на следующей неделе.',
         picture: _CoinsPicture(),
       ),
     ];
@@ -373,34 +373,15 @@ class _CoinsPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Panel(
+    return const Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Row(
-            children: <Widget>[
-              Pictogram(Pic.family, size: 30, color: AppColors.primary),
-              SizedBox(width: Gap.sm),
-              Expanded(
-                child: Text('доверили на неделю',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: Gap.sm),
-          const Row(
-            children: <Widget>[
-              Pictogram(Pic.task, size: 30, color: AppColors.needs),
-              SizedBox(width: Gap.sm),
-              Expanded(
-                child: Text('заработано за задания',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: Gap.md),
+          Text('Например, неделя Финни',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          SizedBox(height: Gap.md),
           // Пример, а не данные игры: 10 от родителей, 3 из 4 заработано.
-          const TrustBar(fromParents: 10, earnCap: 4, earned: 3),
+          TrustBar(fromParents: 10, earnCap: 4, earned: 3),
         ],
       ),
     );

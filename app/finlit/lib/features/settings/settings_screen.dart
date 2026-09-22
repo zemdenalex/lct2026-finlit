@@ -47,7 +47,7 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.xl),
           children: <Widget>[
             _Group(
-              title: 'Как играть',
+              title: 'Звук и движение',
               children: <Widget>[
                 _SwitchRow(
                   icon: Pic.sound,
@@ -55,9 +55,8 @@ class SettingsScreen extends StatelessWidget {
                   // Подпись описывает ровно то, что есть: системный щелчок и
                   // короткая вибрация. Музыки и озвученных эффектов в игре
                   // нет, и обещать их подписью нельзя.
-                  subtitle: 'Щелчок и короткая вибрация, когда монетки '
-                      'приходят и уходят. Выключено — игра молчит совсем, '
-                      'включая чтение вслух.',
+                  subtitle: 'Щелчок и вибрация, когда приходят и уходят '
+                      'монетки. Выключено — тишина, и чтение вслух тоже.',
                   value: s.soundOn,
                   onChanged: (bool v) => apply(s.copyWith(soundOn: v)),
                 ),
@@ -66,10 +65,9 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Анимации',
                   // Тоже по факту: движутся листание знакомства и карточка
                   // «что изменилось». Никаких летающих монеток в игре нет.
-                  subtitle: 'Плавное листание страниц и выезжающие карточки. '
-                      'Выключите, если движение отвлекает или укачивает. '
-                      'Если движение выключено в настройках телефона, игра '
-                      'не двигается в любом случае.',
+                  subtitle: 'Листание, подскок Финни, выезжающие карточки. '
+                      'Выключи, если движение мешает. «Убрать анимацию» '
+                      'в настройках телефона тоже работает.',
                   value: s.animationsOn,
                   onChanged: (bool v) => apply(s.copyWith(animationsOn: v)),
                 ),
@@ -116,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
                       icon: Pic.soundOff,
                       title: 'Голос сейчас молчит',
                       subtitle: 'Пока «Звуки» выключены, Финни не говорит вслух. '
-                          'Включите звуки, чтобы проверить голос.',
+                          'Включи звуки, чтобы проверить голос.',
                     ),
                   if (canSpeak && s.soundOn)
                     Padding(

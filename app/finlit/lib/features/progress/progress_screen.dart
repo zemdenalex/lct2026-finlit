@@ -371,7 +371,7 @@ class _CarePointRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // §3.6.5: не только цвет и не только галочка — рядом подпись словами.
-    final String mark = point.earned ? 'есть' : 'пока нет';
+    final String mark = point.earned ? '+1 очко заботы' : 'в этот раз нет';
     return Semantics(
       label: '${point.title}: $mark. ${point.explanation}',
       excludeSemantics: true,
@@ -389,7 +389,7 @@ class _CarePointRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${point.title} — $mark',
+                  '${point.title}: $mark',
                   style: const TextStyle(
                       fontSize: 17, fontWeight: FontWeight.w600),
                 ),
@@ -422,7 +422,9 @@ class _DeviationRow extends StatelessWidget {
     // и подпись разная: по копилке смотрим на недовложение, по тратам —
     // на перерасход. Факт, без оценки.
     final String verdict = deviation.withinNorm
-        ? 'получилось как задумано'
+        ? (!saving && deviation.actual < deviation.planned
+            ? 'потратил меньше — монетки остались'
+            : 'как задумано')
         : saving
             ? 'отложилось меньше, чем задумано'
             : 'ушло больше, чем задумано';
@@ -591,8 +593,8 @@ class _StagesBlock extends StatelessWidget {
           // доверили родители, золотое — можно заработать самим. Золотого
           // от стадии к стадии больше — это и есть рост.
           const Text(
-            'С каждой стадией родители доверяют меньше, а вы с Финни '
-            'зарабатываете больше сами.',
+            'С каждой стадией ты больше зарабатываешь сам: тебе доверяют '
+            'всё больше самостоятельности.',
             style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
           ),
           const SizedBox(height: Gap.sm),
@@ -635,7 +637,7 @@ class _StageRow extends StatelessWidget {
     final String mark = current
         ? 'сейчас'
         : open
-            ? 'уже пройдено'
+            ? 'пройдена'
             : 'откроется при ${stage.threshold} очках заботы';
 
     return Semantics(
@@ -717,7 +719,7 @@ class _StageRow extends StatelessWidget {
                   ),
                   const SizedBox(height: Gap.xs),
                   Text(
-                    '${trust.fromParents} от родителей, заработать самим — до ${trust.earnCap}',
+                    '${trust.fromParents} от родителей, заработать сам — до ${trust.earnCap}',
                     style: const TextStyle(
                         fontSize: 16, color: AppColors.inkSoft),
                   ),

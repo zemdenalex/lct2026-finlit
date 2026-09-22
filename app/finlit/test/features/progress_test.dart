@@ -55,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Итоги недели 1'), findsOneWidget);
-    expect(find.text('Отложил — пока нет'), findsOneWidget);
+    expect(find.text('Отложил: в этот раз нет'), findsOneWidget);
     // 🔴 Незаработанное очко объясняется без обвинения (§2.2).
     expect(
       find.textContaining('Даже одна монетка приближает цель'),

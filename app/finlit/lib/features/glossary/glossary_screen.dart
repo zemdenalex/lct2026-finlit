@@ -79,7 +79,7 @@ class _TermCardState extends State<_TermCard> {
           onExpansionChanged: (bool v) => setState(() => _open = v),
           // Иконка, а не только цвет (§3.6.5).
           leading: Pictogram(
-            met ? Pic.dictionary : Pic.lockOpen,
+            met ? Pic.dictionary : Pic.lock,
             size: 28,
             color: met ? AppColors.primary : AppColors.inkSoft,
           ),
