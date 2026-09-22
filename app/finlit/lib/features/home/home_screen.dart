@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/feel.dart';
-import '../../core/finni_art.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/world_art.dart';
 import '../../domain/economy/savings_rules.dart';
 import '../../domain/game.dart';
 import '../../domain/ledger/ledger_fold.dart';
@@ -15,13 +15,21 @@ import '../../domain/models/goal.dart';
 import '../../domain/models/pet.dart';
 import '../../domain/models/task.dart';
 import '../../routes.dart';
+import '../savings/savings_screen.dart' show goalPic, weekWord;
 
-/// Главный экран (§2.5.3).
+/// Главный экран (§2.5.3) — дом Финни.
 ///
 /// Требование пункта дословно: питомец, доступный баланс, сумма накоплений,
 /// текущая цель, основные показатели состояния и активное задание видны
 /// **одновременно, без сложной навигации**. Поэтому здесь один скролл без
-/// вкладок, а разделы — крупными плитками внизу, а не в нижней навигации.
+/// вкладок, в порядке важности:
+///
+/// 1. **Комната** — Финни, его вещи и мечта чертежом. Это ответ на вопрос
+///    «зачем всё это»: мир, который меняется от решений ребёнка.
+/// 2. **Как он** — имя, стадия и три показателя.
+/// 3. **Одно главное действие недели** — золотая кнопка.
+/// 4. **Кошелёк** — сколько есть, три конверта и откуда пришли монетки.
+/// 5. **Задание** и разделы.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -34,8 +42,6 @@ class HomeScreen extends StatelessWidget {
 
     final Game g = app.game;
     final GameSnapshot snap = g.snapshot;
-    final Goal? goal = g.goal;
-    final GoalForecast? f = g.forecast;
     final List<GameTask> tasks = g.availableTasks;
 
     return Scaffold(
@@ -65,15 +71,15 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.xl),
           children: <Widget>[
-            _PetBlock(app: app, snap: snap),
+            _SceneCard(app: app, snap: snap),
             const SizedBox(height: Gap.md),
-            _WalletBlock(app: app, snap: snap),
-            const SizedBox(height: Gap.md),
-            _GoalBlock(goal: goal, forecast: f, savings: snap.wallet.savings),
-            const SizedBox(height: Gap.md),
-            _TaskBlock(tasks: tasks),
+            _PetStatus(app: app, snap: snap),
             const SizedBox(height: Gap.md),
             _MainAction(app: app),
+            const SizedBox(height: Gap.lg),
+            _WalletBlock(app: app, snap: snap),
+            const SizedBox(height: Gap.md),
+            _TaskBlock(tasks: tasks, game: g),
             const SizedBox(height: Gap.lg),
             const _Sections(),
           ],
@@ -83,8 +89,9 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _PetBlock extends StatelessWidget {
-  const _PetBlock({required this.app, required this.snap});
+/// Комната и мечта под ней.
+class _SceneCard extends StatelessWidget {
+  const _SceneCard({required this.app, required this.snap});
 
   final AppState app;
   final GameSnapshot snap;
@@ -92,35 +99,261 @@ class _PetBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Game g = app.game;
-    return Column(
-      children: <Widget>[
-        FinniView(
-          species: g.profile.species,
-          palette: g.profile.palette,
-          stage: snap.stage,
-          meters: snap.meters,
-          accessories: g.profile.accessories,
-          size: 168,
+    final Goal? goal = g.goal;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.scene),
+        boxShadow: Paper.cut(SceneColors.barkDark, depth: 5),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.scene),
+        child: ColoredBox(
+          color: AppColors.surface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              RoomView(
+                scene: RoomScene(
+                  stage: snap.stage,
+                  keepsakes: g.keepsakes,
+                  goal: goal,
+                  saved: snap.wallet.savings,
+                ),
+                species: g.profile.species,
+                palette: g.profile.palette,
+                meters: snap.meters,
+                accessories: g.profile.accessories,
+              ),
+              _DreamBand(
+                goal: goal,
+                savings: snap.wallet.savings,
+                forecast: g.forecast,
+              ),
+            ],
+          ),
         ),
-        Text(g.profile.petName,
-            style: Theme.of(context).textTheme.headlineSmall),
-        Text(snap.stage.title,
-            style: const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
-        const SizedBox(height: Gap.sm),
-        Card(
-          child: Padding(
+      ),
+    );
+  }
+}
+
+/// Полоса под комнатой: ближайшая мечта и сколько до неё.
+///
+/// 🔴 «На главном всегда одна понятная ближайшая мечта с прогрессом» —
+/// из анализа референсов. Число здесь дублирует чертёж в комнате: чертёж
+/// показывает, число — сообщает. Одно без другого не работает ни для
+/// семилетки, ни для TalkBack.
+class _DreamBand extends StatelessWidget {
+  const _DreamBand({
+    required this.goal,
+    required this.savings,
+    required this.forecast,
+  });
+
+  final Goal? goal;
+  final int savings;
+  final GoalForecast? forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final Goal? g = goal;
+    if (g == null) {
+      return Semantics(
+        button: true,
+        label: 'Мечта не выбрана. Выбрать, на что копить',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: () => Navigator.pushNamed(context, AppRoutes.savings),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: TapSize.primary),
             padding: const EdgeInsets.all(Gap.md),
-            child: Column(
+            child: const Row(
               children: <Widget>[
-                for (final Meter m in Meter.values) ...<Widget>[
-                  MeterRow(meter: m, value: snap.meters.byMeter(m)),
-                  if (m != Meter.values.last) const SizedBox(height: Gap.sm),
-                ],
+                _DreamIcon(pic: Pic.flag),
+                SizedBox(width: Gap.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('Место для мечты пустое',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text('Выбери, на что копить',
+                          style: TextStyle(
+                              fontSize: 16, color: AppColors.inkSoft)),
+                    ],
+                  ),
+                ),
+                Pictogram(Pic.arrowRight, size: 26, color: AppColors.primary),
               ],
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    final int left = (g.price - savings).clamp(0, g.price);
+    final double ratio = g.price == 0 ? 0 : (savings / g.price).clamp(0, 1);
+    final GoalForecast? f = forecast;
+    final String note = left == 0
+        ? 'Набрано! Мечта ждёт'
+        : f?.weeks != null && f!.weeks! > 0
+            ? 'Ещё $left ${Coins.word(left)}, примерно '
+                '${f.weeks} ${weekWord(f.weeks!)}'
+            : 'Ещё $left ${Coins.word(left)}';
+    return Semantics(
+      button: true,
+      label: 'Мечта: ${g.title}. Накоплено $savings из ${g.price}. $note',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => Navigator.pushNamed(context, AppRoutes.savings),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm + 4, Gap.md, Gap.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  _DreamIcon(pic: goalPic(g.icon)),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(g.title,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: Gap.sm),
+                  Text.rich(
+                    TextSpan(children: <InlineSpan>[
+                      TextSpan(
+                          text: '$savings',
+                          style: AppType.number(20, color: AppColors.savings)),
+                      TextSpan(
+                          text: ' / ${g.price}',
+                          style: AppType.number(16, color: AppColors.inkSoft)),
+                    ]),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Gap.sm),
+              _Progress(ratio: ratio),
+              const SizedBox(height: Gap.xs),
+              Text(note,
+                  style:
+                      const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DreamIcon extends StatelessWidget {
+  const _DreamIcon({required this.pic});
+
+  final Pic pic;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.savingsBg,
+          shape: BoxShape.circle,
+        ),
+        child: Pictogram(pic, size: 24, color: AppColors.savings),
+      );
+}
+
+/// Тонкая полоса прогресса к мечте, с чернильным контуром.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.ratio});
+
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 14,
+      decoration: BoxDecoration(
+        color: AppColors.savingsBg,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: AppColors.ink, width: 1.5),
+      ),
+      child: FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: ratio,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.savings,
+            borderRadius: BorderRadius.circular(6),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Имя, стадия и показатели.
+class _PetStatus extends StatelessWidget {
+  const _PetStatus({required this.app, required this.snap});
+
+  final AppState app;
+  final GameSnapshot snap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Game g = app.game;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Flexible(
+                child: Semantics(
+                  header: true,
+                  child: Text(g.profile.petName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.title(22)),
+                ),
+              ),
+              const SizedBox(width: Gap.sm),
+              _StagePill(stage: snap.stage),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          for (final Meter m in Meter.values) ...<Widget>[
+            MeterRow(meter: m, value: snap.meters.byMeter(m)),
+            if (m != Meter.values.last) const SizedBox(height: Gap.xs + 2),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StagePill extends StatelessWidget {
+  const _StagePill({required this.stage});
+
+  final PetStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.sm + 2, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.grid,
+        borderRadius: BorderRadius.circular(Radii.chip),
+      ),
+      child: Text(stage.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+              fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
     );
   }
 }
@@ -133,218 +366,146 @@ class _WalletBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Game g = app.game;
     final Wallet w = snap.wallet;
-    final Allocation? plan = app.game.currentPlan;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: const Text('У тебя есть',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-                Coins(w.available, size: 26),
-              ],
-            ),
-            if (w.unallocated > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: Gap.xs),
-                child: Text(
-                  'Из них ${w.unallocated} ещё не разложены по конвертам',
-                  style:
-                      const TextStyle(fontSize: 15, color: AppColors.inkSoft),
+    final Allocation? plan = g.currentPlan;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: const Text('У тебя есть',
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
               ),
-            const SizedBox(height: Gap.md),
-            Row(
-              children: <Widget>[
-                for (final Envelope e in Envelope.values) ...<Widget>[
-                  Expanded(
-                    child: EnvelopeCard(
-                      envelope: e,
-                      compact: true,
-                      amount: e == Envelope.savings
-                          ? w.savings
-                          : w.envelopes.byEnvelope(e),
-                      planned: plan?.byEnvelope(e),
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        e == Envelope.savings
-                            ? AppRoutes.savings
-                            : AppRoutes.shop,
-                      ),
+              Coins(w.available, size: 30),
+            ],
+          ),
+          if (w.unallocated > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.xs),
+              child: Text(
+                'Из них ${w.unallocated} ещё не разложены по конвертам',
+                style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+              ),
+            ),
+          const SizedBox(height: Gap.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final Envelope e in Envelope.values) ...<Widget>[
+                Expanded(
+                  child: EnvelopeCard(
+                    envelope: e,
+                    compact: true,
+                    amount: e == Envelope.savings
+                        ? w.savings
+                        : w.envelopes.byEnvelope(e),
+                    planned: plan?.byEnvelope(e),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      e == Envelope.savings ? AppRoutes.savings : AppRoutes.shop,
                     ),
                   ),
-                  if (e != Envelope.values.last) const SizedBox(width: Gap.sm),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GoalBlock extends StatelessWidget {
-  const _GoalBlock({
-    required this.goal,
-    required this.forecast,
-    required this.savings,
-  });
-
-  final Goal? goal;
-  final GoalForecast? forecast;
-  final int savings;
-
-  @override
-  Widget build(BuildContext context) {
-    if (goal == null) {
-      return Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(Gap.md),
-          leading: const Pictogram(Pic.flag,
-              size: 32, color: AppColors.savings),
-          title: const Text('Цель пока не выбрана',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          subtitle: const Text('Выбери, на что копить — так виднее, зачем '
-              'откладывать'),
-          onTap: () => Navigator.pushNamed(context, AppRoutes.savings),
-        ),
-      );
-    }
-
-    final GoalForecast f = forecast!;
-    final double ratio =
-        goal!.price == 0 ? 0 : (savings / goal!.price).clamp(0, 1);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                const Pictogram(Pic.flag, size: 26, color: AppColors.savings),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(goal!.title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w700)),
-                  ),
                 ),
+                if (e != Envelope.values.last) const SizedBox(width: Gap.sm),
               ],
-            ),
-            const SizedBox(height: Gap.sm),
-            // Карта монеток: сетка кружков, часть закрашена. Это не украшение —
-            // прямая рекомендация кембриджского исследования Whitebread &
-            // Bingham (2013): детям помогают «tangible activities such as making
-            // a savings chart… colouring in some coins on the chart».
-            _CoinChart(saved: savings, total: goal!.price),
-            const SizedBox(height: Gap.sm),
-            Semantics(
-              label: 'Накоплено $savings из ${goal!.price}',
-              excludeSemantics: true,
-              child: Row(
-                children: <Widget>[
-                  Coins(savings),
-                  Text('  из  ',
-                      style: TextStyle(
-                          fontSize: 16, color: AppColors.inkSoft)),
-                  Coins(goal!.price, color: AppColors.inkSoft),
-                  const Spacer(),
-                  Text('${(ratio * 100).round()}%',
-                      style: const TextStyle(
-                          fontSize: 16, color: AppColors.inkSoft)),
-                ],
-              ),
-            ),
-            const SizedBox(height: Gap.xs),
-            Text(
-              f.reached
-                  ? 'Цель набрана!'
-                  : f.weeks == null
-                      ? f.reason!
-                      : 'Если откладывать по ${f.averageDeposit}, '
-                          'осталось примерно ${f.weeks} нед.',
-              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Сетка монеток: закрашенные — накопленные.
-class _CoinChart extends StatelessWidget {
-  const _CoinChart({required this.saved, required this.total});
-
-  final int saved;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    // При крупных числах одна точка = несколько монеток, иначе сетка
-    // перестаёт читаться.
-    final int step = total <= 40 ? 1 : (total / 40).ceil();
-    final int dots = (total / step).ceil();
-    final int filled = (saved / step).floor().clamp(0, dots);
-    return Wrap(
-      spacing: 5,
-      runSpacing: 5,
-      children: List<Widget>.generate(dots, (int i) {
-        final bool on = i < filled;
-        return Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: on ? AppColors.coin : Colors.transparent,
-            border: Border.all(
-                color: on ? AppColors.coin : AppColors.line, width: 2),
+            ],
           ),
-        );
-      }),
+          const SizedBox(height: Gap.md),
+          const Text('Откуда монетки этой недели',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: Gap.sm),
+          TrustBar(
+            fromParents: g.trustBudget,
+            earnCap: g.earnCap,
+            earned: g.earnedThisPeriod,
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _TaskBlock extends StatelessWidget {
-  const _TaskBlock({required this.tasks});
+  const _TaskBlock({required this.tasks, required this.game});
 
   final List<GameTask> tasks;
+  final Game game;
 
   @override
   Widget build(BuildContext context) {
-    if (tasks.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    if (tasks.isEmpty) return const SizedBox.shrink();
     final GameTask t = tasks.first;
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(Gap.md),
-        leading: const Pictogram(Pic.task, size: 32, color: AppColors.needs),
-        title: Text(t.title,
-            style:
-                const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        subtitle: Text('${t.topic.title} · награда ${t.reward}'),
-        trailing: const Pictogram(Pic.arrowRight,
-            size: 28, color: AppColors.inkSoft),
-        onTap: () => Navigator.pushNamed(context, AppRoutes.tasks),
+    final bool paid = !game.earnCapReached;
+    final int pay = paid ? (t.reward < game.earnLeft ? t.reward : game.earnLeft) : 0;
+    return Panel(
+      onTap: () => Navigator.pushNamed(context, AppRoutes.tasks),
+      semanticLabel: 'Задание: ${t.title}. ${t.topic.title}. '
+          '${paid ? 'Принесёт $pay ${Coins.word(pay)}' : 'Ради интереса — подработка на неделю закончилась'}',
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: AppColors.needsBg, shape: BoxShape.circle),
+            child:
+                const Pictogram(Pic.task, size: 26, color: AppColors.needs),
+          ),
+          const SizedBox(width: Gap.sm + 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(t.title,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(t.topic.title,
+                    style: const TextStyle(
+                        fontSize: 16, color: AppColors.inkSoft)),
+              ],
+            ),
+          ),
+          const SizedBox(width: Gap.sm),
+          if (paid)
+            _RewardBadge(amount: pay)
+          else
+            const Text('ради\nинтереса',
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 16, color: AppColors.inkSoft)),
+        ],
       ),
     );
   }
+}
+
+class _RewardBadge extends StatelessWidget {
+  const _RewardBadge({required this.amount});
+
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm + 2, Gap.xs),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF1CF),
+          borderRadius: BorderRadius.circular(Radii.chip),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text('+', style: AppType.number(18)),
+            Coins(amount, size: 18),
+          ],
+        ),
+      );
 }
 
 /// Главное действие недели. Ровно одно — чтобы ребёнок не выбирал,
@@ -359,15 +520,14 @@ class _MainAction extends StatelessWidget {
     final Game g = app.game;
     if (g.unexpectedPending) {
       return FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: AppColors.wants),
-        icon: const Pictogram(Pic.umbrella, color: Colors.white),
+        icon: const Pictogram(Pic.umbrella, color: AppColors.onAction),
         label: const Text('У Финни промокли лапы'),
         onPressed: () => Navigator.pushNamed(context, AppRoutes.savings),
       );
     }
     return switch (g.phase) {
       PeriodPhase.closing => FilledButton.icon(
-          icon: const Pictogram(Pic.play, color: Colors.white),
+          icon: const Pictogram(Pic.play, color: AppColors.onAction),
           label: const Text('Начать новую неделю'),
           onPressed: () async {
             await app.act((Game game) => game.startPeriod());
@@ -381,18 +541,16 @@ class _MainAction extends StatelessWidget {
           },
         ),
       PeriodPhase.planning => FilledButton.icon(
-          icon: const Pictogram(Pic.wallet, color: Colors.white),
+          icon: const Pictogram(Pic.wallet, color: AppColors.onAction),
           label: const Text('Разложить монетки'),
           onPressed: () => Navigator.pushNamed(context, AppRoutes.plan),
         ),
       PeriodPhase.living => FilledButton.icon(
-          icon: const Pictogram(Pic.check, color: Colors.white),
+          icon: const Pictogram(Pic.check, color: AppColors.onAction),
           label: const Text('Завершить неделю'),
           onPressed: () async {
             // §3.6.8: действие, заметно меняющее прогресс, требует
-            // подтверждения. Закрытие недели необратимо — начисляются очки
-            // заботы, затухают показатели, приходит новая неделя, — а до
-            // сих пор оно случалось от одного касания.
+            // подтверждения. Закрытие недели необратимо.
             final bool ok = await _confirmCloseWeek(context, app) ?? false;
             if (!ok || !context.mounted) return;
             await app.closePeriod();
@@ -413,7 +571,7 @@ Future<bool?> _confirmCloseWeek(BuildContext context, AppState app) {
   return showDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: const Text('Закончить неделю?', style: TextStyle(fontSize: 22)),
+      title: const Text('Закончить неделю?'),
       content: Text(
         left > 0
             ? 'У тебя ещё $left ${Coins.word(left)} не разложены по '
@@ -421,7 +579,6 @@ Future<bool?> _confirmCloseWeek(BuildContext context, AppState app) {
                 'вернуться назад будет нельзя.'
             : 'Финни подведёт итоги недели, покажет, что получилось, и '
                 'начнётся новая неделя. Вернуться назад будет нельзя.',
-        style: const TextStyle(fontSize: 16),
       ),
       actions: <Widget>[
         TextButton(
@@ -429,6 +586,9 @@ Future<bool?> _confirmCloseWeek(BuildContext context, AppState app) {
           child: const Text('Ещё не всё'),
         ),
         FilledButton(
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll<Size>(Size(0, TapSize.min)),
+          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: const Text('Закончить'),
         ),
@@ -444,29 +604,46 @@ class _Sections extends StatelessWidget {
   Widget build(BuildContext context) {
     // §2.5.3.2: с главного экрана доступны план бюджета, задания, покупки,
     // накопления, прогресс и раздел для взрослого.
-    const List<(Pic, String, String)> items = <(Pic, String, String)>[
-      (Pic.wallet, 'План', AppRoutes.plan),
-      (Pic.shop, 'Покупки', AppRoutes.shop),
-      (Pic.task, 'Задания', AppRoutes.tasks),
-      (Pic.jar, 'Копилка', AppRoutes.savings),
-      (Pic.chart, 'Прогресс', AppRoutes.progress),
-      (Pic.dictionary, 'Словарик', AppRoutes.glossary),
-      (Pic.family, 'Взрослым', AppRoutes.adult),
+    const List<(Pic, String, String, Color)> items =
+        <(Pic, String, String, Color)>[
+      (Pic.wallet, 'План', AppRoutes.plan, AppColors.primary),
+      (Pic.shop, 'Покупки', AppRoutes.shop, AppColors.wants),
+      (Pic.task, 'Задания', AppRoutes.tasks, AppColors.needs),
+      (Pic.jar, 'Копилка', AppRoutes.savings, AppColors.savings),
+      (Pic.chart, 'Прогресс', AppRoutes.progress, AppColors.primary),
+      (Pic.dictionary, 'Словарик', AppRoutes.glossary, AppColors.primary),
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: Gap.sm,
-      crossAxisSpacing: Gap.sm,
-      childAspectRatio: 1.0,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final (Pic i, String t, String r) in items)
-          SectionTile(
-            icon: i,
-            title: t,
-            onTap: () => Navigator.pushNamed(context, r),
+        for (int i = 0; i < items.length; i += 2) ...<Widget>[
+          Row(
+            children: <Widget>[
+              for (int k = i; k < i + 2; k++) ...<Widget>[
+                Expanded(
+                  child: SectionTile(
+                    icon: items[k].$1,
+                    title: items[k].$2,
+                    tint: items[k].$4,
+                    onTap: () => Navigator.pushNamed(context, items[k].$3),
+                  ),
+                ),
+                if (k == i) const SizedBox(width: Gap.sm),
+              ],
+            ],
           ),
+          const SizedBox(height: Gap.sm),
+        ],
+        const SizedBox(height: Gap.sm),
+        // Раздел для взрослого — отдельно и тише: он не часть игры, и ребёнок
+        // не должен путать его с разделами Финни.
+        Center(
+          child: TextButton.icon(
+            icon: const Pictogram(Pic.family, color: AppColors.primary),
+            label: const Text('Взрослым'),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.adult),
+          ),
+        ),
       ],
     );
   }
