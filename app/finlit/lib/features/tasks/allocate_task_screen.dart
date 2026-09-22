@@ -141,7 +141,7 @@ class _SplitBodyState extends State<_SplitBody> {
               child: Text(
                 'Кнопка заработает, когда разложишь все $amount '
                 '${Coins.word(amount)}.',
-                style: const TextStyle(fontSize: 15, color: AppColors.inkSoft),
+                style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
               ),
             ),
         ],
@@ -200,7 +200,7 @@ class _EnvelopeStepper extends StatelessWidget {
           const SizedBox(height: Gap.xs),
           // §3.6: смысл конверта подписан рядом, а не спрятан в справку.
           Text(envelope.hint,
-              style: const TextStyle(fontSize: 15, color: AppColors.inkSoft)),
+              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
           const SizedBox(height: Gap.sm),
           CoinStepper(
             label: envelope.title,

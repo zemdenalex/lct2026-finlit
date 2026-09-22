@@ -198,7 +198,7 @@ class _OrderRow extends StatelessWidget {
                     const SizedBox(width: 2),
                     Flexible(
                       child: Text(item.envelope.title,
-                          style: TextStyle(fontSize: 14, color: c)),
+                          style: TextStyle(fontSize: 16, color: c)),
                     ),
                   ],
                 ),

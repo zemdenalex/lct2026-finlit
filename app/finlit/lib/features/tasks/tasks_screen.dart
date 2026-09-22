@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../domain/game.dart';
 import '../../domain/models/task.dart';
 import 'allocate_task_screen.dart';
 import 'numeric_task_screen.dart';
@@ -32,12 +34,8 @@ class TasksScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.xl),
           children: <Widget>[
-            const Text(
-              'Выбери задание. Монетки приходят за дела — и остаются твоими, '
-              'что бы ни получилось.',
-              style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
-            ),
-            const SizedBox(height: Gap.md),
+            _EarningsPanel(game: app.game),
+            const SizedBox(height: Gap.lg),
             if (tasks.isEmpty)
               const Text(
                 'На этой неделе задания закончились. Новые появятся, '
@@ -54,7 +52,7 @@ class TasksScreen extends StatelessWidget {
                 const SizedBox(height: Gap.sm),
                 for (final GameTask t
                     in tasks.where((GameTask t) => t.topic == topic)) ...<Widget>[
-                  _TaskCard(task: t),
+                  _TaskCard(task: t, pay: _payFor(app.game, t)),
                   const SizedBox(height: Gap.sm),
                 ],
                 const SizedBox(height: Gap.md),
@@ -67,35 +65,87 @@ class TasksScreen extends StatelessWidget {
   }
 }
 
+/// Сколько монеток принесёт задание прямо сейчас — с учётом лимита недели.
+int _payFor(Game g, GameTask t) => t.reward < g.earnLeft ? t.reward : g.earnLeft;
+
+/// Подработка недели — **до** выбора задания.
+///
+/// 🔴 Ребёнок не должен узнавать о лимите постфактум, из карточки «монеток
+/// не будет». Поэтому предел виден здесь заранее: сколько уже заработано,
+/// сколько ещё можно, и что будет, когда подработка кончится.
+class _EarningsPanel extends StatelessWidget {
+  const _EarningsPanel({required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool over = game.earnCapReached;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: const Text('Подработка на этой неделе',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: Gap.xs),
+          Text(
+            over
+                ? 'Подработка на неделю закончилась. Задания можно проходить '
+                    'ради интереса — то, в чём разберёшься, останется с тобой. '
+                    'Монетки за задания — со следующей недели.'
+                : 'За задания можно заработать ещё ${game.earnLeft} '
+                    '${Coins.wordAccusative(game.earnLeft)}. '
+                    'Потом — только ради интереса.',
+            style: const TextStyle(fontSize: 17, height: 1.4),
+          ),
+          const SizedBox(height: Gap.md),
+          TrustBar(
+            fromParents: game.trustBudget,
+            earnCap: game.earnCap,
+            earned: game.earnedThisPeriod,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TaskCard extends StatelessWidget {
-  const _TaskCard({required this.task});
+  const _TaskCard({required this.task, required this.pay});
 
   final GameTask task;
+
+  /// Сколько принесёт сейчас: 0 — лимит недели исчерпан.
+  final int pay;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: '${task.title}. ${kindTitle(task.kind)}. '
-          'Награда ${task.reward}',
+          '${pay > 0 ? 'Награда $pay' : 'Ради интереса, без монеток'}',
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
           onTap: () => openTask(context, task),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.primary),
-            padding: const EdgeInsets.all(Gap.md),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.line, width: 2),
-            ),
+            padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.md + 4),
             child: Row(
               children: <Widget>[
-                Pictogram(kindPic(task.kind), size: 30,
-                    color: AppColors.primary),
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                      color: AppColors.needsBg, shape: BoxShape.circle),
+                  child: Pictogram(kindPic(task.kind),
+                      size: 26, color: AppColors.needs),
+                ),
                 const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(
@@ -103,16 +153,36 @@ class _TaskCard extends StatelessWidget {
                     children: <Widget>[
                       Text(task.title,
                           style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700)),
+                              fontSize: 18, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      Text('${kindTitle(task.kind)} · награда ${task.reward}',
+                      Text(kindTitle(task.kind),
                           style: const TextStyle(
-                              fontSize: 15, color: AppColors.inkSoft)),
+                              fontSize: 16, color: AppColors.inkSoft)),
                     ],
                   ),
                 ),
-                const Pictogram(Pic.arrowRight,
-                    size: 28, color: AppColors.inkSoft),
+                const SizedBox(width: Gap.sm),
+                if (pay > 0)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(
+                        Gap.sm, Gap.xs, Gap.sm + 2, Gap.xs),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1CF),
+                      borderRadius: BorderRadius.circular(Radii.chip),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text('+', style: AppType.number(18)),
+                        Coins(pay, size: 18),
+                      ],
+                    ),
+                  )
+                else
+                  const Text('ради\nинтереса',
+                      textAlign: TextAlign.right,
+                      style:
+                          TextStyle(fontSize: 16, color: AppColors.inkSoft)),
               ],
             ),
           ),

@@ -26,7 +26,14 @@ void useTallScreen(WidgetTester tester, {double width = 400}) {
 }
 
 /// Открыть задание по его названию в списке.
+///
+/// Сначала прокрутка: над списком стоит панель подработки недели, и при
+/// крупном шрифте последние задания оказываются ниже окна, а `ListView`
+/// невидимое не строит.
 Future<void> openTaskNamed(WidgetTester tester, String title) async {
+  await tester.scrollUntilVisible(find.text(title), 300,
+      scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(title));
   await tester.pumpAndSettle();
 }

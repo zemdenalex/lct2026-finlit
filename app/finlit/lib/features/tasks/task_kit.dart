@@ -67,7 +67,7 @@ Future<void> finishTask(
   await app.act((Game g) => g.completeTask(task, best: best));
   if (context.mounted && app.lastFeedback != null) {
     // За задание приходят монетки — отклик тот же, что у карманных.
-    await showFeedback(context, app.lastFeedback!, cue: Cue.earn);
+    await showFeedback(context, app.lastFeedback!, cue: Cue.earn, cheer: true);
   }
 }
 
@@ -98,7 +98,7 @@ class TaskScaffold extends StatelessWidget {
                   children: <Widget>[
                     Text(task.topic.title,
                         style: const TextStyle(
-                            fontSize: 15, color: AppColors.inkSoft)),
+                            fontSize: 16, color: AppColors.inkSoft)),
                     const SizedBox(height: Gap.xs),
                     // §2.5.8.4: условие — одной фразой, слова и числа
                     // по возрасту. Длина условия проверяется на контенте.

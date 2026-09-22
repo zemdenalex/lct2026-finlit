@@ -8,6 +8,7 @@ import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/content.dart';
+import '../../domain/economy/economy_config.dart';
 import '../../domain/economy/period_rules.dart';
 import '../../domain/economy/savings_rules.dart';
 import '../../domain/game.dart';
@@ -111,6 +112,10 @@ class _ProgressScreenState extends State<ProgressScreen>
             if (_stageUp != null) ...<Widget>[
               _StageUpCard(
                 petName: g.profile.petName,
+                trustNote: app.content.say('trust.grew', <String, Object?>{
+                  'fromParents': app.content.economy.trustFor(_stageUp!).fromParents,
+                  'cap': app.content.economy.trustFor(_stageUp!).earnCap,
+                }),
                 stage: _stageUp!,
                 profile: g.profile,
                 meters: snap.meters,
@@ -130,7 +135,8 @@ class _ProgressScreenState extends State<ProgressScreen>
                   closed == null ? 0 : _tasksInPeriod(g.ledger, closed),
             ),
             const SizedBox(height: Gap.md),
-            _StagesBlock(profile: g.profile, snap: snap),
+            _StagesBlock(
+                profile: g.profile, snap: snap, content: app.content),
             const SizedBox(height: Gap.md),
             _GoalBlock(
               goal: g.goal,
@@ -245,6 +251,7 @@ class _Section extends StatelessWidget {
 class _StageUpCard extends StatelessWidget {
   const _StageUpCard({
     required this.petName,
+    required this.trustNote,
     required this.stage,
     required this.profile,
     required this.meters,
@@ -252,6 +259,9 @@ class _StageUpCard extends StatelessWidget {
   });
 
   final String petName;
+
+  /// «Родители доверили вам больше самостоятельности…» — из контента.
+  final String trustNote;
   final PetStage stage;
   final GameProfile profile;
   final PetMeters meters;
@@ -291,6 +301,9 @@ class _StageUpCard extends StatelessWidget {
                           color: AppColors.savings)),
                   const SizedBox(height: Gap.xs),
                   Text(stage.description,
+                      style: const TextStyle(fontSize: 16, height: 1.3)),
+                  const SizedBox(height: Gap.xs),
+                  Text(trustNote,
                       style: const TextStyle(fontSize: 16, height: 1.3)),
                 ],
               ),
@@ -456,7 +469,7 @@ class _DeviationRow extends StatelessWidget {
             ),
             Text(
               verdict,
-              style: const TextStyle(fontSize: 15, color: AppColors.inkSoft),
+              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
             ),
           ],
         ),
@@ -550,10 +563,15 @@ class _MoodBlock extends StatelessWidget {
 /// дальше, а не получает сюрприз. Стадия не откатывается (§2.2) — поэтому
 /// про пройденные написано «уже пройдено», а не «потеряно».
 class _StagesBlock extends StatelessWidget {
-  const _StagesBlock({required this.profile, required this.snap});
+  const _StagesBlock({
+    required this.profile,
+    required this.snap,
+    required this.content,
+  });
 
   final GameProfile profile;
   final GameSnapshot snap;
+  final GameContent content;
 
   @override
   Widget build(BuildContext context) {
@@ -567,6 +585,16 @@ class _StagesBlock extends StatelessWidget {
             'Очков заботы всего: ${snap.carePoints}',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: Gap.xs),
+          // 🔴 Главный тезис команды: взрослеть — значит становиться
+          // самостоятельнее. У каждой стадии полоса недели: серое —
+          // доверили родители, золотое — можно заработать самим. Золотого
+          // от стадии к стадии больше — это и есть рост.
+          const Text(
+            'С каждой стадией родители доверяют меньше, а вы с Финни '
+            'зарабатываете больше сами.',
+            style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+          ),
           const SizedBox(height: Gap.sm),
           for (final PetStage s in PetStage.values) ...<Widget>[
             _StageRow(
@@ -575,6 +603,7 @@ class _StagesBlock extends StatelessWidget {
               meters: snap.meters,
               current: s == snap.stage,
               open: snap.carePoints >= s.threshold,
+              trust: content.economy.trustFor(s),
             ),
             if (s != PetStage.values.last) const SizedBox(height: Gap.sm),
           ],
@@ -591,6 +620,7 @@ class _StageRow extends StatelessWidget {
     required this.meters,
     required this.current,
     required this.open,
+    required this.trust,
   });
 
   final PetStage stage;
@@ -598,6 +628,7 @@ class _StageRow extends StatelessWidget {
   final PetMeters meters;
   final bool current;
   final bool open;
+  final TrustLevel trust;
 
   @override
   Widget build(BuildContext context) {
@@ -608,15 +639,17 @@ class _StageRow extends StatelessWidget {
             : 'откроется при ${stage.threshold} очках заботы';
 
     return Semantics(
-      label: '${stage.title}, $mark. ${stage.description}',
+      label: '${stage.title}, $mark. ${stage.description}. '
+          'Родители доверяют ${trust.fromParents}, заработать можно до '
+          '${trust.earnCap}',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.all(Gap.sm),
+        padding: const EdgeInsets.all(Gap.sm + 2),
         decoration: BoxDecoration(
-          color: current ? AppColors.needsBg : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          color: current ? const Color(0xFFFFF4D6) : AppColors.surface,
+          borderRadius: BorderRadius.circular(Radii.button),
           border: Border.all(
-            color: current ? AppColors.needs : AppColors.line,
+            color: current ? AppColors.ink : AppColors.line,
             width: current ? 3 : 2,
           ),
         ),
@@ -656,14 +689,14 @@ class _StageRow extends StatelessWidget {
                       if (current) ...<Widget>[
                         const SizedBox(width: Gap.xs),
                         const Pictogram(Pic.star,
-                            size: 20, color: AppColors.needs),
+                            size: 20, color: AppColors.coinDeep),
                       ],
                     ],
                   ),
                   Text(
                     mark,
                     style: const TextStyle(
-                        fontSize: 15, color: AppColors.inkSoft),
+                        fontSize: 16, color: AppColors.inkSoft),
                   ),
                   const SizedBox(height: Gap.xs),
                   Text(
@@ -673,6 +706,20 @@ class _StageRow extends StatelessWidget {
                       height: 1.3,
                       color: open ? AppColors.ink : AppColors.inkSoft,
                     ),
+                  ),
+                  const SizedBox(height: Gap.sm),
+                  TrustBar(
+                    fromParents: trust.fromParents,
+                    earnCap: trust.earnCap,
+                    earned: trust.earnCap,
+                    showLegend: false,
+                    height: 14,
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  Text(
+                    '${trust.fromParents} от родителей, заработать самим — до ${trust.earnCap}',
+                    style: const TextStyle(
+                        fontSize: 16, color: AppColors.inkSoft),
                   ),
                 ],
               ),
@@ -1133,8 +1180,13 @@ class _EntryRow extends StatelessWidget {
   /// Число показывается только там, где его нет в самом тексте: у плана
   /// и перекладывания суммы уже названы фразой, и вторая копия рядом
   /// читается как ещё одно движение монеток.
+  ///
+  /// 🔴 Задание сверх недельного лимита монеток не приносит, и «+0» рядом
+  /// с ним читалось бы как «ничего не вышло». Число скрыто: сама запись
+  /// словами объясняет, что задание засчитано ради интереса.
   static int? _amount(LedgerEntry e) => switch (e.kind) {
-        LedgerKind.pocketMoney || LedgerKind.taskReward => e.unallocated,
+        LedgerKind.taskReward => e.unallocated == 0 ? null : e.unallocated,
+        LedgerKind.pocketMoney => e.unallocated,
         LedgerKind.purchase => e.coins,
         LedgerKind.savingsDeposit || LedgerKind.savingsWithdraw => e.savings,
         LedgerKind.unexpectedCost => e.coins != 0 ? e.coins : e.savings,
