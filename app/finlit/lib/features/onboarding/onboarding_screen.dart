@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/feel.dart';
-import '../../core/finni_art.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../core/world_art.dart';
+import '../../domain/models/catalog_item.dart';
 import '../../domain/models/envelope.dart';
 import '../../domain/models/pet.dart';
 import '../../domain/models/profile.dart';
@@ -97,31 +99,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     final List<_Slide> slides = <_Slide>[
       _Slide(
-        // §2.5.1.1: цель игры. «Учишь», а не «ухаживаешь»: ребёнок здесь
-        // в роли того, кто умеет, а не того, кого отчитывают за питомца.
-        text: 'Это $petName. Ты учишь его обращаться с монетками.',
-        picture: Center(
-          child: FinniView(
-            species: species,
-            palette: palette,
-            stage: PetStage.novice,
-            meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
-            size: 180,
-          ),
-        ),
+        // §2.5.1.1: цель игры. «Учитесь вместе», а не «ухаживай»: ребёнок
+        // здесь напарник, который умеет, а не тот, кого отчитывают.
+        title: 'Это $petName',
+        text: 'Вы вместе учитесь обращаться с монетками. '
+            'От твоих решений меняется его комната.',
+        picture: _ScenePicture(species: species, palette: palette),
       ),
       const _Slide(
+        title: 'Три конверта',
         text: 'Монетки живут в трёх конвертах.',
         picture: _EnvelopesPicture(),
       ),
       const _Slide(
         // §2.5.1.1 дословно: три типа решений — потратить на обязательное,
-        // потратить на желаемое, отложить.
+        // потратить на желаемое, отложить. У каждого — своё последствие.
+        title: 'Три решения',
         text: 'Каждую монетку ты решаешь, куда отправить.',
         picture: _DecisionsPicture(),
       ),
       const _Slide(
-        text: 'Монетки приходят за дела — и когда-нибудь заканчиваются.',
+        title: 'Откуда монетки',
+        text: 'Часть доверяют родители, остальные вы зарабатываете за '
+            'задания. Когда монетки кончились — до следующей недели.',
         picture: _CoinsPicture(),
       ),
     ];
@@ -186,13 +186,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// Одна страница знакомства: крупная картинка и одна короткая фраза.
+/// Одна страница знакомства: картинка, заголовок в два слова и одна фраза.
 ///
 /// Растровых ассетов в проекте нет принципиально (§3.3 — право на
-/// использование изображений), поэтому картинка — это [FinniView] или иконки.
+/// использование изображений), поэтому картинки — это сцена, Финни и
+/// пиктограммы, нарисованные кодом.
 class _Slide {
-  const _Slide({required this.text, required this.picture});
+  const _Slide({required this.title, required this.text, required this.picture});
 
+  final String title;
   final String text;
   final Widget picture;
 }
@@ -214,23 +216,32 @@ class _SlideView extends StatelessWidget {
     // картинка и фраза перестают помещаться на маленьком экране, и лучше
     // проскроллить, чем обрезать.
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.md),
+      padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Semantics(
             label: 'Страница $number из $total',
             child: slide.picture,
           ),
           const SizedBox(height: Gap.lg),
-          Text(
-            slide.text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 22,
-              height: 1.3,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+            child: Semantics(
+              header: true,
+              child: Text(slide.title, style: AppType.title(26)),
+            ),
+          ),
+          const SizedBox(height: Gap.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+            child: Text(
+              slide.text,
+              style: const TextStyle(
+                fontSize: 20,
+                height: 1.4,
+                color: AppColors.ink,
+              ),
             ),
           ),
         ],
@@ -239,84 +250,112 @@ class _SlideView extends StatelessWidget {
   }
 }
 
-/// Три конверта — иконками и цветами из [AppColors]. Цвет не единственный
-/// носитель смысла (§3.6.5): рядом иконка и подпись.
+/// Комната Финни — пустая, с чертежом мечты: сразу видно, во что
+/// превращаются решения.
+class _ScenePicture extends StatelessWidget {
+  const _ScenePicture({required this.species, required this.palette});
+
+  final PetSpecies species;
+  final PetPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.scene),
+      child: RoomView(
+        scene: const RoomScene(
+          stage: PetStage.novice,
+          keepsakes: <(CatalogItem, int)>[],
+        ),
+        species: species,
+        palette: palette,
+        meters: const PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+      ),
+    );
+  }
+}
+
+/// Три конверта — настоящей формы, с тем, что в них кладут.
 class _EnvelopesPicture extends StatelessWidget {
   const _EnvelopesPicture();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    const List<(Envelope, String)> what = <(Envelope, String)>[
+      (Envelope.needs, 'еда, вода, чистота'),
+      (Envelope.wants, 'игрушки и радости'),
+      (Envelope.savings, 'на мечту'),
+    ];
+    return Column(
       children: <Widget>[
-        for (final Envelope e in Envelope.values)
-          Flexible(
-            child: Column(
-              children: <Widget>[
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    color: AppColors.bgOf(e),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.of(e), width: 3),
-                  ),
-                  child: Pictogram(AppColors.picOf(e),
-                      size: 40, color: AppColors.of(e)),
-                ),
-                const SizedBox(height: Gap.sm),
-                Text(
-                  e.title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.of(e),
-                  ),
-                ),
-              ],
-            ),
+        for (final (Envelope e, String hint) in what) ...<Widget>[
+          Row(
+            children: <Widget>[
+              SizedBox(
+                width: 116,
+                child: EnvelopeCard(envelope: e, amount: e.index + 2, compact: true),
+              ),
+              const SizedBox(width: Gap.md),
+              Expanded(
+                child: Text(hint,
+                    style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink)),
+              ),
+            ],
           ),
+          const SizedBox(height: Gap.sm + 4),
+        ],
       ],
     );
   }
 }
 
-/// Три типа решений (§2.5.1.1) — строками, а не колонками: фразы длинные,
-/// и в три колонки они переполняются на 360 dp при увеличенном шрифте.
+/// Три типа решений (§2.5.1.1) — и что из каждого получается.
 class _DecisionsPicture extends StatelessWidget {
   const _DecisionsPicture();
 
   @override
   Widget build(BuildContext context) {
-    const List<(Envelope, String)> decisions = <(Envelope, String)>[
-      (Envelope.needs, 'Потратить на нужное'),
-      (Envelope.wants, 'Потратить на то, что хочется'),
-      (Envelope.savings, 'Отложить в копилку'),
+    const List<(Envelope, String, String)> decisions =
+        <(Envelope, String, String)>[
+      (Envelope.needs, 'Потратить на нужное', 'Финни сыт и в чистоте'),
+      (Envelope.wants, 'Потратить на то, что хочется',
+          'вещь появится в комнате'),
+      (Envelope.savings, 'Отложить в копилку', 'мечта станет ближе'),
     ];
     return Column(
       children: <Widget>[
-        for (final (Envelope e, String label) in decisions)
+        for (final (Envelope e, String label, String result) in decisions)
           Padding(
-            padding: const EdgeInsets.only(bottom: Gap.sm),
+            padding: const EdgeInsets.only(bottom: Gap.sm + 2),
             child: Container(
               constraints: const BoxConstraints(minHeight: TapSize.min),
-              padding: const EdgeInsets.all(Gap.md),
+              padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm + 4, Gap.md, Gap.sm + 4),
               decoration: BoxDecoration(
                 color: AppColors.bgOf(e),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(Radii.envelope),
                 border: Border.all(color: AppColors.of(e), width: 2),
+                boxShadow: Paper.cut(AppColors.of(e), depth: 3),
               ),
               child: Row(
                 children: <Widget>[
-                  Pictogram(AppColors.picOf(e), size: 30, color: AppColors.of(e)),
+                  Pictogram(AppColors.picOf(e), size: 32, color: AppColors.of(e)),
                   const SizedBox(width: Gap.md),
                   Expanded(
-                    child: Text(
-                      label,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w600),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(label,
+                            style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ink)),
+                        Text(result,
+                            style: const TextStyle(
+                                fontSize: 16, color: AppColors.ink)),
+                      ],
                     ),
                   ),
                 ],
@@ -328,32 +367,42 @@ class _DecisionsPicture extends StatelessWidget {
   }
 }
 
-/// Монетки приходят за дела и заканчиваются.
+/// Откуда монетки: доверили родители + заработано самому, и предел недели.
 class _CoinsPicture extends StatelessWidget {
   const _CoinsPicture();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        const Pictogram(Pic.task, size: 64, color: AppColors.needs),
-        const SizedBox(height: Gap.sm),
-        const Pictogram(Pic.arrowDown, size: 32, color: AppColors.inkSoft),
-        const SizedBox(height: Gap.sm),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: Gap.xs,
-          children: List<Widget>.generate(
-            5,
-            (int i) => Pictogram(
-              Pic.coin,
-              size: 40,
-              // Последние монетки полупрозрачные: видно, что они кончаются.
-              color: AppColors.coin.withValues(alpha: i < 3 ? 1 : 0.35),
-            ),
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Row(
+            children: <Widget>[
+              Pictogram(Pic.family, size: 30, color: AppColors.primary),
+              SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text('доверили на неделю',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: Gap.sm),
+          const Row(
+            children: <Widget>[
+              Pictogram(Pic.task, size: 30, color: AppColors.needs),
+              SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text('заработано за задания',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.md),
+          // Пример, а не данные игры: 10 от родителей, 3 из 4 заработано.
+          const TrustBar(fromParents: 10, earnCap: 4, earned: 3),
+        ],
+      ),
     );
   }
 }

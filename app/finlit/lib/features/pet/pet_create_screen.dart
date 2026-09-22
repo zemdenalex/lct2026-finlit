@@ -142,20 +142,36 @@ class _PetCreateScreenState extends State<PetCreateScreen>
             // И не только видно — Финни отвечает кивком, иначе выбор
             // выглядит как переключение картинки в каталоге.
             Center(
-              child: FinniView(
-                species: species,
-                palette: palette,
-                stage: snap.stage,
-                meters: snap.meters,
-                accessories: app.game.profile.accessories,
-                size: 168,
-                hop: _nod,
+              child: Container(
+                width: 208,
+                height: 208,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[SceneColors.skyTop, SceneColors.skyLow],
+                  ),
+                  border: Border.all(color: AppColors.ink, width: 2.5),
+                ),
+                child: FinniView(
+                  species: species,
+                  palette: palette,
+                  stage: snap.stage,
+                  meters: snap.meters,
+                  accessories: app.game.profile.accessories,
+                  size: 168,
+                  hop: _nod,
+                ),
               ),
             ),
+            const SizedBox(height: Gap.sm),
             Center(
               child: Text(
                 '${species.title}, ${palette.title.toLowerCase()}',
-                style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
               ),
             ),
             const SizedBox(height: Gap.md),
@@ -206,7 +222,8 @@ class _PetCreateScreenState extends State<PetCreateScreen>
                 counterText: '',
                 border: OutlineInputBorder(),
                 helperText: 'Имя уже готово — можно ничего не печатать',
-                helperStyle: TextStyle(fontSize: 15, color: AppColors.inkSoft),
+                helperMaxLines: 2,
+                helperStyle: TextStyle(fontSize: 16, color: AppColors.inkSoft),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -228,7 +245,7 @@ class _PetCreateScreenState extends State<PetCreateScreen>
             ),
             const SizedBox(height: Gap.sm),
             OutlinedButton.icon(
-              icon: const Pictogram(Pic.check, color: AppColors.primary),
+              icon: const Pictogram(Pic.undo, color: AppColors.primary),
               label: Text('Оставить как есть: $_initialName'),
               onPressed: () => setState(() {
                 _name?.text = _initialName;
@@ -256,7 +273,7 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         header: true,
         child: Text(text,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       );
 }
 
@@ -285,19 +302,19 @@ class _SpeciesButton extends StatelessWidget {
       label: '${species.title}${selected ? ', выбрано' : ''}',
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.needsBg : AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: selected ? const Color(0xFFFFF4D6) : AppColors.surface,
+        borderRadius: BorderRadius.circular(Radii.envelope),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Radii.envelope),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.primary + 40),
             padding: const EdgeInsets.symmetric(
                 horizontal: Gap.xs, vertical: Gap.sm),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(Radii.envelope),
               border: Border.all(
-                color: selected ? AppColors.needs : AppColors.line,
+                color: selected ? AppColors.ink : AppColors.line,
                 width: selected ? 3 : 2,
               ),
             ),
@@ -315,12 +332,12 @@ class _SpeciesButton extends StatelessWidget {
                   species.title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600),
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 Pictogram(
                   selected ? Pic.check : Pic.circleEmpty,
                   size: 22,
-                  color: selected ? AppColors.needs : AppColors.line,
+                  color: selected ? AppColors.ink : AppColors.inkSoft,
                 ),
               ],
             ),
@@ -353,18 +370,18 @@ class _PaletteRow extends StatelessWidget {
       label: '${palette.title}${selected ? ', выбрано' : ''}',
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.needsBg : AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: selected ? const Color(0xFFFFF4D6) : AppColors.surface,
+        borderRadius: BorderRadius.circular(Radii.envelope),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Radii.envelope),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.min),
             padding: const EdgeInsets.all(Gap.sm),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(Radii.envelope),
               border: Border.all(
-                color: selected ? AppColors.needs : AppColors.line,
+                color: selected ? AppColors.ink : AppColors.line,
                 width: selected ? 3 : 2,
               ),
             ),
@@ -398,7 +415,7 @@ class _PaletteRow extends StatelessWidget {
                 Pictogram(
                   selected ? Pic.check : Pic.circleEmpty,
                   size: 26,
-                  color: selected ? AppColors.needs : AppColors.line,
+                  color: selected ? AppColors.ink : AppColors.inkSoft,
                 ),
               ],
             ),
@@ -428,26 +445,28 @@ class _NameChip extends StatelessWidget {
       label: 'Назвать $label',
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.needsBg : AppColors.surface,
+        color: selected ? const Color(0xFFFFF4D6) : AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.min),
+            // Высота добирается отступом, а не выравниванием: Container
+            // с alignment растягивается на всю ширину Wrap, и чип имени
+            // превращался в полосу через весь экран.
             padding: const EdgeInsets.symmetric(
-                horizontal: Gap.md, vertical: Gap.sm),
-            alignment: Alignment.center,
+                horizontal: Gap.md + 2, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? AppColors.needs : AppColors.line,
-                width: 2,
+                color: selected ? AppColors.ink : AppColors.line,
+                width: selected ? 3 : 2,
               ),
             ),
             child: Text(label,
                 style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w600)),
+                    fontSize: 18, fontWeight: FontWeight.w700)),
           ),
         ),
       ),
