@@ -127,6 +127,10 @@ class LedgerFold {
         case LedgerKind.wishAdded:
         case LedgerKind.wishKept:
         case LedgerKind.wishDropped:
+        // Исполнение мечты — то, ради чего копили, а не трата мимо плана.
+        // Считать его в факт недели значило бы наказать за достигнутую цель
+        // «отклонением от плана».
+        case LedgerKind.goalFulfilled:
           break;
       }
     }

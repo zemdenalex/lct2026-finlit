@@ -1191,6 +1191,9 @@ class _EntryRow extends StatelessWidget {
         LedgerKind.pocketMoney => e.unallocated,
         LedgerKind.purchase => e.coins,
         LedgerKind.savingsDeposit || LedgerKind.savingsWithdraw => e.savings,
+        // Сумма со знаком минус: из копилки ушла цена мечты. Скрывать её
+        // нельзя — §2.5.4.3, баланс не меняется без объяснения.
+        LedgerKind.goalFulfilled => e.savings,
         LedgerKind.unexpectedCost => e.coins != 0 ? e.coins : e.savings,
         LedgerKind.planConfirmed ||
         LedgerKind.envelopeMove ||
@@ -1221,6 +1224,8 @@ class _EntryRow extends StatelessWidget {
         LedgerKind.wishKept => Pic.heart,
         // Не крестик: передумать — не отмена и не ошибка.
         LedgerKind.wishDropped => Pic.leaf,
+        // Звезда, а не банка: это не движение копилки, а то, ради чего копили.
+        LedgerKind.goalFulfilled => Pic.star,
         // 🔴 Положить и взять — одна банка, но разные стрелки не нужны:
         // сумма рядом уже со знаком. Одинаковая пиктограмма показывает,
         // что это одна и та же копилка, а не два разных места.

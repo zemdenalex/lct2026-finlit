@@ -1,4 +1,5 @@
 import 'content.dart';
+import 'custom_goal.dart';
 import 'economy/economy_config.dart';
 import 'economy/period_rules.dart';
 import 'economy/purchase_rules.dart';
@@ -749,6 +750,76 @@ class Game {
       for (final MapEntry<String, int> e in counts.entries)
         (content.item(e.key), e.value),
     ];
+  }
+
+  /// Набрана ли выбранная мечта целиком.
+  bool get goalReached {
+    final Goal? g = goal;
+    return g != null && snapshot.wallet.savings >= g.price;
+  }
+
+  /// Исполнить мечту: из копилки уходит её цена, мечта остаётся в мире
+  /// Финни, и можно выбрать следующую.
+  ///
+  /// 🔴 Центральная петля из анализа игровых референсов команды: накопил →
+  /// вещь появляется в мире → новое желание. До 23.09 при 100 % не
+  /// происходило ничего: копилка просто продолжала расти, а если выбрать
+  /// следующую цель, набранная мечта исчезала бесследно. Ребёнок копил
+  /// на число, а не на изменение своего мира.
+  ActionResult fulfillGoal() {
+    final Goal? g = goal;
+    if (g == null) {
+      return const ActionResult(
+        title: 'Мечта не выбрана',
+        text: 'Сначала выбери, на что копить.',
+        nextStep: 'Открой копилку и выбери мечту',
+      );
+    }
+    final int have = snapshot.wallet.savings;
+    if (have < g.price) {
+      return ActionResult(
+        title: 'Ещё не хватает',
+        text: 'Для «${g.title}» нужно ${g.price}, в копилке $have.',
+        nextStep: 'Продолжай откладывать',
+      );
+    }
+    _add((String id) => LedgerEntry(
+          id: id,
+          periodNo: periodNo,
+          kind: LedgerKind.goalFulfilled,
+          reasonCode: 'goal.fulfilled',
+          savings: -g.price,
+          args: <String, Object?>{
+            'goal': g.title,
+            'goalId': g.id,
+            'price': g.price,
+            'left': have - g.price,
+          },
+        ));
+    _profile = _profile.copyWith(goalId: null);
+    return ActionResult(
+      title: 'Мечта исполнена!',
+      text: content.say('goal.fulfilled', <String, Object?>{
+        'goal': g.title,
+        'price': g.price,
+        'left': have - g.price,
+      }),
+      nextStep: 'Выбери следующую мечту',
+    );
+  }
+
+  /// Исполненные мечты — в порядке исполнения. Выводятся из журнала:
+  /// в мире Финни не может оказаться мечта, за которую не заплатили.
+  List<Goal> get fulfilledGoals => <Goal>[
+        for (final LedgerEntry e in _ledger)
+          if (e.kind == LedgerKind.goalFulfilled)
+            if (_goalById(e.args['goalId'] as String?) case final Goal g) g,
+      ];
+
+  Goal? _goalById(String? id) {
+    if (id == null) return null;
+    if (CustomGoals.isCustom(id)) return CustomGoals.decode(content, id);
+    return content.goal(id);
   }
 
   /// Итоги уже закрытой недели, пересчитанные из журнала.

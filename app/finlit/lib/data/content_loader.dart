@@ -160,6 +160,7 @@ class ContentValidation {
       'earn.partial',
       'earn.capReached',
       'trust.grew',
+      'goal.fulfilled',
       'plan.confirmed',
       'plan.envelope',
       'purchase.done',

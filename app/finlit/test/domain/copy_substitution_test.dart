@@ -87,6 +87,19 @@ Game _playEverything(GameContent content, {required bool deferUnexpected}) {
     }
     g.closePeriod();
   }
+
+  // Исполнить мечту: копилку дотягиваем до цены прямо переводом, чтобы
+  // прогон не зависел от того, сколько успели отложить за три недели.
+  g.startPeriod();
+  final int need = g.goal!.price - g.snapshot.wallet.savings;
+  if (need > 0) {
+    for (final GameTask t in content.tasks) {
+      g.completeTask(t, best: true);
+    }
+    final int free = g.snapshot.wallet.unallocated;
+    g.allocate(Envelope.savings, free < need ? free : need);
+  }
+  if (g.goalReached) g.fulfillGoal();
   return g;
 }
 
