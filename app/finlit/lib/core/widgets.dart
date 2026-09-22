@@ -141,10 +141,12 @@ class Panel extends StatelessWidget {
     if (onTap != null) {
       body = InkWell(onTap: onTap, borderRadius: radius, child: body);
     }
+    // 🔴 Уступ — только у того, что нажимается. У справочной панели —
+    // ровная рамка: иначе по виду нельзя отличить кнопку от сведений.
     final Widget panel = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: Paper.cut(edge),
+        boxShadow: onTap == null ? null : Paper.cut(edge),
       ),
       child: Material(
         color: color,
@@ -399,13 +401,17 @@ class _MeterDots extends CustomPainter {
     ..style = PaintingStyle.fill
     ..color = AppColors.primary;
 
+  static const Color _emptyRing = Color(0xFF7A8A7D);
+
   @override
   void paint(Canvas canvas, Size size) {
     final double lit = from + (to - from) * progress.value;
     for (int i = 0; i < 5; i++) {
       final double k = (lit - i).clamp(0.0, 1.0);
       final Offset c = Offset(i * step + dot / 2, size.height / 2);
-      _ring.color = Color.lerp(AppColors.line, AppColors.primary, k)!;
+      // Пустая точка — обводкой 3:1 к белому: иначе «2 из 5» читалось
+      // как «2», максимума шкалы не было видно.
+      _ring.color = Color.lerp(_emptyRing, AppColors.primary, k)!;
       canvas.drawCircle(c, dot / 2 - 1, _ring);
       if (k > 0) canvas.drawCircle(c, dot / 2 * k, _core);
     }
@@ -759,7 +765,13 @@ class _Legend extends StatelessWidget {
             border: Border.all(
                 color: dashed ? AppColors.coinDeep : AppColors.ink, width: 1.5),
           ),
-          child: pic == null ? null : Pictogram(pic!, size: 16, color: AppColors.ink),
+          child: pic == null
+              // Образец «можно ещё» — той же штриховкой, что на полосе.
+              ? (dashed
+                  ? const CustomPaint(
+                      size: Size(19, 19), painter: _HatchSwatch())
+                  : null)
+              : Pictogram(pic!, size: 16, color: AppColors.ink),
         ),
         const SizedBox(width: Gap.xs),
         // Flexible: при крупном шрифте подпись длиннее ширины экрана и
@@ -771,6 +783,26 @@ class _Legend extends StatelessWidget {
       ],
     );
   }
+}
+
+class _HatchSwatch extends CustomPainter {
+  const _HatchSwatch();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final Paint hatch = Paint()
+      ..color = AppColors.coinDeep.withValues(alpha: 0.6)
+      ..strokeWidth = 1.5;
+    for (double x = -size.height; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HatchSwatch old) => false;
 }
 
 class _TrustPainter extends CustomPainter {
@@ -990,23 +1022,6 @@ class _FeedbackBodyState extends State<_FeedbackBody>
                   hopOnOpen: true,
                 ),
               ),
-              const SizedBox(height: Gap.sm),
-              // Прошедшее время: вещь уже стоит в комнате, это видно выше.
-              Row(
-                children: <Widget>[
-                  const Pictogram(Pic.house, size: 22, color: AppColors.savings),
-                  const SizedBox(width: Gap.sm),
-                  Expanded(
-                    child: Text(
-                      'Теперь это стоит в комнате — насовсем.',
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.savings),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: Gap.md),
             ] else if (g != null)
               Center(
@@ -1045,6 +1060,25 @@ class _FeedbackBodyState extends State<_FeedbackBody>
                   ),
               ],
             ),
+            if (g != null && widget.room != null) ...<Widget>[
+                const SizedBox(height: Gap.xs),
+                // Прошедшее время: вещь уже стоит в комнате, это видно выше.
+                Row(
+                  children: <Widget>[
+                    const Pictogram(Pic.house, size: 22, color: AppColors.savings),
+                    const SizedBox(width: Gap.sm),
+                    Expanded(
+                      child: Text(
+                        'Теперь это стоит в комнате — насовсем.',
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.savings),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
             const SizedBox(height: Gap.sm),
             Text(f.text, style: Theme.of(context).textTheme.bodyLarge),
             if (f.nextStep != null) ...<Widget>[

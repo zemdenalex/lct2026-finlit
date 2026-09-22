@@ -495,11 +495,11 @@ class _Room {
     final int stars = math.min(scene.countOf('star'), 5);
     final Rect d = rr(RoomLayout.door);
     final List<Offset> starSpots = <Offset>[
-      Offset(d.left + d.width * 0.5, d.top + d.height * 0.30),
-      Offset(d.left + d.width * 0.30, d.top + d.height * 0.55),
-      Offset(d.left + d.width * 0.62, d.top + d.height * 0.72),
-      Offset(d.left + d.width * 0.30, d.top + d.height * 0.84),
-      Offset(d.left + d.width * 0.68, d.top + d.height * 0.45),
+      Offset(d.left + d.width * 0.45, d.top + d.height * 0.48),
+      Offset(d.left + d.width * 0.30, d.top + d.height * 0.68),
+      Offset(d.left + d.width * 0.62, d.top + d.height * 0.80),
+      Offset(d.left + d.width * 0.28, d.top + d.height * 0.90),
+      Offset(d.left + d.width * 0.70, d.top + d.height * 0.62),
     ];
     for (int i = 0; i < stars; i++) {
       _star(starSpots[i], w * 0.038);
@@ -613,8 +613,18 @@ class _Room {
     // проходе читался как рамка выделения в редакторе. Теперь вещь видна
     // целиком, но выше уровня накоплений она «призрачная» — прикрыта
     // цветом стены, — а ниже уровня уже настоящая, в полном цвете.
-    _goalColors(scene.goal!.icon, box);
     final double top = box.bottom - box.height * scene.ratio;
+    if (scene.reached) {
+      _goalColors(scene.goal!.icon, box);
+    } else {
+      // 🔴 Раскраска — строго внутри контура: иначе свесы крыши торчали
+      // за призрак, а его сплошной контур ложился поверх пунктира двойной
+      // линией (четвёртая критика: «брак рендера на главном образе»).
+      c.save();
+      c.clipPath(shape);
+      _goalColors(scene.goal!.icon, box);
+      c.restore();
+    }
     if (!scene.reached) {
       c.save();
       c.clipPath(shape);
@@ -679,13 +689,13 @@ class _Room {
     switch (key) {
       case 'house':
         return Path()
-          ..moveTo(x(0.08), y(0.45))
-          ..lineTo(x(0.5), y(0.08))
-          ..lineTo(x(0.92), y(0.45))
-          ..lineTo(x(0.85), y(0.45))
+          ..moveTo(x(0.02), y(0.48))
+          ..lineTo(x(0.5), y(0.06))
+          ..lineTo(x(0.98), y(0.48))
+          ..lineTo(x(0.85), y(0.48))
           ..lineTo(x(0.85), y(1.0))
           ..lineTo(x(0.15), y(1.0))
-          ..lineTo(x(0.15), y(0.45))
+          ..lineTo(x(0.15), y(0.48))
           ..close();
       case 'scooter':
         return Path()
@@ -942,7 +952,9 @@ class _RoomViewState extends State<RoomView>
                   pic: Pic.shop,
                   color: AppColors.wants,
                   centerX: RoomLayout.door.center.dx * w,
-                  centerY: (RoomLayout.door.top - 0.035) * h,
+                  // Вывеска лавки — на самой двери, как у настоящей лавки:
+                  // над дверью она сталкивалась с вывеской доски.
+                  centerY: (RoomLayout.door.top + 0.065) * h,
                   onTap: widget.onShop!,
                 ),
               if (widget.onTasks != null)
@@ -951,7 +963,7 @@ class _RoomViewState extends State<RoomView>
                   pic: Pic.task,
                   color: AppColors.needs,
                   centerX: RoomLayout.board.center.dx * w,
-                  centerY: (RoomLayout.board.bottom + 0.02) * h,
+                  centerY: (RoomLayout.board.bottom + 0.065) * h,
                   onTap: widget.onTasks!,
                 ),
               if (widget.onSavings != null)

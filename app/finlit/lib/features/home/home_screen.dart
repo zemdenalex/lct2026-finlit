@@ -336,7 +336,7 @@ class _PetStatus extends StatelessWidget {
                   child: Text(g.profile.petName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.title(22)),
+                      style: AppType.title(18)),
                 ),
               ),
               const SizedBox(width: Gap.sm),
@@ -344,17 +344,25 @@ class _PetStatus extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.sm + 2),
-          Row(
-            children: <Widget>[
-              for (final Meter m in Meter.values) ...<Widget>[
-                Expanded(
-                  child: MeterRow(
-                      meter: m, value: snap.meters.byMeter(m), compact: true),
-                ),
-                if (m != Meter.values.last) const SizedBox(width: Gap.sm),
+          // При крупном системном шрифте три шкалы в ряд не помещаются, и
+          // одну подпись приходилось ужимать. Тогда — столбиком, полностью.
+          if (MediaQuery.textScalerOf(context).scale(16) > 18)
+            for (final Meter m in Meter.values) ...<Widget>[
+              MeterRow(meter: m, value: snap.meters.byMeter(m)),
+              if (m != Meter.values.last) const SizedBox(height: Gap.xs + 2),
+            ]
+          else
+            Row(
+              children: <Widget>[
+                for (final Meter m in Meter.values) ...<Widget>[
+                  Expanded(
+                    child: MeterRow(
+                        meter: m, value: snap.meters.byMeter(m), compact: true),
+                  ),
+                  if (m != Meter.values.last) const SizedBox(width: Gap.sm),
+                ],
               ],
-            ],
-          ),
+            ),
         ],
       ),
     );
@@ -609,7 +617,7 @@ class _CloseWeek extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const Text(
-          'Когда всё, что задумал на неделю, сделано:',
+          'Когда всё на эту неделю сделано:',
           style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
         ),
         const SizedBox(height: Gap.sm),
