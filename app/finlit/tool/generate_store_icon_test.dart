@@ -60,10 +60,25 @@ void main() {
             ),
             child: Stack(
               children: <Widget>[
+                // Крупный план: на экране телефона иконка — 48 dp, и
+                // маленький персонаж на пустом небе превращался в пятно.
+                const Positioned(
+                  left: (size - 500) / 2 + 12,
+                  top: size * 0.04,
+                  child: FinniView(
+                    species: PetSpecies.squirrel,
+                    palette: PetPalette.apricot,
+                    stage: PetStage.saver,
+                    meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                    // 🔴 Питомец не должен упираться в край: на круглой
+                    // маске Android срезаются углы.
+                    size: 500,
+                  ),
+                ),
                 Positioned(
                   left: -size * 0.2,
                   right: -size * 0.2,
-                  top: size * 0.76,
+                  top: size * 0.84,
                   height: size * 0.6,
                   child: Container(
                     decoration: BoxDecoration(
@@ -72,19 +87,6 @@ void main() {
                           BorderRadius.all(Radius.elliptical(size, size * 0.3)),
                       border: Border.all(color: AppColors.ink, width: 6),
                     ),
-                  ),
-                ),
-                const Positioned(
-                  left: (size - 380) / 2 + 10,
-                  top: size * 0.09,
-                  child: FinniView(
-                    species: PetSpecies.squirrel,
-                    palette: PetPalette.apricot,
-                    stage: PetStage.saver,
-                    meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
-                    // 🔴 Питомец не должен упираться в край: на круглой
-                    // маске Android срезаются углы.
-                    size: 380,
                   ),
                 ),
               ],
