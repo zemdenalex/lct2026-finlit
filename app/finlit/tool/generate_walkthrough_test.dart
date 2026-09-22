@@ -210,7 +210,7 @@ void main() {
     await loadAppFonts();
     final AppState app = await _fresh();
 
-    await _shoot(tester, app, 'Шаг 1', 'Знакомство: кто такой Финни',
+    await _shoot(tester, app, 'Шаг 1', 'Знакомство: Финни и комната, которая меняется от решений',
         const OnboardingScreen());
 
     for (int i = 1; i <= 3; i++) {
@@ -247,10 +247,10 @@ void main() {
     await app.act((Game g) => g.startPeriod());
 
     await _shoot(tester, app, 'Шаг 4',
-        'Главный экран: всё видно сразу, без вкладок', const HomeScreen());
+        'Главный: комната, мечта, кошелёк — всё сразу, без вкладок', const HomeScreen());
 
     await _shoot(tester, app, 'Шаг 5',
-        'План недели: три конверта, а не три ползунка',
+        'План недели: «−» конверт «+», монетка летит в конверт',
         const PlanScreen());
 
     await app.act((Game g) =>
@@ -267,7 +267,7 @@ void main() {
         g.confirmPlan(const Allocation(needs: 4, wants: 3, savings: 3)));
 
     await _shoot(tester, app, 'Шаг 6',
-        'Задания по трём темам; в демо-режиме открыты все',
+        'Задания: лимит подработки виден заранее',
         const TasksScreen());
 
     await _shoot(
@@ -291,7 +291,7 @@ void main() {
         g.confirmPlan(const Allocation(needs: 4, wants: 1, savings: 5)));
 
     await _shoot(tester, app, 'Шаг 7',
-        'Каталог: цена, категория и что изменится у Финни',
+        'Покупки: цена, конверт и что изменится — у Финни и в комнате',
         const ShopScreen());
 
     await _shoot(
@@ -302,6 +302,18 @@ void main() {
       const ShopScreen(),
       interact: (WidgetTester t) async {
         await _tap(t, 'Миска каши');
+      },
+    );
+
+    await _shoot(
+      tester,
+      app,
+      'Шаг 7',
+      'Купленная вещь остаётся — и сразу стоит в комнате',
+      const ShopScreen(),
+      interact: (WidgetTester t) async {
+        await _tap(t, 'Наклейки');
+        await _tap(t, 'Купить');
       },
     );
 
@@ -352,6 +364,11 @@ void main() {
       await app.closePeriod();
     }
 
+    await app.act((Game g) => g.startPeriod());
+    await _shoot(tester, app, 'Шаг 10',
+        'Через три недели: у Финни коврик, шарф и своя монетка',
+        const HomeScreen());
+
     await _shoot(tester, app, 'Шаг 9',
         'Итоги недели: план против факта и три очка заботы',
         const ProgressScreen());
@@ -360,7 +377,7 @@ void main() {
       tester,
       app,
       'Шаг 10',
-      'Стадии: «Финни научился», а не «Финни вырос»',
+      'Стадии: растёт самостоятельность, а не возраст',
       const ProgressScreen(),
       interact: (WidgetTester t) async {
         await t.drag(find.byType(Scrollable).first, const Offset(0, -900));

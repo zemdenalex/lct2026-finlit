@@ -13,6 +13,8 @@ import 'package:finlit/domain/models/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_fonts.dart';
+
 /// Лист всех обликов Финни: три вида × три расцветки × три стадии, плюс
 /// настроения, поза радости и шапочка. Не тест поведения — он нужен, чтобы
 /// на рисунок можно было посмотреть, а не рассуждать о нём по коду.
@@ -23,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// лист (`generate_finni_sheet_test.dart`) собирался из виджетов и после
 /// записи PNG не завершался; здесь нечему висеть.
 void main() {
+  setUpAll(loadAppFonts);
   test('лист Финни', () async {
     const double cell = 220;
     const List<PetMeters> moods = <PetMeters>[

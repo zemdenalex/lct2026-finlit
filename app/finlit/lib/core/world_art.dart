@@ -711,30 +711,31 @@ class _Room {
         }
         c.drawPath(shape, line);
       case 'zoo':
-        c.drawPath(shape, Paint()..color = const Color(0xFFFFE3A3));
+        // Билет: корешок с перфорацией, звезда и строки «надписи».
+        // Отпечаток лапы на первом проходе читался мордочкой на коробке.
+        c.drawPath(shape, Paint()..color = const Color(0xFFFFD66B));
+        c.save();
+        c.clipPath(shape);
+        c.drawRect(Rect.fromLTRB(x(0.0), y(0.36), x(0.30), y(1.0)),
+            Paint()..color = AppColors.wants);
+        c.restore();
         _dashed(Path()
           ..moveTo(x(0.30), y(0.40))
           ..lineTo(x(0.30), y(0.96)), AppColors.ink);
-        _paw(Offset(x(0.64), y(0.70)), b.width * 0.15);
+        _star(Offset(x(0.16), y(0.68)), b.width * 0.09);
+        final Paint text = Paint()
+          ..color = AppColors.ink
+          ..strokeWidth = b.width * 0.035
+          ..strokeCap = StrokeCap.round;
+        c.drawLine(Offset(x(0.42), y(0.55)), Offset(x(0.82), y(0.55)), text);
+        c.drawLine(Offset(x(0.42), y(0.70)), Offset(x(0.72), y(0.70)), text);
+        c.drawLine(Offset(x(0.42), y(0.85)), Offset(x(0.78), y(0.85)), text);
         c.drawPath(shape, line);
       default:
         c.drawPath(shape, Paint()..color = AppColors.needs);
         c.drawRect(Rect.fromLTRB(x(0.44), y(0.28), x(0.56), y(1.0)),
             Paint()..color = AppColors.coin);
         c.drawPath(shape, line);
-    }
-  }
-
-  void _paw(Offset ctr, double rr) {
-    final Paint ink = Paint()..color = AppColors.ink;
-    c.drawOval(
-        Rect.fromCenter(center: ctr.translate(0, rr * 0.35), width: rr * 1.2,
-            height: rr),
-        ink);
-    for (final (double dx, double dy) in <(double, double)>[
-      (-0.55, -0.35), (-0.2, -0.7), (0.2, -0.7), (0.55, -0.35),
-    ]) {
-      c.drawCircle(ctr.translate(dx * rr, dy * rr), rr * 0.2, ink);
     }
   }
 
