@@ -1069,7 +1069,9 @@ class _FeedbackBodyState extends State<_FeedbackBody>
                     const SizedBox(width: Gap.sm),
                     Expanded(
                       child: Text(
-                        'Теперь это стоит в комнате — насовсем.',
+                        widget.room!.freshDream
+                          ? 'Мечта теперь стоит во дворе — насовсем.'
+                          : 'Теперь это стоит в комнате — насовсем.',
                         style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,

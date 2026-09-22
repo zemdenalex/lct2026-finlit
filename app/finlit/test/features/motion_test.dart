@@ -478,7 +478,7 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse,
         reason: 'ни разлёта монеток, ни досчёта суммы');
     expect(find.text('Накоплено 20 из 20'), findsOneWidget);
-    expect(find.text('Цель набрана! Можно выбрать следующую.'), findsOneWidget);
+    expect(find.text('Мечта набрана! Её можно исполнить.'), findsOneWidget);
   });
 
   testWidgets('§6 счётчик копилки досчитывает, но приходит ровно к модели',

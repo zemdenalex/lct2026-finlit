@@ -41,11 +41,20 @@ class RoomScene {
     this.goal,
     this.saved = 0,
     this.fresh,
+    this.fulfilled = const <Goal>[],
+    this.freshDream = false,
   });
 
   /// Ключ иконки только что купленной вещи — её место в комнате
   /// подсвечено искрами. Только в карточке после покупки.
   final String? fresh;
+
+  /// Исполненные мечты — в порядке исполнения (`Game.fulfilledGoals`).
+  /// Стоят во дворе у корней дерева, в полном цвете, навсегда.
+  final List<Goal> fulfilled;
+
+  /// Последняя исполненная мечта только что появилась — искры вокруг неё.
+  final bool freshDream;
 
   final PetStage stage;
   final List<(CatalogItem item, int count)> keepsakes;
@@ -86,10 +95,13 @@ class RoomScene {
       for (final (CatalogItem i, int c) in keepsakes)
         c > 1 ? '${i.title} ×$c' : i.title,
     ];
-    return things.isEmpty
+    final String room = things.isEmpty
         ? 'Комната Финни. Пока здесь пусто — вещи, которые ты купишь, '
             'появятся тут.'
         : 'Комната Финни. Здесь: ${things.join(', ')}.';
+    if (fulfilled.isEmpty) return room;
+    return '$room Во дворе исполненные мечты: '
+        '${fulfilled.map((Goal g) => g.title).join(', ')}.';
   }
 
   @override
@@ -100,6 +112,8 @@ class RoomScene {
       other.goal?.price == goal?.price &&
       other.saved == saved &&
       other.fresh == fresh &&
+      other.freshDream == freshDream &&
+      other.fulfilled.length == fulfilled.length &&
       _sameKeepsakes(other.keepsakes, keepsakes);
 
   @override
@@ -139,6 +153,9 @@ abstract final class RoomLayout {
   static const Rect board = Rect.fromLTRB(0.36, 0.185, 0.60, 0.315);
   static const Rect jar = Rect.fromLTRB(0.725, 0.25, 0.825, 0.40);
   static const double shelfY = 0.40;
+
+  /// Высота двора под комнатой (доля ширины) — когда есть исполненные мечты.
+  static const double yardAspect = 0.38;
 }
 
 class RoomPainter extends CustomPainter {
@@ -896,7 +913,7 @@ class _RoomViewState extends State<RoomView>
         final double w = box.maxWidth;
         final double h = w * RoomLayout.aspect;
         final double fs = w * RoomLayout.finniSize;
-        return SizedBox(
+        final Widget room = SizedBox(
           width: w,
           height: h,
           child: Stack(
@@ -977,6 +994,24 @@ class _RoomViewState extends State<RoomView>
                 ),
             ],
           ),
+        );
+        if (widget.scene.fulfilled.isEmpty) return room;
+        // 🔴 Двор появляется с первой исполненной мечтой: мир Финни
+        // разрастается наружу, а место под следующую мечту в комнате
+        // остаётся свободным.
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            room,
+            ExcludeSemantics(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(w, w * RoomLayout.yardAspect),
+                  painter: _YardPainter(widget.scene),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -1337,4 +1372,111 @@ class _WallPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WallPainter old) => false;
+}
+
+/// Двор у корней дерева: исполненные мечты, в полном цвете.
+///
+/// Рисунок каждой мечты — тот же, что стоял в комнате «призраком», пока
+/// ребёнок копил: вещь, которую он видел проявляющейся, теперь стоит в
+/// мире насовсем. Видны последние четыре; все перечислены в описании
+/// сцены для TalkBack.
+class _YardPainter extends CustomPainter {
+  _YardPainter(this.scene);
+
+  final RoomScene scene;
+
+  /// Места во дворе в порядке заполнения: ближе к стволу — раньше.
+  static const List<double> _slots = <double>[0.64, 0.14, 0.80, -0.01];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final Paint line = Paint()
+      ..color = AppColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.007
+      ..strokeJoin = StrokeJoin.round;
+    final Rect all = Offset.zero & size;
+    canvas.save();
+    canvas.clipRect(all);
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          // Небо двора темнее к горизонту, как над кроной: светлое у ствола
+          // читалось белыми пятнами, а не небом.
+          colors: <Color>[SceneColors.skyTop, Color(0xFFA9D6EE)],
+        ).createShader(all),
+    );
+    final double ground = h * 0.80;
+    // Кусты по горизонту — у двора есть даль, а не пустое небо по бокам.
+    Path bushes = Path();
+    for (final (double x, double r) in <(double, double)>[
+      (0.02, 0.09), (0.13, 0.07), (0.24, 0.085), (0.76, 0.08), (0.87, 0.09),
+      (0.98, 0.07),
+    ]) {
+      bushes = Path.combine(
+          PathOperation.union,
+          bushes,
+          Path()
+            ..addOval(Rect.fromCircle(
+                center: Offset(w * x, ground - h * 0.12), radius: w * r)));
+    }
+    canvas.drawPath(bushes, Paint()..color = SceneColors.leafDark);
+    canvas.drawPath(bushes, line);
+    // Ствол сужается к корням.
+    final Path trunk = Path()
+      ..moveTo(w * 0.02, -2)
+      ..lineTo(w * 0.98, -2)
+      ..quadraticBezierTo(w * 0.66, h * 0.08, w * 0.62, h * 0.45)
+      ..quadraticBezierTo(w * 0.60, ground - h * 0.05, w * 0.70, ground + 2)
+      ..lineTo(w * 0.30, ground + 2)
+      ..quadraticBezierTo(w * 0.40, ground - h * 0.05, w * 0.38, h * 0.45)
+      ..quadraticBezierTo(w * 0.34, h * 0.08, w * 0.02, -2)
+      ..close();
+    canvas.drawPath(trunk, Paint()..color = SceneColors.bark);
+    canvas.drawPath(trunk, line);
+    // Трава.
+    final Path grass = Path()
+      ..moveTo(0, ground)
+      ..quadraticBezierTo(w * 0.5, ground - h * 0.08, w, ground)
+      ..lineTo(w, h + 2)
+      ..lineTo(0, h + 2)
+      ..close();
+    canvas.drawPath(grass, Paint()..color = SceneColors.leaf);
+    canvas.drawPath(grass, line);
+
+    final List<Goal> shown = scene.fulfilled.length <= _slots.length
+        ? scene.fulfilled
+        : scene.fulfilled.sublist(scene.fulfilled.length - _slots.length);
+    final double bw = w * 0.20;
+    final double bh = bw * 1.1;
+    for (int i = 0; i < shown.length; i++) {
+      final double left = w * _slots[i];
+      final Rect box = Rect.fromLTWH(left, ground - bh + h * 0.02, bw, bh);
+      final Goal g = shown[i];
+      final _Room pen = _Room(
+        canvas,
+        size,
+        RoomScene(
+          stage: PetStage.novice,
+          keepsakes: const <(CatalogItem, int)>[],
+          goal: g,
+          saved: g.price,
+        ),
+        lineScale: w,
+      );
+      pen._goal(box);
+      if (scene.freshDream && i == shown.length - 1) {
+        pen._sparkle(box.center, bw * 0.55);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_YardPainter old) => old.scene != scene;
 }

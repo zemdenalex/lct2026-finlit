@@ -205,6 +205,7 @@ class ShopScreen extends StatelessWidget {
               goal: g.goal,
               saved: g.snapshot.wallet.savings,
               fresh: bought.icon,
+              fulfilled: g.fulfilledGoals,
             )
           : null,
     );

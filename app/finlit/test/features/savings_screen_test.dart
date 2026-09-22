@@ -3,6 +3,7 @@ import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/models/envelope.dart';
+import 'package:finlit/domain/models/goal.dart';
 import 'package:finlit/features/savings/savings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -194,5 +195,50 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'мечта исполняется с подтверждением: названы суммы, мечта остаётся '
+      'в мире, дальше — выбор следующей', (WidgetTester tester) async {
+    useTallScreen(tester);
+    final AppState app = await booted();
+    await app.act((Game g) => g.startPeriod());
+    app.game.chooseGoal('zoo');
+    final int money = app.game.snapshot.wallet.unallocated;
+    await app.act((Game g) => g.allocate(Envelope.savings, money));
+    // Добрать до цены через следующие недели, если одной не хватает.
+    while (!app.game.goalReached) {
+      await app.closePeriod();
+      await app.act((Game g) => g.startPeriod());
+      await app.act((Game g) =>
+          g.allocate(Envelope.savings, g.snapshot.wallet.unallocated));
+    }
+    final int before = app.game.snapshot.wallet.savings;
+    final int price = app.game.goal!.price;
+
+    await tester.pumpWidget(wrap(app));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Исполнить мечту'));
+    await tester.pumpAndSettle();
+
+    // §3.6.8: последствие названо числами до подтверждения.
+    expect(find.textContaining('останется ${before - price}'), findsOneWidget);
+    await tester.tap(find.text('Пока подожду'));
+    await tester.pumpAndSettle();
+    expect(app.game.goal, isNotNull, reason: 'отказ ничего не меняет');
+
+    await tester.tap(find.text('Исполнить мечту'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Исполнить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Мечта теперь стоит во дворе — насовсем.'), findsOneWidget);
+    expect(app.game.snapshot.wallet.savings, before - price);
+    expect(app.game.fulfilledGoals.map((Goal g) => g.id), contains('zoo'));
+
+    await tester.tap(find.text('Понятно'));
+    await tester.pumpAndSettle();
+    expect(find.text('На что копим?'), findsOneWidget,
+        reason: 'после исполнения — выбор следующей мечты');
   });
 }

@@ -506,7 +506,7 @@ class _GoalBlock extends StatelessWidget {
                     const SizedBox(height: Gap.xs),
                     Text(
                       f.reached
-                          ? 'Цель набрана! Можно выбрать следующую.'
+                          ? 'Мечта набрана! Её можно исполнить.'
                           : 'Осталось ${f.remaining} ${Coins.word(f.remaining)}',
                       style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
                     ),
@@ -541,8 +541,19 @@ class _GoalBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Gap.md),
-        FilledButton.icon(
-          icon: const Pictogram(Pic.jar, color: AppColors.onAction),
+        if (g.goalReached) ...<Widget>[
+          // Мечта набрана — главное действие экрана меняется: теперь
+          // золотая кнопка исполняет мечту, а откладывать можно и дальше.
+          FilledButton.icon(
+            icon: const Pictogram(Pic.star, color: AppColors.onAction),
+            label: const Text('Исполнить мечту'),
+            onPressed: () => _fulfil(context, app, goal),
+          ),
+          const SizedBox(height: Gap.sm),
+        ],
+        (g.goalReached ? OutlinedButton.icon : FilledButton.icon)(
+          icon: Pictogram(Pic.jar,
+              color: g.goalReached ? AppColors.primary : AppColors.onAction),
           label: const Text('Отложить монетки'),
           onPressed:
               depositable > 0 ? () => _openDeposit(context, app) : null,
@@ -578,6 +589,61 @@ class _GoalBlock extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Исполнение мечты (§3.6.8: заметно меняет прогресс — с подтверждением).
+  ///
+  /// 🔴 Диалог называет последствие числами — сколько уйдёт и сколько
+  /// останется, — а не спрашивает «вы уверены?»: на такой вопрос семилетка
+  /// отвечает «да», не читая.
+  Future<void> _fulfil(BuildContext context, AppState app, Goal goal) async {
+    final int have = app.game.snapshot.wallet.savings;
+    final int left = have - goal.price;
+    final bool ok = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext ctx) => AlertDialog(
+            title: Text('Исполнить «${goal.title}»?'),
+            content: Text(
+              'Из копилки уйдёт ${goal.price} ${Coins.wordAccusative(goal.price)}, '
+              'останется $left. Мечта встанет во дворе у дерева — насовсем, '
+              'и можно будет выбрать следующую.',
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Пока подожду'),
+              ),
+              FilledButton(
+                style: const ButtonStyle(
+                  minimumSize:
+                      WidgetStatePropertyAll<Size>(Size(0, TapSize.min)),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Исполнить'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!ok || !context.mounted) return;
+    await app.act((Game g) => g.fulfillGoal());
+    if (!context.mounted || app.lastFeedback == null) return;
+    final Game g = app.game;
+    // Единственный большой праздник: мечта во дворе с искрами, Финни
+    // радуется и один раз подпрыгивает (без движения — сразу на месте).
+    await showFeedback(
+      context,
+      app.lastFeedback!,
+      cue: Cue.earn,
+      room: RoomScene(
+        stage: g.snapshot.stage,
+        keepsakes: g.keepsakes,
+        saved: g.snapshot.wallet.savings,
+        fulfilled: g.fulfilledGoals,
+        freshDream: true,
+      ),
+    );
+    // Дальше экран сам показывает выбор следующей мечты: цель сброшена.
   }
 
   Future<void> _openDeposit(BuildContext context, AppState app) async {

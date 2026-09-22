@@ -122,6 +122,7 @@ class _SceneCard extends StatelessWidget {
                   keepsakes: g.keepsakes,
                   goal: goal,
                   saved: snap.wallet.savings,
+                  fulfilled: g.fulfilledGoals,
                 ),
                 species: g.profile.species,
                 palette: g.profile.palette,
@@ -209,7 +210,7 @@ class _DreamBand extends StatelessWidget {
     final double ratio = g.price == 0 ? 0 : (savings / g.price).clamp(0, 1);
     final GoalForecast? f = forecast;
     final String note = left == 0
-        ? 'Набрано! Мечта ждёт'
+        ? 'Набрано! Исполнить мечту можно в копилке'
         : f?.weeks != null && f!.weeks! > 0
             ? 'Ещё $left. Если откладывать по ${f.averageDeposit}, '
                 'это примерно ${f.weeks} ${weekWord(f.weeks!)}'
@@ -568,7 +569,9 @@ class _MainAction extends StatelessWidget {
   /// неделю» — необратимое действие золотым, первым, под рукой. Посреди
   /// недели главное — сама комната: лавка, задания, копилка.
   static bool shows(Game g) =>
-      g.unexpectedPending || g.phase != PeriodPhase.living;
+      g.unexpectedPending ||
+      g.phase != PeriodPhase.living ||
+      g.goalReached;
 
   @override
   Widget build(BuildContext context) {
@@ -577,6 +580,14 @@ class _MainAction extends StatelessWidget {
       return FilledButton.icon(
         icon: const Pictogram(Pic.umbrella, color: AppColors.onAction),
         label: const Text('У Финни промокли лапы'),
+        onPressed: () => Navigator.pushNamed(context, AppRoutes.savings),
+      );
+    }
+    // Мечта набрана — это и есть шаг недели: исполнить её в копилке.
+    if (g.goalReached && g.phase == PeriodPhase.living) {
+      return FilledButton.icon(
+        icon: const Pictogram(Pic.star, color: AppColors.onAction),
+        label: const Text('Исполнить мечту'),
         onPressed: () => Navigator.pushNamed(context, AppRoutes.savings),
       );
     }
