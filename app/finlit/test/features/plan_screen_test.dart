@@ -1,5 +1,6 @@
 import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/core/widgets.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/models/envelope.dart';
@@ -180,7 +181,7 @@ void main() {
     expect(find.text('По плану'), findsNWidgets(3));
     expect(find.text('Потрачено'), findsNWidgets(2));
     expect(find.text('Отложено'), findsOneWidget);
-    expect(find.text('по плану'), findsNWidgets(3),
+    expect(find.text('пока по плану'), findsNWidgets(3),
         reason: '🔴 недорасход по «Хочу» нарушением не считается — '
             'норма в PeriodRules асимметрична');
   });
@@ -222,5 +223,39 @@ void main() {
     await tester.tap(plus(Envelope.needs));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('прошлый план повторяется одним касанием и не выходит за бюджет',
+      (WidgetTester tester) async {
+    final AppState app = await freshWeek();
+    await app.act((Game g) =>
+        g.confirmPlan(const Allocation(needs: 4, wants: 3, savings: 3)));
+    await app.closePeriod();
+    await app.act((Game g) => g.startPeriod());
+    final int available = app.game.snapshot.wallet.unallocated;
+
+    await pumpPlan(tester, app);
+    final Finder repeat = find.text('Разложить как на прошлой неделе');
+    expect(repeat, findsOneWidget,
+        reason: 'на второй неделе прошлый план можно повторить');
+
+    await tester.tap(repeat);
+    await tester.pumpAndSettle();
+
+    // Кнопка исчезла — черновик уже не пустой, дальше он правится «+» и «−».
+    expect(repeat, findsNothing);
+    final int placed = available < 10 ? available : 10;
+    final int left = available - placed;
+    expect(
+        find.bySemanticsLabel(
+            'Осталось разложить: $left ${Coins.word(left)}'),
+        findsOneWidget,
+        reason: 'лишнего не кладётся: остаток не уходит в минус');
+  });
+
+  testWidgets('на первой неделе повторять нечего', (WidgetTester tester) async {
+    final AppState app = await freshWeek();
+    await pumpPlan(tester, app);
+    expect(find.text('Разложить как на прошлой неделе'), findsNothing);
   });
 }

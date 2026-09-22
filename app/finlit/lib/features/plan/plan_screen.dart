@@ -40,6 +40,7 @@ class PlanScreen extends StatelessWidget {
         child: plan == null
             ? _Editor(
                 available: g.snapshot.wallet.unallocated,
+                previous: g.profile.plans[g.periodNo - 1],
                 minNeeds: cheapestNeedsBasket(app.content),
                 onConfirm: (Allocation draft) => _confirm(context, app, draft),
               )
@@ -79,9 +80,13 @@ class _Editor extends StatefulWidget {
     required this.available,
     required this.minNeeds,
     required this.onConfirm,
+    this.previous,
   });
 
   final int available;
+
+  /// План прошлой недели — его можно повторить одним касанием.
+  final Allocation? previous;
 
   /// Цена самого дешёвого набора еды и воды — только для мягкой подсказки.
   final int minNeeds;
@@ -129,6 +134,33 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
       f.kill();
     }
     super.dispose();
+  }
+
+  /// Прошлый план, урезанный под то, что есть сейчас: сначала «Нужное»,
+  /// потом «Копилка», потом «Хочу». Лишнего не кладёт никогда.
+  Allocation _fitPrevious(Allocation prev) {
+    int left = widget.available;
+    int take(int want) {
+      final int t = want < left ? want : left;
+      left -= t;
+      return t;
+    }
+
+    final int needs = take(prev.needs);
+    final int savings = take(prev.savings);
+    final int wants = take(prev.wants);
+    return Allocation(needs: needs, wants: wants, savings: savings);
+  }
+
+  /// 🔴 Повторить свой прошлый план — это и есть самостоятельность, которую
+  /// показывают стадии: ребёнок уже знает, как раскладывает, и не жмёт «+»
+  /// по одной монетке десять раз. Дальше план правится как обычно.
+  void _repeatPrevious() {
+    final Allocation next = _fitPrevious(widget.previous!);
+    setState(() => _draft = next);
+    for (final Envelope e in Envelope.values) {
+      if (next.byEnvelope(e) > 0) _launch(e);
+    }
   }
 
   void _change(Envelope e, int delta) {
@@ -225,9 +257,20 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                   SceneHeader(
                     title: 'Разложи ${widget.available} '
                         '${Coins.word(widget.available)}',
-                    say: 'Сначала — «Нужное»: еда и вода. '
+                    say: 'Сначала — «Нужное»: еда, вода и чистота. '
                         'Остальное — как решишь.',
                   ),
+                  if (widget.previous != null &&
+                      widget.previous!.total > 0 &&
+                      _draft.total == 0) ...<Widget>[
+                    const SizedBox(height: Gap.md),
+                    OutlinedButton.icon(
+                      icon: const Pictogram(Pic.history,
+                          color: AppColors.primary),
+                      label: const Text('Разложить как на прошлой неделе'),
+                      onPressed: _repeatPrevious,
+                    ),
+                  ],
                   const SizedBox(height: Gap.md),
                   for (final Envelope e in Envelope.values) ...<Widget>[
                     _EnvelopeRow(
@@ -664,7 +707,9 @@ class _FactCard extends StatelessWidget {
     final bool isSavings = envelope == Envelope.savings;
     final Color c = AppColors.of(envelope);
     final String status = ok
-        ? 'по плану'
+        // «Пока»: посреди недели это сравнение, а не оценка — итог
+        // подводится, когда неделя закончится.
+        ? 'пока по плану'
         : isSavings
             ? 'отложено меньше плана'
             : 'ушло больше плана';

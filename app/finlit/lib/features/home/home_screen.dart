@@ -79,8 +79,6 @@ class HomeScreen extends StatelessWidget {
             ],
             _WalletBlock(app: app, snap: snap),
             const SizedBox(height: Gap.md),
-            _PetStatus(app: app, snap: snap),
-            const SizedBox(height: Gap.md),
             _TaskBlock(tasks: tasks, game: g),
             if (g.phase == PeriodPhase.living && !g.unexpectedPending) ...<Widget>[
               const SizedBox(height: Gap.lg),
@@ -139,6 +137,10 @@ class _SceneCard extends StatelessWidget {
                 savings: snap.wallet.savings,
                 forecast: g.forecast,
               ),
+              // Как Финни — той же карточкой, что комната: это про него,
+              // а не отдельная панель-«дашборд» ниже.
+              const Divider(height: 1, thickness: 1.5, color: AppColors.grid),
+              _PetStatus(app: app, snap: snap),
             ],
           ),
         ),
@@ -170,7 +172,7 @@ class _DreamBand extends StatelessWidget {
     if (g == null) {
       return Semantics(
         button: true,
-        label: 'Мечта не выбрана. Выбрать, на что копить',
+        label: 'Выбрать мечту: она встанет в комнате',
         excludeSemantics: true,
         child: InkWell(
           onTap: () => Navigator.pushNamed(context, AppRoutes.savings),
@@ -185,10 +187,11 @@ class _DreamBand extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('Место для мечты пустое',
+                      Text('Выбери мечту',
                           style: TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w800)),
-                      Text('Выбери, на что копить',
+                      Text('Она встанет в комнате и будет проявляться, '
+                          'пока копишь',
                           style: TextStyle(
                               fontSize: 16, color: AppColors.inkSoft)),
                     ],
@@ -284,7 +287,11 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 🔴 Ширина задана явно. В колонке с выравниванием по началу Container
+    // без ширины сжимался до своей заливки, и трека «сколько всего» не было
+    // видно: 5 из 30 выглядело короткой таблеткой в пустоте.
     return Container(
+      width: double.infinity,
       height: 16,
       decoration: BoxDecoration(
         color: const Color(0xFFD9D4F4),
@@ -315,7 +322,8 @@ class _PetStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Game g = app.game;
-    return Panel(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm + 4, Gap.md, Gap.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -335,11 +343,18 @@ class _PetStatus extends StatelessWidget {
               _StagePill(stage: snap.stage),
             ],
           ),
-          const SizedBox(height: Gap.sm),
-          for (final Meter m in Meter.values) ...<Widget>[
-            MeterRow(meter: m, value: snap.meters.byMeter(m)),
-            if (m != Meter.values.last) const SizedBox(height: Gap.xs + 2),
-          ],
+          const SizedBox(height: Gap.sm + 2),
+          Row(
+            children: <Widget>[
+              for (final Meter m in Meter.values) ...<Widget>[
+                Expanded(
+                  child: MeterRow(
+                      meter: m, value: snap.meters.byMeter(m), compact: true),
+                ),
+                if (m != Meter.values.last) const SizedBox(width: Gap.sm),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -482,6 +497,11 @@ class _TaskBlock extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                const Text('Задание',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.needs)),
                 Text(t.title,
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w800)),
