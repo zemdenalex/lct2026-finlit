@@ -5,8 +5,10 @@ import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/game.dart';
+import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/domain/models/envelope.dart';
 import 'package:finlit/features/home/home_screen.dart';
+import 'package:finlit/features/pet/pet_create_screen.dart';
 import 'package:finlit/features/plan/plan_screen.dart';
 import 'package:finlit/features/savings/savings_screen.dart';
 import 'package:finlit/features/shop/shop_screen.dart';
@@ -123,7 +125,20 @@ void main() {
 
   testWidgets('главный экран', (WidgetTester tester) async {
     await loadAppFonts();
-    await _shoot(tester, '1-home', const HomeScreen());
+    // Для витрины — обжитая комната: первое, что видит человек в магазине,
+    // должно показывать главную мысль — решения ребёнка меняют мир Финни.
+    final AppState app = AppState(MemoryStorage());
+    await app.boot();
+    await app.updateProfile(
+        app.game.profile.copyWith(palette: PetPalette.apricot));
+    await app.act((Game g) => g.startPeriod());
+    app.game.chooseGoal('house');
+    await app.act((Game g) =>
+        g.confirmPlan(const Allocation(needs: 3, wants: 3, savings: 4)));
+    await app.act((Game g) => g.buy(app.content.item('porridge')));
+    await app.act((Game g) => g.buy(app.content.item('ball')));
+    await app.act((Game g) => g.buy(app.content.item('stickers')));
+    await _shoot(tester, '1-home', const HomeScreen(), state: app);
   });
 
   testWidgets('план недели', (WidgetTester tester) async {
@@ -145,5 +160,16 @@ void main() {
     await app.act((Game g) =>
         g.confirmPlan(const Allocation(needs: 3, wants: 2, savings: 5)));
     await _shoot(tester, '4-savings', const SavingsScreen(), state: app);
+  });
+
+  testWidgets('создание питомца', (WidgetTester tester) async {
+    await loadAppFonts();
+    // §7.1.5: создание питомца — один из трёх обязательных ключевых экранов
+    // промежуточной сдачи.
+    final AppState app = AppState(MemoryStorage());
+    await app.boot();
+    await app.updateProfile(
+        app.game.profile.copyWith(palette: PetPalette.apricot));
+    await _shoot(tester, '5-pet', const PetCreateScreen(), state: app);
   });
 }
