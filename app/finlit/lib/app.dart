@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'app_state.dart';
@@ -14,6 +15,11 @@ class FinniApp extends StatelessWidget {
       title: 'Финни',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // Приложение только на русском: TalkBack должен говорить «Назад»,
+      // а не «Back».
+      locale: const Locale('ru'),
+      supportedLocales: const <Locale>[Locale('ru')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // 🔴 Тёмной темы нет намеренно — см. комментарий в core/theme.dart.
       initialRoute: AppRoutes.boot,
       routes: appRoutes,
