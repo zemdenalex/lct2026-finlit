@@ -486,64 +486,79 @@ class _Room {
   // ───────────────────────────── вещи ─────────────────────────────
 
   void _keepsakes() {
-    // Наклейки — звёздочки вокруг окна. До пяти: дальше стена не резиновая.
+    // 🔴 Вещи крупные и на заметных местах. На третьей критике наклейка
+    // была звёздочкой в 8 dp у окна — покупка «появлялась в мире», но
+    // увидеть это было нельзя. Теперь у каждой вещи своё место размером
+    // с предмет, а не с точку.
+
+    // Наклейки — прямо на двери: так делают все дети. До пяти.
     final int stars = math.min(scene.countOf('star'), 5);
-    const List<(double, double)> starSpots = <(double, double)>[
-      (0.30, 0.22), (0.31, 0.40), (0.10, 0.22), (0.10, 0.40), (0.20, 0.42),
+    final Rect d = rr(RoomLayout.door);
+    final List<Offset> starSpots = <Offset>[
+      Offset(d.left + d.width * 0.5, d.top + d.height * 0.30),
+      Offset(d.left + d.width * 0.30, d.top + d.height * 0.55),
+      Offset(d.left + d.width * 0.62, d.top + d.height * 0.72),
+      Offset(d.left + d.width * 0.30, d.top + d.height * 0.84),
+      Offset(d.left + d.width * 0.68, d.top + d.height * 0.45),
     ];
     for (int i = 0; i < stars; i++) {
-      _star(p(starSpots[i].$1, starSpots[i].$2), w * 0.025);
+      _star(starSpots[i], w * 0.038);
     }
     if (scene.fresh == 'star' && stars > 0) {
-      _sparkle(p(starSpots[stars - 1].$1, starSpots[stars - 1].$2), w * 0.025);
+      _sparkle(starSpots[stars - 1], w * 0.04);
     }
 
-    // Книжки — корешками на полке, слева от банки.
-    final int books = math.min(scene.countOf('book'), 4);
+    // Книжки — стопкой корешков на полке слева от банки.
+    final int books = math.min(scene.countOf('book'), 3);
     const List<Color> spines = <Color>[
       AppColors.savings,
       AppColors.needs,
       AppColors.wants,
-      Color(0xFF3A6FB0),
     ];
     for (int i = 0; i < books; i++) {
-      final double x = 0.655 + i * 0.016;
-      final Rect b = r(x, 0.29 + (i.isOdd ? 0.015 : 0), x + 0.015,
+      final double x = 0.648 + i * 0.026;
+      final Rect b = r(x, 0.285 + (i.isOdd ? 0.02 : 0), x + 0.024,
           RoomLayout.shelfY);
       c.drawRect(b, Paint()..color = spines[i]);
       c.drawRect(b, line);
+      c.drawLine(Offset(b.left, b.top + b.height * 0.2),
+          Offset(b.right, b.top + b.height * 0.2), line);
       if (scene.fresh == 'book' && i == books - 1) {
-        _sparkle(b.center, b.height * 0.5);
+        _sparkle(b.center, b.height * 0.55);
       }
     }
 
-    // Прочие вещи — коробочками на полке справа от банки.
+    // Прочие вещи — коробками с бантом на полке справа от банки.
     final int others = math.min(scene.otherCount, 2);
     for (int i = 0; i < others; i++) {
-      final double x = 0.85 + i * 0.035;
-      final Rect b = r(x, 0.34, x + 0.03, RoomLayout.shelfY);
+      final double x = 0.835 + i * 0.042;
+      final Rect b = r(x, 0.33, x + 0.038, RoomLayout.shelfY);
       c.drawRect(b, Paint()..color = AppColors.coin);
       c.drawRect(b, line);
       c.drawLine(b.topCenter, b.bottomCenter, line);
+      if (scene.fresh != null &&
+          !RoomScene._placed.contains(scene.fresh) &&
+          i == others - 1) {
+        _sparkle(b.center, b.height * 0.6);
+      }
     }
 
-    // Мячики — на полу слева от Финни.
+    // Мячики — на полу у двери, крупно.
     final int balls = math.min(scene.countOf('ball'), 3);
     for (int i = 0; i < balls; i++) {
-      final Offset ctr = p(0.27 - i * 0.055, RoomLayout.floorY - 0.032);
-      final double br = w * 0.032;
+      final double br = w * 0.045;
+      final Offset ctr = p(0.30 - i * 0.075, 0) +
+          Offset(0, RoomLayout.floorY * h - br + w * 0.004);
       c.drawCircle(ctr, br, Paint()..color = AppColors.wants);
       c.save();
       c.clipPath(Path()..addOval(Rect.fromCircle(center: ctr, radius: br)));
       c.drawRect(
-          Rect.fromCenter(
-              center: ctr, width: br * 2.2, height: br * 0.55),
+          Rect.fromCenter(center: ctr, width: br * 2.2, height: br * 0.55),
           Paint()..color = Colors.white);
       c.restore();
       c.drawCircle(ctr, br, line);
       if (scene.fresh == 'ball' && i == balls - 1) _sparkle(ctr, br);
     }
-
   }
 
   /// Искры вокруг только что появившейся вещи: четыре коротких луча.

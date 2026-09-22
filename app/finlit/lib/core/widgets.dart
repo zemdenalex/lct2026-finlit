@@ -205,10 +205,20 @@ class SectionHeading extends StatelessWidget {
 /// Точки загораются по одной (§6 «Движения»): показатель вырос на две —
 /// видно, что загорелись именно две, и какие.
 class MeterRow extends StatefulWidget {
-  const MeterRow({super.key, required this.meter, required this.value});
+  const MeterRow({
+    super.key,
+    required this.meter,
+    required this.value,
+    this.compact = false,
+  });
 
   final Meter meter;
   final int value;
+
+  /// Столбиком для трёх шкал в ряд: пиктограмма и название, под ними
+  /// точки. Состояние словами — в подписи для TalkBack и на экране
+  /// прогресса; на главном место нужно комнате и главной кнопке.
+  final bool compact;
 
   /// Сколько точек горит при таком значении. Одна точка — два очка.
   static int dotsOf(int value) => (value / 2).round().clamp(0, 5);
@@ -266,6 +276,50 @@ class _MeterRowState extends State<MeterRow>
 
   @override
   Widget build(BuildContext context) {
+    final Widget dots = CustomPaint(
+      size: const Size(_MeterDots.width, _MeterDots.dot),
+      painter: _MeterDots(
+        progress: _fill,
+        from: _from,
+        to: MeterRow.dotsOf(widget.value),
+      ),
+    );
+    if (widget.compact) {
+      return Semantics(
+        label: '${widget.meter.title}: ${widget.meter.label(widget.value)}, '
+            '${widget.value} из ${PetMeters.max}',
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // Название — отдельной строкой: рядом с пиктограммой
+            // «Настроение» не влезало в треть экрана и ужималось ниже 16 sp.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(widget.meter.title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink)),
+            ),
+            const SizedBox(height: Gap.xs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Pictogram(_pic, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 3),
+                  dots,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Semantics(
       label: '${widget.meter.title}: ${widget.meter.label(widget.value)}, '
           '${widget.value} из ${PetMeters.max}',
@@ -935,6 +989,23 @@ class _FeedbackBodyState extends State<_FeedbackBody>
                   pose: FinniPose.cheer,
                   hopOnOpen: true,
                 ),
+              ),
+              const SizedBox(height: Gap.sm),
+              // Прошедшее время: вещь уже стоит в комнате, это видно выше.
+              Row(
+                children: <Widget>[
+                  const Pictogram(Pic.house, size: 22, color: AppColors.savings),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(
+                      'Теперь это стоит в комнате — насовсем.',
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.savings),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: Gap.md),
             ] else if (g != null)

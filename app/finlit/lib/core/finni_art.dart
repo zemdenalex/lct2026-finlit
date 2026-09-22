@@ -596,14 +596,30 @@ class _Pen {
   /// маленьком портрете, в отличие от монетки в лапках.
   void _scarf(double x, double y, double w) {
     const Color knit = Color(0xFF4B3BB5);
+    const Color light = Color(0xFF8E80E6);
+    // Два конца шарфа развеваются вбок, за край силуэта: по ним стадию
+    // видно даже на портрете в 48 dp. Свисающий вниз конец на груди
+    // читался предметом в лапах.
+    for (final double k in <double>[0.0, 1.0]) {
+      final Path end = path((Path p) {
+        moveTo(p, x + w * 0.38, y - 0.012 + k * 0.02);
+        quad(p, x + w * 0.62, y - 0.03 + k * 0.045, x + w * 0.86,
+            y + 0.012 + k * 0.05);
+        lineTo(p, x + w * 0.82, y + 0.045 + k * 0.05);
+        quad(p, x + w * 0.60, y + 0.02 + k * 0.035, x + w * 0.36,
+            y + 0.03 + k * 0.02);
+        p.close();
+      });
+      fill(end, k == 0 ? knit : light);
+    }
     final RRect band = RRect.fromRectAndRadius(
-        ov(x, y, w, 0.055), Radius.circular(s * 0.027));
+        ov(x, y, w, 0.07), Radius.circular(s * 0.035));
     c.drawRRect(band, Paint()..color = knit);
     final Paint stripe = Paint()
-      ..color = const Color(0xFF8E80E6)
-      ..strokeWidth = s * 0.012;
+      ..color = light
+      ..strokeWidth = s * 0.014;
     for (final double k in <double>[-0.25, 0.0, 0.25]) {
-      c.drawLine(o(x + w * k, y - 0.018), o(x + w * k, y + 0.018), stripe);
+      c.drawLine(o(x + w * k, y - 0.024), o(x + w * k, y + 0.024), stripe);
     }
     c.drawRRect(band, line);
   }
@@ -738,13 +754,13 @@ class _Pen {
         ..strokeCap = StrokeCap.round);
       c.drawPath(band, strap);
       final RRect bag = RRect.fromRectAndRadius(
-          ov(hipX, hipY, 0.15, 0.12), Radius.circular(s * 0.025));
+          ov(hipX, hipY, 0.21, 0.16), Radius.circular(s * 0.03));
       c.drawRRect(bag, Paint()..color = const Color(0xFFA8683A));
       c.drawRRect(bag, line);
-      c.drawLine(o(hipX - 0.075, hipY - 0.015), o(hipX + 0.075, hipY - 0.015),
+      c.drawLine(o(hipX - 0.105, hipY - 0.02), o(hipX + 0.105, hipY - 0.02),
           line);
-      c.drawCircle(o(hipX, hipY), s * 0.022, Paint()..color = AppColors.coin);
-      c.drawCircle(o(hipX, hipY), s * 0.022, line);
+      c.drawCircle(o(hipX, hipY + 0.01), s * 0.03, Paint()..color = AppColors.coin);
+      c.drawCircle(o(hipX, hipY + 0.01), s * 0.03, line);
     }
 
     void arm(Offset from, Offset to) {
