@@ -556,7 +556,21 @@ class _Pen {
 
   /// Плюмаж по оси: точки (x, y, радиус) → гладкий контур с округлым
   /// кончиком и прядями-зубцами на внешней стороне в точках [tufts].
+  /// Готовые контуры хвоста по размеру рисунка.
+  ///
+  /// 🔴 Хвост — объединение полусотни кругов (`Path.combine`), а Финни
+  /// перерисовывается каждый кадр подскока. На API 26–28 это заметная
+  /// работа процессора в кадре; контур от кадра к кадру не меняется, и
+  /// считать его заново незачем. Размеров в игре — единицы.
+  static final Map<int, Path> _plumeCache = <int, Path>{};
+
   void _plume(List<(double, double, double)> spine, Color color) {
+    final int key = (s * 10).round();
+    final Path? cached = _plumeCache[key];
+    if (cached != null) {
+      fill(cached, color);
+      return;
+    }
     // Плотное объединение кругов: между опорными точками — по пять
     // промежуточных. Край получается мягким, почти гладким: редкие круги
     // давали «бугры», и хвост читался гусеницей.
@@ -589,6 +603,8 @@ class _Pen {
             ..addOval(Rect.fromCircle(
                 center: o(x + r * 0.72, y + r * 0.1), radius: r * 0.55 * s)));
     }
+    if (_plumeCache.length > 24) _plumeCache.clear();
+    _plumeCache[key] = tail;
     fill(tail, color);
   }
 
