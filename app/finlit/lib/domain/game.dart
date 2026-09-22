@@ -301,6 +301,7 @@ class Game {
           meters: item.effect,
           args: <String, Object?>{
             'item': item.title,
+            'itemId': item.id,
             'price': item.price,
             'envelope': item.envelope.title,
           },
@@ -669,6 +670,29 @@ class Game {
       goalId: goalId,
       unlockedTerms: <String>{..._profile.unlockedTerms, 'goal'},
     );
+  }
+
+  /// Что стоит в комнате Финни: вещи, которые остаются после покупки,
+  /// с числом экземпляров. В порядке первой покупки.
+  ///
+  /// 🔴 Комната нигде не хранится — она выводится из журнала покупок, как
+  /// баланс. Хранить её отдельно значило бы завести второй источник правды:
+  /// рано или поздно в комнате оказалась бы вещь, за которую ни разу не
+  /// платили, или купленная вещь не оказалась бы.
+  List<(CatalogItem item, int count)> get keepsakes {
+    final Map<String, int> counts = <String, int>{};
+    for (final LedgerEntry e in _ledger) {
+      if (e.kind != LedgerKind.purchase) continue;
+      final String? id = e.args['itemId'] as String?;
+      if (id == null) continue;
+      final CatalogItem? item = content.itemOrNull(id);
+      if (item == null || !item.keeps) continue;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return <(CatalogItem, int)>[
+      for (final MapEntry<String, int> e in counts.entries)
+        (content.item(e.key), e.value),
+    ];
   }
 
   /// Итоги уже закрытой недели, пересчитанные из журнала.

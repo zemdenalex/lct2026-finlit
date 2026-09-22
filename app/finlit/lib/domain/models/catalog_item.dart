@@ -15,6 +15,7 @@ class CatalogItem {
     required this.hint,
     required this.icon,
     this.accessory,
+    this.keeps = false,
   });
 
   final String id;
@@ -37,6 +38,15 @@ class CatalogItem {
   /// Если покупка меняет внешний вид питомца — идентификатор аксессуара.
   final String? accessory;
 
+  /// Вещь остаётся после покупки — её видно в комнате Финни.
+  ///
+  /// 🔴 Главный ход из анализа игровых референсов команды: «ребёнок должен
+  /// копить не ради денег, а ради изменения своего мира». Съеденная каша
+  /// исчезает — так и должно быть, это расход. А купленный мячик, который
+  /// исчезал так же, как каша, учил одному: деньги уходят в никуда. Теперь
+  /// он лежит в комнате, и её можно показать.
+  final bool keeps;
+
   bool get isNeed => envelope == Envelope.needs;
 
   static CatalogItem fromJson(Map<String, Object?> json, {int scale = 1}) {
@@ -55,6 +65,7 @@ class CatalogItem {
       hint: json['hint']! as String,
       icon: json['icon']! as String,
       accessory: json['accessory'] as String?,
+      keeps: json['keeps'] as bool? ?? false,
     );
   }
 }

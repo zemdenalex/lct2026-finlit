@@ -54,7 +54,8 @@
         "mood": 1
       },
       "hint": "Финни украсит свою комнату",
-      "icon": "star"
+      "icon": "star",
+      "keeps": true
     },
     {
       "id": "ball",
@@ -65,7 +66,8 @@
         "mood": 2
       },
       "hint": "Финни будет играть",
-      "icon": "ball"
+      "icon": "ball",
+      "keeps": true
     },
     {
       "id": "book",
@@ -76,7 +78,8 @@
         "mood": 2
       },
       "hint": "Финни почитает и узнает новое слово",
-      "icon": "book"
+      "icon": "book",
+      "keeps": true
     },
     {
       "id": "hat",
@@ -88,7 +91,8 @@
       },
       "hint": "Финни наденет шапочку и будет её носить",
       "icon": "hat",
-      "accessory": "hat"
+      "accessory": "hat",
+      "keeps": true
     },
     {
       "id": "cake",

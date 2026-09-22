@@ -52,6 +52,15 @@ class GameContent {
   final List<GlossaryTerm> glossary;
   final Map<String, String> copy;
 
+  /// Позиция каталога или null, если её больше нет — например, контент
+  /// обновили, а в журнале осталась покупка старой позиции.
+  CatalogItem? itemOrNull(String id) {
+    for (final CatalogItem i in catalog) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
   CatalogItem item(String id) =>
       catalog.firstWhere((CatalogItem i) => i.id == id);
 
