@@ -656,7 +656,7 @@ class _BigCoinChart extends StatelessWidget {
               // Пустая монетка — обводкой 3:1 к белому: именно пустые
               // показывают, сколько ещё осталось.
               border: Border.all(
-                  color: on ? AppColors.coinDeep : const Color(0xFF8A9A8D),
+                  color: on ? AppColors.coinDeep : const Color(0xFF7A8A7D),
                   width: 2),
             ),
             // Закрашенная монетка отличается не только цветом (§3.6.5).
