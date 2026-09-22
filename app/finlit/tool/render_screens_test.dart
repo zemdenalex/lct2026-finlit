@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:finlit/app_state.dart';
+import 'package:finlit/core/icons.dart';
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/core/widgets.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/models/catalog_item.dart';
@@ -161,6 +164,15 @@ void main() {
     if (want('tasks')) await _shot(tester, app, 'tasks', const TasksScreen());
     if (want('planfact')) {
       await _shot(tester, app, 'planfact', const PlanScreen());
+    }
+    if (want('bought')) {
+      await _shot(tester, app, 'bought', const ShopScreen(), full: false,
+          interact: (WidgetTester t) async {
+        final BuildContext c = t.element(find.byType(ShopScreen));
+        unawaited(showFeedback(c, app.lastFeedback!,
+            holding: Pic.sticker, holdingColor: AppColors.wants));
+        await t.pumpAndSettle();
+      });
     }
   });
 

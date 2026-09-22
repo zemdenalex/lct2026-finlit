@@ -64,12 +64,13 @@ class _BootScreenState extends State<BootScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
         // Статичная заставка без анимации: бесконечный индикатор не даёт
         // виджет-тестам сойтись и зря будит GPU на старте, который по §3.4
         // обязан укладываться в пять секунд.
-        body: Center(
-          child: Text('Финни', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
-        ),
+        body: Center(child: Text('Финни', style: _bootTitle)),
       );
 }
+
+/// Надпись заставки — той же гарнитурой, что заголовки в игре.
+final TextStyle _bootTitle = AppType.title(34);

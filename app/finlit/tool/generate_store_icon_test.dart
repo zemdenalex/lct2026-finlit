@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:finlit/core/finni_art.dart';
+import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/models/pet.dart';
 import 'package:finlit/domain/models/profile.dart';
 import 'package:flutter/material.dart';
@@ -48,25 +49,45 @@ void main() {
             // Сплошной фон на всю площадь: RuStore требует «фоновое заполнение
             // по всей площади, без прозрачных или незаполненных участков
             // по контуру».
+            // Небо и холм — те же цвета, что у сцены в приложении: иконка
+            // обещает ровно тот мир, который откроется.
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                // Фон иконки — та же бумага, что в приложении. Тёплый крем остался
-                // от прежней палитры и с новым оформлением не совпадал.
-                colors: <Color>[Color(0xFFEDF1FA), Color(0xFFBECCEA)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[SceneColors.skyTop, SceneColors.skyLow],
               ),
             ),
-            child: const Center(
-              child: FinniView(
-                species: PetSpecies.squirrel,
-                palette: PetPalette.mint,
-                stage: PetStage.saver,
-                meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
-                // 🔴 Питомец не должен упираться в край: на круглой маске Android
-                // срезаются углы, и лапы уходили за границу.
-                size: 360,
-              ),
+            child: Stack(
+              children: <Widget>[
+                Positioned(
+                  left: -size * 0.2,
+                  right: -size * 0.2,
+                  top: size * 0.76,
+                  height: size * 0.6,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: SceneColors.leaf,
+                      borderRadius:
+                          BorderRadius.all(Radius.elliptical(size, size * 0.3)),
+                      border: Border.all(color: AppColors.ink, width: 6),
+                    ),
+                  ),
+                ),
+                const Positioned(
+                  left: (size - 380) / 2 + 10,
+                  top: size * 0.09,
+                  child: FinniView(
+                    species: PetSpecies.squirrel,
+                    palette: PetPalette.apricot,
+                    stage: PetStage.saver,
+                    meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
+                    // 🔴 Питомец не должен упираться в край: на круглой
+                    // маске Android срезаются углы.
+                    size: 380,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -109,7 +130,7 @@ void main() {
     // белого кольца. Это видно только на устройстве: в тестах и на карточке
     // магазина иконка выглядела нормально.
     const double canvas = 432; // 108 dp × 4 (xxxhdpi)
-    const double safe = canvas * 0.55; // с запасом внутри безопасной зоны
+    const double safe = canvas * 0.62; // с запасом внутри безопасной зоны
     final GlobalKey key = GlobalKey();
 
     tester.view.physicalSize = const Size(canvas, canvas);
@@ -130,7 +151,7 @@ void main() {
             child: const Center(
               child: FinniView(
                 species: PetSpecies.squirrel,
-                palette: PetPalette.mint,
+                palette: PetPalette.apricot,
                 stage: PetStage.saver,
                 meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
                 size: safe,
