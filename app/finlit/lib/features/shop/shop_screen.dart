@@ -66,15 +66,26 @@ class ShopScreen extends StatelessWidget {
               _SectionHeader(
                   envelope: e, inEnvelope: w.envelopes.byEnvelope(e)),
               const SizedBox(height: Gap.sm),
-              for (final CatalogItem item in app.content.catalog
-                  .where((CatalogItem i) => i.envelope == e)) ...<Widget>[
-                _ItemCard(
-                  item: item,
-                  decision: g.canBuy(item),
-                  onTap: () => _openItem(context, app, item),
+              if (e == Envelope.needs)
+                for (final CatalogItem item in app.content.catalog
+                    .where((CatalogItem i) => i.envelope == e)) ...<Widget>[
+                  _ItemCard(
+                    item: item,
+                    decision: g.canBuy(item),
+                    onTap: () => _openItem(context, app, item),
+                  ),
+                  const SizedBox(height: Gap.sm),
+                ]
+              else
+                // «Хочу» — витрина вещей, а не список расходников: вещь
+                // видно крупно, как на полке, ещё до покупки.
+                _Shelf(
+                  items: app.content.catalog
+                      .where((CatalogItem i) => i.envelope == e)
+                      .toList(),
+                  decide: g.canBuy,
+                  onTap: (CatalogItem i) => _openItem(context, app, i),
                 ),
-                const SizedBox(height: Gap.sm),
-              ],
               const SizedBox(height: Gap.md),
             ],
           ],
@@ -452,6 +463,135 @@ class _ItemCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Витрина «Хочу»: вещи по две в ряд, в ряду одной высоты.
+class _Shelf extends StatelessWidget {
+  const _Shelf({required this.items, required this.decide, required this.onTap});
+
+  final List<CatalogItem> items;
+  final PurchaseDecision Function(CatalogItem) decide;
+  final void Function(CatalogItem) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        for (int i = 0; i < items.length; i += 2) ...<Widget>[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int k = i; k < i + 2; k++) ...<Widget>[
+                  Expanded(
+                    child: k < items.length
+                        ? _ShelfTile(
+                            item: items[k],
+                            decision: decide(items[k]),
+                            onTap: () => onTap(items[k]),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  if (k == i) const SizedBox(width: Gap.sm),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.sm),
+        ],
+      ],
+    );
+  }
+}
+
+class _ShelfTile extends StatelessWidget {
+  const _ShelfTile({
+    required this.item,
+    required this.decision,
+    required this.onTap,
+  });
+
+  final CatalogItem item;
+  final PurchaseDecision decision;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool short = !decision.allowed;
+    final Color c = AppColors.of(item.envelope);
+    return Semantics(
+      button: true,
+      label: '${item.title}, ${item.price} ${Coins.word(item.price)}, '
+          'конверт «${item.envelope.title}». ${item.hint}'
+          '${item.keeps ? '. Останется в комнате' : ''}'
+          '${short ? '. Не хватает ${decision.shortfall}' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: const LedgeBorder(
+          radius: Radii.envelope,
+          edge: Paper.edge,
+          side: BorderSide(color: Paper.edge, width: 1.5),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.envelope)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.sm + 4, Gap.md, Gap.sm + 4, Gap.md + 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Container(
+                      width: 60,
+                      height: 60,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.bgOf(item.envelope),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c, width: 2),
+                      ),
+                      child: Pictogram(shopPic(item.icon), size: 36, color: c),
+                    ),
+                    const Spacer(),
+                    Coins(item.price, size: 20),
+                  ],
+                ),
+                const SizedBox(height: Gap.sm),
+                Text(item.title,
+                    style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink)),
+                const SizedBox(height: 2),
+                Text(item.hint,
+                    style: const TextStyle(
+                        fontSize: 16, color: AppColors.inkSoft)),
+                const Spacer(),
+                if (item.keeps || short) const SizedBox(height: Gap.sm),
+                if (item.keeps)
+                  const _Tag(
+                      pic: Pic.house,
+                      text: 'в комнату',
+                      color: AppColors.savings,
+                      bg: AppColors.savingsBg),
+                if (item.keeps && short) const SizedBox(height: Gap.xs),
+                if (short)
+                  _Tag(
+                      pic: Pic.info,
+                      text: 'не хватает ${decision.shortfall}',
+                      color: AppColors.ink,
+                      bg: AppColors.grid),
               ],
             ),
           ),
