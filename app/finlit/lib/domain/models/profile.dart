@@ -56,7 +56,9 @@ class GameProfile {
   factory GameProfile.fresh({required bool isDemo}) => GameProfile(
         petName: 'Финни',
         species: PetSpecies.squirrel,
-        palette: PetPalette.mint,
+        // Рыжая, а не мятная: мятная белка на превью читалась белкой
+        // через раз, рыжую узнают сразу.
+        palette: PetPalette.apricot,
         accessories: const <String>{},
         goalId: null,
         plans: const <int, Allocation>{},
