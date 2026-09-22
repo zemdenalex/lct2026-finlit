@@ -2,6 +2,10 @@ import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../domain/game.dart';
 
 import '../domain/models/catalog_item.dart';
 import '../domain/models/goal.dart';
@@ -36,7 +40,12 @@ class RoomScene {
     required this.keepsakes,
     this.goal,
     this.saved = 0,
+    this.fresh,
   });
+
+  /// Ключ иконки только что купленной вещи — её место в комнате
+  /// подсвечено искрами. Только в карточке после покупки.
+  final String? fresh;
 
   final PetStage stage;
   final List<(CatalogItem item, int count)> keepsakes;
@@ -90,6 +99,7 @@ class RoomScene {
       other.goal?.id == goal?.id &&
       other.goal?.price == goal?.price &&
       other.saved == saved &&
+      other.fresh == fresh &&
       _sameKeepsakes(other.keepsakes, keepsakes);
 
   @override
@@ -484,6 +494,9 @@ class _Room {
     for (int i = 0; i < stars; i++) {
       _star(p(starSpots[i].$1, starSpots[i].$2), w * 0.025);
     }
+    if (scene.fresh == 'star' && stars > 0) {
+      _sparkle(p(starSpots[stars - 1].$1, starSpots[stars - 1].$2), w * 0.025);
+    }
 
     // Книжки — корешками на полке, слева от банки.
     final int books = math.min(scene.countOf('book'), 4);
@@ -499,6 +512,9 @@ class _Room {
           RoomLayout.shelfY);
       c.drawRect(b, Paint()..color = spines[i]);
       c.drawRect(b, line);
+      if (scene.fresh == 'book' && i == books - 1) {
+        _sparkle(b.center, b.height * 0.5);
+      }
     }
 
     // Прочие вещи — коробочками на полке справа от банки.
@@ -525,8 +541,24 @@ class _Room {
           Paint()..color = Colors.white);
       c.restore();
       c.drawCircle(ctr, br, line);
+      if (scene.fresh == 'ball' && i == balls - 1) _sparkle(ctr, br);
     }
 
+  }
+
+  /// Искры вокруг только что появившейся вещи: четыре коротких луча.
+  void _sparkle(Offset ctr, double rr) {
+    final Paint ray = Paint()
+      ..color = AppColors.coinDeep
+      ..strokeWidth = w * 0.009
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 8; i++) {
+      final double a = i * math.pi / 4;
+      final double r0 = rr * (i.isEven ? 1.25 : 1.3);
+      final double r1 = rr * (i.isEven ? 1.75 : 1.5);
+      c.drawLine(ctr + Offset(math.cos(a) * r0, math.sin(a) * r0),
+          ctr + Offset(math.cos(a) * r1, math.sin(a) * r1), ray);
+    }
   }
 
   void _star(Offset ctr, double rr) {
@@ -573,12 +605,12 @@ class _Room {
       c.clipPath(shape);
       c.drawRect(
           Rect.fromLTRB(box.left - w, box.top - h, box.right + w, top),
-          Paint()..color = SceneColors.wall.withValues(alpha: 0.78));
+          Paint()..color = SceneColors.wall.withValues(alpha: 0.9));
       c.restore();
       // Контур: пунктиром там, где вещи ещё нет, сплошным — где уже есть.
       c.save();
       c.clipRect(Rect.fromLTRB(box.left - w, box.top - h, box.right + w, top));
-      _dashed(shape, AppColors.ink.withValues(alpha: 0.55));
+      _dashed(shape, AppColors.ink.withValues(alpha: 0.7));
       c.restore();
       c.save();
       c.clipRect(Rect.fromLTRB(box.left - w, top, box.right + w, box.bottom + h));
@@ -895,7 +927,7 @@ class _RoomViewState extends State<RoomView>
                   pic: Pic.shop,
                   color: AppColors.wants,
                   centerX: RoomLayout.door.center.dx * w,
-                  centerY: RoomLayout.door.top * h,
+                  centerY: (RoomLayout.door.top - 0.035) * h,
                   onTap: widget.onShop!,
                 ),
               if (widget.onTasks != null)
@@ -904,7 +936,7 @@ class _RoomViewState extends State<RoomView>
                   pic: Pic.task,
                   color: AppColors.needs,
                   centerX: RoomLayout.board.center.dx * w,
-                  centerY: (RoomLayout.board.bottom + 0.035) * h,
+                  centerY: (RoomLayout.board.bottom + 0.02) * h,
                   onTap: widget.onTasks!,
                 ),
               if (widget.onSavings != null)
@@ -913,7 +945,7 @@ class _RoomViewState extends State<RoomView>
                   pic: Pic.jar,
                   color: AppColors.savings,
                   centerX: RoomLayout.jar.center.dx * w,
-                  centerY: (RoomLayout.jar.top - 0.055) * h,
+                  centerY: (RoomLayout.shelfY + 0.075) * h,
                   onTap: widget.onSavings!,
                 ),
             ],
@@ -1025,6 +1057,10 @@ class _PlaceTag extends StatelessWidget {
 
   static const double _hit = TapSize.min;
 
+  /// Тёмное дерево вывески: белый текст на нём — 7:1.
+  static const Color _wood = Color(0xFF6E4326);
+  static const Color _cream = Color(0xFFF7E6C8);
+
   @override
   Widget build(BuildContext context) {
     return Positioned(
@@ -1044,28 +1080,37 @@ class _PlaceTag extends StatelessWidget {
             // Зона касания добирается отступом, а не выравниванием: Container
             // с alignment растягивается на всю ширину, и табличка теряла
             // свою точку — все три съезжались в середину сцены.
+            // 🔴 Вывеска — часть мира: деревянная дощечка, прибитая к
+            // стене, а не белая «пилюля» интерфейса поверх рисунка. Белые
+            // таблички на втором проходе закрывали сами предметы и читались
+            // отдельным слоем приложения.
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(Gap.sm, 5, Gap.sm + 2, 7),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(Radii.chip),
-                  border: Border.all(color: AppColors.ink, width: 2),
-                  boxShadow: Paper.cut(AppColors.ink, depth: 3),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Pictogram(pic, size: 20, color: color),
-                    const SizedBox(width: 5),
-                    Text(label,
-                        maxLines: 1,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink)),
-                  ],
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
+              child: MediaQuery.withClampedTextScaling(
+                // Сцена не растёт вместе со шрифтом, и вывеска на ×1.3
+                // закрывала соседний предмет. Крупнее 1.15 — не нужно:
+                // подпись и так 16 sp полужирным.
+                maxScaleFactor: 1.15,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(Gap.sm + 2, 4, Gap.sm + 4, 5),
+                  decoration: BoxDecoration(
+                    color: _wood,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.ink, width: 2),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Pictogram(pic, size: 18, color: _cream),
+                      const SizedBox(width: 5),
+                      Text(label,
+                          maxLines: 1,
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1094,4 +1139,175 @@ class _CenterAt extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_CenterAt old) => old.x != x;
+}
+
+/// Заголовок подэкрана: кусок стены комнаты, Финни и его реплика.
+///
+/// 🔴 Чтобы игра не кончалась на главном экране. Вторая критика: «ребёнок
+/// уходит из комнаты по табличке „Покупки“ и попадает в каталог — это
+/// анкета». Теперь на покупках, заданиях и плане Финни стоит в той же
+/// комнате и говорит, что здесь делать, — одна короткая фраза вместо
+/// строки-инструкции.
+///
+/// Реплики только подсказывают и никогда не просят и не упрекают (§3.5).
+class SceneHeader extends StatelessWidget {
+  const SceneHeader({
+    super.key,
+    required this.say,
+    this.title,
+    this.finniSize = 104,
+  });
+
+  /// Что говорит Финни. Одна-две короткие фразы.
+  final String say;
+
+  /// Крупная строка над репликой — например «Разложи 10 монеток».
+  final String? title;
+
+  final double finniSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState? app = _appOrNull(context);
+    if (app == null || !app.ready) {
+      return _Bubble(title: title, say: say);
+    }
+    final Game g = app.game;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.envelope),
+        boxShadow: Paper.cut(SceneColors.barkDark),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.envelope),
+        child: CustomPaint(
+          painter: const _WallPainter(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.sm, Gap.sm, Gap.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                FinniView(
+                  species: g.profile.species,
+                  palette: g.profile.palette,
+                  stage: g.snapshot.stage,
+                  meters: g.snapshot.meters,
+                  accessories: g.profile.accessories,
+                  size: finniSize,
+                ),
+                const SizedBox(width: Gap.xs),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: Gap.md),
+                    child: _Bubble(title: title, say: say, tail: true),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static AppState? _appOrNull(BuildContext context) {
+    try {
+      return context.watch<AppState>();
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Облачко реплики: белое, с чернильным контуром и хвостиком к Финни.
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.say, this.title, this.tail = false});
+
+  final String? title;
+  final String say;
+  final bool tail;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: tail ? const _BubbleTail() : null,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(Gap.sm + 4, Gap.sm, Gap.sm + 4, Gap.sm + 2),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(Radii.button),
+          border: Border.all(color: AppColors.ink, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (title != null)
+              Semantics(
+                header: true,
+                child: Text(title!, style: AppType.title(19)),
+              ),
+            if (title != null) const SizedBox(height: 2),
+            Text(say,
+                style: const TextStyle(
+                    fontSize: 17, height: 1.35, color: AppColors.ink)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BubbleTail extends CustomPainter {
+  const _BubbleTail();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path tail = Path()
+      ..moveTo(1, size.height - 28)
+      ..lineTo(-12, size.height - 10)
+      ..lineTo(1, size.height - 14)
+      ..close();
+    canvas.drawPath(tail, Paint()..color = AppColors.surface);
+    canvas.drawPath(
+        tail,
+        Paint()
+          ..color = AppColors.ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round);
+    // Закрыть стык хвостика с облачком белым, чтобы контур не резал.
+    canvas.drawLine(Offset(2, size.height - 27), Offset(2, size.height - 15),
+        Paint()
+          ..color = AppColors.surface
+          ..strokeWidth = 3);
+  }
+
+  @override
+  bool shouldRepaint(_BubbleTail old) => false;
+}
+
+/// Стена и пол комнаты — фон заголовка подэкрана.
+class _WallPainter extends CustomPainter {
+  const _WallPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = SceneColors.wall);
+    final Paint plank = Paint()
+      ..color = SceneColors.wallLine
+      ..strokeWidth = 2;
+    for (double x = 36; x < size.width; x += 44) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), plank);
+    }
+    final double floor = size.height - 14;
+    canvas.drawRect(Rect.fromLTRB(0, floor, size.width, size.height),
+        Paint()..color = SceneColors.floor);
+    canvas.drawLine(Offset(0, floor), Offset(size.width, floor), Paint()
+      ..color = AppColors.ink
+      ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(_WallPainter old) => false;
 }

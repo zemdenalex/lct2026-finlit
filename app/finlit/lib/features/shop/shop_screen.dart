@@ -40,10 +40,14 @@ class ShopScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.xl),
           children: <Widget>[
-            if (w.unallocated > 0) ...<Widget>[
-              _NotPlannedYet(unallocated: w.unallocated),
-              const SizedBox(height: Gap.md),
-            ],
+            SceneHeader(
+              say: w.unallocated > 0
+                  ? '${w.unallocated} ${Coins.word(w.unallocated)} ещё не '
+                      'разложены. Покупки берутся из конвертов — сначала план.'
+                  : 'В «Нужном» ${w.envelopes.needs}, в «Хочу» '
+                      '${w.envelopes.wants}. Что возьмём?',
+            ),
+            const SizedBox(height: Gap.lg),
             // Вопрос про отложенное стоит выше витрины намеренно: если
             // спросить после того, как ребёнок уже разглядывает новое,
             // ответ будет про новое, а не про старое желание.
@@ -251,8 +255,7 @@ class _WishQuestion extends StatelessWidget {
           // был очевиден, в коде — нет.
           OutlinedButton(onPressed: onKeep, child: const Text('Да, хочу')),
           const SizedBox(height: Gap.sm),
-          OutlinedButton(
-              onPressed: onDrop, child: const Text('Уже не хочу')),
+          OutlinedButton(onPressed: onDrop, child: const Text('Уже не хочу')),
         ],
       ),
     );
@@ -268,8 +271,7 @@ class _WaitingNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String what =
-        items.map((CatalogItem i) => '«${i.title}»').join(', ');
+    final String what = items.map((CatalogItem i) => '«${i.title}»').join(', ');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -282,40 +284,6 @@ class _WaitingNote extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Монетки пришли, но по конвертам ещё не разложены. Не ошибка и не запрет —
-/// объяснение, почему в конвертах пусто, и короткая дорога к плану.
-class _NotPlannedYet extends StatelessWidget {
-  const _NotPlannedYet({required this.unallocated});
-
-  final int unallocated;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(Gap.md),
-      decoration: BoxDecoration(
-        color: AppColors.savingsBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.savings.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Pictogram(Pic.info, size: 22, color: AppColors.savings),
-          const SizedBox(width: Gap.sm),
-          Expanded(
-            child: Text(
-              '$unallocated ${Coins.word(unallocated)} ещё не разложены '
-              'по конвертам. Покупки берутся из конвертов.',
-              style: const TextStyle(fontSize: 16),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -352,7 +320,30 @@ class _SectionHeader extends StatelessWidget {
                       ?.copyWith(color: c),
                 ),
               ),
-              Coins(inEnvelope, size: 22),
+              // «В конверте» — плашкой цвета конверта: голая монетка с
+              // числом справа от заголовка читалась ценой, как у товаров.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.bgOf(envelope),
+                      borderRadius: BorderRadius.circular(Radii.chip),
+                      border: Border.all(color: c, width: 1.5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Text('в конверте ',
+                            style:
+                                TextStyle(fontSize: 16, color: AppColors.ink)),
+                        Coins(inEnvelope, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: Gap.xs),
@@ -401,7 +392,8 @@ class _ItemCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(Radii.envelope)),
           child: Container(
             constraints: const BoxConstraints(minHeight: TapSize.primary),
-            padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.md + 4),
+            padding:
+                const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.md + 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -425,11 +417,13 @@ class _ItemCard extends StatelessWidget {
                         children: <Widget>[
                           Expanded(
                             child: Text(item.title,
-                                style: Theme.of(context).textTheme.titleMedium
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w800)),
                           ),
                           const SizedBox(width: Gap.sm),
-                          Coins(item.price),
+                          _PriceTag(price: item.price),
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -474,7 +468,8 @@ class _ItemCard extends StatelessWidget {
 
 /// Витрина «Хочу»: вещи по две в ряд, в ряду одной высоты.
 class _Shelf extends StatelessWidget {
-  const _Shelf({required this.items, required this.decide, required this.onTap});
+  const _Shelf(
+      {required this.items, required this.decide, required this.onTap});
 
   final List<CatalogItem> items;
   final PurchaseDecision Function(CatalogItem) decide;
@@ -545,7 +540,8 @@ class _ShelfTile extends StatelessWidget {
           customBorder: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(Radii.envelope)),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.sm + 4, Gap.md, Gap.sm + 4, Gap.md + 4),
+            padding: const EdgeInsets.fromLTRB(
+                Gap.sm + 4, Gap.md, Gap.sm + 4, Gap.md + 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -563,8 +559,16 @@ class _ShelfTile extends StatelessWidget {
                       ),
                       child: Pictogram(shopPic(item.icon), size: 36, color: c),
                     ),
-                    const Spacer(),
-                    Coins(item.price, size: 20),
+                    const SizedBox(width: Gap.xs),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _PriceTag(price: item.price),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: Gap.sm),
@@ -597,6 +601,30 @@ class _ShelfTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Ценник — золотой, с уступом, как игровая кнопка покупки: сразу видно,
+/// что вещь можно взять, и сколько она стоит.
+class _PriceTag extends StatelessWidget {
+  const _PriceTag({required this.price});
+
+  final int price;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm + 2, 6),
+      decoration: const ShapeDecoration(
+        color: AppColors.action,
+        shape: LedgeBorder(
+          radius: Radii.chip,
+          depth: 3,
+          side: BorderSide(color: AppColors.actionEdge, width: 1.5),
+        ),
+      ),
+      child: Coins(price, size: 18),
     );
   }
 }

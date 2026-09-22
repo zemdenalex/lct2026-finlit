@@ -9,6 +9,7 @@ import '../../core/feel.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/world_art.dart';
 import '../../domain/economy/period_rules.dart';
 import '../../domain/game.dart';
 import '../../domain/ledger/ledger_fold.dart';
@@ -206,7 +207,6 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme t = Theme.of(context).textTheme;
 
     if (widget.available <= 0) {
       return _EmptyWallet();
@@ -222,17 +222,12 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                 padding:
                     const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.lg),
                 children: <Widget>[
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Разложи ${widget.available} '
-                      '${Coins.word(widget.available)}',
-                      style: t.headlineMedium,
-                    ),
+                  SceneHeader(
+                    title: 'Разложи ${widget.available} '
+                        '${Coins.word(widget.available)}',
+                    say: 'Сначала — «Нужное»: еда и вода. '
+                        'Остальное — как решишь.',
                   ),
-                  const SizedBox(height: Gap.xs),
-                  Text('Сначала «Нужное», потом «Копилка», остальное — в «Хочу».',
-                      style: t.bodyMedium),
                   const SizedBox(height: Gap.md),
                   for (final Envelope e in Envelope.values) ...<Widget>[
                     _EnvelopeRow(
@@ -464,26 +459,20 @@ class _SoftHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(Gap.md),
-      decoration: BoxDecoration(
-        color: AppColors.needsBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.needs.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Pictogram(Pic.bulb, size: 22, color: AppColors.needs),
-          const SizedBox(width: Gap.sm),
-          Expanded(
-            child: Text(
-              '$text Меньше — Финни проголодается, но это поправимо.',
-              style: const TextStyle(fontSize: 16),
-            ),
+    // Строкой с лампочкой, а не плашкой: плашка на 360 dp съедала место
+    // второго конверта, а подсказка — не событие, а примечание.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Pictogram(Pic.bulb, size: 22, color: AppColors.needs),
+        const SizedBox(width: Gap.sm),
+        Expanded(
+          child: Text(
+            '$text Меньше — Финни проголодается, но это поправимо.',
+            style: const TextStyle(fontSize: 16, color: AppColors.ink),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -683,7 +672,8 @@ class _FactCard extends StatelessWidget {
         ? (!isSavings && actual < planned
             ? (envelope == Envelope.needs
                 ? 'Часть монеток на нужное осталась — они пригодятся.'
-                : 'Не всё, что хотел, купил. Перенести покупку — не ошибка.')
+                : 'Часть монеток на «Хочу» осталась. Перенести покупку — '
+                    'не ошибка.')
             : null)
         : isSavings
             ? 'В копилку ушло меньше, чем задумано. Даже одна монетка '

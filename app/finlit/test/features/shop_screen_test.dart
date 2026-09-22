@@ -182,6 +182,11 @@ void main() {
     await pumpShop(tester, app, size: const Size(360, 640), textScale: 1.3);
     expect(tester.takeException(), isNull);
 
+    // Над каталогом — Финни с репликой: на низком экране первая позиция
+    // ниже окна, а ListView невидимое не строит.
+    await tester.scrollUntilVisible(find.text('Миска каши'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Миска каши'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

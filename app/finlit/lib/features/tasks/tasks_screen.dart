@@ -5,6 +5,7 @@ import '../../app_state.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/world_art.dart';
 import '../../domain/game.dart';
 import '../../domain/models/task.dart';
 import 'allocate_task_screen.dart';
@@ -34,6 +35,14 @@ class TasksScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.md, Gap.md, Gap.md, Gap.xl),
           children: <Widget>[
+            SceneHeader(
+              say: app.game.earnCapReached
+                  ? 'Монетки за задания на этой неделе кончились. '
+                      'Но разобраться всё равно интересно!'
+                  : 'За задания — монетки. На этой неделе можно '
+                      'заработать ещё ${app.game.earnLeft}.',
+            ),
+            const SizedBox(height: Gap.md),
             _EarningsPanel(game: app.game),
             const SizedBox(height: Gap.lg),
             if (tasks.isEmpty)
@@ -93,12 +102,11 @@ class _EarningsPanel extends StatelessWidget {
           const SizedBox(height: Gap.xs),
           Text(
             over
-                ? 'Подработка на неделю закончилась. Задания можно проходить '
-                    'ради интереса — то, в чём разберёшься, останется с тобой. '
-                    'Монетки за задания — со следующей недели.'
-                : 'За задания можно заработать ещё ${game.earnLeft} '
-                    '${Coins.wordAccusative(game.earnLeft)}. '
-                    'Потом — только ради интереса.',
+                ? 'Задания можно проходить ради интереса — то, в чём '
+                    'разберёшься, останется с тобой. Монетки за них — '
+                    'со следующей недели.'
+                : 'Когда подработка кончится, задания останутся — '
+                    'ради интереса.',
             style: const TextStyle(fontSize: 17, height: 1.4),
           ),
           const SizedBox(height: Gap.md),
