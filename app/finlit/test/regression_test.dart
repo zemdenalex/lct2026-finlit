@@ -165,4 +165,14 @@ void main() {
     expect(after.carePoints.length, before.carePoints.length);
     expect(after.deviations.length, before.deviations.length);
   });
+
+  test('профиль с котом, сохранённый до 23.09, открывается белкой', () {
+    // 🔴 Первым видом раньше был кот. `byName('cat')` после переименования
+    // бросил бы исключение, и ребёнок потерял бы игру при обновлении.
+    final Map<String, Object?> json =
+        GameProfile.fresh(isDemo: false).toJson()..['species'] = 'cat';
+    final GameProfile p = GameProfile.fromJson(json);
+    expect(p.species, PetSpecies.squirrel);
+  });
 }
+

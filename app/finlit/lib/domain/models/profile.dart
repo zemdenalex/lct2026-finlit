@@ -3,7 +3,12 @@ import 'envelope.dart';
 /// Вид питомца. Три вида × три расцветки = девять визуально различимых
 /// комбинаций (§2.6), и ещё больше — с купленными аксессуарами.
 enum PetSpecies {
-  cat('Котёнок'),
+  // 🔴 Не кот. У заказчика — Департамента финансов Москвы — уже есть свой
+  // кот-проводник по финансам, Бублик из цикла «Деньги 24» на «Москва 24».
+  // Питомец-кот читался бы либо как заимствование, либо как путаница с их
+  // персонажем. Белка же — готовая метафора самой игры: она откладывает
+  // запасы на зиму, и это знает любой ребёнок из сказок.
+  squirrel('Бельчонок'),
   fox('Лисёнок'),
   owl('Совёнок');
 
@@ -50,7 +55,7 @@ class GameProfile {
 
   factory GameProfile.fresh({required bool isDemo}) => GameProfile(
         petName: 'Финни',
-        species: PetSpecies.cat,
+        species: PetSpecies.squirrel,
         palette: PetPalette.mint,
         accessories: const <String>{},
         goalId: null,
@@ -171,9 +176,20 @@ class GameProfile {
         'wishDropped': wishDropped,
       };
 
+  /// 🔴 Вид питомца читается мягко. До 23.09 первым видом был кот (`cat`),
+  /// и сохранённые профили хранят это имя. `byName` на нём бросил бы
+  /// исключение, и ребёнок после обновления потерял бы игру целиком.
+  /// Неизвестный вид становится белкой — тем, кем стал бывший кот.
+  static PetSpecies _speciesFrom(String? name) {
+    for (final PetSpecies s in PetSpecies.values) {
+      if (s.name == name) return s;
+    }
+    return PetSpecies.squirrel;
+  }
+
   static GameProfile fromJson(Map<String, Object?> json) => GameProfile(
         petName: json['petName']! as String,
-        species: PetSpecies.values.byName(json['species']! as String),
+        species: _speciesFrom(json['species'] as String?),
         palette: PetPalette.values.byName(json['palette']! as String),
         accessories: (json['accessories']! as List<Object?>).cast<String>().toSet(),
         goalId: json['goalId'] as String?,

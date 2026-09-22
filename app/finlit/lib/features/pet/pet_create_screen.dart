@@ -125,7 +125,7 @@ class _PetCreateScreenState extends State<PetCreateScreen>
     }
     _ensureInitialised(app.game.profile);
 
-    final PetSpecies species = _species ?? PetSpecies.cat;
+    final PetSpecies species = _species ?? PetSpecies.squirrel;
     final PetPalette palette = _palette ?? PetPalette.mint;
     final GameSnapshot snap = app.game.snapshot;
     final bool editing = Navigator.canPop(context);

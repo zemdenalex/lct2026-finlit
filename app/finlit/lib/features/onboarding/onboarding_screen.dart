@@ -90,7 +90,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final AppState? app = context.watch<AppState?>();
     final bool ready = app != null && app.ready;
     final PetSpecies species =
-        ready ? app.game.profile.species : PetSpecies.cat;
+        ready ? app.game.profile.species : PetSpecies.squirrel;
     final PetPalette palette =
         ready ? app.game.profile.palette : PetPalette.mint;
     final String petName = ready ? app.game.profile.petName : 'Финни';

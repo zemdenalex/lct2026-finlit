@@ -230,7 +230,7 @@ class _FinniPainter extends CustomPainter {
   void _tail(Canvas canvas, Offset torso, double r, Paint shade, Paint body) {
     final Path tail = Path();
     switch (species) {
-      case PetSpecies.cat:
+      case PetSpecies.squirrel:
         // 🔴 Хвост уходит от туловища и не возвращается к нему. В первой
         // версии оба конца упирались в бок, и силуэт читался как ручка
         // кружки, а не как кот.
@@ -276,7 +276,7 @@ class _FinniPainter extends CustomPainter {
 
   void _ears(Canvas canvas, Offset head, double r, Paint body, Paint shade) {
     switch (species) {
-      case PetSpecies.cat:
+      case PetSpecies.squirrel:
         for (final double sgn in <double>[-1, 1]) {
           final Path ear = Path()
             ..moveTo(head.dx + sgn * r * 0.62, head.dy - r * 0.62)
@@ -426,7 +426,7 @@ class _FinniPainter extends CustomPainter {
           m.dy + r * 0.10);
     canvas.drawPath(mouth, line);
 
-    if (species == PetSpecies.cat) {
+    if (species == PetSpecies.squirrel) {
       // Усы подняты к носу и укорочены: в первой версии они шли через
       // линию рта, и улыбка пропадала в них целиком.
       for (final double sgn in <double>[-1, 1]) {

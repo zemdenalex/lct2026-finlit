@@ -59,7 +59,7 @@ void main() {
             ),
             child: const Center(
               child: FinniView(
-                species: PetSpecies.cat,
+                species: PetSpecies.squirrel,
                 palette: PetPalette.mint,
                 stage: PetStage.saver,
                 meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
@@ -129,7 +129,7 @@ void main() {
             // система, и именно он позволяет маске быть любой формы.
             child: const Center(
               child: FinniView(
-                species: PetSpecies.cat,
+                species: PetSpecies.squirrel,
                 palette: PetPalette.mint,
                 stage: PetStage.saver,
                 meters: PetMeters(fullness: 8, cleanliness: 8, mood: 9),
