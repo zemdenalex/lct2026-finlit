@@ -46,7 +46,7 @@ void main() {
     final AppState app = await boot();
     await show(tester, app);
     await tester.scrollUntilVisible(
-        find.text('Что ты решал про «хочу»'), 200,
+        find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
     expect(find.textContaining('можно не покупать сразу'), findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
 
     await show(tester, app);
     await tester.scrollUntilVisible(
-        find.text('Что ты решал про «хочу»'), 200,
+        find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
     expect(find.textContaining('Ты откладывал покупку 2 раза'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
 
     await show(tester, app);
     await tester.scrollUntilVisible(
-        find.text('Что ты решал про «хочу»'), 200,
+        find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
     // Смотрю только на свой блок: на экране есть соседние карточки со

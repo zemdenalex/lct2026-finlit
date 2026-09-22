@@ -417,7 +417,7 @@ class _DeviationRow extends StatelessWidget {
     final Envelope e = deviation.envelope;
     final bool saving = e == Envelope.savings;
     final String verb = saving ? 'Отложить' : 'Потратить';
-    final String factVerb = saving ? 'отложил' : 'потратил';
+    final String factVerb = saving ? 'отложено' : 'потрачено';
     // Норма считается асимметрично (см. PeriodRules.withinNorm), поэтому
     // и подпись разная: по копилке смотрим на недовложение, по тратам —
     // на перерасход. Факт, без оценки.
@@ -430,7 +430,7 @@ class _DeviationRow extends StatelessWidget {
             : 'ушло больше, чем задумано';
 
     return Semantics(
-      label: 'Конверт «${e.title}». $verb планировал ${deviation.planned}, '
+      label: 'Конверт «${e.title}». $verb по плану ${deviation.planned}, '
           '$factVerb ${deviation.actual}. $verdict',
       excludeSemantics: true,
       child: Container(
@@ -762,13 +762,13 @@ class _WishTallyBlock extends StatelessWidget {
 
     return _Section(
       icon: Pic.hand,
-      title: 'Что ты решал про «хочу»',
+      title: 'Решения про «хочу»',
       child: total == 0
           // Пустое состояние объясняет механику, а не извиняется за пустоту.
           ? const Text(
               'Когда захочешь что-то дорогое, можно не покупать сразу, '
               'а подождать неделю. Через неделю я спрошу, хочется ли ещё. '
-              'Здесь будет видно, что ты тогда решал.',
+              'Здесь будет видно, что было решено.',
               style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
             )
           : Column(

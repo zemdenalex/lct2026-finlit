@@ -284,7 +284,6 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                     ),
                     const SizedBox(height: Gap.xs),
                     Text(e.hint,
-                        textAlign: TextAlign.center,
                         style: const TextStyle(
                             fontSize: 16, color: AppColors.inkSoft)),
                     if (e == Envelope.needs && _needsHint != null) ...<Widget>[

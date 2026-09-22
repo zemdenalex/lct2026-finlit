@@ -129,7 +129,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const _Slide(
         title: 'Откуда монетки',
         text: 'Часть монеток доверяют родители, остальные ты зарабатываешь '
-            'за задания. Кончились — новые будут на следующей неделе.',
+            'за задания. Когда монетки кончились, новые придут на следующей '
+            'неделе.',
         picture: _CoinsPicture(),
       ),
     ];
@@ -339,8 +340,8 @@ class _DecisionsPicture extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.bgOf(e),
                 borderRadius: BorderRadius.circular(Radii.envelope),
+                // Без уступа: это пример, а не кнопка.
                 border: Border.all(color: AppColors.of(e), width: 2),
-                boxShadow: Paper.cut(AppColors.of(e), depth: 3),
               ),
               child: Row(
                 children: <Widget>[
