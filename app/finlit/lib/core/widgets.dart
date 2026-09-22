@@ -15,6 +15,7 @@ import 'speaker.dart';
 import '../domain/models/envelope.dart';
 import '../domain/models/pet.dart';
 import 'theme.dart';
+import 'world_art.dart';
 
 /// Сумма монеток. Всегда с монеткой рядом: «12» без единицы измерения
 /// семилетке ничего не говорит.
@@ -273,13 +274,30 @@ class _MeterRowState extends State<MeterRow>
         children: <Widget>[
           Pictogram(_pic, size: 24, color: AppColors.primary),
           const SizedBox(width: Gap.sm),
+          // Название шкалы — и под ним состояние словами. Одна фраза
+          // «пора прибраться» рядом с двумя точками читалась двояко:
+          // две точки чистоты или две точки беспорядка? Название делает
+          // шкалу однозначной: точек больше — лучше.
           Expanded(
-            child: Text(
-              widget.meter.label(widget.value),
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              style: const TextStyle(fontSize: 17, color: AppColors.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  widget.meter.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink),
+                ),
+                Text(
+                  widget.meter.label(widget.value),
+                  style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: Gap.sm),
@@ -605,16 +623,18 @@ class TrustBar extends StatelessWidget {
   final bool showLegend;
   final double height;
 
-  static const Color parents = Color(0xFF8FA3A6);
+  /// Доля родителей — своим тёплым цветом, а не серым: серый на первом
+  /// проходе читался как «выключено» или «уже потрачено».
+  static const Color parents = Color(0xFF6FB3D9);
 
   @override
   Widget build(BuildContext context) {
     final int left = math.max(0, earnCap - earned);
     final String legend = left > 0
-        ? '$fromParents доверили родители, $earned заработано самому, '
-            'ещё можно заработать $left'
-        : '$fromParents доверили родители, $earned заработано самому. '
-            'Подработка на этой неделе закончилась';
+        ? '$fromParents от родителей, $earned заработал сам, '
+            'можно ещё $left'
+        : '$fromParents от родителей, $earned заработал сам. '
+            'Больше на этой неделе заработать нельзя';
     return Semantics(
       label: legend,
       excludeSemantics: true,
@@ -636,17 +656,20 @@ class TrustBar extends StatelessWidget {
               spacing: Gap.md,
               runSpacing: Gap.xs,
               children: <Widget>[
+                // 🔴 Одни и те же три слова везде, где стоит полоса.
                 _Legend(
                   swatch: parents,
+                  pic: Pic.family,
                   text: '$fromParents от родителей',
                 ),
                 _Legend(
                   swatch: AppColors.coin,
-                  text: '$earned заработано',
+                  pic: Pic.task,
+                  text: '$earned заработал сам',
                 ),
                 _Legend(
                   dashed: true,
-                  text: left > 0 ? 'ещё можно $left' : 'подработка на неделю всё',
+                  text: left > 0 ? 'можно ещё $left' : 'можно ещё 0',
                 ),
               ],
             ),
@@ -658,9 +681,10 @@ class TrustBar extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({this.swatch, required this.text, this.dashed = false});
+  const _Legend({this.swatch, this.pic, required this.text, this.dashed = false});
 
   final Color? swatch;
+  final Pic? pic;
   final String text;
   final bool dashed;
 
@@ -669,15 +693,19 @@ class _Legend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // Образец — со своей пиктограммой: цвет не единственный носитель
+        // смысла (§3.6.5).
         Container(
-          width: 16,
-          height: 16,
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: swatch ?? Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
+            color: swatch ?? const Color(0xFFFFF1CF),
+            borderRadius: BorderRadius.circular(5),
             border: Border.all(
                 color: dashed ? AppColors.coinDeep : AppColors.ink, width: 1.5),
           ),
+          child: pic == null ? null : Pictogram(pic!, size: 16, color: AppColors.ink),
         ),
         const SizedBox(width: Gap.xs),
         // Flexible: при крупном шрифте подпись длиннее ширины экрана и
@@ -784,6 +812,7 @@ Future<void> showFeedback(
   Pic? holding,
   Color? holdingColor,
   bool cheer = false,
+  RoomScene? room,
 }) {
   unawaited(context.cue(cue));
   final bool speak = _canSpeak(context);
@@ -792,7 +821,8 @@ Future<void> showFeedback(
       <String>[f.title, f.text, if (f.nextStep != null) f.nextStep!].join('. '),
     );
   }
-  final Game? g = (holding != null || cheer) ? _gameOrNull(context) : null;
+  final Game? g =
+      (holding != null || cheer || room != null) ? _gameOrNull(context) : null;
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -813,6 +843,7 @@ Future<void> showFeedback(
       holding: holding,
       holdingColor: holdingColor,
       cheer: cheer,
+      room: room,
     ),
   );
 }
@@ -825,7 +856,11 @@ class _FeedbackBody extends StatefulWidget {
     required this.holding,
     required this.holdingColor,
     required this.cheer,
+    required this.room,
   });
+
+  /// Комната после покупки: вещь уже стоит на своём месте.
+  final RoomScene? room;
 
   final ActionResult f;
   final bool speak;
@@ -885,7 +920,24 @@ class _FeedbackBodyState extends State<_FeedbackBody>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (g != null)
+            if (g != null && widget.room != null) ...<Widget>[
+              // 🔴 Купленная вещь, которая остаётся, — сразу в комнате.
+              // Анализ референсов: «покупка появляется в пространстве,
+              // а не исчезает в инвентаре», и персонаж на неё реагирует.
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.envelope),
+                child: RoomView(
+                  scene: widget.room!,
+                  species: g.profile.species,
+                  palette: g.profile.palette,
+                  meters: g.snapshot.meters,
+                  accessories: g.profile.accessories,
+                  pose: FinniPose.cheer,
+                  hopOnOpen: true,
+                ),
+              ),
+              const SizedBox(height: Gap.md),
+            ] else if (g != null)
               Center(
                 child: FinniView(
                   species: g.profile.species,

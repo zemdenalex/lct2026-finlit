@@ -9,6 +9,7 @@ import '../domain/models/pet.dart';
 import '../domain/models/profile.dart';
 import 'feel.dart';
 import 'finni_art.dart';
+import 'icons.dart';
 import 'theme.dart';
 
 /// Мир Финни: комната в разрезе дерева.
@@ -107,18 +108,27 @@ class RoomScene {
 /// Геометрия комнаты в долях сцены — общая для художника и для виджета,
 /// который кладёт поверх Финни и подписи.
 abstract final class RoomLayout {
-  /// Отношение высоты сцены к ширине.
-  static const double aspect = 0.74;
+  /// Отношение высоты сцены к ширине. Сцена — главное на главном экране,
+  /// поэтому почти квадратная: в ней живут и Финни, и мечта, и три места,
+  /// куда можно пойти.
+  static const double aspect = 0.92;
 
   /// Пол комнаты (доля высоты).
-  static const double floorY = 0.84;
+  static const double floorY = 0.86;
 
   /// Где стоит Финни: центр по горизонтали и размер (доли ширины).
-  static const double finniX = 0.36;
-  static const double finniSize = 0.44;
+  static const double finniX = 0.48;
+  static const double finniSize = 0.37;
 
   /// Где стоит мечта.
-  static const Rect goalBox = Rect.fromLTRB(0.62, 0.50, 0.88, 0.84);
+  static const Rect goalBox = Rect.fromLTRB(0.665, 0.58, 0.915, 0.86);
+
+  /// Места, куда можно пойти из комнаты (доли ширины и высоты): дверь в
+  /// лавку, доска заданий, банка-копилка на полке. Их же рисует художник.
+  static const Rect door = Rect.fromLTRB(0.09, 0.47, 0.25, 0.86);
+  static const Rect board = Rect.fromLTRB(0.36, 0.185, 0.60, 0.315);
+  static const Rect jar = Rect.fromLTRB(0.725, 0.25, 0.825, 0.40);
+  static const double shelfY = 0.40;
 }
 
 class RoomPainter extends CustomPainter {
@@ -161,7 +171,7 @@ class _Room {
   }
 
   late final RRect room = RRect.fromRectAndCorners(
-    r(0.08, 0.20, 0.92, 0.95),
+    r(0.07, 0.16, 0.93, 0.96),
     topLeft: Radius.circular(w * 0.2),
     topRight: Radius.circular(w * 0.2),
     bottomLeft: Radius.circular(w * 0.04),
@@ -259,13 +269,15 @@ class _Room {
 
   // ───────────────────────────── внутри ─────────────────────────────
 
+  Rect rr(Rect f) => Rect.fromLTRB(f.left * w, f.top * h, f.right * w, f.bottom * h);
+
   void _interior() {
     c.drawRRect(room, Paint()..color = SceneColors.wall);
     final Paint plank = Paint()
       ..color = SceneColors.wallLine
       ..strokeWidth = w * 0.006;
-    for (double x = 0.18; x < 0.92; x += 0.12) {
-      c.drawLine(p(x, 0.18), p(x, RoomLayout.floorY), plank);
+    for (double x = 0.17; x < 0.93; x += 0.12) {
+      c.drawLine(p(x, 0.14), p(x, RoomLayout.floorY), plank);
     }
     // Пол.
     final Rect floor = r(0.0, RoomLayout.floorY, 1.0, 1.0);
@@ -274,11 +286,11 @@ class _Room {
     final Paint boards = Paint()
       ..color = SceneColors.floorLine
       ..strokeWidth = w * 0.005;
-    c.drawLine(p(0, 0.895), p(1, 0.895), boards);
+    c.drawLine(p(0, 0.91), p(1, 0.91), boards);
 
     // Круглое окно в небо.
-    final Offset win = p(0.22, 0.40);
-    final double wr = w * 0.07;
+    final Offset win = p(0.20, 0.30);
+    final double wr = w * 0.065;
     c.drawCircle(win, wr, Paint()..color = SceneColors.skyTop);
     c.drawCircle(win.translate(wr * 0.35, wr * 0.35), wr * 0.45,
         Paint()..color = SceneColors.leaf);
@@ -296,20 +308,135 @@ class _Room {
           ..strokeWidth = w * 0.016);
     c.drawCircle(win, wr + w * 0.008, line);
 
-    // Полка на правой стене.
+    _door();
+    _board();
+
+    // Полка на правой стене — на ней банка-копилка и книжки.
     final RRect shelf = RRect.fromRectAndRadius(
-        r(0.60, 0.39, 0.89, 0.415), Radius.circular(w * 0.006));
+        r(0.64, RoomLayout.shelfY, 0.92, RoomLayout.shelfY + 0.022),
+        Radius.circular(w * 0.006));
     c.drawRRect(shelf, Paint()..color = SceneColors.floor);
     c.drawRRect(shelf, line);
+    _jar();
+  }
+
+  /// Дверь в лавку — «Покупки». Круглый верх, ручка и козырёк-навес
+  /// в полоску: дверь ведёт наружу, к прилавку.
+  void _door() {
+    final Rect d = rr(RoomLayout.door);
+    final RRect leaf = RRect.fromRectAndCorners(d,
+        topLeft: Radius.circular(d.width / 2),
+        topRight: Radius.circular(d.width / 2));
+    c.drawRRect(leaf, Paint()..color = const Color(0xFFB7794A));
+    final Paint grain = Paint()
+      ..color = SceneColors.barkDark.withValues(alpha: 0.5)
+      ..strokeWidth = w * 0.005;
+    for (final double k in <double>[0.33, 0.66]) {
+      c.drawLine(Offset(d.left + d.width * k, d.top + d.width * 0.4),
+          Offset(d.left + d.width * k, d.bottom), grain);
+    }
+    c.drawRRect(leaf, line);
+    c.drawCircle(Offset(d.right - d.width * 0.2, d.center.dy + d.height * 0.08),
+        w * 0.011, Paint()..color = AppColors.coin);
+    c.drawCircle(Offset(d.right - d.width * 0.2, d.center.dy + d.height * 0.08),
+        w * 0.011, line);
+  }
+
+  /// Доска дел — «Задания»: пробковая доска с тремя приколотыми листками.
+  void _board() {
+    final Rect b = rr(RoomLayout.board);
+    final RRect cork = RRect.fromRectAndRadius(b, Radius.circular(w * 0.012));
+    c.drawRRect(cork, Paint()..color = const Color(0xFFD9A868));
+    c.drawRRect(
+        cork.deflate(w * 0.006),
+        Paint()
+          ..color = SceneColors.barkDark
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * 0.012);
+    c.drawRRect(cork, line);
+    const List<Color> notes = <Color>[
+      AppColors.needsBg,
+      Colors.white,
+      AppColors.wantsBg,
+    ];
+    for (int i = 0; i < 3; i++) {
+      final double x = b.left + b.width * (0.12 + i * 0.28);
+      final Rect n = Rect.fromLTWH(
+          x, b.top + b.height * (i.isOdd ? 0.30 : 0.18), b.width * 0.22,
+          b.height * 0.5);
+      c.save();
+      c.translate(n.center.dx, n.center.dy);
+      c.rotate((i - 1) * 0.08);
+      c.translate(-n.center.dx, -n.center.dy);
+      c.drawRect(n, Paint()..color = notes[i]);
+      c.drawRect(n, line);
+      final Paint text = Paint()
+        ..color = AppColors.inkSoft
+        ..strokeWidth = w * 0.004;
+      for (final double k in <double>[0.45, 0.65]) {
+        c.drawLine(Offset(n.left + n.width * 0.18, n.top + n.height * k),
+            Offset(n.right - n.width * 0.18, n.top + n.height * k), text);
+      }
+      c.restore();
+      c.drawCircle(Offset(n.center.dx, n.top + b.height * 0.06), w * 0.008,
+          Paint()..color = AppColors.wants);
+    }
+  }
+
+  /// Банка-копилка на полке — «Копилка». В ней столько монеток, сколько
+  /// отложено (до пяти рядов): банка наполняется вместе с мечтой.
+  void _jar() {
+    final Rect j = rr(RoomLayout.jar);
+    final RRect glass = RRect.fromRectAndCorners(
+      Rect.fromLTRB(j.left, j.top + j.height * 0.18, j.right, j.bottom),
+      topLeft: Radius.circular(j.width * 0.3),
+      topRight: Radius.circular(j.width * 0.3),
+      bottomLeft: Radius.circular(j.width * 0.18),
+      bottomRight: Radius.circular(j.width * 0.18),
+    );
+    c.drawRRect(glass, Paint()..color = const Color(0xFFD9ECF7));
+    final int coins = scene.goal == null
+        ? math.min(scene.saved, 5)
+        : (scene.ratio * 5).ceil().clamp(0, 5);
+    c.save();
+    c.clipRRect(glass);
+    for (int i = 0; i < coins; i++) {
+      final double cy = glass.bottom - j.height * (0.1 + i * 0.13);
+      for (final double k in <double>[0.32, 0.68]) {
+        final Offset ctr = Offset(j.left + j.width * k, cy);
+        c.drawCircle(ctr, j.width * 0.17, Paint()..color = AppColors.coin);
+        c.drawCircle(
+            ctr,
+            j.width * 0.17,
+            Paint()
+              ..color = AppColors.coinDeep
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = w * 0.004);
+      }
+    }
+    c.restore();
+    c.drawRRect(glass, line);
+    final RRect lid = RRect.fromRectAndRadius(
+        Rect.fromLTRB(j.left + j.width * 0.1, j.top, j.right - j.width * 0.1,
+            j.top + j.height * 0.2),
+        Radius.circular(j.width * 0.08));
+    c.drawRRect(lid, Paint()..color = AppColors.savings);
+    c.drawRRect(lid, line);
+    c.drawLine(Offset(j.center.dx - j.width * 0.18, j.top + j.height * 0.1),
+        Offset(j.center.dx + j.width * 0.18, j.top + j.height * 0.1),
+        Paint()
+          ..color = AppColors.ink
+          ..strokeWidth = w * 0.008
+          ..strokeCap = StrokeCap.round);
   }
 
   void _stageDecor() {
     if (scene.stage == PetStage.novice) return;
-    // Копилкин: коврик под Финни и лампа — «обжился».
+    // Копилкин: коврик под Финни — «обжился».
     final Rect rug = Rect.fromCenter(
-        center: p(RoomLayout.finniX + 0.02, RoomLayout.floorY + 0.03),
-        width: w * 0.40,
-        height: h * 0.07);
+        center: p(RoomLayout.finniX + 0.02, RoomLayout.floorY + 0.035),
+        width: w * 0.36,
+        height: h * 0.065);
     c.drawOval(rug, Paint()..color = SceneColors.rug);
     c.drawOval(
         rug.deflate(w * 0.018),
@@ -319,38 +446,31 @@ class _Room {
           ..strokeWidth = w * 0.008);
     c.drawOval(rug, line);
 
-    if (scene.stage == PetStage.saver) {
-      final Offset hook = p(0.53, 0.20);
-      c.drawLine(hook, hook.translate(0, h * 0.09), line);
-      final Path shade = Path()
-        ..moveTo(hook.dx - w * 0.04, hook.dy + h * 0.15)
-        ..lineTo(hook.dx - w * 0.02, hook.dy + h * 0.09)
-        ..lineTo(hook.dx + w * 0.02, hook.dy + h * 0.09)
-        ..lineTo(hook.dx + w * 0.04, hook.dy + h * 0.15)
-        ..close();
-      fill(shade, AppColors.coin);
-    }
-
     if (scene.stage != PetStage.planner) return;
-    // Хранитель: доска с планом — три листка цветов трёх конвертов.
-    // Финни теперь планирует сам, и это видно на стене.
-    final RRect board = RRect.fromRectAndRadius(
-        r(0.43, 0.23, 0.59, 0.43), Radius.circular(w * 0.01));
-    c.drawRRect(board, Paint()..color = const Color(0xFFB88452));
-    c.drawRRect(board, line);
-    final List<Color> notes = <Color>[
-      AppColors.needsBg,
-      AppColors.wantsBg,
-      AppColors.savingsBg,
-    ];
-    for (int i = 0; i < 3; i++) {
-      final Rect n = r(0.445 + i * 0.047, 0.265, 0.485 + i * 0.047, 0.345);
-      c.drawRect(n, Paint()..color = notes[i]);
-      c.drawRect(n, line);
-      c.drawCircle(n.topCenter.translate(0, h * 0.008), w * 0.006,
-          Paint()..color = AppColors.wants);
+    // Хранитель: цветок в горшке — Финни сам заботится о доме.
+    final Rect pot = r(0.125, RoomLayout.floorY - 0.07, 0.175, RoomLayout.floorY);
+    final Path stem = Path()
+      ..moveTo(pot.center.dx, pot.top)
+      ..lineTo(pot.center.dx, pot.top - h * 0.07);
+    c.drawPath(stem, line);
+    for (final double sgn in <double>[-1, 1]) {
+      final Rect leafR = Rect.fromCenter(
+          center: Offset(pot.center.dx + sgn * w * 0.022, pot.top - h * 0.05),
+          width: w * 0.04,
+          height: h * 0.028);
+      c.drawOval(leafR, Paint()..color = SceneColors.leaf);
+      c.drawOval(leafR, line);
     }
-    c.drawLine(p(0.45, 0.385), p(0.57, 0.385), line);
+    c.drawCircle(Offset(pot.center.dx, pot.top - h * 0.08), w * 0.014,
+        Paint()..color = AppColors.wants);
+    c.drawCircle(Offset(pot.center.dx, pot.top - h * 0.08), w * 0.014, line);
+    final Path potShape = Path()
+      ..moveTo(pot.left, pot.top)
+      ..lineTo(pot.right, pot.top)
+      ..lineTo(pot.right - pot.width * 0.15, pot.bottom)
+      ..lineTo(pot.left + pot.width * 0.15, pot.bottom)
+      ..close();
+    fill(potShape, const Color(0xFFC96A3B));
   }
 
   // ───────────────────────────── вещи ─────────────────────────────
@@ -359,13 +479,13 @@ class _Room {
     // Наклейки — звёздочки вокруг окна. До пяти: дальше стена не резиновая.
     final int stars = math.min(scene.countOf('star'), 5);
     const List<(double, double)> starSpots = <(double, double)>[
-      (0.34, 0.34), (0.31, 0.50), (0.17, 0.29), (0.40, 0.44), (0.13, 0.52),
+      (0.30, 0.22), (0.31, 0.40), (0.10, 0.22), (0.10, 0.40), (0.20, 0.42),
     ];
     for (int i = 0; i < stars; i++) {
       _star(p(starSpots[i].$1, starSpots[i].$2), w * 0.025);
     }
 
-    // Книжки — корешками на полке.
+    // Книжки — корешками на полке, слева от банки.
     final int books = math.min(scene.countOf('book'), 4);
     const List<Color> spines = <Color>[
       AppColors.savings,
@@ -374,17 +494,18 @@ class _Room {
       Color(0xFF3A6FB0),
     ];
     for (int i = 0; i < books; i++) {
-      final double x = 0.62 + i * 0.035;
-      final Rect b = r(x, 0.28 + (i.isOdd ? 0.02 : 0), x + 0.03, 0.39);
+      final double x = 0.655 + i * 0.016;
+      final Rect b = r(x, 0.29 + (i.isOdd ? 0.015 : 0), x + 0.015,
+          RoomLayout.shelfY);
       c.drawRect(b, Paint()..color = spines[i]);
       c.drawRect(b, line);
     }
 
-    // Прочие вещи — коробочками на полке правее книг.
-    final int others = math.min(scene.otherCount, 3);
+    // Прочие вещи — коробочками на полке справа от банки.
+    final int others = math.min(scene.otherCount, 2);
     for (int i = 0; i < others; i++) {
-      final double x = 0.79 + i * 0.03 - (others - 1) * 0.015;
-      final Rect b = r(x - 0.025, 0.325, x + 0.025, 0.39);
+      final double x = 0.85 + i * 0.035;
+      final Rect b = r(x, 0.34, x + 0.03, RoomLayout.shelfY);
       c.drawRect(b, Paint()..color = AppColors.coin);
       c.drawRect(b, line);
       c.drawLine(b.topCenter, b.bottomCenter, line);
@@ -393,7 +514,7 @@ class _Room {
     // Мячики — на полу слева от Финни.
     final int balls = math.min(scene.countOf('ball'), 3);
     for (int i = 0; i < balls; i++) {
-      final Offset ctr = p(0.14 + i * 0.07, RoomLayout.floorY - 0.035);
+      final Offset ctr = p(0.27 - i * 0.055, RoomLayout.floorY - 0.032);
       final double br = w * 0.032;
       c.drawCircle(ctr, br, Paint()..color = AppColors.wants);
       c.save();
@@ -406,17 +527,6 @@ class _Room {
       c.drawCircle(ctr, br, line);
     }
 
-    // Вторая и следующие шапочки — на крючке у окна: первую носит Финни.
-    if (scene.countOf('hat') > 1) {
-      final Offset peg = p(0.30, 0.62);
-      c.drawCircle(peg, w * 0.008, Paint()..color = SceneColors.barkDark);
-      final Path hat = Path()
-        ..moveTo(peg.dx - w * 0.04, peg.dy + h * 0.07)
-        ..cubicTo(peg.dx - w * 0.04, peg.dy - h * 0.01, peg.dx + w * 0.04,
-            peg.dy - h * 0.01, peg.dx + w * 0.04, peg.dy + h * 0.07)
-        ..close();
-      fill(hat, const Color(0xFFD8335F));
-    }
   }
 
   void _star(Offset ctr, double rr) {
@@ -445,34 +555,74 @@ class _Room {
           RoomLayout.goalBox.right * w,
           RoomLayout.goalBox.bottom * h,
         );
-    final Path shape = _goalShape(scene.goal?.icon, box);
 
     if (scene.goal == null) {
-      // Цели нет — пустое место под мечту: пунктир и вопрос.
-      _dashed(shape, SceneColors.blueprint);
+      _emptyEasel(box);
       return;
     }
+    final Path shape = _goalShape(scene.goal!.icon, box);
 
-    // Чертёж: светлая подложка и пунктир…
-    c.drawPath(shape, Paint()..color = Colors.white.withValues(alpha: 0.55));
-    // …а снизу вверх — цвет, ровно на долю накопленного.
-    final double top = box.bottom - box.height * scene.ratio;
-    c.save();
-    c.clipRect(Rect.fromLTRB(box.left - w, top, box.right + w, box.bottom + h));
+    // 🔴 Мечта — сама вещь, а не синий пунктир. Синий контур на первом
+    // проходе читался как рамка выделения в редакторе. Теперь вещь видна
+    // целиком, но выше уровня накоплений она «призрачная» — прикрыта
+    // цветом стены, — а ниже уровня уже настоящая, в полном цвете.
     _goalColors(scene.goal!.icon, box);
-    c.restore();
-    if (scene.reached) {
+    final double top = box.bottom - box.height * scene.ratio;
+    if (!scene.reached) {
+      c.save();
+      c.clipPath(shape);
+      c.drawRect(
+          Rect.fromLTRB(box.left - w, box.top - h, box.right + w, top),
+          Paint()..color = SceneColors.wall.withValues(alpha: 0.78));
+      c.restore();
+      // Контур: пунктиром там, где вещи ещё нет, сплошным — где уже есть.
+      c.save();
+      c.clipRect(Rect.fromLTRB(box.left - w, box.top - h, box.right + w, top));
+      _dashed(shape, AppColors.ink.withValues(alpha: 0.55));
+      c.restore();
+      c.save();
+      c.clipRect(Rect.fromLTRB(box.left - w, top, box.right + w, box.bottom + h));
       c.drawPath(shape, line);
-    } else {
-      _dashed(shape, SceneColors.blueprint);
-      // Линия уровня — где сейчас «вода» накоплений.
+      c.restore();
       if (scene.ratio > 0) {
+        // Уровень накоплений — индиго копилки.
+        c.save();
+        c.clipPath(shape);
         c.drawLine(Offset(box.left, top), Offset(box.right, top),
             Paint()
-              ..color = SceneColors.blueprint
-              ..strokeWidth = w * 0.006);
+              ..color = AppColors.savings
+              ..strokeWidth = w * 0.009);
+        c.restore();
       }
     }
+  }
+
+  /// Цели ещё нет: на её месте мольберт с табличкой «?» — место под мечту
+  /// выглядит задуманным, а не пустым.
+  void _emptyEasel(Rect b) {
+    final Paint leg = Paint()
+      ..color = SceneColors.barkDark
+      ..strokeWidth = w * 0.014
+      ..strokeCap = StrokeCap.round;
+    c.drawLine(Offset(b.left + b.width * 0.28, b.bottom),
+        Offset(b.left + b.width * 0.45, b.top + b.height * 0.2), leg);
+    c.drawLine(Offset(b.right - b.width * 0.28, b.bottom),
+        Offset(b.right - b.width * 0.45, b.top + b.height * 0.2), leg);
+    final RRect sign = RRect.fromRectAndRadius(
+        Rect.fromLTRB(b.left + b.width * 0.12, b.top + b.height * 0.12,
+            b.right - b.width * 0.12, b.top + b.height * 0.66),
+        Radius.circular(w * 0.012));
+    c.drawRRect(sign, Paint()..color = Colors.white);
+    c.drawRRect(sign, line);
+    final TextPainter q = TextPainter(
+      text: TextSpan(
+        text: '?',
+        style: AppType.number(sign.height * 0.62, color: AppColors.savings),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    q.paint(c, sign.center - Offset(q.width / 2, q.height / 2));
+    q.dispose();
   }
 
   /// Контур мечты — по ключу иконки цели.
@@ -619,13 +769,31 @@ class RoomView extends StatefulWidget {
     required this.palette,
     required this.meters,
     this.accessories = const <String>{},
+    this.onShop,
+    this.onTasks,
+    this.onSavings,
+    this.pose = FinniPose.idle,
+    this.hopOnOpen = false,
   });
+
+  /// Подскочить один раз при появлении — только когда сцену открыло
+  /// действие ребёнка (карточка после покупки), а не главный экран.
+  final bool hopOnOpen;
+
+  /// Поза Финни в комнате: радуется — только в карточке после покупки.
+  final FinniPose pose;
 
   final RoomScene scene;
   final PetSpecies species;
   final PetPalette palette;
   final PetMeters meters;
   final Set<String> accessories;
+
+  /// Куда ведут места в комнате. Не заданы — места просто нарисованы
+  /// (так сцена стоит в знакомстве, где идти ещё некуда).
+  final VoidCallback? onShop;
+  final VoidCallback? onTasks;
+  final VoidCallback? onSavings;
 
   @override
   State<RoomView> createState() => _RoomViewState();
@@ -643,6 +811,11 @@ class _RoomViewState extends State<RoomView>
     super.initState();
     _hop = AnimationController(vsync: this, duration: Motion.nod, value: 1);
     _curve = CurvedAnimation(parent: _hop, curve: Motion.nodCurve);
+    if (widget.hopOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _poke();
+      });
+    }
   }
 
   @override
@@ -678,6 +851,26 @@ class _RoomViewState extends State<RoomView>
                   ),
                 ),
               ),
+              // Сами предметы тоже нажимаются — ребёнок тычет в дверь, а не
+              // в подпись. Для TalkBack действие одно — у подписи.
+              for (final (Rect r, VoidCallback? go) in <(Rect, VoidCallback?)>[
+                (RoomLayout.door, widget.onShop),
+                (RoomLayout.board, widget.onTasks),
+                (RoomLayout.jar, widget.onSavings),
+              ])
+                if (go != null)
+                  Positioned(
+                    left: r.left * w,
+                    top: r.top * h,
+                    width: r.width * w,
+                    height: r.height * h,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: go,
+                      ),
+                    ),
+                  ),
               Positioned(
                 left: w * RoomLayout.finniX - fs / 2,
                 top: h * RoomLayout.floorY - fs * 0.92,
@@ -691,9 +884,37 @@ class _RoomViewState extends State<RoomView>
                     accessories: widget.accessories,
                     size: fs,
                     hop: _curve,
+                    pose: widget.pose,
                   ),
                 ),
               ),
+              if (widget.onShop != null)
+                _PlaceTag(
+                  label: 'Покупки',
+                  pic: Pic.shop,
+                  color: AppColors.wants,
+                  centerX: RoomLayout.door.center.dx * w,
+                  centerY: RoomLayout.door.top * h,
+                  onTap: widget.onShop!,
+                ),
+              if (widget.onTasks != null)
+                _PlaceTag(
+                  label: 'Задания',
+                  pic: Pic.task,
+                  color: AppColors.needs,
+                  centerX: RoomLayout.board.center.dx * w,
+                  centerY: (RoomLayout.board.bottom + 0.035) * h,
+                  onTap: widget.onTasks!,
+                ),
+              if (widget.onSavings != null)
+                _PlaceTag(
+                  label: 'Копилка',
+                  pic: Pic.jar,
+                  color: AppColors.savings,
+                  centerX: RoomLayout.jar.center.dx * w,
+                  centerY: (RoomLayout.jar.top - 0.055) * h,
+                  onTap: widget.onSavings!,
+                ),
             ],
           ),
         );
@@ -776,4 +997,100 @@ class _DreamPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DreamPainter old) =>
       old.goal.id != goal.id || old.saved != saved || old.goal.price != goal.price;
+}
+
+/// Подпись места в комнате: белая табличка с пиктограммой и словом.
+///
+/// 🔴 Навигация — предметами комнаты, но **всегда с подписью**. Дверь без
+/// слова семилетка может не опознать как «Покупки», а TalkBack вообще не
+/// видит рисунок. Табличка — это и подпись, и кнопка: зона касания 56 dp
+/// при видимой табличке поменьше.
+class _PlaceTag extends StatelessWidget {
+  const _PlaceTag({
+    required this.label,
+    required this.pic,
+    required this.color,
+    required this.centerX,
+    required this.centerY,
+    required this.onTap,
+  });
+
+  final String label;
+  final Pic pic;
+  final Color color;
+  final double centerX;
+  final double centerY;
+  final VoidCallback onTap;
+
+  static const double _hit = TapSize.min;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: centerY - _hit / 2,
+      height: _hit,
+      child: CustomSingleChildLayout(
+        delegate: _CenterAt(centerX),
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            // Зона касания добирается отступом, а не выравниванием: Container
+            // с alignment растягивается на всю ширину, и табличка теряла
+            // свою точку — все три съезжались в середину сцены.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(Gap.sm, 5, Gap.sm + 2, 7),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(Radii.chip),
+                  border: Border.all(color: AppColors.ink, width: 2),
+                  boxShadow: Paper.cut(AppColors.ink, depth: 3),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Pictogram(pic, size: 20, color: color),
+                    const SizedBox(width: 5),
+                    Text(label,
+                        maxLines: 1,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ставит табличку центром в точку по горизонтали, но не за край сцены.
+class _CenterAt extends SingleChildLayoutDelegate {
+  const _CenterAt(this.x);
+
+  final double x;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => c.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final double left =
+        (x - child.width / 2).clamp(4.0, math.max(4.0, size.width - child.width - 4));
+    return Offset(left, (size.height - child.height) / 2);
+  }
+
+  @override
+  bool shouldRelayout(_CenterAt old) => old.x != x;
 }

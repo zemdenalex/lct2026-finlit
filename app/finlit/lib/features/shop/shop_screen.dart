@@ -5,6 +5,7 @@ import '../../app_state.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/world_art.dart';
 import '../../domain/economy/purchase_rules.dart';
 import '../../domain/economy/savings_rules.dart';
 import '../../domain/game.dart';
@@ -169,11 +170,21 @@ class ShopScreen extends StatelessWidget {
     if (!context.mounted) return;
     final ActionResult? f = app.lastFeedback;
     if (f == null) return;
+    final Game g = app.game;
+    final bool stays = bought != null && bought.keeps;
     await showFeedback(
       context,
       f,
-      holding: bought == null ? null : shopPic(bought.icon),
+      holding: bought == null || stays ? null : shopPic(bought.icon),
       holdingColor: bought == null ? null : AppColors.of(bought.envelope),
+      room: stays
+          ? RoomScene(
+              stage: g.snapshot.stage,
+              keepsakes: g.keepsakes,
+              goal: g.goal,
+              saved: g.snapshot.wallet.savings,
+            )
+          : null,
     );
   }
 }

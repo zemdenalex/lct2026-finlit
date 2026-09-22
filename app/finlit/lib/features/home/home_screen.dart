@@ -73,13 +73,19 @@ class HomeScreen extends StatelessWidget {
           children: <Widget>[
             _SceneCard(app: app, snap: snap),
             const SizedBox(height: Gap.md),
-            _PetStatus(app: app, snap: snap),
-            const SizedBox(height: Gap.md),
-            _MainAction(app: app),
-            const SizedBox(height: Gap.lg),
+            if (_MainAction.shows(g)) ...<Widget>[
+              _MainAction(app: app),
+              const SizedBox(height: Gap.md),
+            ],
             _WalletBlock(app: app, snap: snap),
             const SizedBox(height: Gap.md),
+            _PetStatus(app: app, snap: snap),
+            const SizedBox(height: Gap.md),
             _TaskBlock(tasks: tasks, game: g),
+            if (g.phase == PeriodPhase.living && !g.unexpectedPending) ...<Widget>[
+              const SizedBox(height: Gap.lg),
+              _CloseWeek(app: app),
+            ],
             const SizedBox(height: Gap.lg),
             const _Sections(),
           ],
@@ -123,6 +129,10 @@ class _SceneCard extends StatelessWidget {
                 palette: g.profile.palette,
                 meters: snap.meters,
                 accessories: g.profile.accessories,
+                onShop: () => Navigator.pushNamed(context, AppRoutes.shop),
+                onTasks: () => Navigator.pushNamed(context, AppRoutes.tasks),
+                onSavings: () =>
+                    Navigator.pushNamed(context, AppRoutes.savings),
               ),
               _DreamBand(
                 goal: goal,
@@ -198,8 +208,8 @@ class _DreamBand extends StatelessWidget {
     final String note = left == 0
         ? 'Набрано! Мечта ждёт'
         : f?.weeks != null && f!.weeks! > 0
-            ? 'Ещё $left ${Coins.word(left)}, примерно '
-                '${f.weeks} ${weekWord(f.weeks!)}'
+            ? 'Ещё $left. Если откладывать по ${f.averageDeposit}, '
+                'это примерно ${f.weeks} ${weekWord(f.weeks!)}'
             : 'Ещё $left ${Coins.word(left)}';
     return Semantics(
       button: true,
@@ -383,17 +393,23 @@ class _WalletBlock extends StatelessWidget {
                           fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
               ),
-              Coins(w.available, size: 30),
+              // 🔴 Всё, что есть, — вместе с копилкой. Раньше здесь стояло
+              // «доступно к трате», и «У тебя есть 3» рядом с конвертами
+              // 2 + 1 + 5 не сходилось: главное число игры про деньги
+              // противоречило тому, что видно под ним.
+              Coins(w.everything, size: 30),
             ],
           ),
-          if (w.unallocated > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: Gap.xs),
-              child: Text(
-                'Из них ${w.unallocated} ещё не разложены по конвертам',
-                style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: Gap.xs),
+            child: Text(
+              w.unallocated > 0
+                  ? 'Из них ${w.unallocated} ещё не разложены по конвертам'
+                  : 'Потратить можно ${w.available}, '
+                      'в копилке ${w.savings}',
+              style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
             ),
+          ),
           const SizedBox(height: Gap.md),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,6 +531,15 @@ class _MainAction extends StatelessWidget {
 
   final AppState app;
 
+  /// Золотая кнопка есть только там, где неделя ждёт шага: разложить,
+  /// начать новую, разобраться с непредвиденным.
+  ///
+  /// 🔴 Посреди недели её нет. Первый проход ставил туда «Завершить
+  /// неделю» — необратимое действие золотым, первым, под рукой. Посреди
+  /// недели главное — сама комната: лавка, задания, копилка.
+  static bool shows(Game g) =>
+      g.unexpectedPending || g.phase != PeriodPhase.living;
+
   @override
   Widget build(BuildContext context) {
     final Game g = app.game;
@@ -545,8 +570,29 @@ class _MainAction extends StatelessWidget {
           label: const Text('Разложить монетки'),
           onPressed: () => Navigator.pushNamed(context, AppRoutes.plan),
         ),
-      PeriodPhase.living => FilledButton.icon(
-          icon: const Pictogram(Pic.check, color: AppColors.onAction),
+      PeriodPhase.living => const SizedBox.shrink(),
+    };
+  }
+}
+
+/// Конец недели — тихой кнопкой внизу, с пояснением, а не золотом наверху.
+class _CloseWeek extends StatelessWidget {
+  const _CloseWeek({required this.app});
+
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Text(
+          'Когда всё, что задумал на неделю, сделано:',
+          style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+        ),
+        const SizedBox(height: Gap.sm),
+        OutlinedButton.icon(
+          icon: const Pictogram(Pic.flag, color: AppColors.primary),
           label: const Text('Завершить неделю'),
           onPressed: () async {
             // §3.6.8: действие, заметно меняющее прогресс, требует
@@ -559,7 +605,8 @@ class _MainAction extends StatelessWidget {
             }
           },
         ),
-    };
+      ],
+    );
   }
 }
 
@@ -603,40 +650,32 @@ class _Sections extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // §2.5.3.2: с главного экрана доступны план бюджета, задания, покупки,
-    // накопления, прогресс и раздел для взрослого.
-    const List<(Pic, String, String, Color)> items =
-        <(Pic, String, String, Color)>[
-      (Pic.wallet, 'План', AppRoutes.plan, AppColors.primary),
-      (Pic.shop, 'Покупки', AppRoutes.shop, AppColors.wants),
-      (Pic.task, 'Задания', AppRoutes.tasks, AppColors.needs),
-      (Pic.jar, 'Копилка', AppRoutes.savings, AppColors.savings),
-      (Pic.chart, 'Прогресс', AppRoutes.progress, AppColors.primary),
-      (Pic.dictionary, 'Словарик', AppRoutes.glossary, AppColors.primary),
+    // накопления, прогресс и раздел для взрослого. Покупки, задания и
+    // копилка — это места в комнате; здесь — остальное.
+    const List<(Pic, String, String)> items = <(Pic, String, String)>[
+      (Pic.wallet, 'План', AppRoutes.plan),
+      (Pic.chart, 'Прогресс', AppRoutes.progress),
+      (Pic.dictionary, 'Словарик', AppRoutes.glossary),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (int i = 0; i < items.length; i += 2) ...<Widget>[
-          Row(
-            children: <Widget>[
-              for (int k = i; k < i + 2; k++) ...<Widget>[
-                Expanded(
-                  child: SectionTile(
-                    icon: items[k].$1,
-                    title: items[k].$2,
-                    tint: items[k].$4,
-                    onTap: () => Navigator.pushNamed(context, items[k].$3),
-                  ),
+        Row(
+          children: <Widget>[
+            for (int k = 0; k < items.length; k++) ...<Widget>[
+              Expanded(
+                child: _Shortcut(
+                  icon: items[k].$1,
+                  title: items[k].$2,
+                  onTap: () => Navigator.pushNamed(context, items[k].$3),
                 ),
-                if (k == i) const SizedBox(width: Gap.sm),
-              ],
+              ),
+              if (k < items.length - 1) const SizedBox(width: Gap.sm),
             ],
-          ),
-          const SizedBox(height: Gap.sm),
-        ],
-        const SizedBox(height: Gap.sm),
-        // Раздел для взрослого — отдельно и тише: он не часть игры, и ребёнок
-        // не должен путать его с разделами Финни.
+          ],
+        ),
+        const SizedBox(height: Gap.md),
+        // Раздел для взрослого — отдельно и тише: он не часть игры.
         Center(
           child: TextButton.icon(
             icon: const Pictogram(Pic.family, color: AppColors.primary),
@@ -645,6 +684,48 @@ class _Sections extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Ярлык раздела: пиктограмма над словом. Три в ряд на 360 dp.
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({required this.icon, required this.title, required this.onTap});
+
+  final Pic icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll<Size>(Size(0, TapSize.primary + 8)),
+          padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+              EdgeInsets.fromLTRB(Gap.xs, Gap.sm, Gap.xs, Gap.sm + 3)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Pictogram(icon, size: 26, color: AppColors.primary),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
