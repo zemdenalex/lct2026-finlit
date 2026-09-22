@@ -121,7 +121,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         // Освободившаяся страница — обещание: зачем всё это. Мечта стоит
         // в комнате и проявляется по мере накоплений.
         title: 'Мечта в комнате',
-        text: 'Выбери, на что копить, — оно встанет в комнате и будет '
+        text: 'Выбери, на что копить, — мечта встанет в комнате и будет '
             'проявляться, пока откладываешь.',
         picture: _ScenePicture(
             species: species, palette: palette, withDream: true),

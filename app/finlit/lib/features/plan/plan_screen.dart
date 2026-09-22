@@ -656,8 +656,8 @@ class _PlanVsFact extends StatelessWidget {
         ),
         const SizedBox(height: Gap.sm),
         Text(
-          'План на эту неделю уже подтверждён. Видно, сколько ты задумал '
-          'и сколько ушло на самом деле.',
+          'Здесь план недели и сколько уже ушло. Итог подведём, '
+          'когда неделя закончится.',
           style: t.bodyMedium,
         ),
         const SizedBox(height: Gap.xs),
