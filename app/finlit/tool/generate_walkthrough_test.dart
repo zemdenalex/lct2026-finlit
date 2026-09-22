@@ -353,6 +353,38 @@ void main() {
         const SavingsScreen());
   });
 
+  testWidgets('шаг 8: мечта исполнена', (WidgetTester tester) async {
+    await loadAppFonts();
+    final AppState app = await _fresh();
+    await app.act((Game g) => g.startPeriod());
+    app.game.chooseGoal('zoo');
+    await app.act((Game g) =>
+        g.allocate(Envelope.savings, g.snapshot.wallet.unallocated));
+    while (!app.game.goalReached) {
+      await app.closePeriod();
+      await app.act((Game g) => g.startPeriod());
+      await app.act((Game g) =>
+          g.allocate(Envelope.savings, g.snapshot.wallet.unallocated));
+    }
+    await _shoot(tester, app, 'Шаг 8',
+        'Мечта набрана — золотая кнопка «Исполнить мечту»',
+        const SavingsScreen());
+    await _shoot(
+      tester,
+      app,
+      'Шаг 8',
+      'Исполнение: мечта встаёт во дворе у дерева насовсем',
+      const SavingsScreen(),
+      interact: (WidgetTester t) async {
+        await _tap(t, 'Исполнить мечту');
+        await _tap(t, 'Исполнить');
+      },
+    );
+    await _shoot(tester, app, 'Шаг 8',
+        'Мир вырос: мечта во дворе, копилка ждёт следующую',
+        const HomeScreen());
+  });
+
   testWidgets('шаги 9–10: итоги недели и рост Финни',
       (WidgetTester tester) async {
     await loadAppFonts();

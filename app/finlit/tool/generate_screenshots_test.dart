@@ -79,6 +79,7 @@ Future<void> _shoot(
   String name,
   Widget screen, {
   AppState? state,
+  Future<void> Function(WidgetTester t)? interact,
 }) async {
   // 🔴 physicalSize задаётся в ФИЗИЧЕСКИХ пикселях. 1080 × 1920 при плотности 3
   // даёт логические 360 × 640 — ту самую минимальную ширину, которую называет
@@ -105,6 +106,10 @@ Future<void> _shoot(
     ),
   );
   await tester.pump(const Duration(milliseconds: 400));
+  if (interact != null) {
+    await interact(tester);
+    await tester.pumpAndSettle();
+  }
 
   await tester.runAsync(() async {
     final RenderRepaintBoundary boundary =
@@ -143,7 +148,29 @@ void main() {
 
   testWidgets('план недели', (WidgetTester tester) async {
     await loadAppFonts();
-    await _shoot(tester, '2-plan', const PlanScreen());
+    // План в процессе: монетки уже лежат в конвертах. На пустом плане
+    // подсказка про еду уходила под нижнюю панель, и кадр выглядел
+    // обрезанным.
+    final SemanticsHandle sem = tester.ensureSemantics();
+    await _shoot(tester, '2-plan', const PlanScreen(),
+        interact: (WidgetTester t) async {
+      for (final (String e, int n) in <(String, int)>[
+        ('Нужное', 4),
+        ('Хочу', 2),
+      ]) {
+        for (int i = 0; i < n; i++) {
+          final Finder plus =
+              find.bySemanticsLabel('Положить монетку в конверт «$e»');
+          await t.ensureVisible(plus);
+          await t.tap(plus);
+          await t.pump(const Duration(milliseconds: 50));
+        }
+      }
+      // Обратно к началу: в кадре — Финни с задачей и первый конверт.
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await t.pumpAndSettle();
+    });
+    sem.dispose();
   });
 
   testWidgets('покупки', (WidgetTester tester) async {

@@ -257,8 +257,7 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                   SceneHeader(
                     title: 'Разложи ${widget.available} '
                         '${Coins.word(widget.available)}',
-                    say: 'Сначала — «Нужное»: еда, вода и чистота. '
-                        'Остальное — как решишь.',
+                    say: 'Сначала — «Нужное». Остальное — как решишь.',
                   ),
                   if (widget.previous != null &&
                       widget.previous!.total > 0 &&
