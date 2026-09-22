@@ -213,12 +213,18 @@ void main() {
     await _shoot(tester, app, 'Шаг 1', 'Знакомство: Финни и комната, которая меняется от решений',
         const OnboardingScreen());
 
+    const List<String> pages = <String>[
+      '',
+      'Три конверта и три решения: нужное, желаемое, отложить',
+      'Мечта встаёт в комнате и проявляется, пока копишь',
+      'Откуда монетки: доверие родителей и задания',
+    ];
     for (int i = 1; i <= 3; i++) {
       await _shoot(
         tester,
         app,
         'Шаг 1',
-        'Три решения: на нужное, на желаемое, отложить',
+        pages[i],
         const OnboardingScreen(),
         interact: (WidgetTester t) async {
           for (int k = 0; k < i; k++) {
