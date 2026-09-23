@@ -1080,12 +1080,17 @@ class _UnexpectedCard extends StatelessWidget {
               onPressed: () => _pay(context, Envelope.wants),
             ),
             const SizedBox(height: Gap.sm),
-            _ChoiceButton(
-              icon: Pic.task,
-              label: 'Выполнить задание и заработать',
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.tasks),
-            ),
-            const SizedBox(height: Gap.sm),
+            // Заработать можно, только пока не кончилась подработка недели:
+            // иначе кнопка обещала бы монетки, которых задание не даст.
+            if (!app.game.earnCapReached) ...<Widget>[
+              _ChoiceButton(
+                icon: Pic.task,
+                label: 'Выполнить задание и заработать',
+                onPressed: () =>
+                    Navigator.pushNamed(context, AppRoutes.tasks),
+              ),
+              const SizedBox(height: Gap.sm),
+            ],
             _ChoiceButton(
               icon: Pic.house,
               label: event.deferLabel,

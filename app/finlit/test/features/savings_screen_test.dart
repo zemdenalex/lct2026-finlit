@@ -171,6 +171,37 @@ void main() {
         reason: 'перенос ничего не списывает');
   });
 
+  testWidgets('когда подработка кончилась, «заработать» не предлагается',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final AppState app = AppState(MemoryStorage());
+    await app.boot();
+    app.game.chooseGoal('zoo');
+    for (int i = 0; i < 3; i++) {
+      await app.act((Game g) => g.startPeriod());
+      await app.act((Game g) => g.confirmPlan(Allocation(
+          needs: 3, wants: 2, savings: g.snapshot.wallet.unallocated - 5)));
+      if (i < 2) await app.closePeriod();
+    }
+    int guard = 0;
+    while (!app.game.earnCapReached && guard++ < 20) {
+      await app.act((Game g) =>
+          g.completeTask(g.availableTasks.first, best: true));
+    }
+    expect(app.game.earnCapReached, isTrue);
+
+    await tester.pumpWidget(wrap(app));
+    await tester.pumpAndSettle();
+    expect(app.game.unexpectedPending, isTrue);
+    expect(find.text('Выполнить задание и заработать'), findsNothing,
+        reason: 'задание уже не принесёт монеток — обещать их нечестно');
+    expect(find.textContaining('перенести на следующую неделю'), findsOneWidget);
+  });
+
   testWidgets('экран не переполняется на 360 dp при крупном шрифте',
       (WidgetTester tester) async {
     // §3.1.2 (360 dp) и §3.6.4 (системное увеличение шрифта).
