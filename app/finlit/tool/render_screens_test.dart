@@ -7,9 +7,11 @@ import 'package:finlit/core/theme.dart';
 import 'package:finlit/core/widgets.dart';
 import 'package:finlit/core/world_art.dart';
 import 'package:finlit/data/storage.dart';
+import 'package:finlit/domain/demo_autopilot.dart';
 import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/models/catalog_item.dart';
 import 'package:finlit/domain/models/envelope.dart';
+import 'package:finlit/domain/models/pet.dart';
 import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/domain/models/task.dart';
 import 'package:finlit/features/adult/adult_screen.dart';
@@ -220,5 +222,18 @@ void main() {
     }
     if (want('adult')) await _shot(tester, app, 'adult', const AdultScreen());
     if (want('demo')) await _shot(tester, app, 'demo', const DemoScreen());
+  });
+
+  // Стадия «Хранитель копилки»: Финни предлагает раскладку. SCREENS=keeper.
+  testWidgets('хранитель копилки', (WidgetTester tester) async {
+    if (!only.contains('keeper')) return;
+    final AppState app = await _fresh();
+    await app.setDemoMode(true);
+    await app.act((Game g) {
+      DemoAutopilot.playTo(g, PetStage.planner);
+      return const ActionResult(title: '', text: '', nextStep: '');
+    });
+    await _shot(tester, app, 'keeper-plan', const PlanScreen());
+    await _shot(tester, app, 'keeper-home', const HomeScreen());
   });
 }

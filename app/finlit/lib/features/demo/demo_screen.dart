@@ -5,7 +5,9 @@ import '../../app_state.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../domain/demo_autopilot.dart';
 import '../../domain/game.dart';
+import '../../domain/models/pet.dart';
 import '../../domain/models/envelope.dart';
 import 'expert_checklist.dart';
 
@@ -135,6 +137,15 @@ class _Panel extends StatelessWidget {
               onPressed: demo ? () => _toUnexpected(context) : null,
             ),
             _ActionRow(
+              icon: Pic.star,
+              title: 'Дойти до стадии «Хранитель копилки»',
+              subtitle: 'Проигрывает недели обычными действиями: самая '
+                  'дешёвая еда и вода, остальное — в копилку. Это не '
+                  'подсказка ребёнку, а быстрый путь к третьей стадии, '
+                  'где растёт доверие и Финни раскладывает монетки сам.',
+              onPressed: demo ? () => _toPlanner(context) : null,
+            ),
+            _ActionRow(
               icon: Pic.undo,
               title: 'Сбросить тестовый профиль',
               subtitle: 'Возвращает тестовый профиль к исходному состоянию. '
@@ -193,6 +204,25 @@ class _Panel extends StatelessWidget {
             'из «Хочу», из копилки — или перенести покупку на следующую '
             'неделю.',
         nextStep: 'Откройте копилку или главный экран и примите решение',
+      );
+    });
+    if (!context.mounted || app.lastFeedback == null) return;
+    await showFeedback(context, app.lastFeedback!);
+  }
+
+  Future<void> _toPlanner(BuildContext context) async {
+    if (app.game.snapshot.stage == PetStage.planner) {
+      _say(context, 'Финни уже «Хранитель копилки». Откройте план недели.');
+      return;
+    }
+    await app.act((Game g) {
+      final int weeks = DemoAutopilot.playTo(g, PetStage.planner);
+      return ActionResult(
+        title: 'Финни — «Хранитель копилки»',
+        text: 'Проиграно недель: $weeks. Родители теперь дают меньшую часть, '
+            'а заработать можно больше. Откройте план недели: Финни '
+            'предложит раскладку по привычке последних недель.',
+        nextStep: 'Главный экран → план недели',
       );
     });
     if (!context.mounted || app.lastFeedback == null) return;

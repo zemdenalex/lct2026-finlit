@@ -10,10 +10,13 @@ import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/world_art.dart';
+import '../../domain/economy/finni_habits.dart';
 import '../../domain/economy/period_rules.dart';
 import '../../domain/game.dart';
 import '../../domain/ledger/ledger_fold.dart';
 import '../../domain/models/envelope.dart';
+import '../../domain/models/pet.dart';
+import '../tasks/task_kit.dart';
 import 'plan_hints.dart';
 
 /// План бюджета (§2.5.5).
@@ -41,6 +44,15 @@ class PlanScreen extends StatelessWidget {
             ? _Editor(
                 available: g.snapshot.wallet.unallocated,
                 previous: g.profile.plans[g.periodNo - 1],
+                // Обещание стадии «Хранитель копилки»: Финни раскладывает
+                // сам — так, как обычно раскладывает ребёнок.
+                proposal: g.snapshot.stage == PetStage.planner
+                    ? FinniHabits.propose(
+                        plans: g.profile.plans,
+                        periodNo: g.periodNo,
+                        available: g.snapshot.wallet.unallocated,
+                      )
+                    : null,
                 minNeeds: cheapestNeedsBasket(app.content),
                 onConfirm: (Allocation draft) => _confirm(context, app, draft),
               )
@@ -81,12 +93,16 @@ class _Editor extends StatefulWidget {
     required this.minNeeds,
     required this.onConfirm,
     this.previous,
+    this.proposal,
   });
 
   final int available;
 
   /// План прошлой недели — его можно повторить одним касанием.
   final Allocation? previous;
+
+  /// Раскладка, которую предлагает Финни на стадии «Хранитель копилки».
+  final FinniProposal? proposal;
 
   /// Цена самого дешёвого набора еды и воды — только для мягкой подсказки.
   final int minNeeds;
@@ -157,6 +173,14 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
   /// по одной монетке десять раз. Дальше план правится как обычно.
   void _repeatPrevious() {
     final Allocation next = _fitPrevious(widget.previous!);
+    setState(() => _draft = next);
+    for (final Envelope e in Envelope.values) {
+      if (next.byEnvelope(e) > 0) _launch(e);
+    }
+  }
+
+  void _takeProposal() {
+    final Allocation next = widget.proposal!.plan;
     setState(() => _draft = next);
     for (final Envelope e in Envelope.values) {
       if (next.byEnvelope(e) > 0) _launch(e);
@@ -259,7 +283,16 @@ class _EditorState extends State<_Editor> with TickerProviderStateMixin {
                         '${Coins.word(widget.available)}',
                     say: 'Сначала — «Нужное». Остальное — как решишь.',
                   ),
-                  if (widget.previous != null &&
+                  if (widget.proposal != null && _draft.total == 0) ...<Widget>[
+                    const SizedBox(height: Gap.md),
+                    FinniSays(text: widget.proposal!.says),
+                    const SizedBox(height: Gap.sm),
+                    OutlinedButton.icon(
+                      icon: const Pictogram(Pic.paw, color: AppColors.primary),
+                      label: const Text('Взять раскладку Финни'),
+                      onPressed: _takeProposal,
+                    ),
+                  ] else if (widget.previous != null &&
                       widget.previous!.total > 0 &&
                       _draft.total == 0) ...<Widget>[
                     const SizedBox(height: Gap.md),
