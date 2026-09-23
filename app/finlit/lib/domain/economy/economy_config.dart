@@ -27,8 +27,9 @@ class EconomyConfig {
     required this.moodPerDeposit,
     required this.maxMoodFromTasks,
     required this.planTolerance,
-    required this.unexpectedCost,
+    this.unexpectedEvents = const <UnexpectedEvent>[],
     required this.unexpectedPeriod,
+    this.unexpectedEvery = 3,
     required this.startMeters,
     required this.needsThreshold,
     required this.wishThreshold,
@@ -61,11 +62,27 @@ class EconomyConfig {
   /// Допустимое отклонение факта от плана по конверту, в монетках.
   final int planTolerance;
 
-  /// Стоимость непредвиденного расхода (§2, специально спланированный кейс).
-  final int unexpectedCost;
+  /// Непредвиденные расходы (§2, специально спланированный кейс) — по кругу.
+  ///
+  /// 🔴 До 23.09 событие было одно — плед на третьей неделе, — и дальше мир
+  /// ничего не приносил: урок «держи немного про запас» звучал один раз
+  /// и повторялся тем же пледом в задании. Теперь событие приходит каждые
+  /// [unexpectedEvery] недели, каждый раз своё.
+  final List<UnexpectedEvent> unexpectedEvents;
 
-  /// На какой неделе наступает непредвиденный расход.
+  /// На какой неделе наступает первый непредвиденный расход.
   final int unexpectedPeriod;
+
+  /// Через сколько недель приходит следующий.
+  final int unexpectedEvery;
+
+  /// Событие недели [periodNo] или `null`, если на этой неделе его нет.
+  UnexpectedEvent? unexpectedFor(int periodNo) {
+    final int since = periodNo - unexpectedPeriod;
+    if (since < 0 || unexpectedEvents.isEmpty) return null;
+    if (since % unexpectedEvery != 0) return null;
+    return unexpectedEvents[(since ~/ unexpectedEvery) % unexpectedEvents.length];
+  }
 
   /// Показатели питомца в начале игры.
   final PetMeters startMeters;
@@ -115,8 +132,14 @@ class EconomyConfig {
       moodPerDeposit: json['moodPerDeposit']! as int,
       maxMoodFromTasks: json['maxMoodFromTasks']! as int,
       planTolerance: (json['planTolerance']! as int) * scale,
-      unexpectedCost: (json['unexpectedCost']! as int) * scale,
+      unexpectedEvents: <UnexpectedEvent>[
+        for (final Object? e in json['unexpectedEvents']! as List<Object?>)
+          UnexpectedEvent.fromJson(
+              (e! as Map<Object?, Object?>).cast<String, Object?>(),
+              scale: scale),
+      ],
       unexpectedPeriod: json['unexpectedPeriod']! as int,
+      unexpectedEvery: (json['unexpectedEvery'] ?? 3) as int,
       startMeters: PetMeters(
         fullness: sm['fullness']! as int,
         cleanliness: sm['cleanliness']! as int,
@@ -141,4 +164,55 @@ class EconomyConfig {
       scale: scale,
     );
   }
+}
+
+/// Одно непредвиденное событие: бытовая поломка или нехватка, без болезней
+/// и без спешки — исход всегда поправим (§3.5).
+class UnexpectedEvent {
+  const UnexpectedEvent({
+    required this.id,
+    required this.title,
+    required this.chip,
+    required this.need,
+    required this.cost,
+    required this.deferLabel,
+    required this.paidTitle,
+    required this.paid,
+    required this.deferred,
+  });
+
+  factory UnexpectedEvent.fromJson(Map<String, Object?> j, {int scale = 1}) =>
+      UnexpectedEvent(
+        id: j['id']! as String,
+        title: j['title']! as String,
+        chip: j['chip']! as String,
+        need: j['need']! as String,
+        cost: (j['cost']! as int) * scale,
+        deferLabel: j['deferLabel']! as String,
+        paidTitle: j['paidTitle']! as String,
+        paid: j['paid']! as String,
+        deferred: j['deferred']! as String,
+      );
+
+  final String id;
+
+  /// Заголовок карточки: «Финни промочил лапы».
+  final String title;
+
+  /// Подпись кнопки на главном экране: «У Финни промокли лапы».
+  final String chip;
+
+  /// Что нужно купить: «Нужен тёплый плед и чай».
+  final String need;
+  final int cost;
+
+  /// Четвёртый выход — обойтись и перенести.
+  final String deferLabel;
+  final String paidTitle;
+
+  /// Что куплено: «Тёплый плед и чай для Финни».
+  final String paid;
+
+  /// Как обошлись без покупки.
+  final String deferred;
 }

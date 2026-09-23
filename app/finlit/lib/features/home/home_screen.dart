@@ -579,7 +579,7 @@ class _MainAction extends StatelessWidget {
     if (g.unexpectedPending) {
       return FilledButton.icon(
         icon: const Pictogram(Pic.umbrella, color: AppColors.onAction),
-        label: const Text('У Финни промокли лапы'),
+        label: Text(g.unexpectedThisWeek!.chip),
         onPressed: () => Navigator.pushNamed(context, AppRoutes.savings),
       );
     }

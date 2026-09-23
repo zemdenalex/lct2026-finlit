@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/world_art.dart';
 import '../../domain/economy/savings_rules.dart';
+import '../../domain/economy/economy_config.dart';
 import '../../domain/game.dart';
 import '../../domain/ledger/ledger_fold.dart';
 import '../../domain/models/envelope.dart';
@@ -1035,7 +1036,8 @@ class _UnexpectedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int cost = app.content.economy.unexpectedCost;
+    final UnexpectedEvent event = app.game.unexpectedThisWeek!;
+    final int cost = event.cost;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(Gap.md),
@@ -1050,7 +1052,7 @@ class _UnexpectedCard extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('Финни промочил лапы',
+                    child: Text(event.title,
                         style: Theme.of(context).textTheme.titleLarge),
                   ),
                 ),
@@ -1058,7 +1060,7 @@ class _UnexpectedCard extends StatelessWidget {
             ),
             const SizedBox(height: Gap.sm),
             Text(
-              'Нужен тёплый плед и чай — $cost ${Coins.word(cost)}. '
+              '${event.need} — $cost ${Coins.word(cost)}. '
               'Выбери, как поступить: все четыре варианта нормальные.',
               style: const TextStyle(fontSize: 16),
             ),
@@ -1086,7 +1088,7 @@ class _UnexpectedCard extends StatelessWidget {
             const SizedBox(height: Gap.sm),
             _ChoiceButton(
               icon: Pic.house,
-              label: 'Обойтись домашним пледом и перенести на следующую неделю',
+              label: event.deferLabel,
               onPressed: () => _defer(context),
             ),
           ],

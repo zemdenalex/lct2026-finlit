@@ -11,7 +11,6 @@ const EconomyConfig cfg = EconomyConfig(
   moodPerDeposit: 1,
   maxMoodFromTasks: 2,
   planTolerance: 2,
-  unexpectedCost: 3,
   unexpectedPeriod: 3,
   startMeters: PetMeters(fullness: 4, cleanliness: 4, mood: 7),
   needsThreshold: 4,

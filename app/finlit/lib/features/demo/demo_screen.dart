@@ -6,6 +6,7 @@ import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../domain/demo_autopilot.dart';
+import '../../domain/economy/economy_config.dart';
 import '../../domain/game.dart';
 import '../../domain/models/pet.dart';
 import '../../domain/models/envelope.dart';
@@ -132,8 +133,8 @@ class _Panel extends StatelessWidget {
             _ActionRow(
               icon: Pic.umbrella,
               title: 'Вызвать непредвиденный расход',
-              subtitle: 'Проматывает игру до недели, на которой Финни '
-                  'промочил лапы, и оставляет решение эксперту.',
+              subtitle: 'Проматывает игру до первой недели с непредвиденной '
+                  'тратой и оставляет решение эксперту.',
               onPressed: demo ? () => _toUnexpected(context) : null,
             ),
             _ActionRow(
@@ -197,12 +198,15 @@ class _Panel extends StatelessWidget {
         g.closePeriod();
       }
       _autoWeek(g);
-      return const ActionResult(
-        title: 'У Финни промокли лапы',
-        text: 'Игра промотана до недели с непредвиденным расходом. '
-            'Плед и чай стоят монеток, а взять их можно из «Нужного», '
-            'из «Хочу», из копилки — или перенести покупку на следующую '
-            'неделю.',
+      final UnexpectedEvent event = g.unexpectedThisWeek!;
+      return ActionResult(
+        title: event.title,
+        text: 'Игра промотана до недели с непредвиденной тратой: '
+            '${event.need.toLowerCase()} — ${event.cost}. Заплатить можно '
+            'из копилки или из «Хочу», заработать на задании — или обойтись '
+            'и перенести на следующую неделю. Дальше такие траты приходят '
+            'каждые ${g.content.economy.unexpectedEvery} недели, каждый раз '
+            'другие.',
         nextStep: 'Откройте копилку или главный экран и примите решение',
       );
     });

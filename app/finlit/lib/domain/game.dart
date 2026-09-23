@@ -571,14 +571,29 @@ class Game {
   (int kept, int dropped) get wishTally =>
       (_profile.wishKept, _profile.wishDropped);
 
+  static const ActionResult _noUnexpected = ActionResult(
+    title: 'Решать нечего',
+    text: 'Непредвиденной траты сейчас нет или она уже решена.',
+    nextStep: 'Можно заниматься своими делами',
+  );
+
+  /// Непредвиденное событие этой недели — решённое или нет.
+  UnexpectedEvent? get unexpectedThisWeek =>
+      content.economy.unexpectedFor(periodNo);
+
   /// Непредвиденный расход этой недели, если он ещё не решён (§2, исключение).
   bool get unexpectedPending =>
-      periodNo == content.economy.unexpectedPeriod &&
+      unexpectedThisWeek != null &&
       !_profile.unexpectedResolvedPeriods.contains(periodNo) &&
       _profile.plans.containsKey(periodNo);
 
   ActionResult payUnexpected(Envelope from) {
-    final int cost = content.economy.unexpectedCost;
+    // Оплатить или перенести можно только событие, которое ждёт решения:
+    // иначе второе нажатие списало бы трату дважды, а на неделе без события
+    // — списало бы трату, которой не было.
+    if (!unexpectedPending) return _noUnexpected;
+    final UnexpectedEvent event = unexpectedThisWeek!;
+    final int cost = event.cost;
     final Wallet w = snapshot.wallet;
     final int source =
         from == Envelope.savings ? w.savings : w.envelopes.byEnvelope(from);
@@ -597,7 +612,7 @@ class Game {
           envelope: from == Envelope.savings ? null : from,
           coins: from == Envelope.savings ? 0 : -cost,
           savings: from == Envelope.savings ? -cost : 0,
-          args: <String, Object?>{'amount': cost},
+          args: <String, Object?>{'amount': cost, 'eventId': event.id},
         ));
     _profile = _profile.copyWith(
       unexpectedResolvedPeriods: <int>{
@@ -611,8 +626,9 @@ class Game {
       },
     );
     return ActionResult(
-      title: 'Финни согрелся',
-      text: content.say('unexpected.paid', <String, Object?>{'amount': cost}),
+      title: event.paidTitle,
+      text: '${event.paid}. '
+          '${content.say('unexpected.paid', <String, Object?>{'amount': cost})}',
       nextStep: 'Такие траты случаются у всех — поэтому монетки держат про запас',
     );
   }
@@ -620,13 +636,18 @@ class Game {
   /// Четвёртый выход: не платить. Без него это не выбор, а налог
   /// с тремя способами инкассации.
   ActionResult deferUnexpected() {
+    // Оплатить или перенести можно только событие, которое ждёт решения:
+    // иначе второе нажатие списало бы трату дважды, а на неделе без события
+    // — списало бы трату, которой не было.
+    if (!unexpectedPending) return _noUnexpected;
+    final UnexpectedEvent event = unexpectedThisWeek!;
     _add((String id) => LedgerEntry(
           id: id,
           periodNo: periodNo,
           kind: LedgerKind.unexpectedDeferred,
           reasonCode: 'unexpected.deferred',
           meters: const PetMeters(fullness: 0, cleanliness: 0, mood: -1),
-          args: const <String, Object?>{},
+          args: <String, Object?>{'eventId': event.id},
         ));
     _profile = _profile.copyWith(
       unexpectedResolvedPeriods: <int>{
@@ -641,7 +662,7 @@ class Game {
     );
     return ActionResult(
       title: 'Перенесли на следующую неделю',
-      text: content.say('unexpected.deferred'),
+      text: '${event.deferred} ${content.say('unexpected.deferred')}',
       nextStep: 'Финни немного поскучает, но ничего страшного не случится',
     );
   }
