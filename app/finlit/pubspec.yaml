@@ -40,6 +40,10 @@ flutter:
   assets:
     - assets/content/
     - assets/content/tasks/
+    # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
+    # распространять её вместе со шрифтом. Показываются на экране лицензий.
+    - assets/fonts/OFL-Onest.txt
+    - assets/fonts/OFL-Unbounded.txt
 
   # Onest, SIL OFL 1.1 — лицензия лежит рядом с файлами (assets/fonts/OFL-Onest.txt).
   # Выбран по проверке самих глифов, а не по каталогу: у большинства «мягких»

@@ -205,6 +205,17 @@ class SettingsScreen extends StatelessWidget {
                       'она ждёт на своём месте.',
                   onTap: () => Navigator.pushNamed(context, AppRoutes.demo),
                 ),
+                // Экран внутри приложения, а не ссылка наружу, — §3.5 соблюдён.
+                _InfoRow(
+                  icon: Pic.book,
+                  title: 'Лицензии',
+                  subtitle: 'Шрифты и библиотеки, из которых собрана игра.',
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Финни',
+                    applicationVersion: version,
+                  ),
+                ),
                 const _InfoRow(
                   icon: Pic.lock,
                   title: 'Раздел для взрослого',

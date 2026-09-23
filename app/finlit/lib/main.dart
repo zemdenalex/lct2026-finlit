@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
@@ -10,6 +12,7 @@ import 'data/storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(fontLicenses);
   final Storage storage = await FileStorage.open();
   runApp(
     ChangeNotifierProvider<AppState>(
@@ -33,4 +36,19 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(Speaker.instance.prepare());
   });
+}
+
+/// Лицензии шрифтов для экрана «Настройки → Лицензии».
+///
+/// Пакеты Dart Flutter регистрирует сам, а шрифты — это ассеты, о которых он
+/// не знает. OFL 1.1 требует, чтобы текст лицензии шёл вместе со шрифтом,
+/// поэтому оба файла лежат в сборке и читаются только когда экран открыт.
+Stream<LicenseEntry> fontLicenses() async* {
+  for (final (String family, String file) in <(String, String)>[
+    ('Onest', 'assets/fonts/OFL-Onest.txt'),
+    ('Unbounded', 'assets/fonts/OFL-Unbounded.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks(
+        <String>[family], await rootBundle.loadString(file));
+  }
 }
