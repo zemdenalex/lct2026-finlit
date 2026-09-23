@@ -39,17 +39,17 @@ abstract final class ParentQuestions {
 
   static const ParentQuestion _declined = ParentQuestion(
     about: 'Была покупка, на которую монеток не хватило.',
-    ask: 'Спроси, чего не хватило и что он решил сделать дальше.',
+    ask: 'Спроси, чего не хватило и что решено делать дальше.',
   );
 
   static const ParentQuestion _deferred = ParentQuestion(
     about: 'Неожиданную трату решили перенести на следующую неделю.',
-    ask: 'Спроси, почему решил перенести покупку и что будет на той неделе.',
+    ask: 'Спроси, почему покупку перенесли и что будет на той неделе.',
   );
 
   static const ParentQuestion _unexpectedPaid = ParentQuestion(
     about: 'Случилась неожиданная трата, и её оплатили.',
-    ask: 'Спроси, из какого конверта взял монетки и почему именно оттуда.',
+    ask: 'Спроси, из какого конверта взяты монетки и почему именно оттуда.',
   );
 
   static const ParentQuestion _wantPurchase = ParentQuestion(
@@ -65,7 +65,7 @@ abstract final class ParentQuestions {
 
   static const ParentQuestion _task = ParentQuestion(
     about: 'За неделю выполнено задание, и за него пришли монетки.',
-    ask: 'Спроси, какое задание было интересным и что он из него понял.',
+    ask: 'Спроси, какое задание было интересным и что из него стало понятно.',
   );
 
   static const ParentQuestion _deposit = ParentQuestion(
@@ -75,7 +75,7 @@ abstract final class ParentQuestions {
 
   static const ParentQuestion _plan = ParentQuestion(
     about: 'Монетки разложены по трём конвертам на неделю вперёд.',
-    ask: 'Спроси, почему он разложил их именно так.',
+    ask: 'Спроси, почему монетки разложены именно так.',
   );
 
   /// Общие вопросы — когда на неделе не случилось ничего особенного

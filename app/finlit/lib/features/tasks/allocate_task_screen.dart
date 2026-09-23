@@ -83,7 +83,7 @@ class _SplitBodyState extends State<_SplitBody> {
             // обижается: ребёнок здесь учитель, а не виноватый.
             const FinniSays(
                 text: 'Понял! Сначала еда, потом всё остальное. '
-                    'Спасибо, что объяснил.',
+                    'Спасибо за подсказку.',
                 icon: Pic.smile),
             const SizedBox(height: Gap.md),
           ],

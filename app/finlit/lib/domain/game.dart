@@ -538,7 +538,7 @@ class Game {
           args: <String, Object?>{'item': item.title},
         ));
     return ActionResult(
-      title: 'Значит, правда хотел',
+      title: 'Значит, правда хочется',
       text: content.say('wish.kept', <String, Object?>{'item': item.title}),
       nextStep: 'Теперь можно купить',
     );
@@ -561,7 +561,7 @@ class Game {
           args: <String, Object?>{'item': item.title},
         ));
     return ActionResult(
-      title: 'Передумал — и хорошо',
+      title: 'Расхотелось — и хорошо',
       text: content.say('wish.dropped', <String, Object?>{'item': item.title}),
       nextStep: 'Монетки остались у тебя',
     );

@@ -5,7 +5,7 @@
   "plan.confirmed": "План на неделю готов: «Нужное» {needs}, «Хочу» {wants}, «Копилка» {savings}.",
   "purchase.done": "{item} — {price:монетки} из конверта «{envelope}».",
   "purchase.declined": "На «{item}» не хватило {shortfall:монетки} в конверте «{envelope}».",
-  "envelope.move": "Переложил {amount:монетки}: «{from}» → «{to}».",
+  "envelope.move": "Переложено {amount:монетки}: «{from}» → «{to}».",
   "savings.deposit": "В копилку: +{amount}. До цели осталось {remaining}.",
   "savings.withdraw": "Из копилки: −{amount}. В копилке осталось {remaining}.",
   "unexpected.paid": "Тёплый плед и чай для Финни: −{amount}. Такие траты случаются у всех.",
