@@ -86,7 +86,7 @@ void main() {
     expect(find.text('Почему у Финни такое настроение'), findsOneWidget);
     expect(find.textContaining('Прошла неделя'), findsWidgets);
     expect(
-      find.text('Задания, которые ты прошёл, подняли Финни настроение.'),
+      find.text('Пройденные задания подняли Финни настроение.'),
       findsOneWidget,
     );
   });

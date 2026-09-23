@@ -115,6 +115,7 @@ class _ProgressScreenState extends State<ProgressScreen>
                 trustNote: app.content.say('trust.grew', <String, Object?>{
                   'fromParents': app.content.economy.trustFor(_stageUp!).fromParents,
                   'cap': app.content.economy.trustFor(_stageUp!).earnCap,
+                  'max': app.content.economy.trustFor(_stageUp!).weeklyMax,
                 }),
                 stage: _stageUp!,
                 profile: g.profile,
@@ -506,12 +507,12 @@ class _MoodBlock extends StatelessWidget {
       // Затухание есть всегда — это и есть «прошла неделя».
       reasons.add(app.content.say('period.decay'));
       if (tasksClosedPeriod > 0) {
-        reasons.add('Задания, которые ты прошёл, подняли Финни настроение.');
+        reasons.add('Пройденные задания подняли Финни настроение.');
       }
       final bool saved = outcome!.carePoints
           .any((CarePoint c) => c.id == 'saved' && c.earned);
       if (saved) {
-        reasons.add('Монетки, которые ты отложил, тоже подняли настроение: '
+        reasons.add('Отложенные монетки тоже подняли настроение: '
             'цель стала ближе.');
       }
       if (tasksClosedPeriod == 0 && !saved) {
@@ -775,7 +776,7 @@ class _WishTallyBlock extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Ты откладывал покупку $total ${Coins.timesWord(total)}.',
+                  'Подождать с покупкой получилось $total ${Coins.timesWord(total)}.',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: Gap.sm),

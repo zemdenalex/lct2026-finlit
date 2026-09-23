@@ -263,7 +263,7 @@ class _SourceBodyState extends State<_SourceBody> {
               // дня» это копилка). Правило живёт в данных, а не в коде экрана,
               // поэтому новое задание того же вида не требует правок здесь.
               onPressed: () => _finish(
-                'Ты взял $amount ${Coins.word(amount)} '
+                'Взято $amount ${Coins.word(amount)} '
                 'из «${sources[i].title}».',
                 best: i == 0,
               ),
@@ -277,8 +277,8 @@ class _SourceBodyState extends State<_SourceBody> {
               icon: Pic.house,
               label: deferLabel,
               onPressed: () => _finish(
-                'Ты обошёлся тем, что есть дома, и перенёс покупку '
-                'на следующую неделю.',
+                'Обойтись тем, что есть дома, и перенести покупку '
+                'на следующую неделю — тоже решение.',
                 best: false,
               ),
             ),

@@ -72,7 +72,7 @@ void main() {
         find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
-    expect(find.textContaining('Ты откладывал покупку 2 раза'), findsOneWidget);
+    expect(find.textContaining('Подождать с покупкой получилось 2 раза'), findsOneWidget);
     expect(find.textContaining('1 — через неделю всё ещё хотелось'),
         findsOneWidget);
     expect(find.textContaining('1 — через неделю уже не хотелось'),

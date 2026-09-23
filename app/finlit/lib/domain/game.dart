@@ -219,7 +219,7 @@ class Game {
     if (plan.total > available) {
       return ActionResult(
         title: 'Монеток столько нет',
-        text: 'Ты разложил ${plan.total}, а есть только $available.',
+        text: 'В плане ${plan.total}, а есть только $available.',
         nextStep: 'Убери лишнее из любого конверта',
       );
     }

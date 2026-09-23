@@ -58,7 +58,7 @@ class _NumericTaskScreenState extends State<NumericTaskScreen> {
         const SizedBox(height: Gap.md),
         if (_done) ...<Widget>[
           TaskOutcomePanel(
-            title: 'Ты ответил: $_value $unit',
+            title: 'Твой ответ: $_value $unit',
             lines: <String>[
               // 🔴 Ни «неправильно», ни «молодец». Только что получилось
               // и как это считают (§2.5.8.3).
