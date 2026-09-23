@@ -62,7 +62,7 @@ Widget feedbackHost(AppState app) => ChangeNotifierProvider<AppState>.value(
                 onPressed: () => showFeedback(
                   ctx,
                   const ActionResult(
-                    title: 'Куплено: Свежая вода',
+                    title: 'Куплено: Вода для умывания',
                     text: 'Монетка ушла из конверта «Нужное».',
                     nextStep: 'Посмотри, сколько осталось',
                   ),
@@ -148,7 +148,7 @@ void main() {
       final AppState app = await weekWithMoney(const GameSettings());
       await pumpShop(tester, app);
 
-      await tester.tap(find.text('Свежая вода'));
+      await tester.tap(find.text('Вода для умывания'));
       await tester.pumpAndSettle();
       _platform.clear();
 
@@ -170,7 +170,7 @@ void main() {
           await weekWithMoney(const GameSettings(soundOn: false));
       await pumpShop(tester, app);
 
-      await tester.tap(find.text('Свежая вода'));
+      await tester.tap(find.text('Вода для умывания'));
       await tester.pumpAndSettle();
       _platform.clear();
 
@@ -205,7 +205,7 @@ void main() {
 
       await tester.tap(find.text('показать'));
       await tester.pumpAndSettle();
-      expect(find.text('Куплено: Свежая вода'), findsOneWidget,
+      expect(find.text('Куплено: Вода для умывания'), findsOneWidget,
           reason: 'карточка показывается всегда: §3.6.7 запрещает передавать '
               'важное только звуком');
       expect(_feel, isEmpty);
@@ -326,9 +326,9 @@ void main() {
 
     await tester.tap(find.text('показать'));
     await tester.pump();
-    final double sliding = tester.getTopLeft(find.text('Куплено: Свежая вода')).dy;
+    final double sliding = tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
     await tester.pumpAndSettle();
-    final double settled = tester.getTopLeft(find.text('Куплено: Свежая вода')).dy;
+    final double settled = tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
     expect(sliding, greaterThan(settled),
         reason: 'с анимациями карточка первый кадр ещё внизу экрана');
 
@@ -340,7 +340,7 @@ void main() {
 
     await tester.tap(find.text('показать'));
     await tester.pump();
-    expect(tester.getTopLeft(find.text('Куплено: Свежая вода')).dy,
+    expect(tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy,
         closeTo(settled, 0.5),
         reason: 'без анимаций карточка на месте с первого кадра');
   });

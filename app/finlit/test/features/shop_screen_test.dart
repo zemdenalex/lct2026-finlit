@@ -83,7 +83,7 @@ void main() {
         g.confirmPlan(const Allocation(needs: 5, wants: 3, savings: 2)));
     await pumpShop(tester, app);
 
-    await tester.tap(find.text('Свежая вода'));
+    await tester.tap(find.text('Вода для умывания'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'Купить'), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.game.snapshot.wallet.envelopes.needs, 4);
-    expect(find.text('Куплено: Свежая вода'), findsOneWidget);
+    expect(find.text('Куплено: Вода для умывания'), findsOneWidget);
   });
 
   testWidgets('§2.5.6.4 при нехватке показываются варианты, а не запрет', (
