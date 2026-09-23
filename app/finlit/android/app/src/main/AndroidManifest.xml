@@ -1,8 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- §3.5: профиль ребёнка не покидает устройство. По умолчанию Android
+         копирует данные приложения в облачную резервную копию и переносит их
+         на новое устройство; для «ничего никуда не отправляется» оба пути
+         закрыты. -->
     <application
         android:label="Питомец Финни"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
