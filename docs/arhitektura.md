@@ -91,7 +91,7 @@ class LedgerEntry {
 app/finlit/
   lib/
     main.dart                   поднимает хранилище и AppState
-    app.dart                    MaterialApp, textScaler.clamp(1.0, 1.3), BootScreen
+    app.dart                    MaterialApp, textScaler.clamp(1.0, 1.5), BootScreen
     routes.dart                 именованные маршруты, без go_router
     app_state.dart              ChangeNotifier поверх Game: сохранить, загрузить, уведомить
     core/
@@ -117,7 +117,7 @@ app/finlit/
     economy.json  catalog.json  goals.json  glossary.json  copy.json  tasks/*.json
   assets/fonts/
     Onest-*.ttf  OFL-Onest.txt             единственный чужой ассет, лицензия рядом
-  test/                                    222 теста, все зелёные
+  test/                                    227 тестов на 154b487 (222 зелёных в прогоне на c9a318c)
     domain/economy_walkthrough_test.dart   пять недель, четыре стратегии
     domain/period_rules_test.dart          асимметрия отклонения, накопление не грустит
     domain/savings_rules_test.dart         краевые случаи срока и снятия
@@ -266,7 +266,7 @@ release по умолчанию — это минификация Java/Kotlin-ч
 
 **Две версии Flutter в команде — решено 16.09 и с тех пор не мешает.** Ограничение
 в `pubspec.yaml` расширено с `^3.13.3` до `>=3.5.0 <4.0.0`, и локальный Flutter 3.41.7
-(Dart 3.11.5) собирает проект и проходит все 222 теста. CI по-прежнему гоняет
+(Dart 3.11.5) собирает проект и проходит все тесты. CI по-прежнему гоняет
 `FLUTTER_VERSION: 3.41.7` — это версия, которая поедет жюри, и она проверяется на каждом
 push. Раньше здесь было написано, что локальная сборка падает на version solving; это
 перестало быть правдой в тот же день, когда правку внесли.
@@ -346,16 +346,17 @@ await expectLater(tester, meetsGuideline(textContrastGuideline));      // 4.5:1
 не на всех — в [ограничениях](ogranicheniya-i-razvitie.md). Писать «доступность проверена
 автоматически» без этой оговорки нельзя: эксперт откроет файл и посчитает.
 
-Плюс прогон каждого экрана на ширине 360 dp при `TextScaler.linear(1.3)` — он падает, если
+Плюс прогон каждого экрана на ширине 360 dp при `TextScaler.linear(FinniApp.maxTextScale)`,
+то есть 1,5, — он падает, если
 вёрстка ломается при системном увеличении шрифта (§3.6.4, вторая половина).
 
-⚠ Множитель именно **1,3**, а не 2,0: в корне приложения масштаб ограничен той же
-величиной, и тест, гоняющий 2,0, проверял бы состояние, в которое приложение не попадает.
+⚠ Множитель именно **1,5**, а не 2,0: в корне приложения масштаб ограничен той же
+константой `FinniApp.maxTextScale`, и тест, гоняющий 2,0, проверял бы состояние, в которое приложение не попадает.
 
 В корне приложения — ограничение, а не отключение масштабирования:
 
 ```dart
-textScaler: MediaQuery.of(context).textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.3)
+textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: maxTextScale) // 1.5
 ```
 
 При 2× детская вёрстка с кнопками по 56–64 dp переполняется, и вместо читаемости
