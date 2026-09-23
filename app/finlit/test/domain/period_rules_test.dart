@@ -78,6 +78,7 @@ void main() {
       metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 6),
       tasksCompleted: 2,
       depositedThisPeriod: 3,
+      boughtNeedsSoFar: true,
     );
     expect(o.points, 3,
         reason: 'иначе продукт механически побуждал бы тратить');
@@ -91,6 +92,7 @@ void main() {
       metersAtClose: const PetMeters(fullness: 1, cleanliness: 1, mood: 5),
       tasksCompleted: 0,
       depositedThisPeriod: 0,
+      boughtNeedsSoFar: true,
     );
     for (final CarePoint p in o.carePoints) {
       expect(p.explanation.trim(), isNotEmpty);
@@ -106,6 +108,7 @@ void main() {
       metersAtClose: const PetMeters(fullness: 6, cleanliness: 6, mood: 5),
       tasksCompleted: 2,
       depositedThisPeriod: 7,
+      boughtNeedsSoFar: true,
     );
     expect(saving.metersDelta.mood, greaterThan(0),
         reason: 'ребёнок, который копит и делает задания, не должен '
@@ -116,5 +119,31 @@ void main() {
     expect(PetStage.forPoints(9), PetStage.planner);
     // Очки не уменьшаются: следующая свёртка даёт ту же стадию.
     expect(PetStage.forPoints(9 + 0), PetStage.planner);
+  });
+
+  test('«Нужное закрыто» — за покупку, а не за стартовый запас шкал', () {
+    CarePoint needs({required bool boughtEver, int boughtNow = 0}) =>
+        PeriodRules.close(
+          config: cfg,
+          plan: const Allocation(needs: 0, wants: 4, savings: 6),
+          fact: Allocation(needs: boughtNow, wants: 0, savings: 6),
+          // Финни ещё сыт: шкалы выше порога.
+          metersAtClose: const PetMeters(fullness: 7, cleanliness: 7, mood: 6),
+          tasksCompleted: 0,
+          depositedThisPeriod: 6,
+          boughtNeedsSoFar: boughtEver,
+        ).carePoints.firstWhere((CarePoint c) => c.id == 'needs');
+
+    final CarePoint nothingEver = needs(boughtEver: false);
+    expect(nothingEver.earned, isFalse,
+        reason: 'первая неделя хвалила «по плану 0, вышло 0»');
+    expect(nothingEver.explanation, contains('ничего не куплено'));
+    expect(nothingEver.explanation, isNot(contains('не хватило')),
+        reason: 'Финни сыт — говорить о нехватке неправда');
+
+    expect(needs(boughtEver: true, boughtNow: 3).earned, isTrue);
+    expect(needs(boughtEver: true).earned, isTrue,
+        reason: 'оптом закупились на прошлой неделе — это расчёт, а не '
+            'забывчивость');
   });
 }

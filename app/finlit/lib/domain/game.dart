@@ -827,6 +827,12 @@ class Game {
     return content.goal(id);
   }
 
+  /// Покупал ли ребёнок что-нибудь из «Нужного» до конца недели [n].
+  bool _boughtNeedsUpTo(int n) => _ledger.any((LedgerEntry e) =>
+      e.periodNo <= n &&
+      e.kind == LedgerKind.purchase &&
+      e.envelope == Envelope.needs);
+
   /// Итоги уже закрытой недели, пересчитанные из журнала.
   ///
   /// 🔴 Итог недели нигде не хранится — он вычисляется. Раньше он жил полем
@@ -860,6 +866,7 @@ class Game {
           .where((LedgerEntry e) => e.periodNo == n)
           .fold<int>(
               0, (int a, LedgerEntry e) => a + (e.savings > 0 ? e.savings : 0)),
+      boughtNeedsSoFar: _boughtNeedsUpTo(n),
     );
   }
 
@@ -882,6 +889,7 @@ class Game {
       metersAtClose: snapshot.meters,
       tasksCompleted: tasksDone,
       depositedThisPeriod: deposited,
+      boughtNeedsSoFar: _boughtNeedsUpTo(periodNo),
     );
 
     final int closing = periodNo;

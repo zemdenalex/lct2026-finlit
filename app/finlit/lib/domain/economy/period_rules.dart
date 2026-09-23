@@ -92,6 +92,7 @@ class PeriodRules {
     required PetMeters metersAtClose,
     required int tasksCompleted,
     required int depositedThisPeriod,
+    required bool boughtNeedsSoFar,
   }) {
     final List<EnvelopeDeviation> deviations = Envelope.values
         .map((Envelope e) => EnvelopeDeviation(
@@ -107,8 +108,18 @@ class PeriodRules {
             ))
         .toList();
 
-    final bool needsCovered =
-        metersAtClose.needsCovered(config.needsThreshold);
+    // 🔴 Очко — за решение ребёнка, а не за стартовый запас шкал. Финни
+    // начинает сытым (startMeters 7 при пороге 4), и до 23.09 первая неделя
+    // давала «Нужное закрыто» без единой покупки: итог хвалил «по плану 0,
+    // вышло 0 — как задумано» ровно на той неделе, которую эксперт видит
+    // первой.
+    //
+    // Условие — «хоть раз покупал нужное», а не «покупал на этой неделе»:
+    // овощей хватает на две недели, купания — на три, и оптовая закупка
+    // дешевле (economy_walkthrough_test). Недельное условие наказывало бы
+    // ровно тот расчёт, которому игра учит.
+    final bool metersOk = metersAtClose.needsCovered(config.needsThreshold);
+    final bool needsCovered = metersOk && boughtNeedsSoFar;
     final bool planKept =
         deviations.every((EnvelopeDeviation d) => d.withinNorm);
     final bool saved = depositedThisPeriod > 0;
@@ -120,8 +131,11 @@ class PeriodRules {
         earned: needsCovered,
         explanation: needsCovered
             ? 'Финни сыт и в чистоте — главное не забыто.'
-            : 'На этой неделе Финни не хватило еды или уборки. '
-                'На следующей положи в «Нужное» чуть больше.',
+            : metersOk
+                ? 'Финни пока сыт с самого начала, но из «Нужного» ещё '
+                    'ничего не куплено. Скоро еда закончится — начни с неё.'
+                : 'На этой неделе Финни не хватило еды или уборки. '
+                    'На следующей положи в «Нужное» чуть больше.',
       ),
       CarePoint(
         id: 'plan',
