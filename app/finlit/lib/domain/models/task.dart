@@ -50,6 +50,7 @@ class GameTask {
     this.moneyParams = const <String>[],
     this.plainParams = const <String>[],
     this.repeatable = true,
+    this.variants = const <GameTask>[],
   });
 
   final String id;
@@ -87,11 +88,59 @@ class GameTask {
   /// у большинства заданий нет одного правильного ответа.
   final String explainBest;
 
-  /// Задание можно проходить повторно с другими числами.
+  /// Задание можно проходить повторно — каждую неделю в своём варианте.
   ///
   /// Иначе к 4–5 неделе активных заданий не остаётся, а §2.5.3.1 требует,
   /// чтобы активное задание было видно на главном экране всегда.
   final bool repeatable;
+
+  /// Другие недели того же задания: тот же навык, другие числа и сюжет.
+  ///
+  /// 🔴 Без них повтор был дословным: «Сдача» на второй неделе снова
+  /// спрашивала «7 и 10», и ребёнок вспоминал ответ, а не считал —
+  /// подработка превращалась в нажатие одной и той же кнопки.
+  /// Вариант задаётся в JSON и меняет только `params` и тексты; тип,
+  /// тему и награду он не трогает, иначе экономика недели зависела бы
+  /// от того, какой вариант выпал.
+  final List<GameTask> variants;
+
+  /// Все варианты, включая основной, — для проверок целостности.
+  List<GameTask> get allVariants => <GameTask>[this, ...variants];
+
+  /// Вариант на неделю [periodNo]: первая — основной, дальше по кругу.
+  GameTask forWeek(int periodNo) {
+    if (variants.isEmpty) return this;
+    final int i = (periodNo - 1) % (variants.length + 1);
+    return i <= 0 ? this : variants[i - 1];
+  }
+
+  /// Что вариант имеет право переопределить.
+  static const Set<String> _variantKeys = <String>{
+    'params',
+    'prompt',
+    'explainAny',
+    'explainBest',
+  };
+
+  static Map<String, Object?> _mergeVariant(
+      Map<String, Object?> base, Map<String, Object?> v) {
+    final Set<String> extra = v.keys.toSet().difference(_variantKeys);
+    if (extra.isNotEmpty) {
+      throw FormatException(
+          'Задание ${base['id']}: вариант меняет ${extra.join(', ')} — '
+          'можно только ${_variantKeys.join(', ')}');
+    }
+    return <String, Object?>{
+      ...base,
+      ...v,
+      'params': <String, Object?>{
+        ...(base['params']! as Map<Object?, Object?>).cast<String, Object?>(),
+        ...((v['params'] as Map<Object?, Object?>?) ??
+                const <Object?, Object?>{})
+            .cast<String, Object?>(),
+      },
+    }..remove('variants');
+  }
 
   /// Разбор задания с учётом масштаба «чисел покрупнее».
   ///
@@ -129,13 +178,21 @@ class GameTask {
       title: json['title']! as String,
       prompt: fill(json['prompt']! as String),
       reward: reward,
-      params: params.map((String k, Object? v) => MapEntry<String, Object?>(
-          k, v is String ? fill(v) : v)),
+      params: params.map((String k, Object? v) =>
+          MapEntry<String, Object?>(k, v is String ? fill(v) : v)),
       explainAny: fill(json['explainAny']! as String),
       explainBest: fill(json['explainBest']! as String),
       moneyParams: money,
       plainParams: plain,
       repeatable: (json['repeatable'] ?? true) as bool,
+      variants: <GameTask>[
+        for (final Object? v
+            in (json['variants'] as List<Object?>?) ?? const <Object?>[])
+          fromJson(
+              _mergeVariant(
+                  json, (v! as Map<Object?, Object?>).cast<String, Object?>()),
+              scale: scale),
+      ],
     );
   }
 

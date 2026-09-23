@@ -27,6 +27,11 @@ void main() {
 
   int money(GameTask t, String key) => t.params[key]! as int;
 
+  /// Каждое задание во всех недельных вариантах: вариант проверяется
+  /// теми же правилами, что и основное задание.
+  List<GameTask> every(GameContent c) =>
+      c.tasks.expand((GameTask t) => t.allVariants).toList();
+
   List<CatalogItem> itemsOf(GameContent c, GameTask t) =>
       ((t.params['items']! as List<Object?>).cast<String>())
           .map(c.item)
@@ -61,7 +66,7 @@ void main() {
     });
 
     test('$label: каждое задание проходимо', () {
-      for (final GameTask t in content().tasks) {
+      for (final GameTask t in every(content())) {
         expect(t.reward, greaterThan(0), reason: t.id);
 
         switch (t.kind) {
@@ -128,7 +133,7 @@ void main() {
 
     test('$label: числа в тексте — это числа задания', () {
       final RegExp digits = RegExp(r'\d+');
-      for (final GameTask t in content().tasks) {
+      for (final GameTask t in every(content())) {
         final Set<int> known = knownNumbers(t);
         for (final String text in textsOf(t)) {
           expect(text.contains('{'), isFalse,
@@ -143,31 +148,38 @@ void main() {
       }
     });
 
-    test('$label: разбор вычисления сходится', () {
+    test('$label: разбор вычисления сходится во всех вариантах', () {
       final GameContent c = content();
-      final GameTask weeks = c.task('b1_how_many_weeks');
-      expect(money(weeks, 'price') - money(weeks, 'saved'),
-          money(weeks, 'rest'));
-      expect(money(weeks, 'rest') ~/ money(weeks, 'perWeek'),
-          money(weeks, 'answer'));
-      expect(money(weeks, 'answer'), 4,
-          reason: 'срок в неделях от масштаба монеток не зависит');
-      expect(money(weeks, 'price'), c.goal('zoo')!.price,
-          reason: 'задание называет цену зоопарка — она должна совпадать '
-              'с настоящей целью в любом масштабе');
+      final GameContent plain = base;
+      for (int v = 0; v < c.task('b1_how_many_weeks').allVariants.length; v++) {
+        final GameTask weeks = c.task('b1_how_many_weeks').allVariants[v];
+        expect(money(weeks, 'price') - money(weeks, 'saved'),
+            money(weeks, 'rest'));
+        expect(money(weeks, 'rest') % money(weeks, 'perWeek'), 0,
+            reason: 'вариант $v: срок должен делиться нацело');
+        expect(money(weeks, 'rest') ~/ money(weeks, 'perWeek'),
+            money(weeks, 'answer'));
+        expect(money(weeks, 'answer'),
+            money(plain.task('b1_how_many_weeks').allVariants[v], 'answer'),
+            reason: 'срок в неделях от масштаба монеток не зависит');
+        expect(money(weeks, 'price'), c.goal('zoo')!.price,
+            reason: 'задание называет цену зоопарка — она должна совпадать '
+                'с настоящей целью в любом масштабе');
+      }
 
-      final GameTask change = c.task('c1_change');
-      expect(money(change, 'given') - money(change, 'spent'),
-          money(change, 'answer'));
+      for (final GameTask change in c.task('c1_change').allVariants) {
+        expect(money(change, 'given') - money(change, 'spent'),
+            money(change, 'answer'));
+      }
 
-      final GameTask cheaper = c.task('c2_which_cheaper');
-      expect(money(cheaper, 'bigPrice') ~/ money(cheaper, 'weeks'),
-          money(cheaper, 'answer'));
-      expect(money(cheaper, 'weeks'), 2,
-          reason: 'недели не дорожают вместе с кормом');
-      expect(money(cheaper, 'smallPrice'),
-          greaterThan(money(cheaper, 'answer')),
-          reason: 'иначе вывод «большая выгоднее» перестаёт быть верным');
+      for (final GameTask cheaper in c.task('c2_which_cheaper').allVariants) {
+        expect(money(cheaper, 'bigPrice') % money(cheaper, 'weeks'), 0);
+        expect(money(cheaper, 'bigPrice') ~/ money(cheaper, 'weeks'),
+            money(cheaper, 'answer'));
+        expect(money(cheaper, 'smallPrice'),
+            greaterThan(money(cheaper, 'answer')),
+            reason: 'иначе вывод «большая выгоднее» перестаёт быть верным');
+      }
     });
   }
 

@@ -648,7 +648,11 @@ class Game {
 
   /// Доступные сейчас задания (§2.5.8.5 — в демо-режиме доступны все сразу).
   List<GameTask> get availableTasks {
-    if (_profile.isDemo) return content.tasks;
+    if (_profile.isDemo) {
+      return <GameTask>[
+        for (final GameTask t in content.tasks) t.forWeek(periodNo)
+      ];
+    }
     final Set<String> doneThisPeriod = _ledger
         .where((LedgerEntry e) =>
             e.periodNo == periodNo && e.kind == LedgerKind.taskReward)
@@ -656,6 +660,7 @@ class Game {
         .toSet();
     return content.tasks
         .where((GameTask t) => !doneThisPeriod.contains(t.id))
+        .map((GameTask t) => t.forWeek(periodNo))
         .toList();
   }
 

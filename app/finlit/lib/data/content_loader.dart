@@ -93,7 +93,7 @@ class ContentValidation {
     }
 
     // §2.5.8.3: объяснение выдаётся при любом исходе.
-    for (final GameTask t in c.tasks) {
+    for (final GameTask t in c.tasks.expand((GameTask t) => t.allVariants)) {
       if (t.explainAny.trim().isEmpty) {
         issues.add('Задание ${t.id}: пустое объяснение explainAny');
       }
@@ -107,7 +107,7 @@ class ContentValidation {
     // «Что сначала?» давало бюджет 6 на каталог, где каша стоит 10, — и
     // становилось непроходимым. Забыть классифицировать новый параметр
     // теперь нельзя: сборка упадёт здесь.
-    for (final GameTask t in c.tasks) {
+    for (final GameTask t in c.tasks.expand((GameTask t) => t.allVariants)) {
       final Set<String> declared = <String>{...t.moneyParams, ...t.plainParams};
       t.params.forEach((String key, Object? value) {
         final bool numeric = value is int ||
@@ -129,7 +129,7 @@ class ContentValidation {
     // Тексты заданий собираются подстановкой чисел из params. Оставшаяся
     // фигурная скобка — это либо опечатка в ключе, либо число, которого
     // в параметрах нет; и то и другое ребёнок увидит на экране.
-    for (final GameTask t in c.tasks) {
+    for (final GameTask t in c.tasks.expand((GameTask t) => t.allVariants)) {
       final List<String> texts = <String>[
         t.prompt,
         t.explainAny,

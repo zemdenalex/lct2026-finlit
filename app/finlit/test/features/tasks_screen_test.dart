@@ -112,11 +112,11 @@ void main() {
     // Финни не обижается и не грустит: он благодарит и говорит, что понял.
     expect(find.textContaining('Задание выполнено'), findsOneWidget);
     expect(
-        find.textContaining('Финни не обиделся, а научился'), findsOneWidget);
+        find.textContaining('не обиделся, а научился'), findsOneWidget);
 
     await tester.tap(find.text('Понятно'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Спасибо, что объяснил'), findsOneWidget);
+    expect(find.textContaining('Спасибо за подсказку'), findsOneWidget);
   });
 
   testWidgets('«Дождливый день»: четвёртый вариант — перенести, и он работает',
