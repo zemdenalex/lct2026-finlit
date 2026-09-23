@@ -26,11 +26,16 @@ class ContentLoader {
     'a1_week',
     'a2_finni_mistake',
     'a3_what_first',
+    'a4_gift_money',
+    'a5_friend_gift',
     'b1_how_many_weeks',
     'b2_rainy_day',
+    'b3_by_the_holiday',
     'c1_change',
     'c2_which_cheaper',
     'c3_basket',
+    'c4_short_change',
+    'c5_where_cheaper',
   ];
 
   Future<GameContent> load({int scale = 1}) async {

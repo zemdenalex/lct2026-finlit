@@ -11,6 +11,7 @@ import 'package:finlit/domain/game.dart';
 import 'package:finlit/domain/models/catalog_item.dart';
 import 'package:finlit/domain/models/envelope.dart';
 import 'package:finlit/domain/models/profile.dart';
+import 'package:finlit/domain/models/task.dart';
 import 'package:finlit/features/adult/adult_screen.dart';
 import 'package:finlit/features/demo/demo_screen.dart';
 import 'package:finlit/features/glossary/glossary_screen.dart';
@@ -162,6 +163,14 @@ void main() {
       await _shot(tester, app, 'savings', const SavingsScreen());
     }
     if (want('tasks')) await _shot(tester, app, 'tasks', const TasksScreen());
+    // Каждое задание своим экраном — после правки контента смотреть надо
+    // на то, что увидит ребёнок, а не на JSON. Только по запросу:
+    // SCREENS=players.
+    if (only.contains('players')) {
+      for (final GameTask t in app.content.tasks) {
+        await _shot(tester, app, 'task-${t.id}', taskPlayer(t), full: false);
+      }
+    }
     if (want('planfact')) {
       await _shot(tester, app, 'planfact', const PlanScreen());
     }
