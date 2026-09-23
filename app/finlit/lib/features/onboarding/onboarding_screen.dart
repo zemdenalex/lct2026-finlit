@@ -128,9 +128,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       const _Slide(
         title: 'Откуда монетки',
-        text: 'Часть монеток доверяют родители, остальные ты зарабатываешь '
-            'за задания. Когда монетки кончились, новые придут на следующей '
-            'неделе.',
+        text: 'Часть монеток доверяют родители, часть ты зарабатываешь '
+            'за задания. Новые приходят каждую неделю.',
         picture: _CoinsPicture(),
       ),
     ];
@@ -225,36 +224,44 @@ class _SlideView extends StatelessWidget {
     // Прокрутка внутри страницы: при системном увеличении шрифта (§3.6.4)
     // картинка и фраза перестают помещаться на маленьком экране, и лучше
     // проскроллить, чем обрезать.
+    final Widget picture = Semantics(
+      label: 'Страница $number из $total',
+      child: slide.picture,
+    );
+    final List<Widget> words = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+        child: Semantics(
+          header: true,
+          child: Text(slide.title, style: AppType.title(26)),
+        ),
+      ),
+      const SizedBox(height: Gap.sm),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+        child: Text(
+          slide.text,
+          style: const TextStyle(
+            fontSize: 20,
+            height: 1.4,
+            color: AppColors.ink,
+          ),
+        ),
+      ),
+    ];
+    // 🔴 При крупном системном шрифте слова идут первыми, картинка — под
+    // ними. Тот, кто увеличил шрифт, пришёл читать, а при картинке сверху
+    // фраза на 360×640 уходила под точки страниц и обрезалась на полуслове
+    // (test/features/onboarding_fits_test.dart). Прокрутка есть, но
+    // догадаться листать страницу вниз ребёнок не обязан.
+    final bool wordsFirst = MediaQuery.textScalerOf(context).scale(1) > 1.15;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Semantics(
-            label: 'Страница $number из $total',
-            child: slide.picture,
-          ),
-          const SizedBox(height: Gap.lg),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-            child: Semantics(
-              header: true,
-              child: Text(slide.title, style: AppType.title(26)),
-            ),
-          ),
-          const SizedBox(height: Gap.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-            child: Text(
-              slide.text,
-              style: const TextStyle(
-                fontSize: 20,
-                height: 1.4,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-        ],
+        children: wordsFirst
+            ? <Widget>[...words, const SizedBox(height: Gap.lg), picture]
+            : <Widget>[picture, const SizedBox(height: Gap.lg), ...words],
       ),
     );
   }
@@ -288,8 +295,12 @@ class _ScenePicture extends StatelessWidget {
     // На низком экране (360×640) комната во всю ширину оставляла фразе
     // одну строку над кнопкой. Ширина сцены ограничена высотой экрана:
     // под картинкой всегда остаётся место для заголовка и фразы.
+    // 🔴 Место под текст растёт вместе с системным шрифтом (§3.6.4): при 1,5
+    // фиксированный запас оставлял фразу обрезанной под точками страниц —
+    // на полуслове, и догадаться, что страницу надо листать вниз, нельзя.
+    final double textRoom = 380 * MediaQuery.textScalerOf(context).scale(1);
     final double maxW =
-        (MediaQuery.sizeOf(context).height - 380) / RoomLayout.aspect;
+        (MediaQuery.sizeOf(context).height - textRoom) / RoomLayout.aspect;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxW.clamp(200.0, 600.0)),

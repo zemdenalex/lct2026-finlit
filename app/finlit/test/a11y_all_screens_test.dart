@@ -1,3 +1,4 @@
+import 'package:finlit/app.dart';
 import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
@@ -17,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+import '../tool/test_fonts.dart';
 
 /// Доступность на **остальных** экранах.
 ///
@@ -93,6 +96,10 @@ Future<void> _check(WidgetTester tester, Widget screen,
 }
 
 void main() {
+  // Настоящие Onest и Unbounded, а не подстановочный Ahem: у Ahem каждая
+  // буква — квадрат в кегль, и на увеличенном шрифте тест проверял вёрстку
+  // строк в полтора раза длиннее тех, что увидит ребёнок.
+  setUpAll(loadAppFonts);
   // 🔴 rootBundle кеширует Future из зоны предыдущего теста: без сброса
   // второй boot() в файле виснет навсегда и без вывода.
   setUp(rootBundle.clear);
@@ -121,7 +128,7 @@ void main() {
   screens.forEach((String name, Widget Function() build) {
     testWidgets('§3.6.4 при увеличенном шрифте: $name',
         (WidgetTester tester) async {
-      await _check(tester, build(), textScale: 1.3);
+      await _check(tester, build(), textScale: FinniApp.maxTextScale);
     });
   });
 }

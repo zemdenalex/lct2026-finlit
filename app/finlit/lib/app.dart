@@ -9,6 +9,11 @@ import 'routes.dart';
 class FinniApp extends StatelessWidget {
   const FinniApp({super.key});
 
+  /// Потолок системного увеличения шрифта (§3.6.4). Тесты доступности
+  /// проверяют каждый экран ровно на этом масштабе, поэтому число живёт
+  /// в одном месте: поднять его, не прогнав их, нельзя.
+  static const double maxTextScale = 1.5;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -27,13 +32,14 @@ class FinniApp extends StatelessWidget {
         final MediaQueryData mq = MediaQuery.of(context);
         return MediaQuery(
           // §3.6.4: «читаемость сохраняется при системном увеличении шрифта».
-          // Масштаб не отключается, а ограничивается: при 2× детская вёрстка
-          // с крупными кнопками начинает переполняться, и вместо читаемости
-          // получается обрезанный текст.
+          // Масштаб не отключается, а ограничивается: базовый текст здесь уже
+          // 18 sp, и при 1,5 это 27 — крупнее, чем у большинства приложений
+          // при 2×. Выше детская вёрстка с крупными кнопками начинает
+          // переполняться, и вместо читаемости получается обрезанный текст.
           data: mq.copyWith(
             textScaler: mq.textScaler.clamp(
               minScaleFactor: 1.0,
-              maxScaleFactor: 1.3,
+              maxScaleFactor: maxTextScale,
             ),
           ),
           child: child!,

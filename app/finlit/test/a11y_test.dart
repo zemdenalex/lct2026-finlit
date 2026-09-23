@@ -1,3 +1,4 @@
+import 'package:finlit/app.dart';
 import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
@@ -10,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+import '../tool/test_fonts.dart';
 
 /// Автоматизированные проверки доступности.
 ///
@@ -58,6 +61,10 @@ Future<void> _checkGuidelines(WidgetTester tester, Widget screen) async {
 }
 
 void main() {
+  // Настоящие Onest и Unbounded, а не подстановочный Ahem: у Ahem каждая
+  // буква — квадрат в кегль, и на увеличенном шрифте тест проверял вёрстку
+  // строк в полтора раза длиннее тех, что увидит ребёнок.
+  setUpAll(loadAppFonts);
   setUp(rootBundle.clear);
 
   testWidgets('§3.6 главный экран проходит проверки доступности',
@@ -87,7 +94,7 @@ void main() {
 
   testWidgets('§3.6.4 вёрстка переживает системное увеличение шрифта',
       (WidgetTester tester) async {
-    // Масштаб в приложении ограничен 1.3 (см. app.dart): не отключён, но и
+    // Масштаб в приложении ограничен FinniApp.maxTextScale (см. app.dart): не отключён, но и
     // не пропущен до 2.0, при котором детская вёрстка с крупными кнопками
     // начинает переполняться, и вместо читаемости получается обрезанный текст.
     tester.view.physicalSize = const Size(360, 640);
@@ -104,7 +111,7 @@ void main() {
           home: const HomeScreen(),
           builder: (BuildContext context, Widget? child) => MediaQuery(
             data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.3)),
+                .copyWith(textScaler: const TextScaler.linear(FinniApp.maxTextScale)),
             child: child!,
           ),
         ),
