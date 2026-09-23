@@ -457,6 +457,169 @@ def gen_content_inventory() -> str:
     return "\n".join(out)
 
 
+# Карта по заданиям (§5 п.7): тема, навык, сценарий, правильная логика
+# и объяснение ребёнку для каждого файла `tasks/*.json`. Всё, кроме навыка,
+# считывается из контента и из тех же названий, что видит ребёнок. Навыка
+# в JSON нет — это решение методиста, а не параметр движка, — поэтому он
+# задан здесь и привязан к образовательным результатам карты (ОР-1…ОР-6).
+# Задание без строки в этом словаре валит сборку: новое задание не может
+# попасть в документ без ответа на вопрос «чему оно учит».
+TASK_OUTCOMES = {
+    "a1_week": "ОР-2 — составлять личный бюджет и рассчитывать в нём суммы на траты "
+               "и накопления; ОР-1 — сначала необходимое",
+    "a2_finni_mistake": "ОР-1 — выбор в пользу необходимого при ограниченном бюджете; "
+                        "ребёнок объясняет это Финни, то есть учит сам",
+    "a3_what_first": "ОР-1 — выбор в пользу необходимого при ограниченном бюджете",
+    "b1_how_many_weeks": "ОР-3 — рассчитывать примерный срок достижения финансовой цели",
+    "b2_rainy_day": "ОР-3 — регулярно откладывать; понимать, зачем нужны сбережения: "
+                    "непредвиденный расход и подушка безопасности",
+    "c1_change": "ОР-5 — понимать, что такое сдача, и считать её",
+    "c2_which_cheaper": "ОР-2 — принимать финансовые решения в рамках бюджета: "
+                        "сравнивать цену за неделю, а не число на ценнике",
+    "c3_basket": "ОР-1 и ОР-2 — уложиться в бюджет, поставив необходимое первым",
+}
+
+TASK_MAP_HEADING = "## Карта по заданиям"
+TASK_MAP_MD = ROOT / "docs" / "karta-obrazovatelnogo-kontenta.md"
+
+
+def _dart_enum_titles(path: Path, enum: str) -> dict[str, str]:
+    """`enum X { a('Название', …), … }` → {'a': 'Название'} — те же слова, что на экране."""
+    text = path.read_text(encoding="utf-8")
+    body = re.search(r"enum " + enum + r"\s*\{(.*?);", text, re.S)
+    if not body:
+        raise SystemExit(f"не найден enum {enum} в {path}")
+    return dict(re.findall(r"(\w+)\(\s*'([^']+)'", body.group(1)))
+
+
+def _coin(n: int) -> str:
+    return _plural(n, "монетка", "монетки", "монеток")
+
+
+def _fill(template: str, params: dict) -> str:
+    """Та же подстановка, что `Phrases.fill` в приложении, в базовом масштабе."""
+    out = template
+    for key, value in params.items():
+        if isinstance(value, int) and not isinstance(value, bool):
+            out = out.replace("{%s:монетки}" % key, _coin(value))
+            out = out.replace("{%s:недели}" % key,
+                              _plural(value, "неделя", "недели", "недель"))
+        if isinstance(value, (int, str)):
+            out = out.replace("{%s}" % key, str(value))
+    return out
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ").strip()
+
+
+def gen_task_map() -> str:
+    content = APP / "assets" / "content"
+    topics = _dart_enum_titles(APP / "lib" / "domain" / "models" / "task.dart", "TaskTopic")
+    envelopes = _dart_enum_titles(APP / "lib" / "domain" / "models" / "envelope.dart",
+                                  "Envelope")
+    items = {i["id"]: i for i in _load_json(content / "catalog.json")["items"]}
+
+    def item_label(item_id: str) -> str:
+        i = items[item_id]
+        kind = "нужное" if i["envelope"] == "needs" else "хочу"
+        return f"{i['title']} ({i['price']}, {kind})"
+
+    rows = []
+    for path in sorted((content / "tasks").glob("*.json")):
+        t = _load_json(path)
+        tid = t["id"]
+        if tid not in TASK_OUTCOMES:
+            raise SystemExit(f"задание {tid} без образовательного результата: "
+                             "добавьте строку в TASK_OUTCOMES в tool/build_docs.py")
+        p = dict(t["params"])
+        p["reward"] = t["reward"]
+        kind = t["kind"]
+        if kind == "allocate" and "sources" in p:
+            options = [f"Взять из «{envelopes[e]}»" for e in p["sources"]]
+            if p.get("allowDefer") and p.get("deferLabel"):
+                options.append(p["deferLabel"])
+            logic = (f"Выбрать, откуда взять {_coin(p['amount'])}: "
+                     + "; ".join(options) + ". Все варианты допустимы и объясняются; "
+                     f"лучший исход — первый источник, «{envelopes[p['sources'][0]]}»: "
+                     "её собирали заранее")
+        elif kind == "allocate":
+            need = ", ".join(f"в «{envelopes[e]}» не меньше "
+                             f"{_plural(n, 'монетки', 'монеток', 'монеток')}"
+                             for e, n in p.get("mustCover", {}).items())
+            logic = f"Разложить все {_coin(p['amount'])} по трём конвертам"
+            if "finniProposal" in p:
+                fp = p["finniProposal"]
+                logic = ("Финни предлагает: " + " · ".join(
+                    f"«{envelopes[e]}» {fp[e]}" for e in ("needs", "wants", "savings"))
+                    + ". Исправить и " + logic[0].lower() + logic[1:])
+            logic += f". Лучший исход — {need}"
+        elif kind == "orderAndBuy":
+            needs = [items[i]["title"] for i in p["items"] if items[i]["envelope"] == "needs"]
+            logic = (f"Расставить по очереди: " + ", ".join(item_label(i) for i in p["items"])
+                     + f". Покупается сверху вниз, пока хватает {_coin(p['budget'])}. "
+                     "Лучший исход — все обязательные позиции ("
+                     + ", ".join(needs) + ") стоят выше необязательных")
+        elif kind == "numericInput":
+            n = p["answer"]
+            word = (_plural(n, "неделя", "недели", "недель") if p["unit"].startswith("недел")
+                    else _coin(n) if p["unit"].startswith("монет")
+                    else f"{n} {p['unit']}")
+            logic = (f"Ввести число. Верный ответ — {word}: "
+                     + _fill(p["workings"], p))
+        else:
+            raise SystemExit(f"задание {tid}: неизвестный тип {kind}")
+        explain = _fill(t["explainAny"], p)
+        best = _fill(t["explainBest"], p)
+        rows.append((f"`{tid}` «{t['title']}»", topics[t["topic"]], TASK_OUTCOMES[tid],
+                     _fill(t["prompt"], p), logic,
+                     f"При любом ответе: «{explain}» При лучшем — добавляется: «{best}»"))
+
+    out = [
+        TASK_MAP_HEADING, "",
+        "Раздел пересобирается скриптом `tool/build_docs.py` из `app/finlit/assets/content/tasks/*.json` "
+        "при каждой сборке сводного документа — править надо JSON, а не эту таблицу. "
+        "Числа — в базовом масштабе; в режиме «числа покрупнее» денежные параметры "
+        "умножаются, а тексты подставляются заново. Навык — привязка к результатам "
+        "раздела 2; остальное взято из контента дословно.", "",
+        "🔴 **«Правильная логика» — это «лучший исход», а не «верный ответ».** Объяснение "
+        "показывается при любом исходе (§2.5.8.3), и ни одно задание не говорит "
+        "«неправильно»: лучший исход лишь добавляет вторую фразу.", "",
+        "| Задание | Тема | Навык (образовательный результат) | Сценарий: что видит ребёнок "
+        "| Правильная логика | Объяснение ребёнку |",
+        "|---|---|---|---|---|---|",
+    ]
+    out += ["| " + " | ".join(_cell(c) for c in r) + " |" for r in rows]
+    out += [""]
+    return "\n".join(out)
+
+
+def _sync_task_map(check_only: bool) -> str | None:
+    """Вписывает карту по заданиям в markdown-карту, чтобы файл и DOCX совпадали.
+
+    Возвращает текст ошибки, если в режиме проверки файл отстал от контента."""
+    md = TASK_MAP_MD.read_text(encoding="utf-8")
+    block = gen_task_map().rstrip("\n") + "\n\n---\n"
+    lines = md.split("\n")
+    mask = _fence_mask(lines)
+    start = next((i for i, (l, c) in enumerate(zip(lines, mask))
+                  if not c and l.strip() == TASK_MAP_HEADING), None)
+    if start is None:
+        return f"в {TASK_MAP_MD.relative_to(ROOT)} нет раздела «{TASK_MAP_HEADING[3:]}»"
+    end = next((i for i in range(start + 1, len(lines))
+                if not mask[i] and lines[i].startswith("## ")), len(lines))
+    tail = lines[end:]
+    new = "\n".join(lines[:start]) + "\n" + block + ("\n" + "\n".join(tail) if tail else "")
+    if new == md:
+        return None
+    if check_only:
+        return (f"{TASK_MAP_MD.relative_to(ROOT)}: «{TASK_MAP_HEADING[3:]}» отстала от "
+                "tasks/*.json — запустите сборку без --check")
+    TASK_MAP_MD.write_text(new, encoding="utf-8")
+    print(f"Обновлено: {TASK_MAP_MD.relative_to(ROOT)} — {TASK_MAP_HEADING[3:]}")
+    return None
+
+
 def _test_files() -> list[Path]:
     return sorted((APP / "test").rglob("*_test.dart"))
 
@@ -599,7 +762,7 @@ A11Y_SETTINGS = Lit("""
 | **Анимации** | Настройки → «Как играть» | Листание страниц и выезжающие карточки. Уважает системную настройку «уменьшить движение» | `test/features/motion_test.dart`, `test/features/sound_and_motion_test.dart` |
 | **Читать вслух** | Настройки → «Как играть» | Озвучка ключевых объяснений системным синтезатором. Пункт не показывается, если русского голоса на устройстве нет | `test/features/settings_test.dart` |
 | **Числа покрупнее** | Настройки → «Числа» | Масштабирует суммы игровой экономики для тех, кто уверенно считает до ста. Переключение — с подтверждением | `test/features/big_numbers_test.dart` |
-| **Системный размер шрифта** | Настройки Android | Поддерживается до множителя 1,3; ниже 1,0 не опускается — типошкала начинается с 18 sp | `test/a11y_test.dart`, прогон экранов на 360 dp при `TextScaler.linear(1.3)` |
+| **Системный размер шрифта** | Настройки Android | Поддерживается до множителя 1,5 (`FinniApp.maxTextScale`); ниже 1,0 не опускается — типошкала начинается с 18 sp | `test/a11y_test.dart`, `test/a11y_all_screens_test.dart` — прогон экранов на 360 dp при 1,5; `test/features/onboarding_fits_test.dart` — фразы знакомства видны целиком |
 | **Тач-таргеты** | Везде | Не настройка, а константа темы: `TapSize.min = 56 dp`, главные игровые кнопки 64 dp при требовании ТЗ 48 dp | `test/a11y_test.dart`, `androidTapTargetGuideline` |
 | **Цвет не единственный носитель смысла** | Везде | У конверта — иконка, подпись словами и постоянная позиция; у шкалы — точки и слова; у статуса — значок и подпись | 🔴 проверяется чтением кода, автоматической проверки нет |
 
@@ -634,12 +797,13 @@ DEVICE_REPORT = Lit("""
 | Что не проверено | Пункт ТЗ | Почему эмулятор не заменяет телефон |
 |---|---|---|
 | Установка APK и первый запуск | §3.1.3 | Эмулятор не проверяет ни установку подписанного APK на потребительское устройство, ни поведение при `minSdk = 26` на реальной прошивке |
-| Холодный старт ≤ 5 с и отклик ≤ 1 с | §3.4.5 | Время старта на эмуляторе измеряет хост-машину, а не телефон, и к требованию отношения не имеет |
+| Холодный старт ≤ 5 с и отклик ≤ 1 с | §3.4.5 | На эмуляторе старт измерен 23.09: медиана 376 мс, худший 403 мс из 10 прогонов release-сборки. Но эмулятор считает на процессоре ноутбука, а §3.4 требует число с телефона; отклик на действие не измерен вовсе |
 | Сквозной сценарий Приложения А вживую | §4.1, раздел C матрицы требований | Столбец «на устройстве» в матрице красный целиком — все двенадцать шагов |
 | Accessibility Scanner | §3.6 | Инструмент существует только на устройстве; проверка «цвет не единственный носитель смысла» без него остаётся ручной |
 
 **Что к отчёту готово.** Скрипт замера холодного старта лежит в
-`app/finlit/tool/measure_startup.sh`, порядок замера описан в архитектуре:
+`app/finlit/tool/measure_startup.sh` и уже прогнан на эмуляторе (раздел
+«Замер холодного старта» выше); порядок замера описан в архитектуре:
 медиана из десяти прогонов с отброшенным первым, с записью модели устройства,
 версии Android, ABI и версии Flutter. Одно красивое число без этого набора
 эксперт не засчитает, и правильно сделает.
@@ -817,7 +981,9 @@ README репозитория приведён целиком. Он же леж�
            "правильная логика и объяснение для ребёнка",
         """
 Первый подраздел — сама карта: образовательные результаты Единой рамки
-компетенций и механика под каждый. Второй — доказательная база под механиками:
+компетенций, механика под каждый и карта по заданиям — для каждого задания
+тема, навык, сценарий, правильная логика и объяснение ребёнку, считанные
+из `tasks/*.json` при сборке. Второй — доказательная база под механиками:
 что подтверждено исследованиями, а какие красивые обещания защитить нельзя.
 Второй подраздел §5 не требует; он здесь потому, что вопрос «на каком
 основании вы утверждаете, что это чему-то учит» задаётся раньше всех прочих.
@@ -840,6 +1006,9 @@ README репозитория приведён целиком. Он же леж�
             Lit("""
 ## Ключевые экраны
 
+![Создание питомца: вид, расцветка и игровое имя]"""
+                """(app/finlit/assets/store/screenshot-5-pet.png){width=2.3in}
+
 ![Главный экран: Финни, показатели состояния и баланс]"""
                 """(app/finlit/assets/store/screenshot-1-home.png){width=2.3in}
 
@@ -858,7 +1027,7 @@ README репозитория приведён целиком. Он же леж�
 (раздел 10), эти изображения остаются черновиками.*
 """),
             Src("docs/dizayn-napravlenie.md",
-                title="Визуальное направление: «тетрадь и конверты»"),
+                title="Визуальное направление: «Своё дерево»"),
             Src("docs/etika-i-motivaciya.md",
                 title="Этика мотивации: как удерживать ребёнка без страха"),
             Src("docs/arhitektura.md",
@@ -920,9 +1089,11 @@ README репозитория приведён целиком. Он же леж�
         12, "Перечень сторонних библиотек, шрифтов, изображений, звуков "
             "и их лицензий",
         """
-Чужого в сборке ровно одно — шрифт Onest под SIL OFL 1.1. Питомец, иконка
-и все 66 пиктограмм интерфейса нарисованы кодом; растровых изображений
-и звуковых файлов в APK нет.
+Чужого в сборке ровно два шрифта — Onest и Unbounded, оба под SIL OFL 1.1,
+и тексты их лицензий едут в APK и показываются на экране «Настройки →
+Лицензии». Питомец, иконка и все 66 пиктограмм интерфейса нарисованы кодом;
+единственные растровые файлы в APK — PNG иконки приложения, отрендеренные
+из того же кода. Звуковых файлов нет.
 """,
         [
             Src("docs/licenzii.md",
@@ -1109,6 +1280,11 @@ def main() -> int:
                         help="только проверки: собрать markdown и прогнать аудит")
     parser.add_argument("-o", "--output", type=Path, default=OUT_DOCX)
     args = parser.parse_args()
+
+    stale = _sync_task_map(check_only=args.check)
+    if stale:
+        print(stale, file=sys.stderr)
+        return 1
 
     sources = [i for sec in SECTIONS for i in sec.items if isinstance(i, Src)]
     missing = [s.path for s in sources
