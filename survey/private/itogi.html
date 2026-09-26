@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Финансовая грамотность детей — итоги опроса</title>
+<meta name="description" content="Живые итоги анонимного опроса детей 7–11 лет, родителей и учителей о деньгах. Команда хакатона ЛЦТ 2026, задача №6.">
+<link rel="preload" href="fonts/rubik-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+body{font-size:16px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-weight:800;font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+.lead{color:var(--muted);max-width:66ch;margin:0}
+h2{font-weight:800;font-size:22px;margin:0 0 4px;text-wrap:balance}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:2px solid var(--line);border-radius:var(--r-m);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-weight:800;font-size:clamp(24px,4.2vw,34px);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi span{color:var(--muted);font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding-block:10px;z-index:2}
+.chip{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--r-s);padding:8px 12px;font-size:15px;font-weight:600;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.chip small{font-weight:500;opacity:.8;margin-left:4px;font-variant-numeric:tabular-nums}
+.toggle{display:flex;gap:8px;align-items:center;margin-left:auto;font-size:15px;color:var(--muted);cursor:pointer}
+.conds{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px}
+.conds select{font:inherit;font-size:14px;max-width:min(100%,340px);border:2px solid var(--line);border-radius:var(--r-s);background:var(--card);color:var(--ink);padding:7px 8px}
+.chip.cond{font-weight:500;font-size:14px}
+.chip.cond b{font-weight:700}
+.mk{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.mk input{font:inherit;font-size:15px;border:2px solid var(--line);border-radius:var(--r-s);background:var(--card);color:var(--ink);padding:8px 10px;min-width:0;flex:1 1 180px;max-width:280px}
+.linkrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.linkrow code{overflow-wrap:anywhere}
+.linkrow button{font-size:13px;padding:5px 9px}
+.toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+@media (max-width:760px){.cards{grid-template-columns:1fr}}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r-l);padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card.wide{grid-column:1 / -1}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.rgrid{grid-template-columns:1fr}}
+.tag{display:inline-block;vertical-align:middle;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted);border:1.5px solid var(--line);border-radius:var(--r-s);padding:2px 7px;margin-left:6px}
+.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.ev .card p{margin:0;font-size:15px}
+.ev .so{font-weight:600}
+.ev .src{color:var(--muted);font-size:13px}
+.gap{margin-top:14px}
+.totals-q{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:15px}
+.totals-q b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-right:4px}
+.gap p{margin:0;font-size:15px}
+.card h3{font-size:17px;font-weight:700;margin:0;text-wrap:balance}
+.meta{color:var(--muted);font-size:13px;margin-top:-8px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.b{display:grid;grid-template-columns:minmax(0,11em) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.b .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b .l .e{font-size:17px;margin-right:4px}
+.b .t{height:14px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:0 4px 4px 0;overflow:hidden}
+.b .t i{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}
+.b .v{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;min-width:6.5em}
+.b .v b{color:var(--ink);font-weight:700}
+.b.long{grid-template-columns:1fr auto;row-gap:4px}
+.b.long .l{grid-column:1 / -1;white-space:normal}
+.b.ok .l::after{content:" ✓ верно";color:var(--muted);font-size:12px}
+.stack{display:flex;height:16px;gap:2px}
+.stack i{display:block;height:100%}
+.stack i:first-child{border-radius:4px 0 0 4px}.stack i:last-child{border-radius:0 4px 4px 0}
+.s-need{background:var(--c-need)}.s-want{background:var(--c-want)}.s-none{background:var(--c-none)}
+.sortrow{display:grid;grid-template-columns:minmax(0,10em) 1fr 4.5em;gap:10px;align-items:center;font-size:14px}
+.sortrow .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.quotes{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;font-size:14px}
+.quotes li{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.empty{color:var(--muted);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.tbl{overflow-x:auto}
+.method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;font-size:15px}
+@media (max-width:700px){.method{grid-template-columns:1fr}}
+.method p{margin:0}
+.method b{display:block;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:2px}
+.dl{display:flex;gap:10px;flex-wrap:wrap}
+.dl a{display:inline-block;border:2px solid var(--accent);color:var(--accent);border-radius:var(--r-m);padding:10px 14px;font-weight:700;text-decoration:none}
+.dl a:hover{background:var(--accent);color:var(--accent-ink)}
+footer{color:var(--muted);font-size:13px}
+</style>
+<!--METRIKA-->
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow" id="eyebrow">ЛЦТ 2026 · задача №6 · Департамент финансов Москвы</p>
+    <h1>Финансовая грамотность детей: что показал опрос</h1>
+    <p class="lead" id="lead">Живые итоги нашего анонимного опроса. Мы задаём детям 7–11 лет вопросы про их настоящую жизнь, без упоминания нашей игры, и по ответам настраиваем цели, покупки, суммы и длину игровой недели в приложении «Питомец Финни».</p>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Главные числа"></section>
+
+<!--TEAM-->  <section class="report">
+    <h2>Отчёт о проверке <span class="tag">ТЗ §8.4</span></h2>
+    <p class="meta" style="margin:0 0 12px">По пунктам, которые постановщик просил описать в ответах на вопросы 16.09: возраст участников, задания, наблюдения, трудности, внесённые изменения. Опрос дополняет проверку прототипа на детях, а не заменяет её.</p>
+    <div class="rgrid">
+      <div class="card"><h3>1. Возраст участников</h3><div class="bars" id="r-ages"></div></div>
+      <div class="card"><h3>2. Задания</h3>
+        <ul class="plain">
+          <li>До 19 коротких вопросов о своей жизни, без упоминания нашей игры: деньги, покупки, копилка, игры.</li>
+          <li>Сортировка «нужно или хочется» — 6 вещей, у каждой известен верный ответ.</li>
+          <li>Задачка на срок: мяч за 600 ₽, копим по 100 ₽ в неделю.</li>
+          <li>Родители, учителя и взрослые — свои ветки о роли взрослого и о том, что отталкивает в детских приложениях.</li>
+        </ul></div>
+    </div>
+    <div class="card wide" style="margin-top:14px"><h3>3. Наблюдения → что это решает в приложении</h3>
+      <p class="meta">По детям 7–11, завершившим опрос. Пока ответов меньше пяти, строка пишет «мало ответов».</p>
+      <div class="tbl"><table id="insights"></table></div></div>
+    <div class="rgrid" style="margin-top:14px">
+      <div class="card"><h3>4. Трудности</h3><p class="meta">Где дети 7–11 чаще пропускали вопрос, отвечали «не знаю» или ошибались</p><div class="bars" id="r-hard"></div></div>
+      <div class="card"><h3>5. Внесённые изменения</h3><div id="r-changes"></div></div>
+    </div>
+    <div class="card wide" style="margin-top:14px"><h3>Проверка на накрутку и случайные ответы</h3>
+      <p class="meta">Опрос на своей платформе, а не в стандартном конструкторе, поэтому каждый ответ проверяется автоматически: время на каждый вопрос с минимумом по типу (выбор — 1,5 с, сортировка «нужно или хочется» — 8 с, задачка — 4 с), ответы подряд в одной и той же клетке, много ответов с одного телефона. Команда просматривает отмеченные и исключает случайные; исключённые не входят ни в одну цифру на этой странице. Ссылки для других команд хакатона помечены отдельно.</p>
+      <div class="totals-q" id="r-quality"></div></div>
+  </section><!--/TEAM-->
+
+<!--TEAM-->  <section id="research">
+    <h2>Что говорят исследования <span class="tag">ТЗ §8.1</span></h2>
+    <p class="meta" style="margin:0 0 12px">Только то, что мы проверили в первоисточнике. Рядом — что из этого следует для игры.</p>
+    <div class="cards ev">
+      <div class="card"><h3>Знания растут, поведение — почти нет</h3>
+        <p>76 рандомизированных экспериментов в школах, больше 160 000 участников: финансовое обучение поднимает знания на 0,25 SD, а поведение — лишь на 0,05 SD.</p>
+        <p class="so">→ Учим решениями, а не текстом: ребёнок сам планирует игровую неделю и видит последствия.</p>
+        <p class="src">Kaiser, Menkhoff (2020). Economics of Education Review, 78. <a href="https://doi.org/10.1016/j.econedurev.2019.101930">doi:10.1016/j.econedurev.2019.101930</a></p></div>
+      <div class="card"><h3>К 7 годам основа уже есть</h3>
+        <p>Обзор более 100 исследований: к семи годам у детей обычно складываются базовые понятия — ценность денег, обмен, заработок. Дети учатся, наблюдая за взрослыми.</p>
+        <p class="so">→ 7–11 — возраст для практики. Роль взрослого — пример и разговор, поэтому в опросе есть ветка родителей.</p>
+        <p class="src">Whitebread, Bingham (2013). Habit Formation and Learning in Young Children. University of Cambridge для Money Advice Service.</p></div>
+      <div class="card"><h3>Награды «за вход» гасят интерес</h3>
+        <p>128 экспериментов: ожидаемые материальные награды снижают внутреннюю мотивацию (d от −0,28 до −0,40), а положительная обратная связь её повышает (d = +0,33).</p>
+        <p class="so">→ Никаких наград за ежедневный вход и серий. Финни хвалит и объясняет решения.</p>
+        <p class="src">Deci, Koestner, Ryan (1999). Psychological Bulletin, 125(6), 627–668.</p></div>
+      <div class="card"><h3>Украшательство не учит</h3>
+        <p>143 ребёнка, средний возраст 9,4 года: косметическая настройка окружения в обучающей игре не улучшила ни мотивацию, ни обучение.</p>
+        <p class="so">→ Мир развивается из финансовых решений ребёнка, а не как отдельная «наряжалка».</p>
+        <p class="src">Javora et al. (2021). Journal of Computer Assisted Learning, 37(5), 1370–1382. <a href="https://doi.org/10.1111/jcal.12576">doi:10.1111/jcal.12576</a></p></div>
+    </div>
+    <div class="card wide gap"><h3>Чего исследования не знают — поэтому спрашиваем детей</h3>
+      <p>Прямых исследований на детях 7–11 мы не нашли по пяти вопросам, от которых зависит наша игра. Каждый стал вопросом опроса — без упоминания нашего приложения:</p>
+      <ul class="plain">
+        <li>Что сильнее увлекает — забота о питомце или строительство своего мира → «Что больше нравится в играх?», «Что в игре приятнее всего?»</li>
+        <li>Играть за ребёнка или за взрослого → «За кого интереснее играть?»</li>
+        <li>Сколько недель ребёнок готов копить → «Сколько можешь ждать?» и задачка на срок</li>
+        <li>Как удерживать без ежедневного давления → «Игра просит заходить каждый день…»</li>
+        <li>Откуда берутся деньги недели → «Откуда у тебя деньги?», а у родителей — «Откуда лучше взять бюджет?»</li>
+      </ul></div>
+  </section><!--/TEAM-->
+
+<!--TEAM-->  <section class="card wide" id="links" hidden>
+    <h2>Ссылки для школ и классов</h2>
+    <p class="meta">Все разосланные ссылки, сколько по каждой ответили, короткие ссылки на опрос и на итоги — на отдельной странице.</p>
+    <p style="margin:10px 0 0"><a class="chip" id="admin-link" href="#">Открыть ссылки опроса →</a></p>
+  </section><!--/TEAM-->
+
+  <div class="filters" id="filters" role="toolbar" aria-label="Кто отвечал"></div>
+  <div class="conds" id="conds" aria-label="Условия на ответы"></div>
+
+  <section class="cards" id="cards"></section>
+
+  <section class="card wide" id="funnel-card">
+    <h2>Где бросают</h2>
+    <p class="meta">Доля начавших, дошедших до вопроса, и медиана времени на нём</p>
+    <div class="bars" id="funnel"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Как собирали</h2>
+    <div class="method">
+      <p><b>Кто</b>Дети 7–11 лет — целевая аудитория ТЗ, отдельно 7–8 и 9–11. Родители, учителя, подростки и взрослые — по своим веткам той же ссылки.</p>
+      <p><b>Как</b>Одна ссылка в чатах классов, школе и соцсетях. Ребёнок отвечает с телефона; в каждом ответе отмечено, сам ли он читал или ему читали вслух.</p>
+      <p><b>Что не спрашиваем</b>Имя, школу, контакты, доходы семьи. IP-адреса не хранятся. Ни один вопрос не упоминает наше приложение — дети отвечают про свою жизнь.</p>
+      <p><b>Ограничения</b>Выборка не случайная: отвечают те, до кого дошла ссылка. Это ориентир для настройки игры, а не статистика по Москве.</p>
+      <p><b>Аналитика</b>Ответы сохраняются после каждого шага, поэтому видно, где бросают. Посещения считает Яндекс Метрика, запись экрана выключена.</p>
+      <!--TEAM--><p id="m-check"><b>Проверка</b>Все ответы скачиваются ниже и сверяются с графиками на этой странице.</p><!--/TEAM-->
+    </div>
+  </section>
+
+<!--TEAM-->  <section class="card wide" id="raw">
+    <h2>Сырые данные</h2>
+    <p class="meta">Все ответы на вопросы с вариантами — как есть. Ответы своими словами отмечены как «[текст скрыт]»: дети могут написать в них имя или школу.</p>
+    <div class="dl"><a id="dl-csv" href="#">Скачать CSV</a><a id="dl-json" href="#">JSON</a><a href="lct-finni">Пройти опрос</a></div>
+  </section><!--/TEAM-->
+
+  <footer id="updated"></footer>
+</div>
+<!--TEAMJS--><script src="itogi.js"></script>
+</body>
+</html>
