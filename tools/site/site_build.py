@@ -15,6 +15,10 @@ from pathlib import Path
 
 import markdown
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pages_prompts import CSS_EXTRA, build_prompts, build_upload  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "site-build"
 
@@ -93,7 +97,7 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
 def page(title, body, depth=0):
     up = "../" * depth
     nav = (f'<header class="top"><b>Финни</b><nav><a href="{up}index.html">Главная</a><a href="{up}visual.html">Визуалы</a>'
-           f'<a href="{up}art.html">Арт</a><a href="{up}index.html#docs">Документы</a><a href="{up}index.html#files">Файлы</a></nav></header>')
+           f'<a href="{up}art.html">Арт</a><a href="{up}prompts.html">Промпты</a><a href="{up}upload.html">Загрузки</a><a href="{up}index.html#docs">Документы</a><a href="{up}index.html#files">Файлы</a></nav></header>')
     return (f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{html.escape(title)} · Финни</title>{FONTS}'
             f'<link rel="stylesheet" href="{up}site.css"></head><body><div class="wrap">{nav}{body}</div></body></html>')
@@ -138,7 +142,7 @@ def build():
         shutil.rmtree(OUT)
     (OUT / "docs").mkdir(parents=True)
     (OUT / "files").mkdir()
-    (OUT / "site.css").write_text(CSS, encoding="utf-8")
+    (OUT / "site.css").write_text(CSS + CSS_EXTRA, encoding="utf-8")
 
     game = sorted((REPO / "docs/game").glob("*.md"))
     docs = [(g, REPO / s, t) for g, s, t in REPO_DOCS] + [(g, REPO / s, t) for g, s, t in RESEARCH_DOCS]
@@ -177,6 +181,9 @@ def build():
                                           '<iframe class="vis" src="concept-visual.html" title="Визуальный концепт"></iframe>'),
                                      encoding="utf-8")
     build_art()
+    build_prompts(REPO, OUT, page)
+    codes = [d["code"] for d in json.loads((REPO / "docs/prompts/obrazcy-stilya.json").read_text(encoding="utf-8"))]
+    build_upload(OUT, page, codes)
 
     groups = ""
     for g, items in index_groups.items():
@@ -188,6 +195,8 @@ def build():
             '<code>docs/concept-2609</code>.</p>'
             '<div class="grid" style="margin-top:14px"><a class="card" href="visual.html"><b>Визуалы</b><small>экраны, город, комната, облики</small></a>'
             '<a class="card" href="art.html"><b>Арт</b><small>все спрайты с загрузкой</small></a>'
+            '<a class="card" href="prompts.html"><b>Промпты</b><small>пробный раунд стилей: 25 промптов + референсы</small></a>'
+            '<a class="card" href="upload.html"><b>Загрузки</b><small>залить генерации по категориям</small></a>'
             '<a class="card" href="#docs"><b>Документы</b><small>концепт, граф игры, ТЗ, опрос</small></a>'
             '<a class="card" href="#files"><b>Файлы</b><small>ТЗ PDF, JSON контента, промпты</small></a></div>'
             f'<div id="docs">{groups}</div><h2 id="files">Файлы</h2><ul class="files">{files_html}</ul>')
