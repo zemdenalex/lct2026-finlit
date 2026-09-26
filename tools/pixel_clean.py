@@ -181,7 +181,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
     ap.add_argument("--px", type=float, help="size of one GPT 'pixel' in source pixels (guessed if omitted)")
-    ap.add_argument("--colors", type=int, default=20)
+    ap.add_argument("--colors", type=int, default=32)
     ap.add_argument("--tol", type=int, default=60, help="background colour tolerance")
     ap.add_argument("--keep-bg", action="store_true", help="for rooms and scenes")
     ap.add_argument("--grid", type=int, default=1, help="cut an N x N grid into tiles first (batch prompts give 2)")
