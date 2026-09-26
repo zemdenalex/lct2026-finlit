@@ -144,6 +144,34 @@
       ],
       "variant": "pets/dog_variant.png",
       "status": "draft"
+    },
+    "pet_fish": {
+      "sheet": "pets/fish_sheet.png",
+      "data": "pets/fish_sheet.json",
+      "frame_px": [
+        55,
+        46
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "source": "ChatGPT batch 26.09-2, tools/pet_frames.py",
+      "status": "draft"
+    },
+    "pet_turtle": {
+      "sheet": "pets/turtle_sheet.png",
+      "data": "pets/turtle_sheet.json",
+      "frame_px": [
+        58,
+        38
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "source": "ChatGPT batch 26.09-2, tools/pet_frames.py",
+      "status": "draft"
     }
   },
   "room": {
