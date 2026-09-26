@@ -27,6 +27,8 @@ Flags:
   --size WxH             default: 1024x1024
   --lora-strength FLOAT  default: 0.9 (LoRA card recommends 1.2 only for the LCM-LoRA combo)
   --out PATH             where to save the PNG
+  --init PNG             img2img: paint over this image (code-drawn geometry keeps the shape)
+  --denoise FLOAT        img2img strength, default 0.5 (0.3 keeps the shape, 0.7 repaints)
   --start                start ComfyUI (python_embeded) if the server isn't already answering,
                           wait for /system_stats, then generate
   --host / --port        default 127.0.0.1 / 8188
@@ -157,6 +159,34 @@ def build_workflow(prompt, negative, seed, steps, cfg, width, height,
     }
 
 
+def upload_image(host, port, path):
+    """POST /upload/image (multipart) and return the name ComfyUI stored it under."""
+    boundary = uuid.uuid4().hex
+    name = os.path.basename(path)
+    with open(path, "rb") as f:
+        data = f.read()
+    crlf = chr(13) + chr(10)
+    head = (f"--{boundary}{crlf}Content-Disposition: form-data; name=\"image\"; filename=\"{name}\"{crlf}"
+            f"Content-Type: image/png{crlf}{crlf}")
+    tail = (f"{crlf}--{boundary}{crlf}Content-Disposition: form-data; name=\"overwrite\"{crlf}{crlf}true"
+            f"{crlf}--{boundary}--{crlf}")
+    body = head.encode() + data + tail.encode()
+    req = urllib.request.Request(f"http://{host}:{port}/upload/image", data=body, method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with _OPENER.open(req, timeout=60) as resp:
+        return json.loads(resp.read().decode("utf-8"))["name"]
+
+
+def make_img2img(workflow, image_name, denoise):
+    """Start from an init image instead of noise: our code-drawn geometry, painted over by SDXL."""
+    workflow["11"] = {"class_type": "LoadImage", "inputs": {"image": image_name}}
+    workflow["12"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["11", 0], "vae": ["4", 2]}}
+    workflow["3"]["inputs"]["latent_image"] = ["12", 0]
+    workflow["3"]["inputs"]["denoise"] = denoise
+    del workflow["5"]
+    return workflow
+
+
 def queue_prompt(host, port, workflow, client_id):
     return http_json(
         f"http://{host}:{port}/prompt",
@@ -236,6 +266,8 @@ def main():
     ap.add_argument("--checkpoint", default="sd_xl_base_1.0.safetensors")
     ap.add_argument("--lora", default="pixel-art-xl.safetensors")
     ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--init", help="img2img: start from this PNG (e.g. code-drawn geometry)")
+    ap.add_argument("--denoise", type=float, default=0.5, help="img2img strength: 0.3 keeps shape, 0.7 repaints")
     args = ap.parse_args()
 
     width, height = (int(x) for x in args.size.lower().split("x"))
@@ -264,6 +296,9 @@ def main():
         lora=args.lora,
         lora_strength=args.lora_strength,
     )
+
+    if args.init:
+        workflow = make_img2img(workflow, upload_image(args.host, args.port, args.init), args.denoise)
 
     client_id = str(uuid.uuid4())
     t0 = time.time()
