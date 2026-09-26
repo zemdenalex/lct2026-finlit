@@ -1,5 +1,5 @@
 {
-  "_note": "id -> file. Buildings: d072 chosen by Denis 26.09 (d045 kept for comparison). Sprite sheets: horizontal strips, frame rects and tags in the .json next to them (Aseprite json-array). Finni: ChatGPT-based looks (4 per species) replace the code-drawn draft (Denis 26.09: closer to ChatGPT). Room sprites are sized so Finni (~110 px) stands at 'finni' slot.",
+  "_note": "id -> file. Buildings: d072 chosen by Denis 26.09 (d045 kept for comparison). Sprite sheets: horizontal strips, frame rects and tags in the .json next to them (Aseprite json-array). Finni: ChatGPT-based looks (4 per species) replace the code-drawn draft (Denis 26.09: closer to ChatGPT). Room sprites are sized so Finni (~110 px) stands at 'finni' slot. Pets are cleaned on a coarser grid (--px 13/15) so their pixels match Finni's.",
   "buildings": {
     "home": {
       "screen": "S1",
@@ -107,8 +107,8 @@
       "sheet": "pets/hamster_sheet.png",
       "data": "pets/hamster_sheet.json",
       "frame_px": [
-        59,
-        53
+        37,
+        34
       ],
       "tags": [
         "sleep",
@@ -121,8 +121,8 @@
       "sheet": "pets/cat_sheet.png",
       "data": "pets/cat_sheet.json",
       "frame_px": [
-        65,
-        60
+        42,
+        38
       ],
       "tags": [
         "sleep",
@@ -135,8 +135,8 @@
       "sheet": "pets/dog_sheet.png",
       "data": "pets/dog_sheet.json",
       "frame_px": [
-        72,
-        52
+        45,
+        33
       ],
       "tags": [
         "sleep",
@@ -149,8 +149,8 @@
       "sheet": "pets/fish_sheet.png",
       "data": "pets/fish_sheet.json",
       "frame_px": [
-        55,
-        46
+        36,
+        30
       ],
       "tags": [
         "sleep",
@@ -163,8 +163,8 @@
       "sheet": "pets/turtle_sheet.png",
       "data": "pets/turtle_sheet.json",
       "frame_px": [
-        58,
-        38
+        36,
+        25
       ],
       "tags": [
         "sleep",

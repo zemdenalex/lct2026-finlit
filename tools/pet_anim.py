@@ -69,10 +69,11 @@ def main():
     ap.add_argument("grid")
     ap.add_argument("--name", required=True)
     ap.add_argument("--colors", type=int, default=32)
+    ap.add_argument("--px", type=float, help="force the grid; bigger = smaller sprite (match Finni's pixel size)")
     ap.add_argument("--out", default=str(ROOT / "assets" / "pets"))
     a = ap.parse_args()
     ts = tiles(Path(a.grid))
-    n = statistics.median(guess_px(t) for t in ts)      # one grid for every frame
+    n = a.px or statistics.median(guess_px(t) for t in ts)      # one grid for every frame
     frames = [clean_tile(t, n, a.colors) for t in ts]
     W = max(f.width for f in frames[:3]) + 2
     H = max(f.height for f in frames[:3]) + 2

@@ -27,11 +27,12 @@ def main():
     ap.add_argument("--sleep", type=int, nargs="+", required=True, help="1 or 2 tile indices")
     ap.add_argument("--wake", type=int, required=True)
     ap.add_argument("--colors", type=int, default=48)
+    ap.add_argument("--px", type=float, help="force the grid; bigger = smaller sprite (match Finni's pixel size)")
     ap.add_argument("--out", default=str(ROOT / "assets" / "pets"))
     a = ap.parse_args()
     ts = tiles(Path(a.grid))
     used = a.sleep + [a.wake]
-    n = statistics.median(guess_px(ts[i]) for i in used)
+    n = a.px or statistics.median(guess_px(ts[i]) for i in used)
     clean = {i: clean_tile(ts[i], n, a.colors) for i in set(used)}
     W = max(f.width for f in clean.values()) + 2
     H = max(f.height for f in clean.values()) + 2
