@@ -7,11 +7,13 @@ the background transparent.
     python tools/pixel_clean.py in.png                 # grid size guessed
     python tools/pixel_clean.py in.png --px 16 --colors 24
     python tools/pixel_clean.py folder/                # every png in a folder
+    python tools/pixel_clean.py grid.png --grid 2      # a 2x2 batch answer -> 4 tiles
 
 Writes next to the input: <name>_px.png (true size) and <name>_px4.png (x4 preview).
 Needs Pillow (pip install pillow).
 """
 import argparse
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -19,7 +21,7 @@ from pathlib import Path
 from PIL import Image
 
 
-def guess_px(im: Image.Image) -> int:
+def guess_px(im: Image.Image) -> float:
     """GPT's "pixel" size = the period of colour edges along rows and columns.
 
     Edges of a pixel grid land on multiples of the cell size. For each candidate n we
@@ -39,15 +41,20 @@ def guess_px(im: Image.Image) -> int:
             if sum(abs(a - b) for a, b in zip(px[x, y], px[x, y - 1])) > 60:
                 edges.append(y)
     if len(edges) < 50:
-        return 8
+        return 8.0
+    # GPT's grid is often fractional (12.8 px), so search periods in 0.1 steps. For each period the
+    # edges are wrapped onto a circle; if they sit on a grid, their phases line up (Rayleigh test).
+    step = max(1, len(edges) // 4000)
+    sample = edges[::step]
     scores = {}
-    for n in range(3, 49):
-        hist = Counter(e % n for e in edges)
-        scores[n] = max(hist[k] + hist[(k - 1) % n] + hist[(k + 1) % n] for k in range(n)) / len(edges)
-        # a random grid of n would catch 3/n of the edges; only the excess counts
-        scores[n] -= 3 / n
+    for i in range(30, 481):
+        n = i / 10
+        c = sum(math.cos(2 * math.pi * e / n) for e in sample)
+        s = sum(math.sin(2 * math.pi * e / n) for e in sample)
+        scores[n] = math.hypot(c, s) / len(sample)
     best = max(scores.values())
-    return max(n for n, s in scores.items() if s >= 0.85 * best)
+    # Divisors of the true period score too; the largest period close to the best wins.
+    return max(n for n, sc in scores.items() if sc >= 0.85 * best)
 
 
 def remove_bg(im: Image.Image, tol: int) -> Image.Image:
@@ -71,7 +78,20 @@ def remove_bg(im: Image.Image, tol: int) -> Image.Image:
     return im
 
 
-def clean(path: Path, px: int | None, colors: int, tol: int, keep_bg: bool) -> None:
+def split_grid(path: Path, n: int) -> list[Path]:
+    """ChatGPT answers the batch prompts with an n x n grid; cut it into tiles first."""
+    im = Image.open(path).convert("RGBA")
+    tw, th = im.width // n, im.height // n
+    out = []
+    for r in range(n):
+        for c in range(n):
+            tile = path.with_name(f"{path.stem}-{r * n + c + 1}.png")
+            im.crop((c * tw, r * th, (c + 1) * tw, (r + 1) * th)).save(tile)
+            out.append(tile)
+    return out
+
+
+def clean(path: Path, px: float | None, colors: int, tol: int, keep_bg: bool) -> None:
     im = Image.open(path).convert("RGBA")
     n = px or guess_px(im)
     w, h = max(1, round(im.width / n)), max(1, round(im.height / n))
@@ -89,23 +109,25 @@ def clean(path: Path, px: int | None, colors: int, tol: int, keep_bg: bool) -> N
     stem = path.with_suffix("")
     out.save(f"{stem}_px.png")
     out.resize((out.width * 4, out.height * 4), Image.NEAREST).save(f"{stem}_px4.png")
-    print(f"{path.name}: grid {n}px -> {out.width}x{out.height}, {colors} colours")
+    print(f"{path.name}: grid {n:g}px -> {out.width}x{out.height}, {colors} colours")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
-    ap.add_argument("--px", type=int, help="size of one GPT 'pixel' in source pixels (guessed if omitted)")
+    ap.add_argument("--px", type=float, help="size of one GPT 'pixel' in source pixels (guessed if omitted)")
     ap.add_argument("--colors", type=int, default=32)
     ap.add_argument("--tol", type=int, default=60, help="background colour tolerance")
     ap.add_argument("--keep-bg", action="store_true", help="for rooms and scenes")
+    ap.add_argument("--grid", type=int, default=1, help="cut an N x N grid into tiles first (batch prompts give 2)")
     a = ap.parse_args()
     src = Path(a.src)
-    files = sorted(p for p in src.glob("*.png") if not p.stem.endswith(("_px", "_px4"))) if src.is_dir() else [src]
+    files = sorted(p for p in src.glob("*.png") if not p.stem.endswith(("_px", "_px4")) and not p.stem[-2:-1] == "-") if src.is_dir() else [src]
     if not files:
         sys.exit("no png files")
     for f in files:
-        clean(f, a.px, a.colors, a.tol, a.keep_bg)
+        for tile in split_grid(f, a.grid) if a.grid > 1 else [f]:
+            clean(tile, a.px, a.colors, a.tol, a.keep_bg)
 
 
 if __name__ == "__main__":
