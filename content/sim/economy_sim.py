@@ -1,0 +1,756 @@
+"""Economy simulator for «Питомец Финни».
+
+Reads content/economy.json (and validates jobs.json / events.json when present),
+plays N weeks for four play styles and prints a balance table plus a list of
+balance problems. Standard library only.
+
+    python content/sim/economy_sim.py [--weeks 10] [--seed 7] [--verbose]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CONTENT = Path(__file__).resolve().parent.parent
+
+
+def strip_notes(obj):
+    """Drop every key that starts with '_' (comments), recursively."""
+    if isinstance(obj, dict):
+        return {k: strip_notes(v) for k, v in obj.items() if not k.startswith("_")}
+    if isinstance(obj, list):
+        return [strip_notes(v) for v in obj]
+    return obj
+
+
+def load(name: str):
+    path = CONTENT / name
+    if not path.exists():
+        return None
+    return strip_notes(json.loads(path.read_text(encoding="utf-8")))
+
+
+# ---------------------------------------------------------------- economy view
+
+
+class Economy:
+    def __init__(self, raw: dict):
+        self.raw = raw
+        self.pm = raw["pocket_money"]
+        self.food = {f["id"]: f for f in raw["food"]["options"]}
+        self.homes = {h["id"]: h for h in raw["homes"]["options"]}
+        self.pets = {p["id"]: p for p in raw["pets"]["roster"]}
+        self.leisure = {l["id"]: l for l in raw["leisure"]["options"]}
+        self.clothing = {c["id"]: c for c in raw["clothing"]["items"]}
+        self.jobs = raw["jobs"]
+        self.hap = raw["happiness"]
+        self.en = raw["energy"]
+        self.transport = raw["transport"]
+        self.growth = raw["growth"]
+
+    def index(self, week: int) -> float:
+        curve = self.pm["index_curve"]
+        if week <= len(curve):
+            return curve[week - 1]
+        after = self.pm["index_after_curve"]
+        steps = (week - len(curve)) // after["every_weeks"] + 1
+        return min(after["cap"], curve[-1] + steps * after["step"])
+
+    def ix(self, value: float, week: int) -> int:
+        return int(round(value * self.index(week)))
+
+    def pocket(self, week: int) -> int:
+        return self.ix(self.pm["base"], week)
+
+    def goal_price(self, goal: str) -> int:
+        if goal == "transport":
+            return self.transport["price"]
+        if goal in self.pets:
+            return self.pets[goal]["price"]
+        return self.homes[goal]["price"]
+
+    def pay_mult(self, h: float) -> float:
+        m = self.hap["pay_mult"]
+        return max(m["min"], min(m["max"], 1 + m["per_point"] * (h - self.hap["neutral"])))
+
+    def energy_mult(self, h: float) -> float:
+        m = self.hap["energy_cost_mult"]
+        return max(m["min"], min(m["max"], 1 - m["per_point"] * (h - self.hap["neutral"])))
+
+    def job_options(self):
+        """Yield (job_id, tier_id, pay, energy, unlocked_by)."""
+        for jid, j in self.jobs.items():
+            if "tiers" in j:
+                for t in j["tiers"]:
+                    yield jid, t["id"], t["pay"], t["energy"], j.get("unlocked_by")
+            else:
+                yield jid, None, j["pay"], j["energy"], j.get("unlocked_by")
+
+
+
+# ---------------------------------------------------------------- play styles
+
+STYLES = {
+    "saver": {
+        "label": "Копилка",
+        "food": "food_simple",
+        "max_shifts": 2,
+        "leisure": [["park"]],
+        "pet_play": True,
+        "sleep_early": True,
+        "reserve_required": True,
+        "save_share": 1.0,
+        "keep_buffer": 0,
+        "goals": ["pet_hamster", "transport", "pet_turtle", "home_flat"],
+        "clothes_every": 0,
+        "snacks": 0,
+    },
+    "spender": {
+        "label": "Транжира",
+        "food": "food_tasty",
+        "max_shifts": 2,
+        "leisure": [["cinema"], ["cafe"]],
+        "pet_play": True,
+        "sleep_early": True,
+        "reserve_required": False,
+        "save_share": 0.0,
+        "keep_buffer": 0,
+        "goals": ["pet_hamster"],
+        "clothes_every": 3,
+        "snacks": 0,
+    },
+    "worker": {
+        "label": "Трудяга",
+        "food": "food_regular",
+        "max_shifts": 99,
+        "leisure": [[]],
+        "pet_play": False,
+        "sleep_early": False,
+        "reserve_required": True,
+        "save_share": 1.0,
+        "keep_buffer": 0,
+        "goals": ["transport", "pet_kitten", "home_flat", "pet_dog"],
+        "clothes_every": 0,
+        "snacks": 2,
+    },
+    "balanced": {
+        "label": "Баланс",
+        "food": "food_regular",
+        "max_shifts": 2,
+        "leisure": [["park"], ["cafe"]],
+        "pet_play": True,
+        "sleep_early": True,
+        "reserve_required": True,
+        "save_share": 0.9,
+        "keep_buffer": 5,
+        "goals": ["pet_hamster", "transport", "home_flat"],
+        "clothes_every": 4,
+        "snacks": 0,
+    },
+}
+
+
+# ---------------------------------------------------------------- simulation
+
+
+@dataclass
+class State:
+    cash: float = 0
+    savings: float = 0
+    happiness: float = 50
+    carry: float = 0
+    prev_food: str | None = None
+    home: str = "home_room"
+    pets: list = field(default_factory=list)
+    transport: bool = False
+    clothes: list = field(default_factory=list)  # (week_bought, fade list)
+    growth_points: int = 0
+    stage: str = "stage_1"
+    goal_idx: int = 0
+
+
+@dataclass
+class WeekLog:
+    week: int
+    pocket: int
+    earned: int
+    shifts: int
+    required: int
+    shortfall: int
+    family_help: int
+    withdrawn: int
+    deposited: int
+    cash: int
+    savings: int
+    happiness: float
+    energy_start: float
+    ended_by: str
+    bought: list
+    stage: str
+
+
+def perks(st: State, eco: Economy, ptype: str):
+    for pid in st.pets:
+        perk = eco.pets[pid].get("perk", {})
+        if perk.get("type") == ptype:
+            yield perk
+
+
+def required_cost(st: State, eco: Economy, week: int, food_id: str) -> tuple[int, int, int]:
+    food = eco.ix(eco.food[food_id]["price"], week)
+    home = eco.ix(eco.homes[st.home]["weekly_cost"], week)
+    pets = sum(eco.ix(eco.pets[p]["food_per_week"], week) for p in st.pets)
+    return food, home, pets
+
+
+def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool = False):
+    style = STYLES[style_id]
+    rng = random.Random(seed)
+    st = State(happiness=eco.hap["start"])
+    logs: list[WeekLog] = []
+    first_pet_week = None
+    first_big_week = None
+    stage_weeks: dict[str, int] = {}
+    limits_shift = eco.raw["week"]["max_shifts_per_job_per_week"]
+    drain = eco.en["living_drain_per_action"]
+    goals = style["goals"]
+
+    for week in range(1, weeks + 1):
+        pocket = eco.pocket(week)
+        st.cash += pocket
+        energy = eco.en["base_per_week"] + st.carry
+        if st.prev_food:
+            energy += eco.food[st.prev_food]["energy_next_week"]
+        energy += eco.homes[st.home]["energy_per_week"]
+        st.carry = 0
+        energy_start = energy
+        food_id = style["food"]
+        hap_week = 0.0
+        earned = 0
+        shifts = 0
+        bought: list[str] = []
+        per_job: dict[str, int] = {}
+        leisure_h = 0.0
+
+        def reserve() -> int:
+            return sum(required_cost(st, eco, week, food_id)) if style["reserve_required"] else 0
+
+        def action_cost(base_energy: float, is_shift: bool) -> float:
+            e = base_energy
+            if is_shift and st.transport:
+                eff = eco.transport["effects"][1]
+                e = max(eff["min_cost"], e + eff["value"])
+            return e * eco.energy_mult(st.happiness + hap_week) + drain
+
+        def best_shift():
+            best = None
+            for jid, tier, pay, en, unlocked_by in eco.job_options():
+                if unlocked_by == "transport" and not st.transport:
+                    continue
+                if unlocked_by and unlocked_by.startswith("pet_") and unlocked_by not in st.pets:
+                    continue
+                if per_job.get(jid, 0) >= limits_shift:
+                    continue
+                cost = action_cost(en, True)
+                if cost > energy + 1e-9:
+                    continue
+                mult = eco.pay_mult(st.happiness + hap_week)
+                for perk in perks(st, eco, "pay_mult"):
+                    if perk["job"] == jid:
+                        mult += perk["value"]
+                p = eco.ix(pay, week) * mult
+                score = p / cost
+                if best is None or score > best[0]:
+                    best = (score, jid, round(p), cost)
+            return best
+
+        # --- shifts
+        week_cap = min(style["max_shifts"], eco.raw["week"].get("max_shifts_per_week", 99))
+        while shifts < week_cap:
+            b = best_shift()
+            if b is None:
+                break
+            _, jid, pay, cost = b
+            energy -= cost
+            st.cash += pay
+            earned += pay
+            shifts += 1
+            per_job[jid] = per_job.get(jid, 0) + 1
+
+        # --- snacks (💰 → ⚡), then maybe one more shift for the worker
+        snack = eco.en["snack"]
+        for _ in range(min(style["snacks"], snack["max_per_week"])):
+            price = eco.ix(snack["price"], week)
+            if st.cash - price < reserve():
+                break
+            st.cash -= price
+            energy += snack["energy_now"]
+            bought.append("snack")
+            if style_id == "worker" and shifts < week_cap:
+                b = best_shift()
+                if b:
+                    _, jid, pay, cost = b
+                    energy -= cost
+                    st.cash += pay
+                    earned += pay
+                    shifts += 1
+                    per_job[jid] = per_job.get(jid, 0) + 1
+
+        # --- leisure
+        plan = style["leisure"][(week - 1) % len(style["leisure"])]
+        todo = list(plan)
+        if style["pet_play"] and st.pets:
+            todo.append("pet_play")
+        for lid in todo:
+            l = eco.leisure[lid]
+            price = eco.ix(l["price"], week)
+            cost = l["energy"] * eco.energy_mult(st.happiness + hap_week) + drain
+            if cost > energy + 1e-9:
+                continue
+            if price and st.cash - price < reserve():
+                continue
+            if price > st.cash:
+                continue
+            energy -= cost
+            st.cash -= price
+            h = l["happiness"]
+            if lid == "pet_play":
+                h += l.get("per_extra_pet", 0) * (len(st.pets) - 1)
+            for perk in perks(st, eco, "leisure_happiness_delta"):
+                if perk["leisure"] == lid:
+                    h += perk["value"]
+            room = eco.hap["leisure_weekly_cap"] - leisure_h
+            h = max(0, min(h, room))
+            leisure_h += h
+            hap_week += h
+            bought.append(lid)
+
+        # --- clothes (optional, not indexed)
+        if style["clothes_every"] and week % style["clothes_every"] == 0:
+            for cid, c in sorted(eco.clothing.items(), key=lambda kv: -kv[1]["price"]):
+                if st.cash - c["price"] >= reserve() and c["price"] <= st.cash:
+                    st.cash -= c["price"]
+                    st.clothes.append((week, c["fade"]))
+                    bought.append(cid)
+                    break
+
+        # --- pet touch: first tap of each game day gives 😊 (one active pet, shared daily counter)
+        if st.pets:
+            days = shifts + sum(1 for b in bought if b in eco.leisure)
+            hap_week += eco.raw["pets"]["daily_touch_happiness"] * days
+
+        # --- week end: sleep or exhausted
+        cheapest = min(
+            [action_cost(en, True) for _, _, _, en, ub in eco.job_options() if not ub]
+            + [eco.leisure["park"]["energy"] * eco.energy_mult(st.happiness) + drain]
+        )
+        if style["sleep_early"] and energy >= eco.en["sleep"]["min_left_for_bonus"]:
+            ended_by = "sleep"
+            st.carry = eco.en["sleep"]["carry_next_week"] + sum(p["value"] for p in perks(st, eco, "sleep_carry_delta"))
+            hap_week += eco.en["sleep"]["happiness"] + sum(p["value"] for p in perks(st, eco, "sleep_happiness_delta"))
+        else:
+            ended_by = "exhausted" if energy < cheapest else "sleep-late"
+            if ended_by == "exhausted":
+                hap_week += eco.en["exhausted"]["happiness"]
+
+        # --- required costs with the shortfall rule
+        f_cost, h_cost, p_cost = required_cost(st, eco, week, food_id)
+        shortfall = family = withdrawn = 0
+        # 1. pet food first
+        pay = min(st.cash, p_cost)
+        st.cash -= pay
+        family += p_cost - pay
+        # 2. downgrade food if needed
+        if st.cash < f_cost + h_cost and food_id != "food_simple":
+            food_id = "food_simple"
+            shortfall += 1
+            f_cost = eco.ix(eco.food[food_id]["price"], week)
+        need = f_cost + h_cost
+        if st.cash < need:
+            shortfall += 1
+            gap = need - st.cash
+            # 3. offer savings withdrawal (every style accepts in the sim)
+            take = min(st.savings, gap)
+            st.savings -= take
+            withdrawn = int(take)
+            st.cash += take
+            gap -= take
+            # 4. family help covers the rest
+            family += gap
+            st.cash += gap
+        st.cash -= need
+        if family:
+            hap_week += eco.raw["shortfall_rule"]["order"][3]["happiness"]
+        assert st.cash >= -1e-9, "negative balance"
+        required_total = f_cost + h_cost + p_cost
+
+        # --- weekly happiness
+        hap_week += eco.food[food_id]["happiness"]
+        hap_week += eco.homes[st.home]["happiness_per_week"]
+        pet_h = sum(eco.pets[p]["happiness_per_week"] for p in st.pets)
+        hap_week += min(pet_h, eco.raw["pets"]["happiness_total_cap"])
+        for wb, fade in st.clothes:
+            age = week - wb
+            if 0 <= age < len(fade):
+                hap_week += fade[age]
+        d = eco.hap["weekly_decay"]
+        decay = d["base"] + d["k"] * (st.happiness - eco.hap["neutral"])
+        decay += sum(p["value"] for p in perks(st, eco, "happiness_decay_delta"))
+        st.happiness = max(eco.hap["min"], min(eco.hap["max"], st.happiness + hap_week - decay))
+
+        # --- deposit to the goal (slider after shifts; sim does it once at week end)
+        deposit = 0
+        if style["save_share"] > 0:
+            free = st.cash - style["keep_buffer"]
+            deposit = int(max(0, free) * style["save_share"])
+            st.cash -= deposit
+            st.savings += deposit
+
+        # --- buy goals when savings reach the price
+        while st.goal_idx < len(goals):
+            goal = goals[st.goal_idx]
+            price = eco.goal_price(goal)
+            if st.savings < price:
+                break
+            st.savings -= price
+            st.goal_idx += 1
+            bought.append("GOAL:" + goal)
+            st.happiness = min(eco.hap["max"], st.happiness + eco.hap["goal_reached_bonus"])
+            if goal in eco.pets:
+                st.pets.append(goal)
+                first_pet_week = first_pet_week or week
+            elif goal == "transport":
+                st.transport = True
+            else:
+                st.home = goal
+            if price >= eco.transport["price"]:
+                first_big_week = first_big_week or week
+
+        # --- growth points (proposal)
+        g = eco.growth
+        income = pocket + earned
+        if family == 0:
+            st.growth_points += g["points"]["required_covered"]
+        if shortfall == 0:
+            st.growth_points += g["points"]["plan_kept"]
+        if income and deposit >= g["saved_regularly_min_share"] * income:
+            st.growth_points += g["points"]["saved_regularly"]
+        for s in g["stages"]:
+            if st.growth_points >= s["min_points"]:
+                if s["id"] not in stage_weeks:
+                    stage_weeks[s["id"]] = week
+                st.stage = s["id"]
+
+        st.prev_food = food_id
+        logs.append(WeekLog(week, pocket, earned, shifts, required_total, shortfall, int(family), withdrawn,
+                            deposit, int(st.cash), int(st.savings), round(st.happiness, 1), round(energy_start, 1),
+                            ended_by, bought, st.stage))
+        if verbose:
+            print(f"  [{style_id}] w{week}: pocket {pocket} earned {earned} ({shifts} sh) req {required_total} "
+                  f"short {shortfall} fam {int(family)} cash {int(st.cash)} sav {int(st.savings)} "
+                  f"😊 {st.happiness:.0f} ⚡0 {energy_start:.1f} {ended_by} {bought}")
+
+    return {
+        "style": style_id,
+        "logs": logs,
+        "first_pet_week": first_pet_week,
+        "first_big_week": first_big_week,
+        "stage_weeks": stage_weeks,
+    }
+
+
+# ---------------------------------------------------------------- checks
+
+
+def analytic_checks(eco: Economy, weeks: int) -> list[str]:
+    problems = []
+    pay = eco.jobs["consultant"]["pay"]
+    for w in range(1, weeks + 1):
+        pocket = eco.pocket(w)
+        room = eco.ix(eco.homes["home_room"]["weekly_cost"], w)
+        mn = eco.ix(eco.food["food_simple"]["price"], w) + room
+        normal = eco.ix(eco.food["food_regular"]["price"], w) + room
+        if pocket >= mn:
+            problems.append(f"неделя {w}: карманные {pocket} покрывают минимальное обязательное {mn} — смены не нужны")
+        need = math.ceil(max(0, normal - pocket) / eco.ix(pay, w))
+        if need > 2:
+            problems.append(f"неделя {w}: на обычное обязательное ({normal}) нужно {need} смен консультанта (> 2)")
+    # energy: can two shifts + required fit in a neutral week?
+    shift_cost = eco.jobs["consultant"]["energy"] + eco.en["living_drain_per_action"]
+    if 2 * shift_cost > eco.en["base_per_week"]:
+        problems.append("две смены консультанта не помещаются в базовый запас ⚡")
+    if any(l.get("price", 0) > 0 and "payout_table" in l for l in eco.raw["leisure"]["options"]):
+        problems.append("в досуге есть платная случайная награда — ТЗ §3.5 это запрещает")
+    return problems
+
+
+def result_checks(results: dict, eco: Economy, demo_weeks: int = 5) -> list[str]:
+    problems = []
+    for sid, r in results.items():
+        logs = r["logs"]
+        if min(l.cash for l in logs) < 0:
+            problems.append(f"{sid}: баланс ушёл в минус (ТЗ 2.5.6.4)")
+        hs = [l.happiness for l in logs]
+        top = sum(1 for h in hs if h >= eco.hap["max"] - 0.5)
+        if top >= 3:
+            problems.append(f"{sid}: 😊 {top} недель на потолке {eco.hap['max']} — снежный ком")
+        if sum(1 for h in hs if h <= 10) >= 3:
+            problems.append(f"{sid}: 😊 застряло у нуля")
+        if len(logs) >= 3 and logs[-1].savings + logs[-1].cash > 3 * sum(l.pocket for l in logs):
+            problems.append(f"{sid}: денег к концу больше трёх сумм карманных — рост без предела")
+    b = results.get("balanced")
+    if b:
+        fp = b["first_pet_week"]
+        if fp is None or not (2 <= fp <= 4):
+            problems.append(f"balanced: первый питомец на неделе {fp} (цель 2–4)")
+        big = b["first_big_week"]
+        s2 = b["stage_weeks"].get("stage_2")
+        if not ((big and big <= 6) or (s2 and s2 <= 6)):
+            problems.append(f"balanced: нет большой покупки или стадии к 6-й неделе (покупка {big}, стадия 2 {s2})")
+        if big is None or big > 8:
+            problems.append(f"balanced: большая цель (≥ транспорта) только на неделе {big} (> 8)")
+    s = results.get("saver")
+    if s and (s["first_pet_week"] is None or s["first_pet_week"] > 4):
+        problems.append(f"saver: первый питомец на неделе {s['first_pet_week']} (> 4)")
+    sp = results.get("spender")
+    if sp:
+        n = len(sp["logs"])
+        shortfalls = sum(1 for l in sp["logs"] if l.shortfall)
+        fam = sum(1 for l in sp["logs"] if l.family_help)
+        if shortfalls == 0:
+            problems.append("spender: ни разу не столкнулся с нехваткой — последствий не видно")
+        if fam > n // 2:
+            problems.append(f"spender: семья выручала {fam} недель из {n} — слишком жёстко, игра превращается в наказание")
+    for sid, r in results.items():
+        if sid == "spender":
+            continue
+        fam = sum(1 for l in r["logs"] if l.family_help)
+        if fam:
+            problems.append(f"{sid}: семье пришлось помогать {fam} раз(а) при разумной игре")
+    return problems
+
+
+def content_checks(eco: Economy, jobs, events) -> list[str]:
+    problems = []
+    raw = eco.raw
+    required = len(raw["food"]["options"]) + 1 + 1  # food options, rent, pet food
+    optional = 1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
+    goals = sum(1 for p in raw["pets"]["roster"] if p["tier"] == "demo") + 1 + sum(1 for h in raw["homes"]["options"] if h.get("is_goal"))
+    if required + optional < 8 or required == 0 or optional == 0:
+        problems.append(f"покупок {required}+{optional} — меньше 8 двух типов (ТЗ 2.6)")
+    if goals < 3:
+        problems.append(f"целей накопления {goals} < 3 (ТЗ 2.6)")
+    if len(raw["growth"]["stages"]) < 3:
+        problems.append("стадий роста меньше 3 (ТЗ 2.6)")
+    info = f"покупок: {required} обязательных + {optional} необязательных; целей: {goals}; стадий: {len(raw['growth']['stages'])}"
+
+    if jobs is not None:
+        for jid in jobs.get("jobs", {}):
+            if jid not in raw["jobs"]:
+                problems.append(f"jobs.json: профессия {jid} не описана в economy.json → jobs")
+        cons = jobs["jobs"].get("consultant", {})
+        for s in cons.get("sets", []):
+            prices = [i["price"] for i in s["items"]]
+            if len(s["items"]) != 3 or prices != sorted(prices) or len(set(prices)) != 3:
+                problems.append(f"консультант/{s['id']}: нужно 3 товара с разными ценами по возрастанию")
+            c = s.get("customer", {})
+            fit = [i for i in s["items"] if i["id"] == c.get("best_fit")]
+            if not fit or fit[0]["price"] > c.get("budget", 0) or fit[0]["price"] == max(prices):
+                problems.append(f"консультант/{s['id']}: best_fit должен укладываться в бюджет и не быть самым дорогим")
+        cash = jobs["jobs"].get("cashier", {})
+        coins = sorted(cash.get("coins", []), reverse=True)
+        for p in cash.get("purchases", []):
+            change = p["paid_with"] - p["price"]
+            if change <= 0:
+                problems.append(f"кассир/{p['id']}: сдача ≤ 0")
+                continue
+            if p.get("change") is not None and p["change"] != change:
+                problems.append(f"кассир/{p['id']}: указана сдача {p['change']}, а должна быть {change}")
+            rest = change
+            for c in coins:
+                rest -= (rest // c) * c
+            if rest:
+                problems.append(f"кассир/{p['id']}: сдачу {change} нельзя собрать монетами {coins}")
+            if p["paid_with"] not in cash.get("bills", []) + cash.get("coins", []):
+                problems.append(f"кассир/{p['id']}: покупатель платит {p['paid_with']}, такой купюры нет")
+        prog = jobs["jobs"].get("programmer", {})
+        for t in prog.get("tasks", []):
+            ids = {b["id"] for b in t["blocks"]}
+            if not set(t["solution"]) <= ids:
+                problems.append(f"программист/{t['id']}: решение ссылается на несуществующий блок")
+        info += f"; наборов консультанта: {len(cons.get('sets', []))}; покупок кассира: {len(cash.get('purchases', []))}; задач программиста: {len(prog.get('tasks', []))}"
+
+    if events is not None:
+        evs = events.get("events", [])
+        raw_events = json.loads((CONTENT / "events.json").read_text(encoding="utf-8"))
+        flags = {k for k in raw_events.get("_flags", {}) if not k.startswith("_")}
+        topics = {}
+        for e in evs:
+            topics[e["topic"]] = topics.get(e["topic"], 0) + 1
+            if e["topic"] not in ("planning", "savings"):
+                problems.append(f"событие {e['id']}: тема {e['topic']} не planning/savings")
+            if not 2 <= len(e["options"]) <= 3:
+                problems.append(f"событие {e['id']}: вариантов {len(e['options'])}, нужно 2–3")
+            def costs(o):
+                ef = o.get("effects", {})
+                leisure_price = eco.leisure.get(ef.get("leisure"), {}).get("price", 0)
+                return (ef.get("money_pocket_x", 0) < 0 or ef.get("savings_pocket_x", 0) < 0
+                        or ef.get("required_extra_pocket_x", 0) > 0 or leisure_price > 0
+                        or "buy" in ef or "goal_discount" in ef)
+            if all(costs(o) for o in e["options"]):
+                problems.append(f"событие {e['id']}: нет бесплатного варианта — при нехватке денег выбор пропадёт")
+            for o in e["options"]:
+                ef = o.get("effects", {})
+                if "leisure" in ef and ef["leisure"] not in eco.leisure:
+                    problems.append(f"событие {e['id']}/{o['id']}: досуга {ef['leisure']} нет в economy.json")
+                if "buy" in ef and ef["buy"] not in eco.clothing:
+                    problems.append(f"событие {e['id']}/{o['id']}: товара {ef['buy']} нет в economy.json")
+                if "shift" in ef and ef["shift"] not in eco.jobs:
+                    problems.append(f"событие {e['id']}/{o['id']}: профессии {ef['shift']} нет в economy.json → jobs")
+                if "flag" in ef and ef["flag"] not in flags:
+                    problems.append(f"событие {e['id']}/{o['id']}: метка {ef['flag']} не описана в _flags — её никто не читает")
+                gd = ef.get("goal_discount")
+                cond = e.get("conditions", {}).get("savings_min_share_of_goal")
+                if gd and (not cond or cond["goal"] != gd["goal"] or cond["share"] < 1 - gd["share"] - 1e-9):
+                    problems.append(f"событие {e['id']}/{o['id']}: скидка {gd['share']:.0%}, но событие появляется раньше, чем копилки хватает на цену со скидкой")
+                t = o["finni"]
+                if "{nick}" not in t:
+                    problems.append(f"событие {e['id']}/{o['id']}: нет {{nick}} в реплике Финни")
+                n_sent = len([s for s in re.split(r"[.!?…]+", t) if s.strip()])
+                if n_sent > 2 or len(t) > 170:
+                    problems.append(f"событие {e['id']}/{o['id']}: реплика длиннее 2 предложений / 170 знаков")
+        if len(evs) < 8:
+            problems.append(f"событий {len(evs)} < 8")
+        info += f"; событий: {len(evs)} {topics}"
+    return problems, info
+
+
+ACCESSORY_WINDOW = (3, 15)  # Denis 26.09: never before the 3rd spin, guaranteed by the 15th
+
+
+def run_slot_sim(sim: dict, rng: random.Random) -> tuple[int, int, int | None]:
+    """One 'pretend' run of the slot machine task. Returns (spent, won, accessory_spin)."""
+    spent = won = 0
+    acc_spin = None
+    ra = sim["rare_accessory"]
+    for spin in range(1, sim["spins"] + 1):
+        spent += sim["virtual_price_per_spin"]
+        roll, acc, win = rng.random(), 0.0, 0
+        for row in sim["payout_table"]:
+            acc += row["chance"]
+            if roll < acc:
+                win = row["coins"]
+                break
+        won = min(won + win, int(spent * sim["max_win_share"]))
+        if acc_spin is None and spin >= ra["min_spin"]:
+            if rng.random() < ra["chance"] or spin >= ra["guaranteed_by_spin"]:
+                acc_spin = spin
+    return spent, won, acc_spin
+
+
+def slot_checks(events, runs: int, seed: int) -> tuple[list[str], str]:
+    problems = []
+    if events is None:
+        return problems, ""
+    sims = [e["simulation"] for e in events.get("events", []) if "simulation" in e]
+    if not sims:
+        return ["нет задания-симуляции автомата"], ""
+    sim = sims[0]
+    rng = random.Random(seed)
+    bad_loss = bad_acc = 0
+    spent_sum = won_sum = 0
+    acc_spins = []
+    for _ in range(runs):
+        spent, won, acc_spin = run_slot_sim(sim, rng)
+        spent_sum += spent
+        won_sum += won
+        if spent - won < won:
+            bad_loss += 1
+        if acc_spin is None or not (ACCESSORY_WINDOW[0] <= acc_spin <= ACCESSORY_WINDOW[1]):
+            bad_acc += 1
+        else:
+            acc_spins.append(acc_spin)
+    if bad_loss:
+        problems.append(f"автомат: в {bad_loss} из {runs} прогонов проигрыш меньше выигрыша")
+    if bad_acc:
+        problems.append(f"автомат: в {bad_acc} из {runs} прогонов аксессуар выпал вне [3..15]")
+    info = (f"Симуляция автомата ({runs} прогонов по {sim['spins']}): в среднем потрачено бы {spent_sum / runs:.0f}, "
+            f"выиграно бы {won_sum / runs:.0f}; проигрыш ≥ выигрыша — {runs - bad_loss}/{runs}; "
+            f"аксессуар в [3..15] — {runs - bad_acc}/{runs}, в среднем на {sum(acc_spins) / max(1, len(acc_spins)):.1f}-м вращении")
+    return problems, info
+
+
+# ---------------------------------------------------------------- output
+
+
+def fmt_week(w):
+    return "—" if w is None else str(w)
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--weeks", type=int, default=10)
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--slot-runs", type=int, default=10000, help="прогонов симуляции автомата для проверки правил")
+    args = ap.parse_args()
+
+    eco = Economy(load("economy.json"))
+    jobs = load("jobs.json")
+    events = load("events.json")
+
+    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed}")
+    print("Карманные по неделям:", [eco.pocket(w) for w in range(1, args.weeks + 1)])
+    print()
+
+    results = {sid: simulate(eco, sid, args.weeks, args.seed, args.verbose) for sid in STYLES}
+
+    head = f"{'стиль':<10}{'💰 кошелёк':>11}{'копилка':>9}{'😊 кон/мин/макс':>17}{'1-й питомец':>12}{'большая':>9}{'стадия 2/3':>11}{'нехватка':>9}{'семья':>7}"
+    print(head)
+    print("-" * len(head))
+    for sid, r in results.items():
+        L = r["logs"]
+        hs = [l.happiness for l in L]
+        short = sum(1 for l in L if l.shortfall)
+        fam = sum(1 for l in L if l.family_help)
+        sw = r["stage_weeks"]
+        print(f"{STYLES[sid]['label']:<10}{L[-1].cash:>11}{L[-1].savings:>9}"
+              f"{f'{hs[-1]:.0f}/{min(hs):.0f}/{max(hs):.0f}':>17}{fmt_week(r['first_pet_week']):>12}"
+              f"{fmt_week(r['first_big_week']):>9}{fmt_week(sw.get('stage_2')) + '/' + fmt_week(sw.get('stage_3')):>11}"
+              f"{short:>9}{fam:>7}")
+    print()
+    print("Покупки целей по неделям:")
+    for sid, r in results.items():
+        goals = [f"н{l.week}:{b[5:]}" for l in r["logs"] for b in l.bought if b.startswith("GOAL:")]
+        shifts = [l.shifts for l in r["logs"]]
+        print(f"  {STYLES[sid]['label']:<9} {', '.join(goals) or '—'} · смен/нед {shifts}")
+    print()
+
+    problems = analytic_checks(eco, args.weeks) + result_checks(results, eco)
+    cproblems, info = content_checks(eco, jobs, events)
+    print("Контент:", info)
+    problems += cproblems
+    sproblems, sinfo = slot_checks(events, args.slot_runs, args.seed)
+    print(sinfo)
+    problems += sproblems
+    print()
+    if problems:
+        print(f"Проблемы баланса ({len(problems)}):")
+        for p in problems:
+            print("  ⚠", p)
+    else:
+        print("Проблем баланса не найдено.")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

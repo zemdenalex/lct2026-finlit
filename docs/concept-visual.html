@@ -1,0 +1,534 @@
+<meta charset="utf-8">
+<title>Финни: как выглядит игра</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Press+Start+2P&display=swap">
+<style>
+:root{
+  color-scheme: dark;
+  --night:#1b1726; --panel:#241f33; --panel2:#2c2640; --line:#3b3252;
+  --lamp:#f3a952; --text:#f2e9dc; --muted:#a99fbc; --coin:#f5c84c; --energy:#7bd3c4; --joy:#f2857a;
+  --pixel:"Press Start 2P", ui-monospace, monospace;
+  --body:"Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--night);color:var(--text);font:16px/1.5 var(--body);margin:0;padding-inline:16px}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 80px;display:flex;flex-direction:column;gap:88px}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;max-width:100%}
+h1,h2{font-weight:800;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.05}
+h2{font-size:clamp(26px,4vw,38px);line-height:1.1}
+.eyebrow{font:10px/1.6 var(--pixel);color:var(--lamp);letter-spacing:.06em;text-transform:uppercase}
+.lead{color:var(--muted);max-width:52ch;font-size:18px;margin:0}
+.sec{display:flex;flex-direction:column;gap:24px}
+.sec-head{display:flex;flex-direction:column;gap:10px}
+.note{font-size:14px;color:var(--muted);margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;font:9px/1 var(--pixel);padding:7px 9px;border-radius:4px;background:var(--panel2);color:var(--text);white-space:nowrap}
+.chip.warn{background:#4a2a2f;color:#ffc9c2}
+.chip.ok{background:#1f3b36;color:#bff0e6}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:center}
+.hero-text{display:flex;flex-direction:column;gap:20px}
+.phone{position:relative;border-radius:14px;overflow:hidden;background:#000;border:6px solid #0f0c17;box-shadow:0 30px 80px -30px #000;max-width:360px;justify-self:center;width:100%}
+.hud{position:absolute;inset:0 0 auto 0;display:flex;gap:6px;padding:10px;flex-wrap:wrap}
+.hud .pill{background:rgba(20,16,30,.82);backdrop-filter:blur(4px);border-radius:6px;padding:6px 9px;font:600 13px/1 var(--body);display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.hud .goal{flex-basis:100%;display:flex;flex-direction:column;gap:5px}
+.bar{height:6px;border-radius:3px;background:#3a3150;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--coin)}
+.phone-btn{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px}
+.phone-btn span{flex:1;text-align:center;background:var(--lamp);color:#2a1a08;font:700 14px/1 var(--body);padding:12px;border-radius:6px}
+.phone-btn span.alt{background:rgba(20,16,30,.85);color:var(--text)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+
+/* loop */
+.loop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.res{background:var(--panel);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.res canvas{width:72px;height:72px}
+.res h3{margin:0;font-size:22px}
+.res ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px;display:flex;flex-direction:column;gap:4px}
+.flow{overflow-x:auto}
+.flow svg{display:block;min-width:620px;width:100%;height:auto}
+
+/* week */
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.step{background:var(--panel);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;position:relative}
+.step b{font:10px/1.5 var(--pixel);color:var(--lamp)}
+.step .big{font:800 26px/1 var(--body);font-variant-numeric:tabular-nums}
+.step p{margin:0;font-size:14px;color:var(--muted)}
+.plus{color:var(--energy)} .minus{color:var(--joy)}
+
+/* finni */
+.finnis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--panel);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.card canvas{background:radial-gradient(circle at 50% 70%,#3a3150 0,#241f33 70%);border-radius:6px;width:100%;height:auto;aspect-ratio:34/50;max-width:260px;align-self:center}
+.card h3{margin:0;font-size:18px}
+.card p{margin:0;font-size:14px;color:var(--muted)}
+.looks{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:8px;align-items:center;max-width:620px}
+.looks canvas{width:100%;height:auto;aspect-ratio:34/50;background:var(--panel);border-radius:6px}
+.looks .lab{font:9px/1.4 var(--pixel);color:var(--muted);text-align:center}
+.looks .rowlab{font:9px/1.4 var(--pixel);color:var(--muted);writing-mode:horizontal-tb;padding-right:6px}
+
+/* pets */
+.pets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.pet{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;border:2px solid transparent}
+.pet:focus-visible,.pet:hover{border-color:var(--lamp);outline:none}
+.pet canvas{width:100%;height:auto;aspect-ratio:4/3}
+.pet h3{margin:0;font-size:16px}
+.pet .nums{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pet .say{font-size:13px;color:var(--text);min-height:2.6em}
+
+/* city */
+.city{position:relative;background:#16121f;border-radius:12px;overflow:hidden}
+.city canvas{width:100%;height:auto}
+.blabel{position:absolute;transform:translate(-50%,-100%);font:9px/1 var(--pixel);background:rgba(20,16,30,.88);padding:6px 7px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+.legend{display:flex;flex-direction:column;gap:10px}
+.legend div{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.legend b{font:9px/1 var(--pixel);color:var(--lamp);min-width:92px}
+
+/* jobs */
+.jobs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.job{background:var(--panel);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.job h3{margin:0;font-size:16px}
+.job .pay{font:10px/1.4 var(--pixel);color:var(--coin)}
+.job p{margin:0;font-size:13px;color:var(--muted)}
+.job.locked{opacity:.75;border:2px dashed var(--line)}
+.game{background:var(--panel);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:16px}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.item{background:var(--panel2);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
+.item canvas{width:72px;height:72px}
+.item p{margin:0;font-size:13px;color:var(--muted)}
+.tiers{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tiers button{font:9px/1 var(--pixel);background:#3a3150;color:var(--text);border:0;border-radius:4px;padding:8px 7px;cursor:pointer}
+.tiers button[aria-pressed="true"]{background:var(--lamp);color:#2a1a08}
+.tiers button:focus-visible{outline:2px solid var(--energy);outline-offset:2px}
+.verdict{font-size:15px;min-height:1.5em}
+.check{align-self:flex-start;font:700 15px/1 var(--body);background:var(--lamp);color:#2a1a08;border:0;border-radius:6px;padding:12px 16px;cursor:pointer}
+
+/* open */
+.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.q{background:var(--panel);border-radius:10px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.q p{margin:0;font-size:15px}
+.q small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.files{background:var(--panel);border-radius:10px;padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}
+.files code{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--energy)}
+.files div{font-size:14px;color:var(--muted)}
+
+@media (max-width:860px){
+  .hero,.split{grid-template-columns:1fr}
+  .pets,.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .week{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .loop,.finnis,.open,.files{grid-template-columns:1fr}
+  .shelf{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<section class="hero">
+  <div class="hero-text">
+    <span class="eyebrow">Питомец Финни · концепт 26.09</span>
+    <h1>Финни живёт сам. Ребёнок решает, как.</h1>
+    <p class="lead">Маленький город, неделя карманных, работа или отдых, питомцы как цели. Игра подсказывает, но выбирает всегда ребёнок.</p>
+    <div class="tags">
+      <span class="chip">7–11 лет</span><span class="chip">Android · офлайн</span><span class="chip">пиксель-арт</span><span class="chip ok">все системы к 29.09</span>
+    </div>
+  </div>
+  <div class="phone" aria-label="Главный экран: комната Финни">
+    <canvas id="room" width="90" height="160" style="width:100%;height:auto"></canvas>
+    <div class="hud">
+      <span class="pill"><i class="dot" style="background:var(--coin)"></i>40</span>
+      <span class="pill"><i class="dot" style="background:var(--energy)"></i>⚡ 7/10</span>
+      <span class="pill"><i class="dot" style="background:var(--joy)"></i>64</span>
+      <span class="pill goal">Цель: хомяк · 45 из 75<span class="bar"><i style="width:60%"></i></span></span>
+    </div>
+    <div class="phone-btn"><span class="alt">Спать</span><span>В город</span></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Три ресурса</span><h2>Всё крутится вокруг трёх чисел</h2></div>
+  <div class="loop">
+    <div class="res"><canvas id="i-coin" width="12" height="12"></canvas><h3>Деньги</h3><ul><li>карманные раз в неделю</li><li>смены на работе</li><li>тратятся на еду, питомцев, цели</li></ul></div>
+    <div class="res"><canvas id="i-bolt" width="12" height="12"></canvas><h3>Энергия</h3><ul><li>10 ⚡ на неделю</li><li>кончилась — неделя закончилась</li><li>работа или отдых — выбор</li></ul></div>
+    <div class="res"><canvas id="i-heart" width="12" height="12"></canvas><h3>Счастье 0–100</h3><ul><li>еда, питомцы, дом, досуг</li><li>счастливый — меньше устаёт</li><li>и чуть больше зарабатывает</li></ul></div>
+  </div>
+  <div class="flow" aria-label="Схема обмена ресурсов">
+    <svg viewBox="0 0 720 150" role="img">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a99fbc"/></marker></defs>
+      <g font-family="Onest, sans-serif" font-size="15" fill="#f2e9dc">
+        <rect x="290" y="45" width="140" height="56" rx="8" fill="#2c2640"/><text x="360" y="79" text-anchor="middle" font-weight="800" fill="#7bd3c4">⚡ энергия</text>
+        <rect x="20" y="45" width="140" height="56" rx="8" fill="#2c2640"/><text x="90" y="79" text-anchor="middle" font-weight="800" fill="#f5c84c">деньги</text>
+        <rect x="560" y="45" width="140" height="56" rx="8" fill="#2c2640"/><text x="630" y="79" text-anchor="middle" font-weight="800" fill="#f2857a">счастье</text>
+        <path d="M288 62 L165 62" stroke="#a99fbc" stroke-width="2" fill="none" marker-end="url(#ar)"/><text x="226" y="54" text-anchor="middle" fill="#a99fbc" font-size="13">работа</text>
+        <path d="M432 62 L555 62" stroke="#a99fbc" stroke-width="2" fill="none" marker-end="url(#ar)"/><text x="494" y="54" text-anchor="middle" fill="#a99fbc" font-size="13">досуг</text>
+        <path d="M165 88 L288 88" stroke="#a99fbc" stroke-width="2" stroke-dasharray="4 4" fill="none" marker-end="url(#ar)"/><text x="226" y="110" text-anchor="middle" fill="#a99fbc" font-size="13">еда, транспорт</text>
+        <path d="M555 88 L432 88" stroke="#a99fbc" stroke-width="2" stroke-dasharray="4 4" fill="none" marker-end="url(#ar)"/><text x="494" y="110" text-anchor="middle" fill="#a99fbc" font-size="13">меньше усталость</text>
+        <path d="M90 104 Q360 170 630 104" stroke="#a99fbc" stroke-width="2" stroke-dasharray="4 4" fill="none" marker-end="url(#ar)"/><text x="360" y="146" text-anchor="middle" fill="#a99fbc" font-size="13">покупки, питомцы, дом</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Одна неделя · числа из economy.json</span><h2>Неделя — это запас энергии</h2>
+  <p class="lead">Карманных не хватает на всё обязательное. Чем закрыть разницу и что делать с остатком — решает ребёнок.</p></div>
+  <div class="week">
+    <div class="step"><b>Старт</b><span class="big plus">+40</span><p>карманные, план по конвертам НУЖНО · ХОЧУ · ЦЕЛЬ</p></div>
+    <div class="step"><b>Нужно</b><span class="big minus">−55</span><p>обычная еда 30 + комната 25 (+ корм питомцу)</p></div>
+    <div class="step"><b>Смена</b><span class="big plus">+30</span><p>консультант, −2 ⚡. Потом ползунок «сколько на цель»</p></div>
+    <div class="step"><b>Остаток ⚡</b><span class="big">8</span><p>ещё смена, кино с друзьями или парк бесплатно</p></div>
+    <div class="step"><b>Спать</b><span class="big">+1 ⚡</span><p>неделя кончилась: итог план / факт, очки роста</p></div>
+  </div>
+  <p class="note">Не хватило на обязательное: сначала корм питомцу, потом Финни предлагает взять из копилки, потом «семья помогает» (−счастье). В минус баланс не уходит никогда.</p>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Герой · три направления для генерации</span><h2>Финни — не человек и не питомец</h2>
+  <p class="lead">Гендерно нейтральный, лет десяти, «не слишком милый, не слишком крутой». Простое тело, чтобы одежда и аксессуары менялись.</p></div>
+  <div class="finnis">
+    <div class="card"><canvas id="f-a1" width="34" height="50"></canvas><h3>A1 · придуманный зверёк</h3><p>Уши-листики, хвост-кисточка. Ни на кого не похож.</p></div>
+    <div class="card"><canvas id="f-a2" width="34" height="50"></canvas><h3>A2 · енотовидный</h3><p>Маска, полосатый хвост. Понятнее детям.</p></div>
+    <div class="card"><canvas id="f-a3" width="34" height="50"></canvas><h3>A3 · хомячок-бурундук</h3><p>Щёки, круглые уши. Из голосового Дениса.</p></div>
+  </div>
+  <p class="note">Это наброски кодом, чтобы видеть силуэты. Настоящий стиль делаем в ChatGPT по <code>docs/prompty-generacii.md</code>.</p>
+  <div class="sec-head" style="margin-top:12px"><h3 style="margin:0;font-size:20px">9 обликов на старте = 3 цвета × 3 вещи (ТЗ 2.5.2)</h3></div>
+  <div class="looks" id="looks"></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Питомцы · цели накопления</span><h2>Копят на питомца — это ответ детей в опросе</h2>
+  <p class="lead">«Питомец» и «Телефон» — по 38 % среди целей. Купил — питомец ест каждую неделю и радует. Нажми на любого.</p></div>
+  <div class="pets" id="pets"></div>
+  <p class="note">На животное нужно 2 кадра «живёт» и 1 «на нажатие», поэтому питомцев можно сделать много: дальше змея, жабка, аксолотль.</p>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Город · изометрия</span><h2>Выходишь из комнаты — попадаешь в город</h2></div>
+  <div class="split">
+    <div class="city" id="cityBox"><canvas id="city" width="240" height="150"></canvas></div>
+    <div class="legend">
+      <div><b>Дом</b>комната Финни, вид сбоку</div>
+      <div><b>Дом работы</b>доска «Требуется…»</div>
+      <div><b>Магазин</b>еда, одежда, «хочу»</div>
+      <div><b>Зоомагазин</b>питомцы и корм</div>
+      <div><b>Кафе и кино</b>досуг с друзьями</div>
+      <div><b>Парк</b>бесплатный отдых, автомат-симуляция</div>
+      <div><b>Копилка</b>цели и накопления</div>
+      <p class="note">Внутри зданий снова вид сбоку. Интерфейс — чистый, поверх пикселей.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Работа · 5 профессий по 1 уровню</span><h2>Смена — это мини-игра с понятной оплатой</h2></div>
+  <div class="jobs">
+    <div class="job"><h3>Консультант</h3><span class="pay">30 · 2⚡</span><p>Расставить товары по цене и подобрать под бюджет покупателя.</p></div>
+    <div class="job"><h3>Кассир</h3><span class="pay">26 · 2⚡</span><p>Собрать сдачу монетами. Без таймера.</p></div>
+    <div class="job"><h3>Садовник</h3><span class="pay">18 · 1⚡</span><p>30 секунд поливать сохнущие грядки.</p></div>
+    <div class="job"><h3>Программист</h3><span class="pay">IT</span><p>Собрать команды для светофора или робота.</p></div>
+    <div class="job locked"><h3>Курьер</h3><span class="pay">после велика</span><p>Заказ → проверка посылки → лабиринт по городу.</p></div>
+  </div>
+  <div class="game" aria-label="Пример мини-игры консультанта">
+    <span class="eyebrow">Попробуй: смена консультанта</span>
+    <p style="margin:0;font-size:17px">В магазине перепутались ценники. Какие наушники дешевле, какие дороже?</p>
+    <div class="shelf" id="shelf"></div>
+    <button class="check" id="checkBtn" type="button">Проверить сканером</button>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Обсудить 27.09</span><h2>Что ещё не решено</h2></div>
+  <div class="open">
+    <div class="q"><span class="chip warn">рост</span><p>Очки роста и пороги стадий<small>сейчас черновик: 3 очка в неделю, пороги 8 и 18 — стадия 3 в 5 демо-недель не успевает</small></p></div>
+    <div class="q"><span class="chip warn">Финни</span><p>Какой из трёх силуэтов<small>по сегодняшним генерациям в ChatGPT</small></p></div>
+    <div class="q"><span class="chip">цены</span><p>Кривая цен: от маленьких к реальным<small>в economy.json v0.1, симулятор проходит</small></p></div>
+    <div class="q"><span class="chip">баланс</span><p>Трудяга богатеет быстрее всех<small>5 смен в неделю: к 10-й неделе велик, котёнок, квартира и собака</small></p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="eyebrow">Для Саши и агентов</span><h2>Где что лежит</h2></div>
+  <div class="files">
+    <div><code>CONCEPT.md</code><br>решения одной страницей</div>
+    <div><code>docs/game/README.md</code><br>граф узлов: читать по задаче 2–4 файла</div>
+    <div><code>docs/spec-igry.md</code><br>сводная спека, keep / replace против кода</div>
+    <div><code>content/*.json</code><br>все числа и тексты, симулятор экономики</div>
+    <div><code>docs/prompty-generacii.md</code><br>промпты для ChatGPT</div>
+    <div><code>tools/pixel_clean.py</code><br>чистка сгенерированных пикселей</div>
+  </div>
+</section>
+
+</div>
+
+<script>
+// ---------- tiny pixel engine ----------
+const hex = h => [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const toHex = a => '#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const shade = (h,k) => { const c=hex(h); return toHex(k<0?c.map(v=>v*(1+k)):c.map(v=>v+(255-v)*k)); };
+function draw(ctx, map, pal, ox=0, oy=0){
+  map.forEach((row,y)=>{[...row].forEach((ch,x)=>{ if(ch==='.'||!pal[ch]) return; ctx.fillStyle=pal[ch]; ctx.fillRect(ox+x,oy+y,1,1); });});
+}
+const mirror = half => half.map(r => r + [...r].reverse().join(''));
+
+// ---------- Finni ----------
+const BODY = ["....ooss","...ossss","..obssss","..obSsss","...opppp","...oppo.","...obbo.","...oooo."];
+const FINNI = {
+  a1: mirror(["..gg....",".gGGg...",".gGGgooo","..ggobbb","...obbbb","..obbbbb","..obweeb","..obeeeb","..obkbbm","...obbbb",...BODY]),
+  a2: mirror(["...oo...","..obbo..","..obbboo","..obbbbb","..oMMMbb","..oMweMb","..oMeeMl","..obbbll","...obbbm","....oobb",...BODY.slice(1)]),
+  a3: mirror(["........","...ooo..","..okbboo","..obbbll",".obbblll",".obbweel",".obbeell",".obkkllm","..obblll","...oooss",...BODY.slice(1)]),
+};
+function finniPal(base, shirt='#5b7fc7'){
+  return {o:shade(base,-.5),b:base,l:shade(base,.35),M:shade(base,-.35),k:'#f29a8e',w:'#fff6e8',e:'#2a2033',m:'#7a3b3b',
+          g:'#5fae67',G:'#9edc8e',s:shirt,S:shade(shirt,-.3),p:'#3f4d78',t:shade(base,-.2),T:'#3a2f2a'};
+}
+function finni(ctx, kind, base, ox, oy, shirt){
+  const pal = finniPal(base, shirt);
+  draw(ctx, FINNI[kind], pal, ox, oy);
+  if(kind==='a1'){ draw(ctx, ["..oo","obbo","oGbo",".oo."], {o:pal.o,b:pal.b,G:'#9edc8e'}, ox+14, oy+13); }
+  if(kind==='a2'){ draw(ctx, [".tT","tTt","TtT","tT.","T.."], pal, ox+13, oy+10); }
+}
+function acc(ctx, kind, ox, oy){
+  if(kind==='beanie') draw(ctx, ["....oooooooo....","...orrrrrrrro...","..orRrRrRrRrRo..","..oooooooooooo.."], {o:'#5c2a2a',r:'#d9534f',R:'#f07a70'}, ox, oy+1);
+  if(kind==='glasses') draw(ctx, ["..oooo..oooo..","..o..oooo..o..","..oooo..oooo.."], {o:'#2a2033'}, ox+1, oy+5);
+  if(kind==='scarf') draw(ctx, ["...oyyyyyyyyo...","...oYyYyYyYyo...","...........yo...","...........Yo..."], {o:'#6b5a1e',y:'#e9c46a',Y:'#f4dc8c'}, ox, oy+9);
+}
+
+// ---------- Finni HD: 34x48, parts -> auto shading -> auto outline ----------
+function finniHD(ctx, kind, base, ox, oy, accName){
+  const W=34, H=48, B=Array.from({length:H},()=>Array(W).fill(null));
+  const set=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<W&&y<H)B[y][x]=c;};
+  const ell=(cx,cy,rx,ry,c)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=(x+.5-cx)/rx,dy=(y+.5-cy)/ry;if(dx*dx+dy*dy<=1)B[y][x]=c;}};
+  const rect=(x0,y0,w,h,c)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)set(x,y,c);};
+  const fur=base, furL=shade(base,.38), shirt='#5b7fc7', pants='#3f4d78', shoe='#ece5d8';
+  // tail (behind body)
+  if(kind==='a1'){ ell(28.5,33,2.6,4,fur); ell(29.5,28.5,2.8,2.4,'#9edc8e'); }
+  if(kind==='a2'){ ell(28.5,31,3,6.5,fur); }
+  if(kind==='a3'){ ell(27.5,35,2.2,2,furL); }
+  // legs, shoes
+  rect(11,35,5,8,pants); rect(18,35,5,8,pants);
+  rect(10,43,7,3,shoe); rect(17,43,7,3,shoe);
+  // arms, torso, hands
+  rect(6,24,4,9,shirt); rect(24,24,4,9,shirt);
+  ell(17,25,8.2,4.2,shirt); rect(10,25,14,11,shirt);
+  ell(8,34,2.3,2,fur); ell(26,34,2.3,2,fur);
+  // ears
+  if(kind==='a1'){ ell(9,5,3.4,2.1,'#6fbf73'); ell(25,5,3.4,2.1,'#6fbf73'); rect(11,6,2,3,'#4f8f59'); rect(21,6,2,3,'#4f8f59'); }
+  if(kind==='a2'){ ell(10,6,3.2,3.2,fur); ell(24,6,3.2,3.2,fur); }
+  if(kind==='a3'){ ell(10,7,2.8,2.8,fur); ell(24,7,2.8,2.8,fur); }
+  // head + muzzle
+  if(kind==='a3') ell(17,14,10.2,8.2,fur); else ell(17,13,9.2,8,fur);
+  if(kind==='a3'){ ell(10.5,17,3.4,2.8,furL); ell(23.5,17,3.4,2.8,furL); }
+  ell(17,16.6,5,3.2,furL);
+  if(kind==='a2'){ const m=shade(fur,-.45); ell(12.5,13,3.6,2.4,m); ell(21.5,13,3.6,2.4,m); }
+  // accessories that have volume
+  if(accName==='beanie'){ const r='#d9534f'; ell(17,6,8.6,4.6,r); rect(8,7,18,3,r); ell(17,1.6,2,1.6,'#f07a70'); }
+  if(accName==='scarf'){ const y='#e9c46a'; rect(10,21,14,3,y); rect(20,24,3,6,y); }
+  // shading: light from the top-left
+  const S=B.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=B[y][x]; if(!c) continue;
+    const up=y>0?B[y-1][x]:null, lf=x>0?B[y][x-1]:null, dn=y<H-1?B[y+1][x]:null, rt=x<W-1?B[y][x+1]:null;
+    if(up!==c||lf!==c) S[y][x]=shade(c,.16); if(dn!==c||rt!==c) S[y][x]=shade(c,-.2);}
+  // outline: empty pixel next to a filled one takes a dark shade of that neighbour
+  const O=S.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(B[y][x]) continue;
+    const n=[[0,-1],[0,1],[-1,0],[1,0]].map(([a,b])=>B[y+b]&&B[y+b][x+a]).find(Boolean); if(n) O[y][x]=shade(n,-.55);}
+  O.forEach((r,y)=>r.forEach((c,x)=>{ if(c){ctx.fillStyle=c;ctx.fillRect(ox+x,oy+y,1,1);} }));
+  // details on top
+  const P=(c,pts)=>{ctx.fillStyle=c;pts.forEach(([x,y,w=1,h=1])=>ctx.fillRect(ox+x,oy+y,w,h));};
+  if(kind==='a2'){ P(shade(fur,-.3),[[27,27,3,1],[27,30,4,1],[27,33,3,1]]); P('#f29a8e',[[9,5,2,2],[23,5,2,2]]); }
+  if(kind==='a1'){ P('#9edc8e',[[7,4,2,1],[24,4,2,1]]); }
+  P('#2a2033',[[12,12,2,3],[20,12,2,3]]); P('#fff6e8',[[12,12],[20,12]]);
+  P(shade(fur,-.5),[[11,10,3,1],[20,10,3,1]]);
+  P('#3a2525',[[16,15,2,1]]); P('#7a3b3b',[[15,17],[18,17],[16,18,2,1]]);
+  P('#f29a8e',[[10,15,2,1],[22,15,2,1]]);
+  P(shade(shirt,-.25),[[13,30,8,1],[13,30,1,3],[20,30,1,3]]); P('#fff6e8',[[15,24,1,3],[18,24,1,3]]);
+  P('#8a7f70',[[10,45,7,1],[17,45,7,1]]); P(shade(pants,-.3),[[16,35,2,8]]);
+  if(accName==='beanie') P('#f07a70',[[9,8,16,1]]);
+  if(accName==='glasses') P('#2a2033',[[10,11,5,1],[10,15,5,1],[10,11,1,5],[14,11,1,5],[19,11,5,1],[19,15,5,1],[19,11,1,5],[23,11,1,5],[15,12,4,1]]);
+}
+
+function stage(id, kind){ const c=document.getElementById(id), x=c.getContext('2d'); finniHD(x, kind, {a1:'#c98b5b',a2:'#8f8a99',a3:'#d9a066'}[kind], 0, 1); }
+stage('f-a1','a1'); stage('f-a2','a2'); stage('f-a3','a3');
+
+// 9 looks
+(function(){
+  const box=document.getElementById('looks');
+  const colors=[['рыжий','#c98b5b'],['серый','#9a95a6'],['песочный','#d8b98a']];
+  const items=[['шапка','beanie'],['очки','glasses'],['шарф','scarf']];
+  box.appendChild(document.createElement('span'));
+  items.forEach(i=>{const s=document.createElement('span');s.className='lab';s.textContent=i[0];box.appendChild(s);});
+  colors.forEach(c=>{
+    const l=document.createElement('span');l.className='rowlab';l.textContent=c[0];box.appendChild(l);
+    items.forEach(i=>{const cv=document.createElement('canvas');cv.width=34;cv.height=50;const x=cv.getContext('2d');finniHD(x,'a1',c[1],0,1,i[1]);box.appendChild(cv);});
+  });
+})();
+
+// ---------- icons ----------
+const ICON = {
+  coin:{m:["...oooooo...","..oyyyyyyo..",".oyYYyyyyyo.","oyYyyooyyyyo","oyYyoyyoyyyo","oyyyoyyyyyyo","oyyyoyyoyyyo","oyyyyooyyyyo","oyyyyyyyyydo",".oyyyyyyydo.","..oddddddo..","...oooooo..."],p:{o:'#7a5a12',y:'#f5c84c',Y:'#fff0a8',d:'#c99a2a'}},
+  bolt:{m:["......oooo..",".....oEEo...","....oEEo....","...oEEo.....","..oEEEooooo.","..oEEEEEEEo.",".ooooooEEo..","......oEo...",".....oEo....","....oEo.....","....oo......","............"],p:{o:'#1e5a52',E:'#7bd3c4'}},
+  heart:{m:["............",".oooo..oooo.","oJJJJooJJJJo","oJWWJJJJJJJo","oJWJJJJJJJJo","oJJJJJJJJJJo",".oJJJJJJJJo.","..oJJJJJJo..","...oJJJJo...","....oJJo....",".....oo.....","............"],p:{o:'#7a2b2b',J:'#f2857a',W:'#ffd0c8'}},
+};
+[['i-coin','coin'],['i-bolt','bolt'],['i-heart','heart']].forEach(([id,k])=>draw(document.getElementById(id).getContext('2d'),ICON[k].m,ICON[k].p));
+
+// ---------- room ----------
+function drawRoom(){
+  const c=document.getElementById('room'), x=c.getContext('2d'), W=90, H=160;
+  const R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h);};
+  R('#3b2f4a',0,0,W,H);                         // wall
+  for(let y=0;y<112;y+=6) R('#41344f',0,y,W,1);  // wallpaper lines
+  R('#5a3e2b',0,112,W,48); for(let y=114;y<160;y+=5) R('#4c3424',0,y,W,1); // floor
+  R('#2b1f33',0,110,W,3);
+  // window with night city
+  R('#20182c',10,34,36,30); R('#1b2445',12,36,32,26);
+  [[14,40],[20,38],[33,41],[40,39],[27,44]].forEach(([a,b])=>R('#fff3c4',a,b,1,1));
+  R('#272a4a',12,52,32,10); [[13,48,5,14],[19,50,6,12],[26,46,5,16],[32,51,5,11],[38,49,6,13]].forEach(([a,b,w,h])=>R('#161933',a,b,w,h));
+  [[14,50],[21,53],[27,48],[28,52],[34,54],[40,52]].forEach(([a,b])=>R('#f3c46a',a,b,1,1));
+  R('#8a5a3c',10,63,36,2); R('#20182c',27,34,2,30);
+  // shelf + piggy bank
+  R('#7a4f33',54,40,28,2); draw(x,[".oooo.","oPPPPo","oPwPPo","oPPPPPo",".o..o."],{o:'#8a3f55',P:'#f29ab3',w:'#2a2033'},60,34);
+  R('#6fae67',74,36,3,4); R('#8a5a3c',73,39,5,1);
+  // lamp glow
+  const g=x.createRadialGradient(72,74,2,72,74,34); g.addColorStop(0,'rgba(243,169,82,.45)'); g.addColorStop(1,'rgba(243,169,82,0)'); x.fillStyle=g; x.fillRect(38,40,52,70);
+  // desk + lamp
+  R('#6b4430',56,88,32,4); R('#553624',58,92,3,20); R('#553624',83,92,3,20);
+  R('#3b2f4a',70,80,2,8); draw(x,["..oooo..",".oLLLLo.","oLLLLLLo"],{o:'#a8612a',L:'#f3a952'},67,75);
+  R('#e9dcc8',60,85,7,3);
+  // bed + sleeping pet
+  R('#2f3c68',4,96,34,10); R('#3f5190',4,94,34,4); R('#e9dcc8',5,90,10,5); R('#5a3e2b',2,90,3,22); R('#5a3e2b',37,98,3,14); R('#4a3223',4,106,34,3);
+  window.__roomPet = (frame)=>{ R('#3f5190',16,86,16,8); R('#2f3c68',16,94,16,2); drawPet(x,'kitten',frame,17,87); };
+  window.__roomPet(0);
+  // rug + Finni
+  R('#7a3b4f',22,134,46,7); R('#94506a',24,135,42,5);
+  finniHD(x,'a1','#c98b5b',28,90);
+  // plant
+  draw(x,["..G.G..",".GgGgG.","GgGgGgG",".ooooo.",".oTTTo.",".oTTTo."],{G:'#6fae67',g:'#4f8f59',o:'#6b3f2a',T:'#8a5a3c'},76,120);
+}
+
+
+// ---------- pets ----------
+const PETS = {
+  hamster:{m:["....oooo....","..oobbbboo..",".obblllbbbo.","oblllllbbbbo","obkeelllbbbo","obllllllbbbo",".obbllbbbbo.","..oooooooo.."],p:{o:'#7a4b24',b:'#d9a066',l:'#f2d6ae',k:'#f29a8e',e:'#3a2a20'}},
+  kitten:{m:["..o.o...........",".obobo....ooo...",".obbbboooobbbo..","obllbbbbbbbbbbo.","obeelbbbbbbbbbbo","obkllbbbbbbbbbbo",".obllbbbbbbbbtto","..obbbbbbbbbbto.","...oooooooooooo."],p:{o:'#3e3e52',b:'#9ea4b8',l:'#dfe3ee',k:'#f29a8e',e:'#2a2033',t:'#7c8298'}},
+  dog:{m:["..oo..oo........",".obboobbo.......",".obbbbbbboooooo.","obeebeebbbbbbbbo","oblnnlbbbbbbbbbo",".obllbbbbbbbbbbo",".obbbbbbbbbbbbto","..obbo.obbo.obo.","..oooo.oooo.oo.."],p:{o:'#5a3a22',b:'#c8874f',l:'#f0d2aa',n:'#2a2033',e:'#2a2033',t:'#a86a38'}},
+  turtle:{m:["....oooooo......","...oGgGgGgo.....","..oGgGgGgGgo.ooo","..oGgGgGgGgoblbo",".ooooooooooobeeo","..obo....obo.oo."],p:{o:'#2e4a2a',G:'#6f9a55',g:'#4f7a3f',b:'#8fc28a',l:'#b8e0a8',e:'#2a2033'}},
+  fish:{m:["...oooooooo...","..o........o..",".o..........o.","owwwwwwwwwwwwo","owwwwwffwwwwwo","owwwwffffFwwwo","owwwwwffwwwwwo","owwwwwwwwwwwwo",".owwwwwwwwwwo.","..oowwwwwwoo..","....oooooo...."],p:{o:'#3b5a78',w:'#5ea5c9',f:'#f2893c',F:'#ffc27a'}},
+};
+function drawPet(ctx, kind, frame, ox, oy){
+  const P=PETS[kind]; let m=P.m;
+  if(kind==='fish' && frame===1) m=m.map(r=>r.replace('wwwwwffwwwww','wwwwffwwwwww').replace('wwwwffffFwww','wwwffffFwwww'));
+  if(frame===1 && kind!=='fish'){ ctx.clearRect(ox,oy,16,1); draw(ctx,m.slice(0,-2),P.p,ox,oy+1); draw(ctx,m.slice(-1),P.p,ox,oy+m.length-1); }
+  else draw(ctx,m,P.p,ox,oy);
+  if(frame===2 && kind!=='fish') draw(ctx,["o.o",".o."],{o:'#f2857a'},ox+2,oy-3);
+}
+const PET_INFO = [
+  ['pet_fish','fish','Рыбка',50,4,'Рыбке нужен аквариум — это ещё одна покупка.'],
+  ['pet_hamster','hamster','Хомяк',75,6,'Хомяки прячут еду в щёки про запас. Прямо как мы!'],
+  ['pet_turtle','turtle','Черепаха',90,5,'Черепахи живут очень долго — это надолго.'],
+  ['pet_kitten','kitten','Котёнок',180,12,'Котёнок любит спать рядом. После сна чуть веселее.'],
+  ['pet_dog','dog','Собака',320,18,'Собаке нужны прогулки. Потом откроется работа «выгульщик».'],
+];
+const petCanvases=[];
+(function(){
+  const box=document.getElementById('pets');
+  PET_INFO.forEach(([id,kind,name,price,food,say])=>{
+    const d=document.createElement('div'); d.className='pet'; d.tabIndex=0; d.setAttribute('role','button'); d.setAttribute('aria-label',name+': нажать');
+    const cv=document.createElement('canvas'); cv.width=20; cv.height=15; d.appendChild(cv);
+    d.insertAdjacentHTML('beforeend',`<h3>${name}</h3><div class="nums"><span>цена ${price}</span><span>корм ${food} в неделю</span></div><div class="say"></div>`);
+    const st={cv,kind,poke:0};
+    const poke=()=>{st.poke=8; d.querySelector('.say').textContent='Финни: «'+say+'»';};
+    d.addEventListener('click',poke); d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();poke();}});
+    petCanvases.push(st); box.appendChild(d);
+  });
+})();
+drawRoom();
+let tick=0;
+function animate(){
+  tick++;
+  const f = (tick%2);
+  petCanvases.forEach(st=>{
+    const x=st.cv.getContext('2d'); x.clearRect(0,0,20,15);
+    const fr = st.poke>0 ? 2 : f; if(st.poke>0) st.poke--;
+    drawPet(x,st.kind,fr,2,4);
+  });
+  if(window.__roomPet) window.__roomPet(f);
+}
+animate();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(animate,650);
+
+// ---------- iso city ----------
+(function(){
+  const c=document.getElementById('city'), x=c.getContext('2d'), W=240, H=150;
+  x.fillStyle='#16121f'; x.fillRect(0,0,W,H);
+  const TW=24, TH=12, cx=120, cy=30;
+  const iso=(i,j)=>[cx+(i-j)*TW/2, cy+(i+j)*TH/2];
+  function tile(i,j,col,edge){
+    const [px,py]=iso(i,j); x.fillStyle=col; x.beginPath(); x.moveTo(px,py); x.lineTo(px+TW/2,py+TH/2); x.lineTo(px,py+TH); x.lineTo(px-TW/2,py+TH/2); x.closePath(); x.fill();
+    if(edge){x.fillStyle=edge;x.fillRect(Math.round(px-TW/2),Math.round(py+TH/2),1,1);}
+  }
+  const N=9;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const road = i===4||j===4;
+    tile(i,j, road?'#4a4458':((i+j)%2?'#4f7a44':'#588a4b'));
+  }
+  function box(i,j,h,wall,roof,label){
+    const [px,py]=iso(i,j); const top=py+TH/2-h;
+    x.fillStyle=shade(wall,-.25); x.beginPath(); x.moveTo(px-TW/2,py+TH/2); x.lineTo(px,py+TH); x.lineTo(px,py+TH-h); x.lineTo(px-TW/2,py+TH/2-h); x.closePath(); x.fill();
+    x.fillStyle=wall; x.beginPath(); x.moveTo(px,py+TH); x.lineTo(px+TW/2,py+TH/2); x.lineTo(px+TW/2,py+TH/2-h); x.lineTo(px,py+TH-h); x.closePath(); x.fill();
+    x.fillStyle=roof; x.beginPath(); x.moveTo(px,py-h); x.lineTo(px+TW/2,py+TH/2-h); x.lineTo(px,py+TH-h); x.lineTo(px-TW/2,py+TH/2-h); x.closePath(); x.fill();
+    x.fillStyle='#f3c46a'; for(let k=0;k<h-6;k+=5){ x.fillRect(Math.round(px+3),Math.round(py+TH-h+4+k+ -1),2,2); x.fillRect(Math.round(px-6),Math.round(py+TH/2-h+4+k),2,2); }
+    return {label, x:px/W*100, y:(py-h)/H*100};
+  }
+  function tree(i,j){const [px,py]=iso(i,j); x.fillStyle='#3d2a1e'; x.fillRect(Math.round(px),Math.round(py+2),1,4); x.fillStyle='#3f7a45'; x.fillRect(Math.round(px-3),Math.round(py-4),7,6); x.fillStyle='#5fa35f'; x.fillRect(Math.round(px-2),Math.round(py-5),4,3);}
+  const labels=[];
+  // back to front
+  labels.push(box(1,6,22,'#8fa3c9','#4a5a8a','Дом работы'));
+  labels.push(box(2,1,16,'#c98b5b','#8a3f3f','Дом'));
+  labels.push(box(6,0,14,'#d9c38a','#c0574f','Магазин'));
+  tree(1,2); tree(0,3);
+  labels.push(box(3,7,12,'#e9dcc8','#b8963a','Копилка'));
+  tree(6,2); tree(7,2);
+  const pk=iso(7,3); tree(7,3); tree(8,2); labels.push({label:'Парк',x:pk[0]/W*100,y:(pk[1]-4)/H*100});
+  labels.push(box(5,7,13,'#b7d6a0','#5f8f4f','Зоомагазин'));
+  labels.push(box(8,6,18,'#c98bb0','#7a3b6a','Кино'));
+  tree(2,8); tree(0,7);
+  // Finni on the road
+  finni(x,'a1','#c98b5b',Math.round(iso(4,4)[0]-8),Math.round(iso(4,4)[1]-16));
+  const bx=document.getElementById('cityBox');
+  labels.forEach(l=>{const s=document.createElement('span');s.className='blabel';s.textContent=l.label;s.style.left=l.x+'%';s.style.top=l.y+'%';bx.appendChild(s);});
+})();
+
+// ---------- consultant mini-game ----------
+(function(){
+  const items=[
+    {n:'Проводные',d:'регулировка громкости',price:12,tier:'дешевле',col:'#9a95a6'},
+    {n:'Беспроводные',d:'работают 10 часов',price:24,tier:'средняя',col:'#5b7fc7'},
+    {n:'Беспроводные+',d:'25 часов, дождь, шумодав',price:38,tier:'дороже',col:'#c0574f'},
+  ];
+  const order=[1,2,0]; // shuffled display
+  const tiers=['дешевле','средняя','дороже'];
+  const picks={};
+  const HP=["..oooooooo..",".o........o.","o..........o","o..........o","oHHo....oHHo","oHHo....oHHo","oHHo....oHHo",".oo......oo."];
+  const shelf=document.getElementById('shelf');
+  order.forEach(k=>{
+    const it=items[k]; const d=document.createElement('div'); d.className='item';
+    const cv=document.createElement('canvas'); cv.width=12; cv.height=12; draw(cv.getContext('2d'),HP,{o:'#2a2033',H:it.col},0,2);
+    d.appendChild(cv); d.insertAdjacentHTML('beforeend',`<strong>${it.n}</strong><p>${it.d}</p>`);
+    const t=document.createElement('div'); t.className='tiers';
+    tiers.forEach(tr=>{const b=document.createElement('button');b.type='button';b.textContent=tr;b.setAttribute('aria-pressed','false');
+      b.addEventListener('click',()=>{picks[k]=tr;t.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b?'true':'false'));});t.appendChild(b);});
+    d.appendChild(t); shelf.appendChild(d);
+  });
+  document.getElementById('checkBtn').addEventListener('click',()=>{
+    const v=document.getElementById('verdict');
+    if(Object.keys(picks).length<3){v.textContent='Финни: «Давай сначала разложим все три.»';return;}
+    const right=items.every((it,k)=>picks[k]===it.tier);
+    v.textContent = right ? 'Сканер: 12 · 24 · 38. Финни: «Точно! Дороже — потому что дольше работают и не боятся дождя. Смена оплачена: +30.»'
+                          : 'Сканер: 12 · 24 · 38. Финни: «Почти. Смотри на часы работы и защиту от дождя — за них и платят. Попробуем ещё?»';
+  });
+})();
+</script>
