@@ -163,7 +163,7 @@
       "sheet": "pets/turtle_sheet.png",
       "data": "pets/turtle_sheet.json",
       "frame_px": [
-        36,
+        37,
         25
       ],
       "tags": [

@@ -56,7 +56,9 @@ def tiles(path: Path):
 def clean_tile(tile: Image.Image, n: float, colors: int) -> Image.Image:
     small = remove_bg(downscale_mode(tile, n), 60)
     alpha = small.getchannel("A").point(lambda a: 255 if a > 128 else 0)
-    rgb = small.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+    # Octree, not median cut: median cut splits by population and merges small accents (the gold
+    # coin in Finni's hand came out brown); octree keeps them.
+    rgb = small.convert("RGB").quantize(colors=colors, method=Image.Quantize.FASTOCTREE,
                                         dither=Image.Dither.NONE).convert("RGB")
     out = rgb.convert("RGBA")
     out.putalpha(alpha)
