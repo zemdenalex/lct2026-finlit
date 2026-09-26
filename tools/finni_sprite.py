@@ -116,8 +116,12 @@ BEHIND = {
 }
 
 
-def finni(kind="a1", fur="fur_orange", accessory=None):
+def finni(kind="a1", fur="fur_orange", accessory=None, bob=0, blink=False, step=0):
+    """bob: 0/1 px the upper body sinks (breathing); blink: eyes closed; step: walk phase 0..3."""
     s = Sprite()
+    # walk: far/near leg swing in px for phases 0..3 (contact, pass, contact, pass)
+    swing = [(0, 0), (-2, 2), (0, 0), (2, -2)][step % 4]
+    lift = [(0, 0), (0, 1), (0, 0), (1, 0)][step % 4]
     # --- behind the body
     if kind == "a1":
         s.capsule(12, 45, 6, 39, 2.2, fur, "tail"); s.ellipse(5, 37, 3, 2.6, "leaf", "tail")
@@ -127,10 +131,10 @@ def finni(kind="a1", fur="fur_orange", accessory=None):
         s.ellipse(11, 46, 2.6, 2.2, fur, "tail")
     s.ellipse(12, 36, 4.5, 7.5, "pack", "pack")
     # --- legs and shoes (contrapposto: far leg straight, near leg forward)
-    s.capsule(17, 45, 17, 53, 2.8, "pants", "legF")
-    s.capsule(25, 45, 26.5, 53, 2.9, "pants", "legN")
-    s.ellipse(18.5, 56, 4.8, 2.6, "shoe", "shoeF")
-    s.ellipse(28.5, 56, 5.4, 2.8, "shoe", "shoeN")
+    s.capsule(17, 45, 17 + swing[0], 53 - lift[0], 2.8, "pants", "legF")
+    s.capsule(25, 45, 26.5 + swing[1], 53 - lift[1], 2.9, "pants", "legN")
+    s.ellipse(18.5 + swing[0], 56 - lift[0], 4.8, 2.6, "shoe", "shoeF")
+    s.ellipse(28.5 + swing[1], 56 - lift[1], 5.4, 2.8, "shoe", "shoeN")
     # --- torso: slightly oversized hoodie
     s.ellipse(21, 37, 8.6, 8.4, "hoodie", "torso")
     s.ellipse(21, 42.5, 8.4, 3.4, "hoodie", "torso")
@@ -214,6 +218,18 @@ def finni(kind="a1", fur="fur_orange", accessory=None):
     if kind == "a2":   # raccoon tail stripes
         for (x, y) in ((6, 40), (7, 41), (9, 42), (10, 43), (5, 38)):
             d(x, y, fr[0])
+    if blink:          # closed eyes: skin over the eye, one dark lash line
+        for (x0, x1) in ((18, 19), (25, 26)):
+            for x in range(x0, x1 + 1):
+                for y in (16, 17, 18):
+                    d(x, y, fr[2] if kind != "a2" else RAMPS["mask"][2])
+                d(x, 18, fr[0])
+    if bob:            # breathing: everything above the hips sinks by bob px, legs stay
+        top = img.crop((0, 0, W, 45))
+        img.paste((0, 0, 0, 0), (0, 0, W, bob))
+        clear = Image.new("RGBA", (W, 45), (0, 0, 0, 0))
+        img.paste(clear, (0, 0))
+        img.alpha_composite(top, (0, bob))
     return img
 
 
