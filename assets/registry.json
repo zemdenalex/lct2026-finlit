@@ -1,0 +1,283 @@
+{
+  "_note": "id -> file. Buildings: d072 chosen by Denis 26.09 (d045 kept for comparison). Sprite sheets: horizontal strips, frame rects and tags in the .json next to them (Aseprite json-array). Finni: ChatGPT-based looks (4 per species) replace the code-drawn draft (Denis 26.09: closer to ChatGPT). Room sprites are sized so Finni (~110 px) stands at 'finni' slot.",
+  "buildings": {
+    "home": {
+      "screen": "S1",
+      "default": "city/d072/home.png",
+      "variants": {
+        "d045": "city/d045/home.png",
+        "d072": "city/d072/home.png"
+      },
+      "size_px": [
+        112,
+        71
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready"
+    },
+    "grocery": {
+      "screen": "S4",
+      "default": "city/d072/grocery.png",
+      "variants": {
+        "d045": "city/d045/grocery.png",
+        "d072": "city/d072/grocery.png"
+      },
+      "size_px": [
+        107,
+        72
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready"
+    },
+    "job-centre": {
+      "screen": "S6",
+      "default": "city/d072/job-centre.png",
+      "variants": {
+        "d045": "city/d045/job-centre.png",
+        "d072": "city/d072/job-centre.png"
+      },
+      "size_px": [
+        118,
+        82
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready"
+    },
+    "pet-shop": {
+      "screen": "S5",
+      "default": "city/d072/pet-shop.png",
+      "variants": {
+        "d045": "city/d045/pet-shop.png",
+        "d072": "city/d072/pet-shop.png"
+      },
+      "size_px": [
+        115,
+        74
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready"
+    },
+    "park": {
+      "screen": "S8",
+      "default": "city/d072/park.png",
+      "variants": {
+        "d045": "city/d045/park.png",
+        "d072": "city/d072/park.png"
+      },
+      "size_px": [
+        106,
+        62
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready",
+      "source": "gen-test/sdxl-i2i/reseed/park-s11.png"
+    },
+    "cinema": {
+      "screen": "S8",
+      "default": "city/d072/cinema.png",
+      "variants": {
+        "d045": "city/d045/cinema.png",
+        "d072": "city/d072/cinema.png"
+      },
+      "size_px": [
+        122,
+        82
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready",
+      "source": "gen-test/sdxl-i2i/reseed/cinema-s11.png"
+    },
+    "piggy-bank": {
+      "screen": "S9",
+      "default": "city/d072/piggy-bank.png",
+      "variants": {
+        "d045": "city/d045/piggy-bank.png",
+        "d072": "city/d072/piggy-bank.png"
+      },
+      "size_px": [
+        110,
+        74
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "ready"
+    }
+  },
+  "pets": {
+    "pet_hamster": {
+      "sheet": "pets/hamster_sheet.png",
+      "data": "pets/hamster_sheet.json",
+      "frame_px": [
+        59,
+        53
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "variant": "pets/hamster_variant.png",
+      "status": "draft"
+    },
+    "pet_kitten": {
+      "sheet": "pets/cat_sheet.png",
+      "data": "pets/cat_sheet.json",
+      "frame_px": [
+        65,
+        60
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "variant": "pets/cat_variant.png",
+      "status": "draft"
+    },
+    "pet_dog": {
+      "sheet": "pets/dog_sheet.png",
+      "data": "pets/dog_sheet.json",
+      "frame_px": [
+        72,
+        52
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "variant": "pets/dog_variant.png",
+      "status": "draft"
+    }
+  },
+  "room": {
+    "home": {
+      "screen": "S1",
+      "default": "room/room-s23.png",
+      "variants": {
+        "s7": "room/room-s7.png",
+        "s11": "room/room-s11.png",
+        "s23": "room/room-s23.png",
+        "s42": "room/room-s42.png"
+      },
+      "size_px": [
+        272,
+        168
+      ],
+      "slots": "room/slots.json",
+      "status": "draft: Denis picks the variant"
+    }
+  },
+  "finni_code_draft": {
+    "finni-a1": {
+      "sheet": "finni/finni-a1_sheet.png",
+      "data": "finni/finni-a1_sheet.json",
+      "frame_px": [
+        44,
+        64
+      ],
+      "tags": [
+        "idle",
+        "blink",
+        "walk"
+      ],
+      "source": "finni/finni-a1.aseprite",
+      "status": "draft"
+    },
+    "finni-a2": {
+      "sheet": "finni/finni-a2_sheet.png",
+      "data": "finni/finni-a2_sheet.json",
+      "frame_px": [
+        44,
+        64
+      ],
+      "tags": [
+        "idle",
+        "blink",
+        "walk"
+      ],
+      "source": "finni/finni-a2.aseprite",
+      "status": "draft"
+    },
+    "finni-a3": {
+      "sheet": "finni/finni-a3_sheet.png",
+      "data": "finni/finni-a3_sheet.json",
+      "frame_px": [
+        44,
+        64
+      ],
+      "tags": [
+        "idle",
+        "blink",
+        "walk"
+      ],
+      "source": "finni/finni-a3.aseprite",
+      "status": "draft"
+    }
+  },
+  "finni": {
+    "finni-a1": {
+      "looks": [
+        "finni/gpt/finni-a1-1.png",
+        "finni/gpt/finni-a1-2.png",
+        "finni/gpt/finni-a1-3.png",
+        "finni/gpt/finni-a1-4.png"
+      ],
+      "sheet": "finni/gpt/finni-a1_sheet.png",
+      "data": "finni/gpt/finni-a1_sheet.json",
+      "frame_px": [
+        81,
+        117
+      ],
+      "tags": [
+        "idle-1",
+        "idle-2",
+        "idle-3",
+        "idle-4",
+        "walk"
+      ],
+      "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
+      "status": "draft"
+    },
+    "finni-a2": {
+      "looks": [
+        "finni/gpt/finni-a2-1.png",
+        "finni/gpt/finni-a2-2.png",
+        "finni/gpt/finni-a2-3.png",
+        "finni/gpt/finni-a2-4.png"
+      ],
+      "sheet": "finni/gpt/finni-a2_sheet.png",
+      "data": "finni/gpt/finni-a2_sheet.json",
+      "frame_px": [
+        81,
+        111
+      ],
+      "tags": [
+        "idle-1",
+        "idle-2",
+        "idle-3",
+        "idle-4"
+      ],
+      "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
+      "status": "draft"
+    },
+    "finni-a3": {
+      "looks": [
+        "finni/gpt/finni-a3-1.png",
+        "finni/gpt/finni-a3-2.png",
+        "finni/gpt/finni-a3-3.png",
+        "finni/gpt/finni-a3-4.png"
+      ],
+      "sheet": "finni/gpt/finni-a3_sheet.png",
+      "data": "finni/gpt/finni-a3_sheet.json",
+      "frame_px": [
+        70,
+        101
+      ],
+      "tags": [
+        "idle-1",
+        "idle-2",
+        "idle-3",
+        "idle-4"
+      ],
+      "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
+      "status": "draft"
+    }
+  }
+}

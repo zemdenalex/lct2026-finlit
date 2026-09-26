@@ -140,7 +140,62 @@ def cinema():
     return b.im
 
 
-BUILDINGS = {"pet-shop": pet_shop, "job-centre": job_centre, "grocery": grocery, "cinema": cinema}
+def home():
+    b = Building(14, 12, 12)
+    b.tile(3, "#b9c98f")
+    b.walls("#f1e2c6")
+    b.gable_roof("#c2573f", 9)
+    b.windows_left([1.5, 9.5], 5, 9, glass="#f7d98a")
+    b.on_left(5.5, 0, 8.5, 8, shade("#7a4a30", 0), shade("#3a2418", 0))     # door
+    b.on_left(5, 8.5, 9, 9.5, shade("#c2573f", -0.1))                       # door canopy
+    b.windows_right([3, 8], 4, 8, glass="#e8c070")
+    w, d, h = b.w, b.d, b.h
+    b.poly([(9, 3, h + 3), (11, 3, h + 3), (11, 3, h + 9), (9, 3, h + 9)], shade("#9a5a44", 0.1))   # chimney
+    b.poly([(11, 3, h + 3), (11, 5, h + 3), (11, 5, h + 9), (11, 3, h + 9)], shade("#9a5a44", -0.25))
+    for u, c in ((0.5, "#e86a8a"), (2.5, "#f4c542"), (11, "#e86a8a")):      # flower pots by the wall
+        b.poly([(u, d + 0.5, 0), (u + 1.5, d + 0.5, 0), (u + 1.5, d + 0.5, 1.5), (u, d + 0.5, 1.5)], shade("#a0643a", 0.1))
+        b.poly([(u, d, 1.5), (u + 1.5, d, 1.5), (u + 1.5, d + 1.5, 1.5), (u, d + 1.5, 1.5)], shade(c, 0))
+    return b.im
+
+
+def park():
+    b = Building(16, 14, 0)
+    b.tile(2, "#8cc06a")
+    w, d = b.w, b.d
+    b.poly([(6, -2, 0), (9, -2, 0), (9, d + 2, 0), (6, d + 2, 0)], shade("#e2cf9e", 0))   # path
+    b.poly([(-2, 6, 0), (w + 2, 6, 0), (w + 2, 8.5, 0), (-2, 8.5, 0)], shade("#e2cf9e", 0))
+    b.poly([(6.5, 6.2, 0), (8.5, 6.2, 0), (8.5, 8.3, 0), (6.5, 8.3, 0)], shade("#7fb6d6", 0))   # pond
+    for x, y, c in ((2, 2, "#4f9a4a"), (12, 2, "#5aa84e"), (2, 11, "#5aa84e"), (13, 11, "#4f9a4a")):
+        b.poly([(x, y, 0), (x + 1, y, 0), (x + 1, y, 5), (x, y, 5)], shade("#7a4f30", 0))       # trunk
+        for k, r in enumerate((3, 2.3, 1.4)):                                                   # crown tiers
+            z = 5 + k * 2.2
+            b.poly([(x + 0.5 - r, y + 0.5, z), (x + 0.5, y + 0.5 - r, z + 1.2), (x + 0.5 + r, y + 0.5, z),
+                    (x + 0.5, y + 0.5 + r, z - 1.2)], shade(c, 0.12 - k * 0.04), outline=shade(c, -0.4))
+    b.poly([(10, 9.5, 1.5), (14, 9.5, 1.5), (14, 10.5, 1.5), (10, 10.5, 1.5)], shade("#b07a48", 0.1))  # bench seat
+    b.poly([(10, 10.5, 1.5), (14, 10.5, 1.5), (14, 10.5, 3), (10, 10.5, 3)], shade("#8a5a34", 0))
+    return b.im
+
+
+def piggy_bank():
+    b = Building(16, 12, 16)
+    b.tile(3, "#cfc8bb")
+    b.walls("#e7e1d3")
+    w, d, h = b.w, b.d, b.h
+    b.poly([(0, 0, h), (w, 0, h), (w, d, h), (0, d, h)], shade("#8a9aa8", 0.05), outline=shade("#8a9aa8", -0.5))
+    b.poly([(-1, d / 2, h + 6), (w + 1, d / 2, h + 6), (w + 1, d + 1, h), (-1, d + 1, h)], shade("#7a8a9a", 0.1),
+           outline=shade("#7a8a9a", -0.5))                                  # pediment roof
+    b.poly([(w + 1, -1, h), (w + 1, d + 1, h), (w + 1, d / 2, h + 6)], shade("#7a8a9a", -0.25))
+    for u in (1, 4, 11, 14):                                                # columns
+        b.on_left(u, 0, u + 1.2, h - 1, shade("#fbf7ee", 0), shade("#9a9080", 0))
+    b.on_left(6.5, 0, 9.5, 8, shade("#6b4430", 0), shade("#3a2418", 0))     # door
+    b.on_left(6, 10, 10, 14, shade("#f2c24a", 0), shade("#8a6a1a", 0))      # gold coin emblem
+    b.on_left(7.6, 11, 8.4, 13, shade("#8a6a1a", 0))                        # coin slot
+    b.windows_right([3, 8], 6, 11, glass="#cfe0e8")
+    return b.im
+
+
+BUILDINGS = {"home": home, "grocery": grocery, "job-centre": job_centre, "pet-shop": pet_shop,
+             "park": park, "cinema": cinema, "piggy-bank": piggy_bank}
 
 if __name__ == "__main__":
     out = Path(__file__).resolve().parents[1] / "assets" / "gen-test" / "iso-geo"
