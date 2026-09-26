@@ -5,7 +5,7 @@ from the ChatGPT 2x2 grids themselves, cleaned the same way as the pets (pet_ani
 tiles of a grid share ONE pixel grid and are anchored bottom-centre, so looks swap without jumping.
 
 Each tile of a "looks" grid becomes one look (skin) of that species. A "turnaround" grid
-(front, side, back, step) gives the walk: side <-> step.
+(front, side, back, step) gives a 2-frame walk: side <-> step; a "walk" grid (prompt 18) gives 4 frames.
 
     python tools/finni_gpt.py --species a2 --looks "<raccoon grid>.png"
     python tools/finni_gpt.py --species a1 --looks "<creature grid>.png" --turn "<turnaround grid>.png"
@@ -66,7 +66,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--species", required=True)
     ap.add_argument("--looks", required=True, help="2x2 grid: four looks of one species, same pose")
-    ap.add_argument("--turn", help="2x2 grid: front, side, back, step (gives the walk)")
+    ap.add_argument("--turn", help="2x2 grid: front, side, back, step (gives a 2-frame walk)")
+    ap.add_argument("--walk", help="2x2 grid: 4-frame walk cycle in profile (prompt 18); wins over --turn")
     ap.add_argument("--colors", type=int, default=32)
     ap.add_argument("--out", default=str(ROOT / "assets" / "finni" / "gpt"))
     a = ap.parse_args()
@@ -75,6 +76,8 @@ def main():
     if a.turn:
         turn, _ = cleaned(Path(a.turn), a.colors)
         walk = [turn[1], turn[3]]
+    if a.walk:
+        walk, _ = cleaned(Path(a.walk), a.colors)
     W = max(f.width for f in looks + walk) + 2
     H = max(f.height for f in looks + walk) + 2
 
