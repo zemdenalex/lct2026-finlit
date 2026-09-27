@@ -15,15 +15,13 @@ void main() {
   test(
       'пример Насти (v13, слайд 17): две смены консультанта, 500 в ЦЕЛЬ на '
       'рыбку, счёт 450 → ⚡ 2, остаток 50, 😊 64', () {
-    // Слайд 17 написан до решений 27.09: рыбка 500 (теперь 400), без
-    // стартового подарка 200 и без роста оплаты 1,03^смен (иначе вторая смена
-    // стоит 309, а не 300). Переопределяем ровно эти числа — заодно видно, что
-    // они приходят из конфига, а не из кода.
+    // Слайд 17 написан до решений 27.09: рыбка 500 (теперь 400) и без
+    // стартового подарка 200. Переопределяем ровно эти числа — заодно видно,
+    // что они приходят из конфига, а не из кода. Смены обычные (оценка ниже
+    // порога): ставка 300 без опыта и бонуса, как в примере (P1).
     final WorldGame w = WorldGame(
       config: const WorldConfig(
         startGift: 0,
-        experienceGrowth: 1,
-        efficiencyShare: 0,
         pets: <WorldPet>[
           WorldPet(
               id: 'pet_fish',
@@ -37,7 +35,7 @@ void main() {
     w.startWeek();
     expect(w.plan(needs: 400, wants: 0, goal: 0).ok, isTrue);
     for (int i = 0; i < 2; i++) {
-      expect(w.completeJob('consultant', score: 1).ok, isTrue);
+      expect(w.completeJob('consultant', score: 0.5).ok, isTrue);
     }
     expect(w.snapshot.free, 600);
     expect(w.leisure('park').ok, isTrue);
@@ -86,6 +84,51 @@ void main() {
         reason: 'бонус сна только за «Спать» с ⚡ ≥ 1');
   });
 
+  test(
+      'P1: обычная смена — ровно ставка, опыт не растёт; хорошая — бонус до '
+      '20 %, +1 опыт, сверх карточки +0,5 ⚡ и −1 😊, но не ниже 0 ⚡', () {
+    final WorldGame w = WorldGame()..startWeek();
+    w.plan(needs: 400, wants: 0, goal: 0);
+    final JobOffer first = w.offer('consultant')!;
+    expect(first.pay, 300);
+    expect(first.energyCost, closeTo(3, 1e-9));
+    expect(first.efficiencyBonusMax, 60);
+
+    // Оценка 0,5 < 0,75 — обычная смена.
+    final WorldResult poor = w.completeJob('consultant', score: 0.5);
+    expect(poor.ok, isTrue, reason: poor.reason);
+    expect(w.snapshot.free, 300, reason: 'ровно ставка, без бонуса');
+    expect(w.snapshot.experience, 0);
+    expect(w.snapshot.energy, closeTo(7, 1e-9), reason: 'ровно цена карточки');
+    expect(w.snapshot.happiness, 50);
+    expect(w.offer('consultant')!.pay, 300,
+        reason: 'без опыта ставка не растёт');
+
+    // Оценка 1 — хорошая: 300 + 60, ⚡ 3 + 0,5, 😊 −1.
+    final WorldResult good = w.completeJob('consultant', score: 1);
+    expect(good.ok, isTrue, reason: good.reason);
+    expect(w.snapshot.free, 660);
+    expect(w.snapshot.experience, 1);
+    expect(w.snapshot.energy, closeTo(3.5, 1e-9));
+    expect(w.snapshot.happiness, 49);
+    expect(good.energy, closeTo(-3.5, 1e-9));
+    expect(good.happiness, -1);
+    final JobOffer grown = w.offer('consultant')!;
+    expect(grown.experiencePercent, 3);
+    expect(grown.pay, 308, reason: '300 × 1,03 × 0,996 (😊 49) = 307,8');
+
+    // Ровно 0,75 — ещё хорошая. Кассир: 260 × 1,03 × 0,996 = 267, бонус
+    // 53 × 0,75 = 40; ⚡ 3,01 + 0,5 сверху, но осталось только 0,49.
+    final WorldResult edge = w.completeJob('cashier', score: 0.75);
+    expect(edge.ok, isTrue, reason: edge.reason);
+    expect(w.snapshot.free, 660 + 267 + 40);
+    expect(w.snapshot.experience, 2);
+    expect(w.snapshot.energy, closeTo(0, 1e-9),
+        reason: 'надбавка ⚡ — сколько осталось, в минус не уходим');
+    expect(w.snapshot.happiness, 48);
+    expect(w.phase, WeekPhase.review, reason: '⚡ кончилась — неделя закрыта');
+  });
+
   group('правило нехватки', () {
     test(
         'карманов меньше корма: корм берёт все свои деньги, остальное — семья, '
@@ -125,7 +168,7 @@ void main() {
     test('с согласием — из копилки ровно недостающее, семья не нужна', () {
       final WorldGame w = _weekTwoWithFish()
         ..plan(needs: 0, wants: 0, goal: 400);
-      w.completeJob('consultant', score: 0); // 300 × 1,03 = 309 в заработок
+      w.completeJob('consultant', score: 0); // обычная смена: ровно 300
       final int pockets = w.snapshot.available;
       final int bill = w.snapshot.weeklyBill;
       final int missing = bill - pockets;

@@ -1,9 +1,10 @@
 /// Числа нового мира — один объект, который домен получает снаружи.
 ///
-/// 🔴 Домен не читает файлы (`layering_test`). Загрузчик `content/economy.json`
-/// и `jobs.json` (карточка A1) строит [WorldConfig] и передаёт в `WorldGame`.
-/// До этого значения по умолчанию = Настя v13 (27.09) + решения 27.09
-/// (`docs/game/open-questions.md` P1–P4): рыбка 400, стартовый подарок 200.
+/// 🔴 Домен не читает файлы (`layering_test`). Конфиг из файла строит
+/// `lib/data/world_config_from_content.dart` и передаёт в `WorldGame`.
+/// Значения по умолчанию = `content/economy.json` v0.3 (Настя v13 + решения
+/// 27.09, `docs/game/open-questions.md` P1–P7): их читают `WorldGame()` без
+/// конфига и `FakeWorld`, а тест загрузчика сверяет их с файлом.
 ///
 /// Имена полей повторяют ключи `economy.json`, чтобы загрузчик был прямым
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
@@ -162,10 +163,13 @@ class WorldConfig {
     this.maxShiftsPerWeek = 5,
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.03,
-    this.efficiencyShare = 0.1,
+    this.goodScoreMin = 0.75,
+    this.goodShiftEnergyExtra = 0.5,
+    this.goodShiftHappiness = -1,
+    this.efficiencyShare = 0.2,
     this.savedRegularlyMinShare = 0.1,
     this.stageMinPoints = const <int>[0, 4, 9],
-    this.stageSteps = const <int>[1, 3, 10],
+    this.stageSteps = const <double>[1, 1.25, 1.5],
     this.snackId = 'snack',
     this.snackPrice = 120,
     this.snackEnergyNow = 1,
@@ -237,9 +241,22 @@ class WorldConfig {
   // ── работа ──
   final int maxShiftsPerWeek;
   final int maxShiftsPerJobPerWeek;
+
+  /// Оплата × это^опыт; опыт — хорошо сделанные смены (P1).
   final double experienceGrowth;
 
-  /// Бонус за эффективность: доля ставки при оценке 1. 🟡 Число не решено.
+  /// Порог «хорошо сделано» для оценки мини-игры 0..1
+  /// (`jobs_pay_growth.good_score_min`).
+  final double goodScoreMin;
+
+  /// ⚡ сверх цены карточки за хорошую смену (`good_shift_energy_extra`).
+  final double goodShiftEnergyExtra;
+
+  /// 😊 за хорошую смену (`good_shift_happiness`).
+  final int goodShiftHappiness;
+
+  /// Бонус за эффективность: доля ставки при оценке 1, только за хорошую
+  /// смену (P6: до 20 %, `efficiency_bonus_max_share`).
   final double efficiencyShare;
 
   // ── рост ──
@@ -248,8 +265,8 @@ class WorldConfig {
   /// Пороги очков по стадиям в порядке `WorldStage.values`.
   final List<int> stageMinPoints;
 
-  /// Ступень оплаты по стадиям (×1 / ×3 / ×10).
-  final List<int> stageSteps;
+  /// Ступень оплаты по стадиям (`growth.stages[].pay_step`), дробная.
+  final List<double> stageSteps;
 
   // ── перекус ──
   final String snackId;
@@ -275,6 +292,8 @@ class WorldConfig {
   final List<WorldJob> jobs;
 
   // ── перки питомцев (`pets.roster[].perk`) ──
+  // payPerks.mult — множитель (1,1); в файле доля `value: 0.1`, загрузчик
+  // переводит в 1 + value.
   final Map<String, int> sleepHappinessPerks;
   final Map<String, double> sleepCarryPerks;
   final Map<String, double> decayPerks;

@@ -93,7 +93,7 @@ class WorldState {
     return s;
   }
 
-  int get stageStep {
+  double get stageStep {
     final int i = stage.index;
     return i < config.stageSteps.length ? config.stageSteps[i] : 1;
   }
@@ -177,7 +177,9 @@ class WorldState {
       phase = WeekPhase.living;
       depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.jobPayout) {
-      experience++;
+      // P1: опыт — только за хорошо сделанную смену. Записи до 27.09 без
+      // флага `good` считаются как раньше (каждая смена — опыт).
+      if (a['good'] as bool? ?? true) experience++;
       shiftsThisWeek++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;

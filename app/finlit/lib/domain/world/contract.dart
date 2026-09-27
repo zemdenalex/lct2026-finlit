@@ -13,8 +13,9 @@ library;
 /// Стадия роста = где живёт Финни (open-questions T3: деревня → пригород →
 /// Москва). 🟡 Названия на экране ещё обсуждаются командой — в коде только id.
 ///
-/// Пороги очков (0 / 4 / 9, T2) и ступень оплаты (×1 / ×3 / ×10, P1) —
-/// данные `economy.json`, а не поля перечисления.
+/// Пороги очков (0 / 4 / 9, T2) и небольшая ступень оплаты после переезда
+/// (P1, `growth.stages[].pay_step`) — данные `economy.json`, а не поля
+/// перечисления.
 enum WorldStage { village, town, moscow }
 
 /// Этап игровой недели (`docs/game/week-loop.md`).
@@ -184,7 +185,8 @@ class ResourceSnapshot {
 
   final WorldStage stage;
 
-  /// Опыт = число сделанных смен за всю игру (P1).
+  /// Опыт = число **хорошо** сделанных смен за всю игру (P1, пересмотр
+  /// 27.09): оценка мини-игры не ниже [JobOffer.goodScoreMin].
   final int experience;
 
   final int shiftsThisWeek;
@@ -271,7 +273,12 @@ class WorldResult {
 ///
 /// 🔴 Оплата считается при показе и не меняется от времени и ошибок (P4):
 /// [pay] = база × 1,03^опыт × ступень стадии × настроение × перки.
-/// Бонус за эффективность — сверху, по оценке после игры, до [efficiencyBonusMax].
+///
+/// P1 (пересмотр 27.09): после игры оценка 0..1. **Хорошая смена** (оценка
+/// ≥ [goodScoreMin]) даёт +1 опыт и бонус за эффективность ([bonusFor], до
+/// [efficiencyBonusMax] = 20 % ставки, P6), но стоит сверх карточки
+/// [goodEnergyExtra] ⚡ и [goodHappiness] 😊. **Обычная** — ровно [pay], без
+/// опыта и бонуса, ⚡ ровно [energyCost].
 class JobOffer {
   const JobOffer({
     required this.jobId,
@@ -283,6 +290,9 @@ class JobOffer {
     required this.efficiencyBonusMax,
     required this.energyCost,
     required this.shiftsLeft,
+    required this.goodScoreMin,
+    required this.goodEnergyExtra,
+    required this.goodHappiness,
     this.variant,
     this.lockedReason,
   });
@@ -301,25 +311,48 @@ class JobOffer {
   /// «Опыт +X %» на доске: (1,03^опыт − 1) × 100, округлено.
   final int experiencePercent;
 
-  /// Ступень стадии: ×1 / ×3 / ×10.
-  final int stageStep;
+  /// Ступень стадии после переезда (`growth.stages[].pay_step`), сейчас
+  /// ×1 / ×1,25 / ×1,5. 🔴 Дробная с 27.09 (была `int` при ×1 / ×3 / ×10):
+  /// на экране — через форматтер, иначе интерполяция покажет «×2.0».
+  final double stageStep;
 
   /// Сколько заплатят — известно до начала игры.
   final int pay;
 
-  /// «+ за эффективность»: максимум сверху при лучшей оценке.
+  /// «+ за эффективность»: максимум сверху при оценке 1 (хорошая смена).
   final int efficiencyBonusMax;
 
   /// Цена в ⚡ целиком: база × настроение − транспорт + 1 «на жизнь».
+  /// Столько нужно, чтобы начать; хорошая смена стоит ещё [goodEnergyExtra].
   final double energyCost;
 
   /// Сколько смен этой работы ещё можно взять на этой неделе.
   final int shiftsLeft;
 
+  /// Порог «хорошо сделано» для оценки 0..1 (`good_score_min`).
+  final double goodScoreMin;
+
+  /// ⚡ сверх [energyCost] за хорошую смену (`good_shift_energy_extra`).
+  /// Списывается после игры и не больше, чем осталось: смена не отменяется.
+  final double goodEnergyExtra;
+
+  /// 😊 за хорошую смену (`good_shift_happiness`, отрицательное).
+  final int goodHappiness;
+
   /// Почему закрыта («нужен транспорт»), или null, если открыта.
   final String? lockedReason;
 
   bool get locked => lockedReason != null;
+
+  /// Хорошо ли сделана смена с такой оценкой.
+  bool isGoodScore(double score) => score >= goodScoreMin - 1e-9;
+
+  /// Бонус за эффективность при оценке [score]: 0 за обычную смену, иначе
+  /// [efficiencyBonusMax] × оценка, до монеты.
+  int bonusFor(double score) {
+    final double s = score.clamp(0.0, 1.0);
+    return isGoodScore(s) ? (efficiencyBonusMax * s).round() : 0;
+  }
 }
 
 /// Мир Финни — всё, что экраны читают и делают.
@@ -354,9 +387,11 @@ abstract class World {
   /// Выбрать уровень еды недели (`food.options[].id`). Меняет счёт недели.
   WorldResult chooseFood(String foodId);
 
-  /// Смена сделана. Оплата — как на карточке [offer] + бонус за
-  /// эффективность по [score] 0..1; ошибки ставку не снижают. ⚡ списывается
-  /// только здесь: вышел из игры — ничего не потрачено.
+  /// Смена сделана. Оплата — как на карточке [offer]; ошибки ставку не
+  /// снижают. Хорошая смена ([JobOffer.isGoodScore]) — плюс бонус
+  /// [JobOffer.bonusFor], +1 опыт, сверх цены [JobOffer.goodEnergyExtra] ⚡ и
+  /// [JobOffer.goodHappiness] 😊. ⚡ списывается только здесь: вышел из
+  /// игры — ничего не потрачено.
   WorldResult completeJob(String jobId,
       {String? variant, required double score});
 

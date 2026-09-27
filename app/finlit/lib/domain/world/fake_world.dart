@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'world_config.dart';
 
 /// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
 ///
@@ -11,16 +12,23 @@ import 'contract.dart';
 /// Когда A1 перенесёт v13 в JSON, а A2–A8 реализуют [World] на журнале,
 /// фейк заменяется одной строкой и удаляется.
 ///
+/// Рост оплаты (P1, пересмотр 27.09), бонус за эффективность (P6), перк
+/// котёнка и скидка транспорта читаются из [config] — тех же значений по
+/// умолчанию, что у `WorldGame()`; тест загрузчика сверяет их с
+/// `content/economy.json`. Остальные числа фейка — константы ниже.
+///
 /// Упрощения фейка — не решения для домена:
 /// - остывание 😊 считается от 😊 на начало недели (так сходится пример
 ///   Насти «неделя 1 → 😊 64»); правило для домена — A2;
-/// - опыт — общее число смен всех работ;
+/// - опыт — число хорошо сделанных смен всех работ (P1);
 /// - оплата фиксируется в момент [completeJob] (между карточкой и концом игры
 ///   ничего не меняется); в домене — запись `jobStarted`;
-/// - бонус за эффективность — до 10 % ставки, число не решено;
 /// - счета платятся из НУЖНО → заработок → ХОЧУ без диалога.
 class FakeWorld implements World {
-  FakeWorld();
+  FakeWorld({this.config = const WorldConfig()});
+
+  /// Числа роста оплаты, бонуса, перков и транспорта — общие с доменом.
+  final WorldConfig config;
 
   // ─────────── числа v13 (перенос в economy.json — карточка A1) ───────────
 
@@ -51,19 +59,6 @@ class FakeWorld implements World {
   static const int _snackMaxPerWeek = 2;
   static const int _maxShiftsPerWeek = 5;
   static const int _maxShiftsPerJobPerWeek = 2;
-  static const double _experienceGrowth = 1.03;
-  static const double _efficiencyShare = 0.1;
-  static const double _savedRegularlyMinShare = 0.1;
-  static const Map<WorldStage, int> _stageMinPoints = <WorldStage, int>{
-    WorldStage.village: 0,
-    WorldStage.town: 4,
-    WorldStage.moscow: 9,
-  };
-  static const Map<WorldStage, int> _stageStep = <WorldStage, int>{
-    WorldStage.village: 1,
-    WorldStage.town: 3,
-    WorldStage.moscow: 10,
-  };
 
   static const Map<String, _Food> _foods = <String, _Food>{
     'food_simple': _Food('Простая еда', 200, 1, 0),
@@ -197,10 +192,17 @@ class FakeWorld implements World {
   WorldStage get _stage {
     WorldStage stage = WorldStage.village;
     for (final WorldStage s in WorldStage.values) {
-      if (_growthPoints >= _stageMinPoints[s]!) stage = s;
+      if (s.index < config.stageMinPoints.length &&
+          _growthPoints >= config.stageMinPoints[s.index]) {
+        stage = s;
+      }
     }
     return stage;
   }
+
+  double get _stageStep => _stage.index < config.stageSteps.length
+      ? config.stageSteps[_stage.index]
+      : 1;
 
   bool get _hasTransport => _transports.keys.any(_owned.containsKey);
 
@@ -246,9 +248,14 @@ class FakeWorld implements World {
   /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
   static double _r(double v) => (v * 100).round() / 100;
 
+  /// База × настроение, затем скидка транспорта не ниже минимума, затем
+  /// «на жизнь» — тот же порядок, что у домена.
   double _jobEnergy(_Job job) {
     double cost = job.energy * _energyMult;
-    if (_hasTransport) cost = math.max(1, cost - 0.5);
+    if (_hasTransport) {
+      cost = math.max(
+          config.transportMinJobEnergy, cost - config.transportDiscount);
+    }
     return _r(cost + _livingDrain);
   }
 
@@ -256,10 +263,13 @@ class FakeWorld implements World {
       _r(l.energy * _energyMult + _livingDrain);
 
   JobOffer _offerFor(_Job job) {
-    final double growth = math.pow(_experienceGrowth, _experience).toDouble();
-    final int step = _stageStep[_stage]!;
-    final double perk =
-        job.id == 'consultant' && _owned.containsKey('pet_kitten') ? 1.1 : 1;
+    final double growth =
+        math.pow(config.experienceGrowth, _experience).toDouble();
+    final double step = _stageStep;
+    double perk = 1;
+    config.payPerks.forEach((String owner, ({String jobId, double mult}) p) {
+      if (p.jobId == job.id && _owned.containsKey(owner)) perk *= p.mult;
+    });
     final int pay = (job.pay * growth * step * _payMult * perk).round();
     final int left = math.max(
         0,
@@ -281,9 +291,12 @@ class FakeWorld implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * _efficiencyShare).round(),
+      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
       energyCost: _jobEnergy(job),
       shiftsLeft: left,
+      goodScoreMin: config.goodScoreMin,
+      goodEnergyExtra: config.goodShiftEnergyExtra,
+      goodHappiness: config.goodShiftHappiness,
       lockedReason: locked,
     );
   }
@@ -489,27 +502,44 @@ class FakeWorld implements World {
           'job.energy', 'Нужно ⚡ ${o.energyCost}, есть ${_r(_energy)}.',
           nextStep: 'Перекус, досуг подешевле или «Спать»');
     }
-    final int bonus = (o.efficiencyBonusMax * score.clamp(0.0, 1.0)).round();
+    // P1: хорошая смена — бонус, +1 опыт, сверх карточки ⚡ (не больше, чем
+    // осталось) и 😊; обычная — ровно ставка. Как в домене.
+    final double s = score.clamp(0.0, 1.0);
+    final bool good = o.isGoodScore(s);
+    final int bonus = o.bonusFor(s);
     final int pay = o.pay + bonus;
+    final double extra = good
+        ? math.max(0.0, math.min(o.goodEnergyExtra, _energy - o.energyCost))
+        : 0.0;
+    final double spent = _r(o.energyCost + extra);
+    final int before = _happiness;
+    if (good) {
+      _happiness = (_happiness + o.goodHappiness).clamp(0, 100);
+      _experience++;
+    }
     _free += pay;
     _incomeThisWeek += pay;
-    _energy = _r(_energy - o.energyCost);
-    _experience++;
+    _energy = _r(_energy - spent);
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
     _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
-    _write(WorldLedgerKind.jobPayout, '${o.title}: +$pay');
+    _write(WorldLedgerKind.jobPayout,
+        '${o.title}: +$pay${good ? ', хорошая смена' : ''}');
     final String tail = _afterEnergySpent();
     return WorldResult(
       ok: true,
       reasonCode: 'job.payout',
-      reason: '${o.title}: заплатили ${o.pay}'
-          '${bonus > 0 ? ' и $bonus за эффективность' : ''}.$tail',
+      reason: good
+          ? '${o.title}: хорошая работа! Заплатили ${o.pay}'
+              '${bonus > 0 ? ' и $bonus за эффективность' : ''}, опыт +1.$tail'
+          : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
+              'сделанную смену.$tail',
       nextStep: _activeGoalId == null
           ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
           : 'Сколько отложить на цель?',
       coins: pay,
-      energy: -o.energyCost,
+      energy: -spent,
+      happiness: _happiness - before,
     );
   }
 
@@ -792,6 +822,8 @@ class FakeWorld implements World {
       withdrawn = math.min(missing, _goal);
       _goal -= withdrawn;
       missing -= withdrawn;
+      // Очко «откладывал» — за чистое отложенное, как в домене.
+      _depositsThisWeek -= withdrawn;
       steps.add('$withdrawn из копилки');
     }
 
@@ -838,7 +870,7 @@ class FakeWorld implements World {
       why.add('без нехватки');
     }
     if (_depositsThisWeek > 0 &&
-        _depositsThisWeek >= _incomeThisWeek * _savedRegularlyMinShare) {
+        _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare) {
       points++;
       why.add('отложено не меньше 10 % дохода');
     }
@@ -875,6 +907,8 @@ class FakeWorld implements World {
     }
     _goal -= amount;
     _free += amount;
+    // Чистое отложенное: положил и снял в ту же неделю — очка нет (как домен).
+    _depositsThisWeek -= amount;
     _write(LedgerKind.savingsWithdraw, 'Снято из копилки: $amount');
     return WorldResult(
       ok: true,

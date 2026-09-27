@@ -217,9 +217,17 @@ class LeisureOption {
 }
 
 class JobTier {
-  const JobTier({required this.id, required this.pay, required this.energy});
+  const JobTier({
+    required this.id,
+    required this.pay,
+    required this.energy,
+    this.name,
+  });
 
   final String id;
+
+  /// Название уровня для доски («лёгкая», «близко»); у работы без уровней — null.
+  final String? name;
   final int pay;
 
   /// Базовая цена в ⚡, без 1 ⚡ «на жизнь» (её добавляет домен).
@@ -288,8 +296,8 @@ class StageRule {
   final WorldStage stage;
   final int minPoints;
 
-  /// Ступень оплаты смен на стадии: ×1 / ×3 / ×10 (P1).
-  final int payStep;
+  /// Небольшая ступень оплаты смен на стадии (P1), дробная: ×1 / ×1,25 / ×1,5.
+  final double payStep;
 }
 
 class Clamp {
@@ -343,6 +351,9 @@ class EconomyContent {
     required this.leisure,
     required this.jobs,
     required this.experienceMultPerShift,
+    required this.goodScoreMin,
+    required this.goodShiftEnergyExtra,
+    required this.goodShiftHappiness,
     required this.efficiencyBonusMaxShare,
     required this.warnBeforeEarlySleep,
     required this.shortfallOrder,
@@ -406,7 +417,18 @@ class EconomyContent {
 
   /// Ставки работ по id (`consultant`, `courier`…), в порядке файла.
   final Map<String, JobRate> jobs;
+
+  /// Оплата × это^опыт; опыт — хорошо сделанные смены (P1).
   final double experienceMultPerShift;
+
+  /// Порог «хорошо сделано» для оценки мини-игры 0..1.
+  final double goodScoreMin;
+
+  /// ⚡ и 😊 сверх цены карточки за хорошую смену.
+  final double goodShiftEnergyExtra;
+  final int goodShiftHappiness;
+
+  /// Бонус за эффективность: доля ставки при оценке 1 (P6, 0,2).
   final double efficiencyBonusMaxShare;
 
   final bool warnBeforeEarlySleep;
@@ -641,6 +663,7 @@ EconomyContent _parseEconomy(_Node r) {
             .map(
               (_Node t) => JobTier(
                 id: t['id'].string,
+                name: t.opt('name')?.string,
                 pay: t['pay'].integer,
                 energy: t['energy'].number,
               ),
@@ -666,7 +689,7 @@ EconomyContent _parseEconomy(_Node r) {
       name: s['name'].string,
       stage: WorldStage.values.byName(place),
       minPoints: s['min_points'].integer,
-      payStep: s['pay_step'].integer,
+      payStep: s['pay_step'].number,
     );
   }).toList();
   if (stages.map((StageRule s) => s.stage).toList().join() !=
@@ -761,6 +784,9 @@ EconomyContent _parseEconomy(_Node r) {
     leisure: leisure,
     jobs: jobs,
     experienceMultPerShift: payGrowth['experience_mult_per_shift'].number,
+    goodScoreMin: payGrowth['good_score_min'].number,
+    goodShiftEnergyExtra: payGrowth['good_shift_energy_extra'].number,
+    goodShiftHappiness: payGrowth['good_shift_happiness'].integer,
     efficiencyBonusMaxShare: payGrowth['efficiency_bonus_max_share'].number,
     warnBeforeEarlySleep: sf['warn_before_early_sleep'].boolean,
     shortfallOrder: order,

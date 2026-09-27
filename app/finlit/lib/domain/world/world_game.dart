@@ -18,6 +18,10 @@ import 'world_fold.dart';
 ///
 /// Работа, покупки, досуг и очки роста здесь — паритет с `FakeWorld`, чтобы
 /// поток B видел то же поведение. Их доводят карточки A5–A8.
+///
+/// Работа (P1, пересмотр 27.09): ставка известна до игры; хорошая смена
+/// (оценка ≥ `goodScoreMin`) — бонус до 20 % (P6), +1 опыт, сверх карточки
+/// +0,5 ⚡ и −1 😊; обычная — ровно ставка без опыта. Числа — `WorldConfig`.
 class WorldGame implements World {
   WorldGame({
     this.config = const WorldConfig(),
@@ -156,7 +160,7 @@ class WorldGame implements World {
   JobOffer _offerFor(WorldJob job) {
     final double growth =
         math.pow(config.experienceGrowth, _state.experience).toDouble();
-    final int step = _state.stageStep;
+    final double step = _state.stageStep;
     final int pay =
         (job.pay * growth * step * _payMult * _payPerk(job.id)).round();
     final int left = math.max(
@@ -174,6 +178,9 @@ class WorldGame implements World {
       efficiencyBonusMax: (pay * config.efficiencyShare).round(),
       energyCost: _jobEnergy(job),
       shiftsLeft: left,
+      goodScoreMin: config.goodScoreMin,
+      goodEnergyExtra: config.goodShiftEnergyExtra,
+      goodHappiness: config.goodShiftHappiness,
       lockedReason: _lockedReason(job),
     );
   }
@@ -386,8 +393,19 @@ class WorldGame implements World {
           'Нужно ⚡ ${o.energyCost}, есть ${roundEnergy(_state.energy)}.',
           nextStep: 'Перекус, досуг подешевле или «Спать»');
     }
-    final int bonus = (o.efficiencyBonusMax * score.clamp(0.0, 1.0)).round();
+    // P1: хорошая смена — бонус (P6), +1 опыт и чуть дороже: сверх карточки
+    // ⚡ и 😊. ⚡ сверху — не больше, чем осталось: игра уже сыграна, смену
+    // не отменяем и в минус не уходим. Обычная — ровно ставка.
+    final double s = score.clamp(0.0, 1.0);
+    final bool good = o.isGoodScore(s);
+    final int bonus = o.bonusFor(s);
     final int pay = o.pay + bonus;
+    final double extra = good
+        ? math.max(
+            0.0, math.min(o.goodEnergyExtra, _state.energy - o.energyCost))
+        : 0.0;
+    final double spent = roundEnergy(o.energyCost + extra);
+    final int dh = good ? _happinessDelta(o.goodHappiness) : 0;
     final Map<String, Object?> args = <String, Object?>{
       'jobId': jobId,
       if (variant != null) 'variant': variant,
@@ -396,19 +414,29 @@ class WorldGame implements World {
     _write(WorldLedgerKind.jobStarted, 'job.started', args: args);
     _write(WorldLedgerKind.jobPayout, 'job.payout',
         free: pay,
-        energy: -o.energyCost,
-        args: <String, Object?>{...args, 'bonus': bonus, 'score': score});
+        energy: -spent,
+        happiness: dh,
+        args: <String, Object?>{
+          ...args,
+          'bonus': bonus,
+          'score': score,
+          'good': good,
+        });
     final String tail = _afterEnergySpent();
     return WorldResult(
       ok: true,
       reasonCode: 'job.payout',
-      reason: '${o.title}: заплатили ${o.pay}'
-          '${bonus > 0 ? ' и $bonus за эффективность' : ''}.$tail',
+      reason: good
+          ? '${o.title}: хорошая работа! Заплатили ${o.pay}'
+              '${bonus > 0 ? ' и $bonus за эффективность' : ''}, опыт +1.$tail'
+          : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
+              'сделанную смену.$tail',
       nextStep: _state.activeGoalId == null
           ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
           : 'Сколько отложить на цель?',
       coins: pay,
-      energy: -o.energyCost,
+      energy: -spent,
+      happiness: dh,
     );
   }
 

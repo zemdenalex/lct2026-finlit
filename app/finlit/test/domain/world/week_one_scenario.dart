@@ -10,6 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Порядок действий важен: рыбка покупается после парка — +10 😊 от цели
 /// удешевляет следующее действие по ⚡ (парк стоил бы 1,95).
+///
+/// Смены — **обычные** (оценка ниже порога «хорошо», P1 пересмотр 27.09):
+/// пример Насти написан до деления на хорошие и обычные смены. Хорошая смена
+/// стоит сверх карточки +0,5 ⚡ и −1 😊 — это проверяет тест оплаты в
+/// `world_game_test.dart`.
 void weekOneEnergyScenario(World Function() newWorld) {
   test(
       'неделя 1: 10 − 2×(2+1) за консультанта − (1+1) за парк = 2 ⚡, '
@@ -26,7 +31,7 @@ void weekOneEnergyScenario(World Function() newWorld) {
     expect(w.phase, WeekPhase.living);
 
     for (int i = 0; i < 2; i++) {
-      final WorldResult shift = w.completeJob('consultant', score: 1);
+      final WorldResult shift = w.completeJob('consultant', score: 0.5);
       expect(shift.ok, isTrue, reason: shift.reason);
     }
     expect(w.snapshot.energy, closeTo(4, 1e-9));
