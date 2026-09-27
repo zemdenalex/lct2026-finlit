@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../shop/shop_kit.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
@@ -19,6 +21,9 @@ class JobBoardScreen extends StatelessWidget {
   const JobBoardScreen({super.key});
 
   static const double _eps = 1e-9;
+
+  /// Карточка смены не уже этого: в альбомной 640 dp — две колонки.
+  static const double _minCard = 260;
 
   /// Почему смену сейчас не взять, или null — можно.
   static String? blockedReason(JobOffer o, WeekPhase phase, double energy) {
@@ -109,9 +114,58 @@ class JobBoardScreen extends StatelessWidget {
     final List<List<JobOffer>> groups = _groups(world.jobBoard);
     final String? banner = _phaseBanner(phase);
 
+    final bool land = WorldLayout.isLandscape(context);
+    Widget card(JobOffer o) => Padding(
+          padding: const EdgeInsets.only(bottom: Gap.sm),
+          child: JobOfferCard(
+            offer: o,
+            blockedReason: blockedReason(o, phase, snap.energy),
+            onTake: () => Navigator.of(context).pushNamed(WorldRoutes.job,
+                arguments: JobPlayArgs(o.jobId, variant: o.variant)),
+          ),
+        );
+    // Одиночные работы подряд — одной сеткой, уровни одной работы — своей
+    // сеткой под заголовком: в альбомной уровни не разъезжаются.
+    final List<Widget> sections = <Widget>[];
+    final List<Widget> singles = <Widget>[];
+    void flushSingles() {
+      if (singles.isEmpty) return;
+      sections.add(CardGrid(
+          minCard: _minCard,
+          maxColumns: 2,
+          children: List<Widget>.of(singles)));
+      singles.clear();
+    }
+
+    for (final List<JobOffer> g in groups) {
+      if (g.length == 1) {
+        singles.add(card(g.single));
+        continue;
+      }
+      flushSingles();
+      sections
+        ..add(Padding(
+          padding: const EdgeInsets.only(top: Gap.xs, bottom: Gap.sm),
+          child: Semantics(
+            header: true,
+            child: Text('${_groupTitle(g)}: выбери уровень',
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary)),
+          ),
+        ))
+        ..add(CardGrid(
+            minCard: _minCard,
+            maxColumns: 2,
+            children: <Widget>[for (final JobOffer o in g) card(o)]));
+    }
+    flushSingles();
+
     return Scaffold(
       backgroundColor: AppColors.paper,
       appBar: AppBar(
+        toolbarHeight: land ? 48 : null,
         leading: IconButton(
           key: const ValueKey<String>('jobs:back'),
           icon: const Icon(Icons.arrow_back_rounded),
@@ -152,33 +206,7 @@ class JobBoardScreen extends StatelessWidget {
                           style: TextStyle(fontSize: 16, color: AppColors.ink)),
                       const SizedBox(height: Gap.sm),
                     ],
-                    for (final List<JobOffer> g in groups) ...<Widget>[
-                      if (g.length > 1)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                              top: Gap.xs, bottom: Gap.sm),
-                          child: Semantics(
-                            header: true,
-                            child: Text('${_groupTitle(g)}: выбери уровень',
-                                style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary)),
-                          ),
-                        ),
-                      for (final JobOffer o in g)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: Gap.sm),
-                          child: JobOfferCard(
-                            offer: o,
-                            blockedReason: blockedReason(o, phase, snap.energy),
-                            onTake: () => Navigator.of(context).pushNamed(
-                                WorldRoutes.job,
-                                arguments:
-                                    JobPlayArgs(o.jobId, variant: o.variant)),
-                          ),
-                        ),
-                    ],
+                    ...sections,
                   ],
                 ),
               ),

@@ -5,6 +5,7 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'mini_games.dart';
@@ -112,9 +113,31 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final JobOffer? offer =
         args == null ? null : ws.world.offer(args.jobId, variant: args.variant);
     final String title = offer?.title ?? 'Смена';
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget stage = AnimatedSwitcher(
+      duration: context.motion(Motion.state),
+      child: KeyedSubtree(
+        key: ValueKey<_Stage>(_stage),
+        child: switch (_stage) {
+          _Stage.offer => _offerCard(context, ws, args, offer),
+          _Stage.play => game.build(
+              context,
+              MiniGameArgs(
+                jobId: args!.jobId,
+                variant: args.variant,
+                round: _round,
+                onDone: (double s) => _finish(args, s),
+              ),
+            ),
+          _Stage.result => _resultCard(context, ws),
+        },
+      ),
+    );
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        // Альбомная — основная: низкая шапка, высота нужна игре.
+        toolbarHeight: land ? 48 : null,
         leading: IconButton(
           key: const ValueKey<String>('job:back'),
           icon: const Icon(Icons.arrow_back_rounded),
@@ -141,36 +164,44 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         top: false,
         child: Column(
           children: <Widget>[
-            WorldHud(snapshot: ws.snapshot),
+            // Во время игры в альбомной HUD прячется: числа до конца смены
+            // не меняются (они на карточке), а поле получает 56 dp высоты.
+            if (!(land && _stage == _Stage.play))
+              WorldHud(snapshot: ws.snapshot),
             Expanded(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-                child: AnimatedSwitcher(
-                  duration: context.motion(Motion.state),
-                  child: KeyedSubtree(
-                    key: ValueKey<_Stage>(_stage),
-                    child: switch (_stage) {
-                      _Stage.offer => _offerCard(context, ws, args, offer),
-                      _Stage.play => game.build(
-                          context,
-                          MiniGameArgs(
-                            jobId: args!.jobId,
-                            variant: args.variant,
-                            round: _round,
-                            onDone: (double s) => _finish(args, s),
-                          ),
-                        ),
-                      _Stage.result => _resultCard(context, ws),
-                    },
-                  ),
-                ),
-              ),
+              child: land
+                  // Альбомная: высота ограничена, игра и карточки сами
+                  // раскладываются на панели (GameSplit), без общей прокрутки.
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          Gap.md, Gap.sm, Gap.md, Gap.sm),
+                      child: stage,
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                          Gap.md, Gap.sm, Gap.md, Gap.lg),
+                      child: stage,
+                    ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// Портрет — столбиком, альбомная — две панели: [left] числа и пояснения,
+  /// [right] действия.
+  Widget _split(
+      BuildContext context, Key key, List<Widget> left, List<Widget> right) {
+    Widget column(List<Widget> c) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c);
+    if (!WorldLayout.isLandscape(context)) {
+      return KeyedSubtree(key: key, child: column(<Widget>[...left, ...right]));
+    }
+    return GameSplit(key: key, panes: <GamePane>[
+      GamePane(column(left)),
+      GamePane(column(right)),
+    ]);
   }
 
   Widget _offerCard(
@@ -195,10 +226,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       why = 'Нужно ⚡ ${WorldHud.energyText(offer.energyCost)}, есть '
           '${WorldHud.energyText(ws.snapshot.energy)}.';
     }
-    return Column(
-      key: const ValueKey<String>('job:offer'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
+    final bool land = WorldLayout.isLandscape(context);
+    return _split(
+      context,
+      const ValueKey<String>('job:offer'),
+      <Widget>[
         _Row(
           icon: '💰',
           label: 'Заплатят',
@@ -221,13 +253,15 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           label: 'Смен на неделе осталось',
           value: '${offer.shiftsLeft}',
         ),
-        const SizedBox(height: Gap.xs),
+      ],
+      <Widget>[
+        if (!land) const SizedBox(height: Gap.xs),
         Text(
           'Ставка ${offer.basePay}'
           '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
           '${offer.stageStep > 1 ? ', ×${offer.stageStep} за город' : ''}. '
           'Ошибки оплату не уменьшают.',
-          style: text.bodyLarge,
+          style: land ? gameText(context) : text.bodyLarge,
         ),
         if (why != null) ...<Widget>[
           const SizedBox(height: Gap.sm),
@@ -237,7 +271,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         FilledButton.icon(
           key: const ValueKey<String>('job:start'),
           style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.primary)),
+              minimumSize: Size.fromHeight(gameButtonHeight(context))),
           onPressed: why == null ? () => _start(offer, ws) : null,
           icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Начать смену'),
@@ -254,88 +288,103 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final int earned = r.coins;
     final int maxGoal = earned < ws.snapshot.free ? earned : ws.snapshot.free;
     final bool deposited = _deposit?.ok ?? false;
-    return Column(
-      key: const ValueKey<String>('job:result'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        if (r.ok) ...<Widget>[
-          Text('Смена сделана!', style: text.titleLarge),
-          const SizedBox(height: Gap.sm),
-          _Row(
-              icon: '💰',
-              label: 'Оплата',
-              value: '+$pay',
-              valueKey: 'job:result:pay'),
-          _Row(
-              icon: '⭐',
-              label: 'За эффективность',
-              value: '+${bonus < 0 ? 0 : bonus}',
-              valueKey: 'job:result:bonus'),
-          _Row(
-              icon: '⚡',
-              label: 'Энергии потрачено',
-              value: WorldHud.energyText(-r.energy)),
-          const SizedBox(height: Gap.sm),
-          _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
-          if (maxGoal > 0 && !deposited) ...<Widget>[
-            const SizedBox(height: Gap.md),
-            Text('Сколько отложить на цель? 🐷 ${_toGoal.round()}',
-                key: const ValueKey<String>('job:slider:value'),
-                style: text.titleMedium),
-            Slider(
-              key: const ValueKey<String>('job:slider'),
-              value: _toGoal.clamp(0, maxGoal.toDouble()),
-              max: maxGoal.toDouble(),
-              divisions: maxGoal,
-              label: '${_toGoal.round()}',
-              semanticFormatterCallback: (double v) =>
-                  'На цель ${v.round()} из $maxGoal',
-              onChanged: (double v) => setState(() {
-                _toGoal = v;
-                _deposit = null;
-              }),
-            ),
-            OutlinedButton.icon(
-              key: const ValueKey<String>('job:deposit'),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(TapSize.min)),
-              onPressed: _toGoal.round() > 0 ? _depositNow : null,
-              icon: const Icon(Icons.savings_rounded),
-              label: Text('Отложить ${_toGoal.round()} на цель'),
-            ),
-          ],
-          if (_deposit != null) ...<Widget>[
-            const SizedBox(height: Gap.sm),
-            _Note(
-                icon: _deposit!.ok
-                    ? Icons.check_circle_rounded
-                    : Icons.info_rounded,
-                text: _deposit!.reason),
-          ],
-        ] else ...<Widget>[
+    final bool land = WorldLayout.isLandscape(context);
+    final Size wide = Size.fromHeight(land ? 48 : TapSize.min);
+    final List<Widget> leave = <Widget>[
+      FilledButton.icon(
+        key: const ValueKey<String>('job:toBoard'),
+        style: FilledButton.styleFrom(minimumSize: wide),
+        onPressed: _back,
+        icon: const Icon(Icons.work_rounded),
+        label: const Text('К доске работ'),
+      ),
+      const SizedBox(height: Gap.sm),
+      OutlinedButton.icon(
+        key: const ValueKey<String>('job:toRoom'),
+        style: OutlinedButton.styleFrom(minimumSize: wide),
+        onPressed: _toRoom,
+        icon: const Icon(Icons.home_rounded),
+        label: const Text('Домой'),
+      ),
+    ];
+    if (!r.ok) {
+      return _split(
+        context,
+        const ValueKey<String>('job:result'),
+        <Widget>[
           _Note(
             icon: Icons.info_rounded,
             text: r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}.',
           ),
         ],
-        const SizedBox(height: Gap.md),
-        FilledButton.icon(
-          key: const ValueKey<String>('job:toBoard'),
-          style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.min)),
-          onPressed: _back,
-          icon: const Icon(Icons.work_rounded),
-          label: const Text('К доске работ'),
-        ),
+        <Widget>[
+          if (!land) const SizedBox(height: Gap.md),
+          ...leave,
+        ],
+      );
+    }
+    final bool slider = maxGoal > 0 && !deposited;
+    return _split(
+      context,
+      const ValueKey<String>('job:result'),
+      <Widget>[
+        Text('Смена сделана!', style: text.titleLarge),
         const SizedBox(height: Gap.sm),
-        OutlinedButton.icon(
-          key: const ValueKey<String>('job:toRoom'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.min)),
-          onPressed: _toRoom,
-          icon: const Icon(Icons.home_rounded),
-          label: const Text('Домой'),
-        ),
+        _Row(
+            icon: '💰',
+            label: 'Оплата',
+            value: '+$pay',
+            valueKey: 'job:result:pay'),
+        _Row(
+            icon: '⭐',
+            label: 'За эффективность',
+            value: '+${bonus < 0 ? 0 : bonus}',
+            valueKey: 'job:result:bonus'),
+        _Row(
+            icon: '⚡',
+            label: 'Энергии потрачено',
+            value: WorldHud.energyText(-r.energy)),
+        const SizedBox(height: Gap.sm),
+        _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
+      ],
+      <Widget>[
+        if (slider) ...<Widget>[
+          if (!land) const SizedBox(height: Gap.md),
+          Text('Сколько отложить на цель? 🐷 ${_toGoal.round()}',
+              key: const ValueKey<String>('job:slider:value'),
+              style: text.titleMedium),
+          Slider(
+            key: const ValueKey<String>('job:slider'),
+            value: _toGoal.clamp(0, maxGoal.toDouble()),
+            max: maxGoal.toDouble(),
+            divisions: maxGoal,
+            label: '${_toGoal.round()}',
+            semanticFormatterCallback: (double v) =>
+                'На цель ${v.round()} из $maxGoal',
+            onChanged: (double v) => setState(() {
+              _toGoal = v;
+              _deposit = null;
+            }),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey<String>('job:deposit'),
+            style: OutlinedButton.styleFrom(minimumSize: wide),
+            onPressed: _toGoal.round() > 0 ? _depositNow : null,
+            icon: const Icon(Icons.savings_rounded),
+            label: Text('Отложить ${_toGoal.round()} на цель'),
+          ),
+        ],
+        if (_deposit != null) ...<Widget>[
+          if (!land || slider) const SizedBox(height: Gap.sm),
+          _Note(
+              icon: _deposit!.ok
+                  ? Icons.check_circle_rounded
+                  : Icons.info_rounded,
+              text: _deposit!.reason),
+        ],
+        // В альбомной правая панель не начинается с пустого отступа.
+        if (!land || slider || _deposit != null) const SizedBox(height: Gap.md),
+        ...leave,
       ],
     );
   }
@@ -362,7 +411,7 @@ class _Row extends StatelessWidget {
             Text(icon, style: const TextStyle(fontSize: 20)),
             const SizedBox(width: Gap.sm),
             Expanded(
-              child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+              child: Text(label, style: gameText(context)),
             ),
             const SizedBox(width: Gap.sm),
             Text(
@@ -396,7 +445,7 @@ class _Note extends StatelessWidget {
               Icon(icon, color: AppColors.primary),
               const SizedBox(width: Gap.sm),
               Expanded(
-                child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+                child: Text(text, style: gameText(context)),
               ),
             ],
           ),

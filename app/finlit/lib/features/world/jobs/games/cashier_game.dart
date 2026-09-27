@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../world_layout.dart';
 import '../mini_games.dart';
 
 /// Кассир: собрать сдачу монетами (`docs/game/job-cashier.md`).
@@ -133,124 +134,173 @@ class _CashierGameState extends State<CashierGame> {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final CashierPurchase p = _p;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text('Покупатель ${_index + 1} из ${_queue.length}',
-            style: text.bodyMedium),
-        const SizedBox(height: Gap.xs),
-        _Box(
-          child: Row(
-            children: <Widget>[
-              const Text('🧑', style: TextStyle(fontSize: 36)),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: Text(
-                  key: const ValueKey<String>('cashier:purchase'),
-                  '${p.item} стоит ${p.price}. Покупатель даёт ${p.paidWith}.',
-                  style: text.titleMedium,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: Gap.md),
-        Text('Лоток с монетами', style: text.titleSmall),
-        const SizedBox(height: Gap.xs),
-        Wrap(
-          spacing: Gap.sm,
-          runSpacing: Gap.sm,
-          children: <Widget>[
-            for (final int c in cashierCoins)
-              _CoinButton(
-                key: ValueKey<String>('cashier:coin:$c'),
-                value: c,
-                onTap: _solved ? null : () => _add(c),
-              ),
-          ],
-        ),
-        const SizedBox(height: Gap.md),
-        _Box(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                key: const ValueKey<String>('cashier:sum'),
-                'Сдача: $_sum',
-                style: AppType.number(22),
-              ),
-              const SizedBox(height: Gap.xs),
-              Text(
-                _given.isEmpty ? 'Пока пусто' : _given.join(' + '),
-                style: text.bodyLarge,
-              ),
-            ],
-          ),
-        ),
-        if (_verdict != null) ...<Widget>[
-          const SizedBox(height: Gap.sm),
-          _Box(
-            key: const ValueKey<String>('cashier:feedback'),
-            color: _solved ? AppColors.needsBg : AppColors.wantsBg,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                    color: _solved ? AppColors.needs : AppColors.wants),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(
-                    '$_feedback\n'
-                    '${p.paidWith} − ${p.price} = ${p.change}'
-                    '${_solved ? '' : ', а в сдаче $_sum.'}',
-                    style: text.bodyLarge,
-                  ),
-                ),
-              ],
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget counter = Text('Покупатель ${_index + 1} из ${_queue.length}',
+        style: text.bodyMedium);
+    final Widget purchase = _Box(
+      child: Row(
+        children: <Widget>[
+          Text('🧑', style: TextStyle(fontSize: land ? 28 : 36)),
+          const SizedBox(width: Gap.sm),
+          Expanded(
+            child: Text(
+              key: const ValueKey<String>('cashier:purchase'),
+              '${p.item} стоит ${p.price}. Покупатель даёт ${p.paidWith}.',
+              style: text.titleMedium,
             ),
           ),
         ],
-        const SizedBox(height: Gap.md),
-        if (_solved)
-          FilledButton.icon(
+      ),
+    );
+    final Widget trayTitle = Text('Лоток с монетами', style: text.titleSmall);
+    final Widget tray = Wrap(
+      spacing: Gap.sm,
+      runSpacing: Gap.sm,
+      children: <Widget>[
+        for (final int c in cashierCoins)
+          _CoinButton(
+            key: ValueKey<String>('cashier:coin:$c'),
+            value: c,
+            onTap: _solved ? null : () => _add(c),
+          ),
+      ],
+    );
+    final Widget sum = _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            key: const ValueKey<String>('cashier:sum'),
+            'Сдача: $_sum',
+            style: AppType.number(22),
+          ),
+          const SizedBox(height: Gap.xs),
+          Text(
+            _given.isEmpty ? 'Пока пусто' : _given.join(' + '),
+            style: gameText(context),
+          ),
+        ],
+      ),
+    );
+    final List<Widget> feedback = <Widget>[
+      if (_verdict != null) ...<Widget>[
+        const SizedBox(height: Gap.sm),
+        _Box(
+          key: const ValueKey<String>('cashier:feedback'),
+          color: _solved ? AppColors.needsBg : AppColors.wantsBg,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
+                  color: _solved ? AppColors.needs : AppColors.wants),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  '$_feedback\n'
+                  '${p.paidWith} − ${p.price} = ${p.change}'
+                  '${_solved ? '' : ', а в сдаче $_sum.'}',
+                  style: gameText(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+    final double h = land ? 48 : TapSize.min;
+    final Widget actions = _solved
+        ? FilledButton.icon(
             key: const ValueKey<String>('cashier:next'),
             style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.primary)),
+                minimumSize: Size.fromHeight(gameButtonHeight(context))),
             onPressed: _next,
             icon:
                 Icon(_last ? Icons.flag_rounded : Icons.arrow_forward_rounded),
             label: Text(_last ? 'Закончить смену' : 'Следующий покупатель'),
           )
-        else
-          Row(
+        : Flex(
+            // Альбомная: панель узкая — «Отдать» над «Убрать», во всю ширину.
+            direction: land ? Axis.vertical : Axis.horizontal,
+            verticalDirection:
+                land ? VerticalDirection.up : VerticalDirection.down,
+            crossAxisAlignment:
+                land ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
             children: <Widget>[
-              Expanded(
-                child: OutlinedButton.icon(
+              _flexible(
+                land,
+                OutlinedButton.icon(
                   key: const ValueKey<String>('cashier:undo'),
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  style:
+                      OutlinedButton.styleFrom(minimumSize: Size.fromHeight(h)),
                   onPressed: _given.isEmpty ? null : _undo,
                   icon: const Icon(Icons.undo_rounded),
                   label: const Text('Убрать'),
                 ),
               ),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: FilledButton.icon(
+              const SizedBox(width: Gap.sm, height: Gap.sm),
+              _flexible(
+                land,
+                FilledButton.icon(
                   key: const ValueKey<String>('cashier:give'),
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  style:
+                      FilledButton.styleFrom(minimumSize: Size.fromHeight(h)),
                   onPressed: _give,
                   icon: const Icon(Icons.payments_rounded),
                   label: const Text('Отдать сдачу'),
                 ),
               ),
             ],
-          ),
+          );
+
+    if (land) {
+      // Альбомная: покупатель и сдача слева, лоток и кнопки справа.
+      return GameSplit(panes: <GamePane>[
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            counter,
+            const SizedBox(height: Gap.xs),
+            purchase,
+            const SizedBox(height: Gap.sm),
+            sum,
+            ...feedback,
+          ],
+        )),
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            trayTitle,
+            const SizedBox(height: Gap.xs),
+            tray,
+            const SizedBox(height: Gap.md),
+            actions,
+          ],
+        )),
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        counter,
+        const SizedBox(height: Gap.xs),
+        purchase,
+        const SizedBox(height: Gap.md),
+        trayTitle,
+        const SizedBox(height: Gap.xs),
+        tray,
+        const SizedBox(height: Gap.md),
+        sum,
+        ...feedback,
+        const SizedBox(height: Gap.md),
+        actions,
       ],
     );
   }
 }
+
+/// В ряду кнопки делят ширину, в столбике — каждая своей высоты.
+Widget _flexible(bool column, Widget child) =>
+    column ? child : Expanded(child: child);
 
 class _CoinButton extends StatelessWidget {
   const _CoinButton({super.key, required this.value, required this.onTap});

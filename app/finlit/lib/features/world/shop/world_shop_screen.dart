@@ -5,6 +5,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
 
@@ -68,66 +69,71 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         children: children,
       );
 
+  /// Строка над карточками: конверт, пояснение и сколько сейчас.
+  Widget _intro(PayFrom from, String what, String now) => Padding(
+        padding: const EdgeInsets.only(bottom: Gap.sm),
+        child: Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            PayFromTag(from),
+            Text(what, style: kitSoft),
+            Text(now, style: kitText),
+          ],
+        ),
+      );
+
   Widget _foodTab(WorldState st) {
     final ResourceSnapshot s = st.snapshot;
     final String cur = chosenFood(st.world);
     return _list(<Widget>[
-      const Row(children: <Widget>[
-        PayFromTag(PayFrom.need),
-        SizedBox(width: Gap.sm),
-        Flexible(child: Text('обязательная трата', style: kitSoft)),
+      _intro(PayFrom.need, 'обязательная трата',
+          'Еда — часть счёта недели. Сейчас счёт недели: ${s.weeklyBill}.'),
+      CardGrid(children: <Widget>[
+        for (final CatalogEntry f in catalogSection(CatalogSection.food))
+          _Card(
+            key: ValueKey<String>('card:${f.id}'),
+            entry: f,
+            priceSuffix: 'в неделю',
+            mark: f.id == cur
+                ? const MarkLine(Icons.check_circle_rounded, 'Выбрано')
+                : null,
+            action: f.id == cur
+                ? null
+                : OutlinedButton(
+                    key: ValueKey<String>('food:${f.id}'),
+                    style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                    onPressed: () => _chooseFood(f),
+                    child: const Text('Выбрать'),
+                  ),
+          ),
       ]),
-      const SizedBox(height: Gap.xs),
-      Text('Еда — часть счёта недели. Сейчас счёт недели: ${s.weeklyBill}.',
-          style: kitText),
-      const SizedBox(height: Gap.sm),
-      for (final CatalogEntry f in catalogSection(CatalogSection.food))
-        _Card(
-          key: ValueKey<String>('card:${f.id}'),
-          entry: f,
-          priceSuffix: 'в неделю',
-          mark: f.id == cur
-              ? const MarkLine(Icons.check_circle_rounded, 'Выбрано')
-              : null,
-          action: f.id == cur
-              ? null
-              : OutlinedButton(
-                  key: ValueKey<String>('food:${f.id}'),
-                  style: OutlinedButton.styleFrom(minimumSize: kitButton),
-                  onPressed: () => _chooseFood(f),
-                  child: const Text('Выбрать'),
-                ),
-        ),
     ]);
   }
 
   Widget _itemsTab(
           ResourceSnapshot s, List<CatalogEntry> items, String intro) =>
       _list(<Widget>[
-        Row(children: <Widget>[
-          const PayFromTag(PayFrom.want),
-          const SizedBox(width: Gap.sm),
-          Flexible(child: Text(intro, style: kitSoft)),
+        _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+        CardGrid(children: <Widget>[
+          for (final CatalogEntry e in items)
+            _Card(
+              key: ValueKey<String>('card:${e.id}'),
+              entry: e,
+              mark: s.owned.contains(e.id)
+                  ? const MarkLine(Icons.home_rounded, 'Уже есть у Финни')
+                  : null,
+              action: s.owned.contains(e.id)
+                  ? null
+                  : FilledButton(
+                      key: ValueKey<String>('buy:${e.id}'),
+                      style: FilledButton.styleFrom(minimumSize: kitButton),
+                      onPressed: () => _buy(e),
+                      child: const Text('Купить'),
+                    ),
+            ),
         ]),
-        const SizedBox(height: Gap.xs),
-        Text('В ХОЧУ ${s.want}, в заработке ${s.free}.', style: kitText),
-        const SizedBox(height: Gap.sm),
-        for (final CatalogEntry e in items)
-          _Card(
-            key: ValueKey<String>('card:${e.id}'),
-            entry: e,
-            mark: s.owned.contains(e.id)
-                ? const MarkLine(Icons.home_rounded, 'Уже есть у Финни')
-                : null,
-            action: s.owned.contains(e.id)
-                ? null
-                : FilledButton(
-                    key: ValueKey<String>('buy:${e.id}'),
-                    style: FilledButton.styleFrom(minimumSize: kitButton),
-                    onPressed: () => _buy(e),
-                    child: const Text('Купить'),
-                  ),
-          ),
       ]);
 
   @override
@@ -150,22 +156,28 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             'будет счёт недели.\n\n'
             'Не хватает монет — ничего не спишется, Финни подскажет, что '
             'можно сделать.',
-        header: const Material(
-          color: AppColors.surface,
+        header: Material(
+          color: WorldLayout.isLandscape(context)
+              ? Colors.transparent
+              : AppColors.surface,
           child: TabBar(
-            labelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            labelPadding: WorldLayout.isLandscape(context)
+                ? const EdgeInsets.symmetric(horizontal: Gap.xs)
+                : null,
+            labelStyle:
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             tabs: <Widget>[
-              Tab(
-                  key: ValueKey<String>('tab:food'),
-                  icon: Icon(Icons.restaurant_rounded),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:food'),
+                  icon: Icons.restaurant_rounded,
                   text: 'Еда'),
-              Tab(
-                  key: ValueKey<String>('tab:want'),
-                  icon: Icon(Icons.favorite_rounded),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:want'),
+                  icon: Icons.favorite_rounded,
                   text: 'Хочу'),
-              Tab(
-                  key: ValueKey<String>('tab:clothes'),
-                  icon: Icon(Icons.checkroom_rounded),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:clothes'),
+                  icon: Icons.checkroom_rounded,
                   text: 'Одежда'),
             ],
           ),
@@ -210,33 +222,43 @@ class _Card extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: Gap.sm),
         child: Panel(
           padding: const EdgeInsets.all(Gap.sm),
+          // В сетке карточки ряда одной высоты: описание сверху, кнопка —
+          // по низу карточки.
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Wrap(
-                spacing: Gap.sm,
-                runSpacing: Gap.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(entry.title, style: kitTitle),
-                  PriceLine(entry.price, suffix: priceSuffix),
+                  Wrap(
+                    spacing: Gap.sm,
+                    runSpacing: Gap.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(entry.title, style: kitTitle),
+                      PriceLine(entry.price, suffix: priceSuffix),
+                    ],
+                  ),
+                  if (effectText(entry) case final String fx)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Gap.xs),
+                      child: Text(fx, style: kitBody(context)),
+                    ),
                 ],
               ),
-              if (effectText(entry) case final String fx)
-                Padding(
-                  padding: const EdgeInsets.only(top: Gap.xs),
-                  child: Text(fx, style: kitText),
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.xs),
+                child: Wrap(
+                  spacing: Gap.sm,
+                  runSpacing: Gap.xs,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    if (mark != null) mark!,
+                    if (action != null) action!,
+                  ],
                 ),
-              const SizedBox(height: Gap.xs),
-              Wrap(
-                spacing: Gap.sm,
-                runSpacing: Gap.xs,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  if (mark != null) mark!,
-                  if (action != null) action!,
-                ],
               ),
             ],
           ),

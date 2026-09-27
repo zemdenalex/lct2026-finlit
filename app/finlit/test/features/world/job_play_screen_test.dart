@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/jobs/games/cashier_game.dart';
 import 'package:finlit/features/world/jobs/games/consultant_game.dart';
+import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:flutter/material.dart';
@@ -244,5 +245,77 @@ void main() {
     final ResourceSnapshot after = world.snapshot;
     expect(after.goal - before.goal, chosen);
     expect(before.free - after.free, chosen);
+  });
+
+  group('альбомная 640×360 при шрифте 1,3', () {
+    // Ловит: в основной ориентации игра не влезает по высоте (переполнение)
+    // или кнопки уезжают так, что смену не пройти.
+    testWidgets('кассир: смена с ошибками проходится, итог и «на цель»',
+        (WidgetTester tester) async {
+      final FakeWorld world = _living();
+      final JobOffer offer = world.offer('cashier')!;
+      final int free = world.snapshot.free;
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: world, size: landscape, textScale: 1.3);
+      expect(find.byType(WorldHud), findsOneWidget);
+      await _tap(tester, 'job:start');
+      // Во время игры HUD спрятан: высота — полю.
+      expect(find.byType(WorldHud), findsNothing);
+      // Лоток и покупатель — рядом, не друг под другом.
+      expect(
+          tester
+              .getRect(find.byKey(const ValueKey<String>('cashier:coin:1')))
+              .left,
+          greaterThan(tester
+              .getRect(find.byKey(const ValueKey<String>('cashier:purchase')))
+              .right));
+      await _playCashierWithMistakes(tester);
+      expect(world.snapshot.free - free, offer.pay);
+      expect(find.byType(WorldHud), findsOneWidget);
+
+      final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      await tester.tap(slider);
+      await tester.pumpAndSettle();
+      final int chosen = tester.widget<Slider>(slider).value.round();
+      await _tap(tester, 'job:deposit');
+      expect(world.snapshot.free - free, offer.pay - chosen);
+      final Finder toBoard = find.byKey(const ValueKey<String>('job:toBoard'));
+      await tester.ensureVisible(toBoard);
+      expect(tester.getSize(toBoard).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('консультант: ошибки на полке и в выборе, смена пройдена',
+        (WidgetTester tester) async {
+      final FakeWorld world = _living();
+      final JobOffer offer = world.offer('consultant')!;
+      final int free = world.snapshot.free;
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('consultant')),
+          world: world, size: landscape, textScale: 1.3);
+      await _tap(tester, 'job:start');
+      await _tap(tester, 'consultant:shelf:bp_1:2');
+      await _tap(tester, 'consultant:shelf:bp_2:1');
+      await _tap(tester, 'consultant:shelf:bp_3:0');
+      await _tap(tester, 'consultant:scan');
+      expect(find.byKey(const ValueKey<String>('consultant:why:bp_1')),
+          findsOneWidget);
+      await _tap(tester, 'consultant:shelf:bp_1:0');
+      await _tap(tester, 'consultant:shelf:bp_3:2');
+      await _tap(tester, 'consultant:scan');
+      await _tap(tester, 'consultant:pick:bp_3');
+      expect(
+          find.byKey(const ValueKey<String>('consultant:done')), findsNothing);
+      await _tap(tester, 'consultant:pick:bp_2');
+      await _tap(tester, 'consultant:done');
+      // Ставка целиком; ошибки режут только бонус сверху.
+      expect(world.snapshot.free - free,
+          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

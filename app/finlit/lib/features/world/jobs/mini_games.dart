@@ -1,11 +1,77 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
+import '../world_layout.dart';
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
 import 'games/gardener_game.dart';
 import 'games/programmer_game.dart';
+
+/// Основной текст смены: в портрете крупный (`bodyLarge`), в альбомной —
+/// 16 sp (минимум ТЗ 3.6.4), чтобы поле и кнопки влезли в 360 dp высоты.
+TextStyle gameText(BuildContext context) => WorldLayout.isLandscape(context)
+    ? const TextStyle(fontSize: 16, height: 1.3, color: AppColors.ink)
+    : Theme.of(context).textTheme.bodyLarge!;
+
+/// Подпись узкой кнопки в альбомной. 🔴 Семейство — явно: в стилях
+/// компонентов ThemeData.fontFamily не подставляется.
+const TextStyle gameButtonText = TextStyle(
+    fontFamily: AppType.family, fontSize: 16, fontWeight: FontWeight.w700);
+
+/// Высота главной кнопки смены: в альбомной 48 dp (минимум ТЗ), иначе 64.
+double gameButtonHeight(BuildContext context) =>
+    WorldLayout.isLandscape(context) ? 48 : TapSize.primary;
+
+/// Панели смены в альбомной: слева поле или числа, справа действия
+/// (и, если задана, средняя панель).
+///
+/// Высота ограничена (экран смены в альбомной) — каждая панель с
+/// [GamePane.scroll] прокручивается сама, и поле не уезжает вместе с
+/// кнопками; без [GamePane.scroll] панель получает всю высоту и сама решает,
+/// как в неё уложиться. Высота не ограничена (игра внутри прокрутки) —
+/// панели своей высоты, по верху.
+class GameSplit extends StatelessWidget {
+  const GameSplit({super.key, required this.panes});
+
+  final List<GamePane> panes;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final bool bounded = box.hasBoundedHeight;
+          return Row(
+            crossAxisAlignment:
+                bounded ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+            children: <Widget>[
+              for (int i = 0; i < panes.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: Gap.md),
+                _pane(panes[i], bounded),
+              ],
+            ],
+          );
+        },
+      );
+
+  Widget _pane(GamePane p, bool bounded) {
+    final Widget body =
+        bounded && p.scroll ? SingleChildScrollView(child: p.child) : p.child;
+    return p.width != null
+        ? SizedBox(width: p.width, child: body)
+        : Expanded(flex: p.flex, child: body);
+  }
+}
+
+/// Одна панель [GameSplit]: доля ширины или точная ширина.
+@immutable
+class GamePane {
+  const GamePane(this.child, {this.flex = 1, this.width, this.scroll = true});
+
+  final Widget child;
+  final int flex;
+  final double? width;
+  final bool scroll;
+}
 
 /// Игра кончилась: оценка эффективности 0..1.
 ///

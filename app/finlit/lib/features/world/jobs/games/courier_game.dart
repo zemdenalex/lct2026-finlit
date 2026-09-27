@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../world_layout.dart';
 import '../mini_games.dart';
 
 /// Курьер: сверить посылку с заказом, затем довезти её по городу
@@ -296,7 +297,9 @@ class _CourierGameState extends State<CourierGame> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     TextSpan(text: value),
                   ]),
-                  style: text.bodyMedium,
+                  style: WorldLayout.isLandscape(context)
+                      ? gameText(context)
+                      : text.bodyMedium,
                 ),
               ),
             ],
@@ -319,61 +322,85 @@ class _CourierGameState extends State<CourierGame> {
 
   Widget _parcelStage(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool land = WorldLayout.isLandscape(context);
     final CourierParcel? last = _lastPick == null
         ? null
         : _o.parcels.firstWhere((CourierParcel p) => p.id == _lastPick);
     final bool solved = last?.correct ?? false;
+    final List<Widget> parcels = <Widget>[
+      Text('Какая посылка подходит к заказу?', style: text.titleMedium),
+      const SizedBox(height: Gap.xs),
+      for (final CourierParcel p in _o.parcels)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.sm),
+          child: _ParcelButton(
+            key: ValueKey<String>('courier:parcel:${p.id}'),
+            parcel: p,
+            mark: _wrong.contains(p.id)
+                ? false
+                : (solved && p.id == _lastPick ? true : null),
+            onTap: solved || _wrong.contains(p.id) ? null : () => _pick(p),
+          ),
+        ),
+    ];
+    final List<Widget> outcome = <Widget>[
+      if (last != null)
+        _Box(
+          key: const ValueKey<String>('courier:feedback'),
+          color: solved ? AppColors.needsBg : AppColors.wantsBg,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(solved ? Icons.check_circle_rounded : Icons.info_rounded,
+                  color: solved ? AppColors.needs : AppColors.wants),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  solved
+                      ? 'Та самая посылка! Теперь отвези её.'
+                      : '${last.why} Выбери другую.',
+                  style: gameText(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (solved) ...<Widget>[
+        SizedBox(height: land ? Gap.sm : Gap.md),
+        FilledButton.icon(
+          key: const ValueKey<String>('courier:toRoute'),
+          style: FilledButton.styleFrom(
+              minimumSize: Size.fromHeight(gameButtonHeight(context))),
+          onPressed: () => setState(() => _stage = _Stage.route),
+          icon: const Icon(Icons.pedal_bike_rounded),
+          label: const Text('В путь'),
+        ),
+      ],
+    ];
+    if (land) {
+      // Альбомная: заказ, подсказка и «В путь» слева, посылки справа.
+      return GameSplit(panes: <GamePane>[
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _orderCard(context),
+            if (outcome.isNotEmpty) const SizedBox(height: Gap.sm),
+            ...outcome,
+          ],
+        )),
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: parcels,
+        )),
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _orderCard(context),
         const SizedBox(height: Gap.md),
-        Text('Какая посылка подходит к заказу?', style: text.titleMedium),
-        const SizedBox(height: Gap.xs),
-        for (final CourierParcel p in _o.parcels)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.sm),
-            child: _ParcelButton(
-              key: ValueKey<String>('courier:parcel:${p.id}'),
-              parcel: p,
-              mark: _wrong.contains(p.id)
-                  ? false
-                  : (solved && p.id == _lastPick ? true : null),
-              onTap: solved || _wrong.contains(p.id) ? null : () => _pick(p),
-            ),
-          ),
-        if (last != null)
-          _Box(
-            key: const ValueKey<String>('courier:feedback'),
-            color: solved ? AppColors.needsBg : AppColors.wantsBg,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                    color: solved ? AppColors.needs : AppColors.wants),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(
-                    solved
-                        ? 'Та самая посылка! Теперь отвези её.'
-                        : '${last.why} Выбери другую.',
-                    style: text.bodyLarge,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (solved) ...<Widget>[
-          const SizedBox(height: Gap.md),
-          FilledButton.icon(
-            key: const ValueKey<String>('courier:toRoute'),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.primary)),
-            onPressed: () => setState(() => _stage = _Stage.route),
-            icon: const Icon(Icons.pedal_bike_rounded),
-            label: const Text('В путь'),
-          ),
-        ],
+        ...parcels,
+        ...outcome,
       ],
     );
   }
@@ -381,20 +408,16 @@ class _CourierGameState extends State<CourierGame> {
   Widget _routeStage(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final bool arrived = _stage == _Stage.arrived;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          arrived
-              ? 'Посылка у клиента!'
-              : 'Довези посылку: ${_o.to}. Флажок — дом клиента.',
-          style: text.bodyMedium,
-        ),
-        const SizedBox(height: Gap.sm),
-        _mapView(context),
-        const SizedBox(height: Gap.sm),
-        if (_note != null)
-          _Box(
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget caption = Text(
+      arrived
+          ? 'Посылка у клиента!'
+          : 'Довези посылку: ${_o.to}. Флажок — дом клиента.',
+      style: land ? gameText(context) : text.bodyMedium,
+    );
+    final Widget? note = _note == null
+        ? null
+        : _Box(
             key: const ValueKey<String>('courier:note'),
             color: AppColors.wantsBg,
             child: Row(
@@ -402,22 +425,73 @@ class _CourierGameState extends State<CourierGame> {
               children: <Widget>[
                 const Icon(Icons.info_rounded, color: AppColors.wants),
                 const SizedBox(width: Gap.sm),
-                Expanded(child: Text(_note!, style: text.bodyLarge)),
+                Expanded(child: Text(_note!, style: gameText(context))),
               ],
             ),
-          ),
-        const SizedBox(height: Gap.sm),
-        if (arrived)
-          FilledButton.icon(
+          );
+    final Widget control = arrived
+        ? FilledButton.icon(
             key: const ValueKey<String>('courier:done'),
             style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.primary)),
+                minimumSize: Size.fromHeight(gameButtonHeight(context))),
             onPressed: _done,
             icon: const Icon(Icons.flag_rounded),
             label: const Text('Закончить смену'),
           )
-        else
-          _pad(),
+        : _pad();
+    if (land) {
+      // Альбомная: карта слева во всю высоту, стрелки и подсказки справа.
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final bool bounded = box.hasBoundedHeight;
+          final double side = bounded
+              ? (box.maxWidth * 0.45 < box.maxHeight
+                  ? box.maxWidth * 0.45
+                  : box.maxHeight)
+              : (box.maxWidth * 0.45).clamp(0, 320);
+          final Widget right = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Стрелки — первыми: при крупном шрифте текст не сдвинет их
+              // за край экрана. Подсказка про стену или тупик — сразу под
+              // ними, постоянная подпись — ниже всех.
+              control,
+              if (note != null) ...<Widget>[
+                const SizedBox(height: Gap.sm),
+                note,
+              ],
+              const SizedBox(height: Gap.sm),
+              caption,
+            ],
+          );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(width: side, child: _mapView(context)),
+              const SizedBox(width: Gap.md),
+              Expanded(
+                child: bounded
+                    ? SizedBox(
+                        height: box.maxHeight,
+                        child: SingleChildScrollView(child: right),
+                      )
+                    : right,
+              ),
+            ],
+          );
+        },
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        caption,
+        const SizedBox(height: Gap.sm),
+        _mapView(context),
+        const SizedBox(height: Gap.sm),
+        if (note != null) note,
+        const SizedBox(height: Gap.sm),
+        control,
       ],
     );
   }
@@ -457,7 +531,14 @@ class _CourierGameState extends State<CourierGame> {
             child: OutlinedButton.icon(
               key: const ValueKey<String>('courier:back'),
               style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(TapSize.min)),
+                minimumSize: const Size.fromHeight(TapSize.min),
+                // Альбомная: рядом со стрелками узко — поля меньше.
+                padding: WorldLayout.isLandscape(context)
+                    ? const EdgeInsets.symmetric(horizontal: Gap.sm)
+                    : null,
+                textStyle:
+                    WorldLayout.isLandscape(context) ? gameButtonText : null,
+              ),
               onPressed: _path.length > 1 ? _back : null,
               icon: const Icon(Icons.undo_rounded),
               label: const Text('Шаг назад'),
@@ -579,7 +660,9 @@ class _ParcelButton extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${parcel.label}${mark == false ? ' — не та' : ''}',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: WorldLayout.isLandscape(context)
+                        ? gameText(context)
+                        : Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
               ],

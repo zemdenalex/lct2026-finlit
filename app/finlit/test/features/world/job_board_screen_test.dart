@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import '../../support/world_harness.dart';
+
 /// Ловит: экран показывает не те числа, что в `world.jobBoard` (оплата
 /// пересчитана на экране), закрытую смену можно начать, «Взяться» уводит
 /// не в ту смену, до плана недели смена стартует, доска не влезает в
@@ -27,10 +29,10 @@ void main() {
   }
 
   Future<WorldState> pump(WidgetTester tester, World world,
-      {double textScale = 1}) async {
+      {double textScale = 1, Size size = portrait}) async {
     pushed = <RouteSettings>[];
     final WorldState ws = WorldState(world);
-    tester.view.physicalSize = const Size(360, 640);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider<WorldState>.value(
@@ -177,5 +179,35 @@ void main() {
     expect(
         tester.getSize(find.byKey(const ValueKey<String>('jobs:help'))).height,
         greaterThanOrEqualTo(48));
+  });
+
+  // Ловит: в альбомной доска — растянутый портретный столбик (одна карточка
+  // на экран) или уровни одной работы разъехались по разным рядам.
+  testWidgets('альбомная 640 × 360 при 1,3: две колонки, уровни рядом',
+      (WidgetTester tester) async {
+    final FakeWorld w = livingWorld();
+    await pump(tester, w, textScale: 1.3, size: landscape);
+    expect(tester.takeException(), isNull);
+    final Finder scroll = find.byType(Scrollable).last;
+    Rect rect(String k) =>
+        tester.getRect(find.byKey(ValueKey<String>('jobs:card:$k')));
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('jobs:card:programmer/easy')), 200,
+        scrollable: scroll);
+    // Уровни программиста: лёгкий и средний — в одном ряду, рядом.
+    expect(rect('programmer/easy').top, rect('programmer/medium').top);
+    expect(rect('programmer/easy').right,
+        lessThan(rect('programmer/medium').left));
+    for (final JobOffer o in w.jobBoard) {
+      final Finder card =
+          find.byKey(ValueKey<String>('jobs:card:${offerKey(o)}'));
+      await tester.scrollUntilVisible(card, 200, scrollable: scroll);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(card).right, lessThanOrEqualTo(640));
+      expect(tester.getRect(card).width, lessThan(320));
+    }
+    final Finder take = find.byKey(const ValueKey<String>('jobs:take:cashier'));
+    await tester.scrollUntilVisible(take, -200, scrollable: scroll);
+    expect(tester.getSize(take).height, greaterThanOrEqualTo(48));
   });
 }

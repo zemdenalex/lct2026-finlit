@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../world_layout.dart';
 import '../mini_games.dart';
 
 /// Программист: собрать программу из блоков для городского устройства,
@@ -335,8 +336,9 @@ class ProgrammerGame extends StatefulWidget {
 class _ProgrammerGameState extends State<ProgrammerGame>
     with SingleTickerProviderStateMixin {
   late final ProgTask _task = programmerTaskFor(widget.variant);
-  late final AnimationController _play = AnimationController(vsync: this)
-    ..addListener(_onPlay);
+  // 🔴 Создаётся в initState, а не лениво: иначе выход из игры без единого
+  // действия создавал контроллер прямо в dispose (ассерт «deactivated»).
+  late final AnimationController _play;
   final List<String> _program = <String>[];
   int _runs = 0;
   bool _sent = false;
@@ -351,6 +353,12 @@ class _ProgrammerGameState extends State<ProgrammerGame>
 
   int get _slots => _task.solution.length;
   bool get _solved => _checked && _mismatch == null;
+
+  @override
+  void initState() {
+    super.initState();
+    _play = AnimationController(vsync: this)..addListener(_onPlay);
+  }
 
   @override
   void dispose() {
@@ -434,10 +442,143 @@ class _ProgrammerGameState extends State<ProgrammerGame>
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool land = WorldLayout.isLandscape(context);
     final List<ProgFrame> preview =
         _frames ?? programmerRun(_task, const <String>[]);
     final ProgFrame frame = preview[_shown.clamp(0, preview.length - 1)];
     final bool running = _frames != null && !_checked;
+    final Widget goal =
+        Text(_task.goal, style: land ? gameText(context) : text.bodyMedium);
+    final Widget device =
+        _DeviceView(task: _task, frame: frame, cell: land ? 36 : 48);
+    final Widget programTitle = Text('Программа: ${_program.length} из $_slots',
+        style: text.titleSmall);
+    final List<Widget> slots = <Widget>[
+      for (int i = 0; i < _slots; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.xs),
+          child: _Slot(
+            key: ValueKey<String>('programmer:slot:$i'),
+            index: i,
+            command: i < _program.length ? _task.command(_program[i]) : null,
+            wrong: _checked && _mismatch == i + 1,
+            onTap: i < _program.length && !_solved && !running
+                ? () => _removeAt(i)
+                : null,
+          ),
+        ),
+    ];
+    final Widget? feedback = !_checked
+        ? null
+        : _Box(
+            key: const ValueKey<String>('programmer:feedback'),
+            color: _solved ? AppColors.needsBg : AppColors.wantsBg,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
+                    color: _solved ? AppColors.needs : AppColors.wants),
+                const SizedBox(width: Gap.sm),
+                Expanded(child: Text(_feedback(), style: gameText(context))),
+              ],
+            ),
+          );
+    final double h = land ? 48 : TapSize.min;
+    final Widget done = FilledButton.icon(
+      key: const ValueKey<String>('programmer:done'),
+      style: FilledButton.styleFrom(
+          minimumSize: Size.fromHeight(gameButtonHeight(context))),
+      onPressed: _done,
+      icon: const Icon(Icons.flag_rounded),
+      label: const Text('Закончить смену'),
+    );
+    final Widget clear = OutlinedButton.icon(
+      key: const ValueKey<String>('programmer:clear'),
+      style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(h)),
+      onPressed:
+          _program.isEmpty || running ? null : () => _edit(_program.clear),
+      icon: const Icon(Icons.delete_sweep_rounded),
+      label: const Text('Очистить'),
+    );
+    final Widget run = FilledButton.icon(
+      key: const ValueKey<String>('programmer:run'),
+      style: FilledButton.styleFrom(minimumSize: Size.fromHeight(h)),
+      onPressed: _program.isEmpty || running ? null : _run,
+      icon: const Icon(Icons.play_arrow_rounded),
+      label: const Text('Запуск'),
+    );
+    Widget block(ProgCommand c) => OutlinedButton.icon(
+          key: ValueKey<String>('programmer:cmd:${c.id}'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: land
+                ? const Size.fromHeight(48)
+                : const Size(TapSize.min, TapSize.min),
+            padding:
+                land ? const EdgeInsets.symmetric(horizontal: Gap.sm) : null,
+            alignment: land ? Alignment.centerLeft : null,
+            textStyle: land ? gameButtonText : null,
+          ),
+          onPressed:
+              _program.length < _slots && !running ? () => _add(c.id) : null,
+          icon: Icon(c.icon, color: _commandColor(c.id)),
+          label: Text(c.label),
+        );
+    final Widget blocksTitle = Text('Блоки команд', style: text.titleSmall);
+
+    if (land) {
+      // Альбомная, три панели: задание и устройство слева, программа
+      // посередине, запуск и блоки справа. После запуска вместо задания —
+      // что пошло не так: задание вернётся, как только программу поправят.
+      return GameSplit(panes: <GamePane>[
+        GamePane(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(_task.device, style: text.titleMedium),
+              const SizedBox(height: Gap.xs),
+              feedback ?? goal,
+              const SizedBox(height: Gap.sm),
+              device,
+            ],
+          ),
+          flex: 7,
+        ),
+        GamePane(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              programTitle,
+              const SizedBox(height: Gap.xs),
+              ...slots,
+            ],
+          ),
+          flex: 6,
+        ),
+        GamePane(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (_solved)
+                done
+              else ...<Widget>[
+                run,
+                const SizedBox(height: Gap.xs),
+                clear,
+                const SizedBox(height: Gap.sm),
+                blocksTitle,
+                const SizedBox(height: Gap.xs),
+                for (final ProgCommand c in _task.palette)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Gap.xs),
+                    child: block(c),
+                  ),
+              ],
+            ],
+          ),
+          flex: 5,
+        ),
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -447,101 +588,39 @@ class _ProgrammerGameState extends State<ProgrammerGame>
             children: <Widget>[
               Text(_task.device, style: text.titleMedium),
               const SizedBox(height: Gap.xs),
-              Text(_task.goal, style: text.bodyMedium),
+              goal,
             ],
           ),
         ),
         const SizedBox(height: Gap.sm),
-        _DeviceView(task: _task, frame: frame),
+        device,
         const SizedBox(height: Gap.sm),
-        Text('Программа: ${_program.length} из $_slots',
-            style: text.titleSmall),
+        programTitle,
         const SizedBox(height: Gap.xs),
-        for (int i = 0; i < _slots; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.xs),
-            child: _Slot(
-              key: ValueKey<String>('programmer:slot:$i'),
-              index: i,
-              command: i < _program.length ? _task.command(_program[i]) : null,
-              wrong: _checked && _mismatch == i + 1,
-              onTap: i < _program.length && !_solved && !running
-                  ? () => _removeAt(i)
-                  : null,
-            ),
-          ),
-        if (_checked) ...<Widget>[
+        ...slots,
+        if (feedback != null) ...<Widget>[
           const SizedBox(height: Gap.xs),
-          _Box(
-            key: const ValueKey<String>('programmer:feedback'),
-            color: _solved ? AppColors.needsBg : AppColors.wantsBg,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                    color: _solved ? AppColors.needs : AppColors.wants),
-                const SizedBox(width: Gap.sm),
-                Expanded(child: Text(_feedback(), style: text.bodyLarge)),
-              ],
-            ),
-          ),
+          feedback,
         ],
         const SizedBox(height: Gap.sm),
         if (_solved)
-          FilledButton.icon(
-            key: const ValueKey<String>('programmer:done'),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.primary)),
-            onPressed: _done,
-            icon: const Icon(Icons.flag_rounded),
-            label: const Text('Закончить смену'),
-          )
+          done
         else ...<Widget>[
-          Text('Блоки команд', style: text.titleSmall),
+          blocksTitle,
           const SizedBox(height: Gap.xs),
           Wrap(
             spacing: Gap.sm,
             runSpacing: Gap.sm,
             children: <Widget>[
-              for (final ProgCommand c in _task.palette)
-                OutlinedButton.icon(
-                  key: ValueKey<String>('programmer:cmd:${c.id}'),
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(TapSize.min, TapSize.min)),
-                  onPressed: _program.length < _slots && !running
-                      ? () => _add(c.id)
-                      : null,
-                  icon: Icon(c.icon, color: _commandColor(c.id)),
-                  label: Text(c.label),
-                ),
+              for (final ProgCommand c in _task.palette) block(c),
             ],
           ),
           const SizedBox(height: Gap.md),
           Row(
             children: <Widget>[
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const ValueKey<String>('programmer:clear'),
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min)),
-                  onPressed: _program.isEmpty || running
-                      ? null
-                      : () => _edit(_program.clear),
-                  icon: const Icon(Icons.delete_sweep_rounded),
-                  label: const Text('Очистить'),
-                ),
-              ),
+              Expanded(child: clear),
               const SizedBox(width: Gap.sm),
-              Expanded(
-                child: FilledButton.icon(
-                  key: const ValueKey<String>('programmer:run'),
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min)),
-                  onPressed: _program.isEmpty || running ? null : _run,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Запуск'),
-                ),
-              ),
+              Expanded(child: run),
             ],
           ),
         ],
@@ -588,7 +667,8 @@ class _Slot extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.chip),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: TapSize.min),
+          constraints: BoxConstraints(
+              minHeight: WorldLayout.isLandscape(context) ? 48 : TapSize.min),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
             child: Row(
@@ -602,7 +682,9 @@ class _Slot extends StatelessWidget {
                 Expanded(
                   child: Text(
                     c?.label ?? 'пусто',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: WorldLayout.isLandscape(context)
+                        ? gameText(context)
+                        : Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 if (wrong)
@@ -620,10 +702,13 @@ class _Slot extends StatelessWidget {
 
 /// Устройство в кадре: светофор, двор с роботом или полив.
 class _DeviceView extends StatelessWidget {
-  const _DeviceView({required this.task, required this.frame});
+  const _DeviceView({required this.task, required this.frame, this.cell = 48});
 
   final ProgTask task;
   final ProgFrame frame;
+
+  /// Клетка двора робота: 48 dp, в альбомной меньше (поле — не кнопки).
+  final double cell;
 
   @override
   Widget build(BuildContext context) {
@@ -644,7 +729,9 @@ class _DeviceView extends StatelessWidget {
           Text(
             key: const ValueKey<String>('programmer:now'),
             'Сейчас: ${frame.text}',
-            style: text.bodyMedium,
+            style: WorldLayout.isLandscape(context)
+                ? gameText(context)
+                : text.bodyMedium,
           ),
         ],
       ),
@@ -690,8 +777,8 @@ class _DeviceView extends StatelessWidget {
               children: <Widget>[
                 for (int c = 0; c < robotYard[r].length; c++)
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: cell,
+                    height: cell,
                     decoration: BoxDecoration(
                       color: robotYard[r][c] == '#'
                           ? SceneColors.wall
@@ -706,7 +793,7 @@ class _DeviceView extends StatelessWidget {
                                 ? Icons.check_circle_rounded
                                 : _arrows[s.dir],
                             color: AppColors.primary,
-                            size: 32,
+                            size: cell * 2 / 3,
                           )
                         : robotYard[r][c] == '#'
                             ? const Icon(Icons.house_rounded,
@@ -725,6 +812,10 @@ class _DeviceView extends StatelessWidget {
     Widget chip(IconData icon, String label, bool on) => Padding(
           padding: const EdgeInsets.all(2),
           child: Chip(
+            // Сведения, не кнопка: в альбомной — без поля под палец.
+            materialTapTargetSize:
+                cell < 48 ? MaterialTapTargetSize.shrinkWrap : null,
+            visualDensity: cell < 48 ? VisualDensity.compact : null,
             avatar: Icon(icon,
                 color: on ? AppColors.needs : AppColors.inkSoft, size: 20),
             label: Text(label, style: const TextStyle(fontSize: 16)),
