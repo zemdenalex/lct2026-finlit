@@ -11,6 +11,7 @@ import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
 import '../shop/shop_kit.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 
@@ -101,6 +102,8 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
         backgroundColor: AppColors.paper,
         appBar: AppBar(
           automaticallyImplyLeading: false,
+          // Альбомная — основная: низкая шапка.
+          toolbarHeight: WorldLayout.isLandscape(context) ? 48 : null,
           leading: IconButton(
             key: const ValueKey<String>('adult:back'),
             icon: const Icon(Icons.arrow_back_rounded),
@@ -130,58 +133,176 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
         ),
       );
 
-  Widget _barrier(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(Gap.md),
+  /// Цифра с экранной клавиатуры; «⌫» — стереть последнюю.
+  void _key(String k) {
+    final String t = _answer.text;
+    final String next = k == _erase
+        ? (t.isEmpty ? t : t.substring(0, t.length - 1))
+        : (t.length >= 4 ? t : '$t$k');
+    _answer.value = TextEditingValue(
+        text: next, selection: TextSelection.collapsed(offset: next.length));
+  }
+
+  static const String _erase = '⌫';
+
+  /// Барьер. Ввод — экранные цифры, системная клавиатура не выезжает
+  /// (`TextInputType.none`): иначе на 640 × 360 она закрыла бы пример.
+  /// Физическая клавиатура и вставка по-прежнему работают.
+  Widget _barrier(BuildContext context) {
+    final bool land = WorldLayout.isLandscape(context);
+    final List<Widget> head = <Widget>[
+      Semantics(
+        header: true,
+        child: const Text('Этот раздел — для взрослого', style: kitTitle),
+      ),
+      const SizedBox(height: Gap.xs),
+      const Text(
+          'Решите пример, чтобы войти. Неверный ответ закроет '
+          'раздел.',
+          style: kitSoft),
+    ];
+    final Widget question = Text('$_left × $_right',
+        key: WorldAdultScreen.questionKey,
+        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800));
+    final Widget field = TextField(
+      key: WorldAdultScreen.answerKey,
+      controller: _answer,
+      keyboardType: TextInputType.none,
+      showCursor: true,
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(4),
+      ],
+      style: const TextStyle(fontSize: 22),
+      onSubmitted: (String _) => _tryUnlock(),
+      decoration: InputDecoration(
+        labelText: 'Ответ',
+        isDense: land,
+        errorText: _wrong ? 'Не сходится. Вот другой пример.' : null,
+        border: const OutlineInputBorder(),
+      ),
+    );
+    final Widget enter = FilledButton.icon(
+      key: const ValueKey<String>('adult:enter'),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: _tryUnlock,
+      icon: const Icon(Icons.lock_open_rounded),
+      label: const Text('Войти', style: TextStyle(fontSize: 16)),
+    );
+    final Widget pad = _DigitPad(onKey: _key, erase: _erase);
+
+    if (land) {
+      // Альбомная: пример, ответ и «Войти» слева, цифры справа.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Semantics(
-            header: true,
-            child: const Text('Этот раздел — для взрослого', style: kitTitle),
-          ),
-          const SizedBox(height: Gap.sm),
-          const Text(
-              'Решите пример, чтобы войти. Неверный ответ закроет '
-              'раздел.',
-              style: kitSoft),
-          const SizedBox(height: Gap.md),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          Expanded(
+            child: ListView(
+              key: const ValueKey<String>('adult:barrier'),
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.sm, Gap.sm),
               children: <Widget>[
-                Text('$_left × $_right',
-                    key: WorldAdultScreen.questionKey,
-                    style: const TextStyle(
-                        fontSize: 32, fontWeight: FontWeight.w800)),
+                ...head,
                 const SizedBox(height: Gap.sm),
-                TextField(
-                  key: WorldAdultScreen.answerKey,
-                  controller: _answer,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: <TextInputFormatter>[
-                    FilteringTextInputFormatter.digitsOnly,
+                Row(
+                  children: <Widget>[
+                    question,
+                    const SizedBox(width: Gap.md),
+                    Expanded(child: field),
                   ],
-                  style: const TextStyle(fontSize: 22),
-                  onSubmitted: (String _) => _tryUnlock(),
-                  decoration: InputDecoration(
-                    labelText: 'Ответ',
-                    errorText:
-                        _wrong ? 'Не сходится. Вот другой пример.' : null,
-                    border: const OutlineInputBorder(),
-                  ),
                 ),
                 const SizedBox(height: Gap.sm),
-                FilledButton.icon(
-                  key: const ValueKey<String>('adult:enter'),
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48)),
-                  onPressed: _tryUnlock,
-                  icon: const Icon(Icons.lock_open_rounded),
-                  label: const Text('Войти', style: TextStyle(fontSize: 16)),
-                ),
+                enter,
               ],
+            ),
+          ),
+          SizedBox(
+            width: 264,
+            child: SingleChildScrollView(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.sm),
+              child: pad,
             ),
           ),
         ],
       );
+    }
+    return ListView(
+      key: const ValueKey<String>('adult:barrier'),
+      padding: const EdgeInsets.all(Gap.md),
+      children: <Widget>[
+        ...head,
+        const SizedBox(height: Gap.md),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              question,
+              const SizedBox(height: Gap.sm),
+              field,
+              const SizedBox(height: Gap.sm),
+              pad,
+              const SizedBox(height: Gap.sm),
+              enter,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Экранные цифры барьера: 1–9, «⌫», 0. Клавиши ≥ 48 dp.
+class _DigitPad extends StatelessWidget {
+  const _DigitPad({required this.onKey, required this.erase});
+
+  final void Function(String key) onKey;
+  final String erase;
+
+  static const List<List<String>> _rows = <List<String>>[
+    <String>['1', '2', '3'],
+    <String>['4', '5', '6'],
+    <String>['7', '8', '9'],
+    <String>['', '0', '⌫'],
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+        key: const ValueKey<String>('adult:pad'),
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (int r = 0; r < _rows.length; r++)
+            Padding(
+              padding: EdgeInsets.only(top: r == 0 ? 0 : Gap.sm),
+              child: Row(
+                children: <Widget>[
+                  for (int c = 0; c < 3; c++) ...<Widget>[
+                    if (c > 0) const SizedBox(width: Gap.sm),
+                    Expanded(child: _key(_rows[r][c])),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      );
+
+  Widget _key(String k) {
+    if (k.isEmpty) return const SizedBox(height: 48);
+    final bool isErase = k == '⌫';
+    return OutlinedButton(
+      key: ValueKey<String>('adult:key:${isErase ? 'erase' : k}'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+      ),
+      onPressed: () => onKey(isErase ? erase : k),
+      child: isErase
+          ? const Icon(Icons.backspace_outlined, semanticLabel: 'Стереть')
+          : Text(k,
+              style:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+    );
+  }
 }
 
 class _Content extends StatelessWidget {
@@ -191,108 +312,131 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final WorldState st = context.watch<WorldState>();
     final ResourceSnapshot s = st.snapshot;
-    return ListView(
-      key: const ValueKey<String>('adult:list'),
-      padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+    // Порядок блоков: 0 чему учит, 1 прогресс, 2 разговор, 3 бонус,
+    // 4 управление.
+    final List<Widget> blocks = <Widget>[
+      const _Block(
+        icon: Icons.school_rounded,
+        title: 'Чему учит игра',
+        children: <Widget>[
+          Text(
+              'Каждую неделю ребёнок раскладывает карманные: НУЖНО на счета, '
+              'ХОЧУ на радости, ЦЕЛЬ на мечту. Денег меньше, чем хочется, — '
+              'в этом и задача.',
+              style: kitText),
+          SizedBox(height: Gap.xs),
+          Text(
+              'Заработать можно сменами на работе: сколько заплатят, видно '
+              'заранее. Откладывать и ждать — такой же нормальный выбор, '
+              'как купить.',
+              style: kitText),
+        ],
+      ),
+      _Block(
+        icon: Icons.insights_rounded,
+        title: 'Общий прогресс',
+        children: <Widget>[
+          const Text('Это не оценка, а то, где сейчас Финни.', style: kitSoft),
+          const SizedBox(height: Gap.xs),
+          _Line('Игровых недель: ${s.weekNo}', id: 'adult:weeks'),
+          _Line('Где живёт Финни: ${stageTitle(s.stage)}'),
+          _Line('Очков роста: ${s.growthPoints}'),
+          _Line('Смен на работе: ${s.experience}'),
+          _Line(s.activeGoalId == null
+              ? 'Цель сейчас не выбрана'
+              : 'Цель: ${catalogTitle(s.activeGoalId!)}, накоплено ${s.saved}'),
+          _Line(s.owned.isEmpty
+              ? 'Покупок-целей пока нет'
+              : 'У Финни есть: '
+                  '${s.owned.map(catalogTitle).join(', ')}'),
+        ],
+      ),
+      _Block(
+        icon: Icons.forum_rounded,
+        title: 'О чём поговорить дома',
+        children: <Widget>[
+          for (final String q in _questions(s))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.xs),
+              child: Text('• $q', style: kitText),
+            ),
+          const SizedBox(height: Gap.xs),
+          _ChildAsks(ChildQuestions.ofPeriod(s.weekNo < 1 ? 1 : s.weekNo)),
+        ],
+      ),
+      const _Block(
+        icon: Icons.volunteer_activism_rounded,
+        title: 'Бонус от взрослого',
+        children: <Widget>[
+          Text(
+              'Правило бонуса «за дела в жизни» команда ещё выбирает: '
+              'монеты с пометкой «от взрослого» или дополнительное задание. '
+              'Когда правило будет решено, кнопка появится здесь.',
+              style: kitText),
+        ],
+      ),
+      _Block(
+        icon: Icons.tune_rounded,
+        title: 'Управление',
+        children: <Widget>[
+          const Text(
+              'Настройки звука, анимаций и крупных чисел появятся здесь '
+              'вместе с сохранением нового мира.',
+              style: kitSoft),
+          const SizedBox(height: Gap.sm),
+          OutlinedButton.icon(
+            key: const ValueKey<String>('adult:demo'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48)),
+            onPressed: () => Navigator.of(context).pushNamed(WorldRoutes.demo),
+            icon: const Icon(Icons.science_rounded),
+            label: const Text('Режим проверки', style: TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(height: Gap.sm),
+          OutlinedButton.icon(
+            key: const ValueKey<String>('adult:reset'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () => _reset(context),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label:
+                const Text('Сбросить профиль', style: TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(height: Gap.sm),
+          const Text(
+              'Всё хранится только на этом устройстве. Аккаунта нет, '
+              'имя, телефон и e-mail не спрашиваются.',
+              style: kitSoft),
+        ],
+      ),
+    ];
+    if (!WorldLayout.isLandscape(context)) {
+      return ListView(
+        key: const ValueKey<String>('adult:list'),
+        padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+        children: blocks,
+      );
+    }
+    // Альбомная: слева прогресс и управление (сброс, проверка), справа —
+    // чему учит игра, разговор дома и бонус.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _Block(
-          icon: Icons.school_rounded,
-          title: 'Чему учит игра',
-          children: <Widget>[
-            Text(
-                'Каждую неделю ребёнок раскладывает карманные: НУЖНО на счета, '
-                'ХОЧУ на радости, ЦЕЛЬ на мечту. Денег меньше, чем хочется, — '
-                'в этом и задача.',
-                style: kitText),
-            SizedBox(height: Gap.xs),
-            Text(
-                'Заработать можно сменами на работе: сколько заплатят, видно '
-                'заранее. Откладывать и ждать — такой же нормальный выбор, '
-                'как купить.',
-                style: kitText),
-          ],
+        Expanded(
+          child: ListView(
+            key: const ValueKey<String>('adult:list'),
+            padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.sm, Gap.md),
+            children: <Widget>[blocks[1], blocks[4]],
+          ),
         ),
-        _Block(
-          icon: Icons.insights_rounded,
-          title: 'Общий прогресс',
-          children: <Widget>[
-            const Text('Это не оценка, а то, где сейчас Финни.',
-                style: kitSoft),
-            const SizedBox(height: Gap.xs),
-            _Line('Игровых недель: ${s.weekNo}', id: 'adult:weeks'),
-            _Line('Где живёт Финни: ${stageTitle(s.stage)}'),
-            _Line('Очков роста: ${s.growthPoints}'),
-            _Line('Смен на работе: ${s.experience}'),
-            _Line(s.activeGoalId == null
-                ? 'Цель сейчас не выбрана'
-                : 'Цель: ${catalogTitle(s.activeGoalId!)}, накоплено ${s.saved}'),
-            _Line(s.owned.isEmpty
-                ? 'Покупок-целей пока нет'
-                : 'У Финни есть: '
-                    '${s.owned.map(catalogTitle).join(', ')}'),
-          ],
-        ),
-        _Block(
-          icon: Icons.forum_rounded,
-          title: 'О чём поговорить дома',
-          children: <Widget>[
-            for (final String q in _questions(s))
-              Padding(
-                padding: const EdgeInsets.only(bottom: Gap.xs),
-                child: Text('• $q', style: kitText),
-              ),
-            const SizedBox(height: Gap.xs),
-            _ChildAsks(ChildQuestions.ofPeriod(s.weekNo < 1 ? 1 : s.weekNo)),
-          ],
-        ),
-        const _Block(
-          icon: Icons.volunteer_activism_rounded,
-          title: 'Бонус от взрослого',
-          children: <Widget>[
-            Text(
-                'Правило бонуса «за дела в жизни» команда ещё выбирает: '
-                'монеты с пометкой «от взрослого» или дополнительное задание. '
-                'Когда правило будет решено, кнопка появится здесь.',
-                style: kitText),
-          ],
-        ),
-        _Block(
-          icon: Icons.tune_rounded,
-          title: 'Управление',
-          children: <Widget>[
-            const Text(
-                'Настройки звука, анимаций и крупных чисел появятся здесь '
-                'вместе с сохранением нового мира.',
-                style: kitSoft),
-            const SizedBox(height: Gap.sm),
-            OutlinedButton.icon(
-              key: const ValueKey<String>('adult:demo'),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48)),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(WorldRoutes.demo),
-              icon: const Icon(Icons.science_rounded),
-              label:
-                  const Text('Режим проверки', style: TextStyle(fontSize: 16)),
-            ),
-            const SizedBox(height: Gap.sm),
-            OutlinedButton.icon(
-              key: const ValueKey<String>('adult:reset'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () => _reset(context),
-              icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Сбросить профиль',
-                  style: TextStyle(fontSize: 16)),
-            ),
-            const SizedBox(height: Gap.sm),
-            const Text(
-                'Всё хранится только на этом устройстве. Аккаунта нет, '
-                'имя, телефон и e-mail не спрашиваются.',
-                style: kitSoft),
-          ],
+        Expanded(
+          child: ListView(
+            key: const ValueKey<String>('adult:list:more'),
+            padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.md),
+            children: <Widget>[blocks[0], blocks[2], blocks[3]],
+          ),
         ),
       ],
     );

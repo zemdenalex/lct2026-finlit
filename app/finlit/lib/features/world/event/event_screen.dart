@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/art/asset_registry.dart';
 import '../../../core/theme.dart';
 import '../home/world_hud.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'week_events.dart';
@@ -75,10 +77,51 @@ class _EventScreenState extends State<EventScreen> {
     final WeekEvent ev = weekEventFor(_building);
     final String finni = ws?.profile.finniName ?? 'Финни';
     final WeekEventChoice? chosen = _chosen;
+    final bool land = WorldLayout.isLandscape(context);
+
+    /// Варианты выбора или, после выбора, что из этого вышло.
+    List<Widget> side({required bool compact}) => chosen != null
+        ? <Widget>[_Outcome(choice: chosen, finni: finni, onDone: _back)]
+        : <Widget>[
+            if (compact)
+              const Padding(
+                padding: EdgeInsets.only(bottom: Gap.sm),
+                child: Text('Как поступит Финни?',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+            for (final WeekEventChoice c in ev.choices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.sm),
+                child: OutlinedButton(
+                  key: ValueKey<String>('event:choice:${c.id}'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min),
+                    alignment: Alignment.centerLeft,
+                    padding: EdgeInsets.symmetric(
+                        horizontal: compact ? Gap.sm : Gap.md,
+                        vertical: Gap.sm),
+                  ),
+                  onPressed: () => _choose(c),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.chevron_right_rounded),
+                      const SizedBox(width: Gap.xs),
+                      Expanded(
+                        child:
+                            Text(c.label, style: const TextStyle(fontSize: 16)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ];
 
     return Scaffold(
       backgroundColor: AppColors.paper,
       appBar: AppBar(
+        // Альбомная — основная: низкая шапка, высота нужна тексту.
+        toolbarHeight: land ? 48 : null,
         leading: IconButton(
           key: const ValueKey<String>('event:back'),
           icon: const Icon(Icons.arrow_back_rounded),
@@ -104,64 +147,137 @@ class _EventScreenState extends State<EventScreen> {
           children: <Widget>[
             if (ws != null) WorldHud(snapshot: ws.snapshot),
             Expanded(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Row(
+              child: land
+                  // Альбомная: ситуация с картинкой здания слева, выбор
+                  // (а после него — последствия) справа.
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        const Icon(Icons.priority_high_rounded,
-                            color: AppColors.wants),
-                        const SizedBox(width: Gap.xs),
                         Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(ev.title,
-                                key: const ValueKey<String>('event:title'),
-                                style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary)),
+                          flex: 11,
+                          child: SingleChildScrollView(
+                            key: const ValueKey<String>('event:situation'),
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.md, Gap.sm, Gap.sm, Gap.md),
+                            child: _Situation(event: ev, art: true),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 9,
+                          child: SingleChildScrollView(
+                            key: const ValueKey<String>('event:side'),
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.sm, Gap.sm, Gap.md, Gap.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: side(compact: true),
+                            ),
                           ),
                         ),
                       ],
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                          Gap.md, Gap.sm, Gap.md, Gap.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _Situation(event: ev, art: false),
+                          const SizedBox(height: Gap.md),
+                          ...side(compact: false),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: Gap.sm),
-                    Text(ev.situation, style: const TextStyle(fontSize: 18)),
-                    const SizedBox(height: Gap.md),
-                    if (chosen == null)
-                      for (final WeekEventChoice c in ev.choices)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: Gap.sm),
-                          child: OutlinedButton(
-                            key: ValueKey<String>('event:choice:${c.id}'),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(TapSize.min),
-                              alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: Gap.md, vertical: Gap.sm),
-                            ),
-                            onPressed: () => _choose(c),
-                            child: Row(
-                              children: <Widget>[
-                                const Icon(Icons.chevron_right_rounded),
-                                const SizedBox(width: Gap.xs),
-                                Expanded(
-                                  child: Text(c.label,
-                                      style: const TextStyle(fontSize: 16)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                    else
-                      _Outcome(choice: chosen, finni: finni, onDone: _back),
-                  ],
-                ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ситуация события: «!», заголовок, текст; в альбомной — ещё и здание.
+class _Situation extends StatelessWidget {
+  const _Situation({required this.event, required this.art});
+
+  final WeekEvent event;
+  final bool art;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget title = Semantics(
+      header: true,
+      child: Text(event.title,
+          key: const ValueKey<String>('event:title'),
+          style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment:
+              art ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+          children: <Widget>[
+            if (art) ...<Widget>[
+              _BuildingArt(event.buildingId),
+              const SizedBox(width: Gap.sm),
+            ] else ...<Widget>[
+              const Icon(Icons.priority_high_rounded, color: AppColors.wants),
+              const SizedBox(width: Gap.xs),
+            ],
+            Expanded(child: title),
+          ],
+        ),
+        const SizedBox(height: Gap.sm),
+        Text(event.situation, style: const TextStyle(fontSize: 18)),
+      ],
+    );
+  }
+}
+
+/// Здание, где случилось событие, с «!» в углу. Арт — из реестра; пока он
+/// читается или если его нет — значок «!».
+class _BuildingArt extends StatelessWidget {
+  const _BuildingArt(this.buildingId);
+
+  final String buildingId;
+
+  static const double size = 88;
+
+  @override
+  Widget build(BuildContext context) {
+    const Widget mark = CircleAvatar(
+      radius: 14,
+      backgroundColor: AppColors.wants,
+      child: Icon(Icons.priority_high_rounded, color: Colors.white, size: 20),
+    );
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: FutureBuilder<AssetRegistry>(
+                future: AssetRegistry.load(),
+                builder: (BuildContext c, AsyncSnapshot<AssetRegistry> s) {
+                  final String? path = s.data?.building(buildingId);
+                  if (path == null) {
+                    return const DecoratedBox(
+                      decoration: BoxDecoration(
+                          color: AppColors.wantsBg, shape: BoxShape.circle),
+                    );
+                  }
+                  return Image.asset(path,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.none,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink());
+                },
               ),
             ),
+            const Positioned(top: 0, right: 0, child: mark),
           ],
         ),
       ),

@@ -17,6 +17,8 @@ import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
+import 'package:finlit/features/world/adult/world_adult_screen.dart';
+import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -53,6 +55,8 @@ final Map<String, (Widget, World Function())> _screens =
   's09-piggy': (const PiggyScreen(), _living),
   's10-event': (const EventScreen(buildingId: 'grocery'), _living),
   's11-review': (const WeekReviewScreen(), _review),
+  's14-adult': (const WorldAdultScreen(), _living),
+  's16-demo': (const WorldDemoScreen(), _living),
 };
 
 void main() {

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 
@@ -139,49 +140,184 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     final ResourceSnapshot now = ws.snapshot;
     final bool review = ws.phase == WeekPhase.review;
 
-    final List<Widget> body = <Widget>[];
-    if (!review && !_paid) {
-      body.add(const _Box(
-        key: ValueKey<String>('review:not_yet'),
-        icon: Icons.event_note_rounded,
-        tone: _Tone.info,
-        title: 'Итоги пока рано',
-        text: 'Итоги будут, когда неделя кончится: нажми «Спать» дома или '
-            'потрать все ⚡.',
-      ));
-    } else {
-      body
-        ..add(_endedBox(_before.endedBy))
-        ..add(const SizedBox(height: Gap.md))
-        ..addAll(_billsStep(now))
-        ..addAll(<Widget>[
-          if (_paid) ...<Widget>[
+    final bool land = WorldLayout.isLandscape(context);
+    final bool early = !review && !_paid;
+
+    // Шаг 1–2: почему неделя кончилась, счета и оплата. В альбомной счёт
+    // с кнопками — слева первым, «почему кончилась» до оплаты стоит
+    // справа (там пока пусто), после оплаты — под счетами.
+    final Widget ended = _endedBox(_before.endedBy);
+    final List<Widget> bills = land
+        ? <Widget>[
+            ..._billsStep(now, compact: true),
+            if (_paid) ...<Widget>[const SizedBox(height: Gap.md), ended],
+          ]
+        : <Widget>[
+            ended,
             const SizedBox(height: Gap.md),
-            _factBox(now),
-            const SizedBox(height: Gap.md),
-            _growthBox(now),
-            const SizedBox(height: Gap.md),
-            if (_startRefused != null) ...<Widget>[
-              _Box(
-                  icon: Icons.block_rounded,
-                  tone: _Tone.warn,
-                  title: 'Пока нельзя',
-                  text: _startRefused!.reason),
-              const SizedBox(height: Gap.sm),
-            ],
-            FilledButton.icon(
+            ..._billsStep(now, compact: false),
+          ];
+    final List<Widget> payButtons =
+        land ? _payButtons(compact: true) : const <Widget>[];
+    // Шаг 3: было → стало и рост. До оплаты — что здесь появится.
+    final List<Widget> outcome = <Widget>[
+      // В альбомной рост первым: он короче и виден без прокрутки.
+      if (_paid) ...<Widget>[
+        if (land) _growthBox(now) else _factBox(now),
+        const SizedBox(height: Gap.md),
+        if (land) _factBox(now) else _growthBox(now),
+        if (_startRefused != null) ...<Widget>[
+          const SizedBox(height: Gap.md),
+          _Box(
+              icon: Icons.block_rounded,
+              tone: _Tone.warn,
+              title: 'Пока нельзя',
+              text: _startRefused!.reason),
+        ],
+      ] else if (land) ...<Widget>[
+        ended,
+        const SizedBox(height: Gap.md),
+        const Row(
+          key: ValueKey<String>('review:outcome_wait'),
+          children: <Widget>[
+            Icon(Icons.bar_chart_rounded, color: AppColors.inkSoft),
+            SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text(
+                  'После счетов здесь будет «было → стало» и очки роста.',
+                  style: TextStyle(fontSize: 16, color: AppColors.inkSoft)),
+            ),
+          ],
+        ),
+      ],
+    ];
+    // «Новая неделя» прибита под списком — не уезжает с прокруткой.
+    final Widget? newWeek = _paid
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(
+                land ? Gap.sm : Gap.md, Gap.sm, Gap.md, Gap.sm),
+            child: FilledButton.icon(
               key: const ValueKey<String>('review:new_week'),
+              style: land
+                  ? FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min))
+                  : null,
               onPressed: _newWeek,
               icon: const Icon(Icons.wb_sunny_rounded),
               label: const Text('Новая неделя'),
             ),
-          ],
-        ]);
+          )
+        : null;
+
+    Widget scroll(Key key, List<Widget> children, EdgeInsets padding) =>
+        SingleChildScrollView(
+          key: key,
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        );
+
+    const Widget notYet = _Box(
+      key: ValueKey<String>('review:not_yet'),
+      icon: Icons.event_note_rounded,
+      tone: _Tone.info,
+      title: 'Итоги пока рано',
+      text: 'Итоги будут, когда неделя кончится: нажми «Спать» дома или '
+          'потрать все ⚡.',
+    );
+
+    final Widget content;
+    if (early) {
+      content = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: scroll(const ValueKey<String>('review:list'),
+              const <Widget>[notYet], const EdgeInsets.all(Gap.md)),
+        ),
+      );
+    } else if (land) {
+      // Альбомная: слева «почему кончилась» и счета, справа было → стало,
+      // рост и «Новая неделя».
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: scroll(
+                      const ValueKey<String>('review:list'),
+                      bills,
+                      const EdgeInsets.fromLTRB(
+                          Gap.md, Gap.sm, Gap.sm, Gap.sm)),
+                ),
+                // Кнопки оплаты рядом, а не столбиком: так счёт над ними
+                // остаётся виден и при шрифте 1,3.
+                if (payButtons.isNotEmpty)
+                  Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(Gap.md, 0, Gap.sm, Gap.sm),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (int i = 0;
+                              i < payButtons.length;
+                              i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: Gap.sm),
+                            Expanded(child: payButtons[i]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: scroll(
+                      const ValueKey<String>('review:outcome'),
+                      outcome,
+                      const EdgeInsets.fromLTRB(
+                          Gap.sm, Gap.sm, Gap.md, Gap.sm)),
+                ),
+                if (newWeek != null) newWeek,
+              ],
+            ),
+          ),
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: scroll(
+                const ValueKey<String>('review:list'),
+                <Widget>[
+                  ...bills,
+                  if (outcome.isNotEmpty) const SizedBox(height: Gap.md),
+                  ...outcome,
+                ],
+                const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md)),
+          ),
+          if (newWeek != null) newWeek,
+        ],
+      );
     }
 
     return Scaffold(
       backgroundColor: AppColors.paper,
       appBar: AppBar(
+        // Альбомная — основная: низкая шапка, высота нужна итогам.
+        toolbarHeight: land ? 48 : null,
         leading: IconButton(
           key: const ValueKey<String>('review:back'),
           icon: const Icon(Icons.arrow_back_rounded),
@@ -207,16 +343,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             WorldHud(snapshot: now),
-            Expanded(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: body,
-                ),
-              ),
-            ),
+            Expanded(child: content),
           ],
         ),
       ),
@@ -245,11 +372,64 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             text: 'Подведём итоги.'),
       };
 
-  List<Widget> _billsStep(ResourceSnapshot now) {
+  /// Нехватка на счета недели (≤ 0 — хватает).
+  int get _short => _before.weeklyBill - WeekReviewScreen.money(_before);
+
+  /// Кнопки оплаты. В альбомной они прибиты под счётом, а не в прокрутке.
+  List<Widget> _payButtons({required bool compact}) {
+    if (_paid) return const <Widget>[];
+    // Альбомная: кнопки ниже (56 dp) и с узкими полями — стоят в ряд.
+    const EdgeInsets tight = EdgeInsets.symmetric(horizontal: Gap.sm);
+    final ButtonStyle? main = compact
+        ? FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(TapSize.min), padding: tight)
+        : null;
+    final int short = _short;
+    if (short <= 0) {
+      return <Widget>[
+        FilledButton.icon(
+          key: const ValueKey<String>('review:pay'),
+          style: main,
+          onPressed: () => _pay(fromGoal: false),
+          icon: const Icon(Icons.receipt_long_rounded),
+          label: const Text('Оплатить счета'),
+        ),
+      ];
+    }
+    return <Widget>[
+      if (_before.goal > 0) ...<Widget>[
+        FilledButton.icon(
+          key: const ValueKey<String>('review:pay_goal'),
+          style: main,
+          onPressed: () => _payFromGoal(short, _before.goal),
+          icon: const Icon(Icons.savings_rounded),
+          label: Text(compact ? 'Из копилки' : 'Взять из копилки'),
+        ),
+        if (!compact) const SizedBox(height: Gap.sm),
+      ],
+      OutlinedButton.icon(
+        key: const ValueKey<String>('review:pay'),
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(TapSize.min),
+            padding: compact ? tight : null),
+        onPressed: () => _pay(fromGoal: false),
+        icon: const Icon(Icons.family_restroom_rounded),
+        label: Text(
+            compact ? 'Семья поможет' : 'Оплатить как есть — семья поможет'),
+      ),
+    ];
+  }
+
+  /// Счёт недели, отказ или итог оплаты; в портрете — и кнопки.
+  List<Widget> _billsStep(ResourceSnapshot now, {required bool compact}) {
     final int bill = _before.weeklyBill;
     final int money = WeekReviewScreen.money(_before);
-    final int short = bill - money;
+    final int short = _short;
     final WorldResult? r = _bills;
+    const Widget familyNote = Text(
+        'Если семья поможет, Финни станет грустнее и без очка роста за '
+        'счета.',
+        style: TextStyle(fontSize: 16, color: AppColors.inkSoft));
     return <Widget>[
       _Box(
         key: const ValueKey<String>('review:bills'),
@@ -269,36 +449,15 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
               text: r.reason),
           const SizedBox(height: Gap.sm),
         ],
-        if (short > 0) ...<Widget>[
-          if (_before.goal > 0) ...<Widget>[
-            FilledButton.icon(
-              key: const ValueKey<String>('review:pay_goal'),
-              onPressed: () => _payFromGoal(short, _before.goal),
-              icon: const Icon(Icons.savings_rounded),
-              label: const Text('Взять из копилки'),
-            ),
-            const SizedBox(height: Gap.sm),
+        if (compact) ...<Widget>[
+          if (short > 0) familyNote,
+        ] else ...<Widget>[
+          ..._payButtons(compact: false),
+          if (short > 0) ...<Widget>[
+            const SizedBox(height: Gap.xs),
+            familyNote,
           ],
-          OutlinedButton.icon(
-            key: const ValueKey<String>('review:pay'),
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.min)),
-            onPressed: () => _pay(fromGoal: false),
-            icon: const Icon(Icons.family_restroom_rounded),
-            label: const Text('Оплатить как есть — семья поможет'),
-          ),
-          const SizedBox(height: Gap.xs),
-          const Text(
-              'Если семья поможет, Финни станет грустнее и без очка роста за '
-              'счета.',
-              style: TextStyle(fontSize: 16, color: AppColors.inkSoft)),
-        ] else
-          FilledButton.icon(
-            key: const ValueKey<String>('review:pay'),
-            onPressed: () => _pay(fromGoal: false),
-            icon: const Icon(Icons.receipt_long_rounded),
-            label: const Text('Оплатить счета'),
-          ),
+        ],
       ] else if (r != null)
         _Box(
           key: const ValueKey<String>('review:bills_result'),
