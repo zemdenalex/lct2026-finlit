@@ -17,6 +17,12 @@ abstract interface class Storage {
   Future<void> delete(String key);
 }
 
+/// Ключ, под которым хранилище откладывает нечитаемое значение [key] вместо
+/// того, чтобы стереть его: `{"raw": "<что лежало>"}`. Запуск идёт с чистого
+/// листа, а испорченное остаётся для разбора. Стирать его надо вместе с
+/// самим ключом — это тоже данные ребёнка (§3.5).
+String brokenKey(String key) => '${key}_broken';
+
 /// Хранилище в памяти — для тестов и для предпросмотра экранов.
 class MemoryStorage implements Storage {
   final Map<String, Map<String, Object?>> _data =
