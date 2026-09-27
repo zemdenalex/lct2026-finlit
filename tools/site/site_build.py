@@ -24,6 +24,8 @@ OUT = REPO / "site-build"
 
 # (group, source path, title). Order is the order on the index page.
 REPO_DOCS = [
+    ("Сборка к 29.09", "docs/plan-sborki-29-09.md", "План сборки к 29.09"),
+    ("Сборка к 29.09", "docs/tasks-sborki-29-09.md", "Чек-лист сборки"),
     ("Концепт", "CONCEPT.md", "Концепт мира"),
     ("Концепт", "docs/spec-igry.md", "Спецификация игры"),
     ("Концепт", "docs/dlya-sashi-napravlenie.md", "Направление для разработки"),
