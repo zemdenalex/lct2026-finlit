@@ -25,5 +25,7 @@ OnboardingSave saveOnboardingTo(Storage storage) =>
     (Map<String, Object?> json) => storage.write(onboardingStorageKey, json);
 
 /// Забыть прогресс онбординга.
-Future<void> clearOnboarding(Storage storage) =>
-    storage.delete(onboardingStorageKey);
+Future<void> clearOnboarding(Storage storage) async {
+  await storage.delete(onboardingStorageKey);
+  await storage.delete(brokenKey(onboardingStorageKey));
+}
