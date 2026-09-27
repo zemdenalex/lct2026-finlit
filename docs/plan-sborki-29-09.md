@@ -52,7 +52,7 @@ realistic using 2 claude subs and agents if we think everything through». Об�
 | C · Арт | Денис (ChatGPT) → скрипты | минимум для демо (ниже), чистка `tools/`, реестр | `docs/concept-2609` → `assets/` |
 | D · Доставка | сессия №1 после фазы 2 | APK, web-демо, репо экспертов, README, матрица, §5 | `feat/world-v2` |
 | Презентация, RuStore, UX-обоснование | Алина | `docs/prezentaciya.md`, `karta-rustore.md`, `dizayn-napravlenie.md` | — |
-| Экономика и профессии | Настя | её v13 (`H004/ref/client/komanda-2026-09-27/`) → числа в `content/*.json`, карта образовательного контента | — |
+| Экономика и профессии | Настя (готово 27.09: v13 + профессии) | её числа — источник для `content/*.json` в фазе 0 (перенос делает поток A); Настя — карта образовательного контента и проверка чисел в сборке | — |
 | Код 23.09 | Саша | что есть локально — пушит; ревью слияний в `feat/world-v2` | — |
 
 Слияние: `-domain` и `-ui` → `feat/world-v2` через PR, CI обязателен (`dart format`, `flutter analyze`, `flutter test`).
