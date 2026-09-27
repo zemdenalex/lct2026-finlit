@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -8,19 +10,50 @@ import '../../domain/world/fake_world.dart';
 ///
 /// 🔴 Экраны читают и делают всё через [world] (контракт
 /// `domain/world/contract.dart`). Пока домен A2–A8 не влит — [FakeWorld];
-/// подмена — одна строка в [WorldState.new].
+/// подмена — в `main.dart`.
+///
+/// Выбор ребёнка в онбординге (ник, вид, мальчик/девочка, облик, имя
+/// Финни) хранит сам мир — [World.onboarding] (карточка A14); здесь только
+/// чтение и вызовы с перерисовкой.
 class WorldState extends ChangeNotifier {
-  WorldState([World? world]) : _world = world ?? FakeWorld();
+  WorldState([World? world])
+      : _world = world ?? FakeWorld(),
+        _freshWorld = null,
+        _onReset = null;
+
+  /// Мир с сохранением: [freshWorld] собирает мир для [reset] (с тем же
+  /// хуком сохранения онбординга), [onReset] стирает сохранённое
+  /// (`clearOnboarding`). Про диск [WorldState] не знает — хуки даёт
+  /// `main.dart`.
+  WorldState.persistent(
+    World world, {
+    World Function()? freshWorld,
+    Future<void> Function()? onReset,
+  })  : _world = world,
+        _freshWorld = freshWorld,
+        _onReset = onReset;
 
   World _world;
+  final World Function()? _freshWorld;
+  final Future<void> Function()? _onReset;
+
   World get world => _world;
 
   ResourceSnapshot get snapshot => _world.snapshot;
   WeekPhase get phase => _world.phase;
 
-  /// То, что выбрал ребёнок в онбординге (S0). Не часть домена: вид и имя
-  /// не влияют на числа.
-  WorldProfile profile = const WorldProfile();
+  /// Что ребёнок выбрал в онбординге (S0) и с какого шага продолжить.
+  OnboardingProgress get onboarding => _world.onboarding;
+
+  /// Имя Финни для фраз экранов.
+  String get finniName => _world.onboarding.finniName;
+
+  /// Выбор онбординга одним значением — для рисования Финни.
+  ///
+  /// Только чтение: менять — через [setNickname], [setFinniLook],
+  /// [setFinniName]. Геттер оставлен для экранов, которые читали прежний
+  /// профиль.
+  WorldProfile get profile => WorldProfile.of(_world.onboarding);
 
   /// Последний итог действия — для карточки «почему» на экране.
   WorldResult? lastResult;
@@ -42,36 +75,75 @@ class WorldState extends ChangeNotifier {
     return r;
   }
 
-  void setProfile(WorldProfile p) {
-    profile = p;
+  Future<WorldResult> _onboard(
+      Future<WorldResult> Function(World w) action) async {
+    final WorldResult r = await action(_world);
     notifyListeners();
+    return r;
   }
 
-  /// Сброс к первому запуску (демо-панель, раздел взрослого).
+  /// Онбординг: ник. Мир сохраняет его сразу.
+  Future<WorldResult> setNickname(String nickname) =>
+      _onboard((World w) => w.setNickname(nickname));
+
+  /// Онбординг: вид, мальчик/девочка, облик; null — не менять.
+  Future<WorldResult> setFinniLook(
+          {String? species, FinniGender? gender, int? look}) =>
+      _onboard((World w) =>
+          w.setFinniLook(species: species, gender: gender, look: look));
+
+  /// Онбординг: имя Финни (пусто — «Финни»).
+  Future<WorldResult> setFinniName(String name) =>
+      _onboard((World w) => w.setFinniName(name));
+
+  /// Онбординг: шаг без выбора, «назад», «готово».
+  Future<WorldResult> setOnboardingStep(int step) =>
+      _onboard((World w) => w.setOnboardingStep(step));
+
+  /// Сброс к первому запуску (демо-панель, раздел взрослого): новый мир и
+  /// стёртый сохранённый онбординг.
   void reset([World? world]) {
-    _world = world ?? FakeWorld();
-    profile = const WorldProfile();
+    _world = world ?? _freshWorld?.call() ?? FakeWorld();
     lastResult = null;
     eventBuildingId = null;
     notifyListeners();
+    final Future<void> Function()? hook = _onReset;
+    if (hook != null) unawaited(hook());
   }
 }
 
-/// Выбор ребёнка в онбординге.
+/// Выбор ребёнка в онбординге одним значением — для рисования Финни.
+/// Источник — [OnboardingProgress] мира; пока ничего не выбрано — облик по
+/// умолчанию.
 @immutable
 class WorldProfile {
   const WorldProfile({
-    this.species = 'finni-a1',
+    this.species = defaultSpecies,
     this.look = 1,
+    this.gender,
     this.childNick = '',
-    this.finniName = 'Финни',
+    this.finniName = OnboardingProgress.defaultFinniName,
   });
+
+  factory WorldProfile.of(OnboardingProgress p) => WorldProfile(
+        species: p.finniSpecies ?? defaultSpecies,
+        look: p.finniLook ?? 1,
+        gender: p.finniGender,
+        childNick: p.nickname,
+        finniName: p.finniName,
+      );
+
+  static const String defaultSpecies = 'finni-a1';
 
   /// Вид Финни — id из `assets/registry.json → finni`.
   final String species;
 
   /// Облик 1..4 — тег `idle-N` в листе вида.
   final int look;
+
+  /// Мальчик или девочка; null — ещё не выбрано. 🟡 В реестре арта нет
+  /// вариантов по полу — картинка пока одна на вид × облик.
+  final FinniGender? gender;
 
   final String childNick;
   final String finniName;
@@ -82,12 +154,14 @@ class WorldProfile {
   WorldProfile copyWith({
     String? species,
     int? look,
+    FinniGender? gender,
     String? childNick,
     String? finniName,
   }) =>
       WorldProfile(
         species: species ?? this.species,
         look: look ?? this.look,
+        gender: gender ?? this.gender,
         childNick: childNick ?? this.childNick,
         finniName: finniName ?? this.finniName,
       );

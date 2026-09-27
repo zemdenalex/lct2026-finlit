@@ -7,7 +7,6 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 
@@ -26,7 +25,8 @@ String onboardingHint(int step, String finniName) => switch (step) {
       1 => 'НУЖНО — счета: еда и жильё. ХОЧУ — всё приятное. '
           'ЦЕЛЬ — копилка на мечту.',
       2 => 'Ник — игровое имя. Настоящее имя писать не надо.',
-      3 => 'Выбери зверька и цвет. Имя можно оставить «Финни».',
+      3 => 'Выбери, мальчик это или девочка, зверька и цвет. '
+          'Имя можно оставить «Финни».',
       4 => 'Разложи монеты по конвертам. Кнопки «−» и «+» меняют сумму '
           'на 50. Что не разложишь — останется в кошельке.',
       _ => 'Цель — то, на что копим. Её можно сменить потом в копилке.',
@@ -46,13 +46,18 @@ const List<String> _speciesFallback = <String>[
   'finni-a3'
 ];
 
-/// Цели шага 6: все питомцы, транспорт и жильё по одному — из каталога
-/// экранов (`world_catalog.dart`); цену называет сам мир в ответе `chooseGoal`.
-final List<CatalogEntry> _goals = <CatalogEntry>[
-  ...catalogSection(CatalogSection.pet),
-  catalogSection(CatalogSection.transport).first,
-  catalogSection(CatalogSection.home).first,
-];
+/// Цели шага 6 из каталога мира ([World.catalog]): все питомцы, транспорт
+/// и жильё по одному — чтобы выбор помещался на экран.
+List<WorldCatalogItem> onboardingGoals(List<WorldCatalogItem> catalog) {
+  WorldCatalogItem? first(WorldCatalogCategory c) =>
+      catalog.where((WorldCatalogItem i) => i.category == c).firstOrNull;
+  return <WorldCatalogItem>[
+    ...catalog
+        .where((WorldCatalogItem i) => i.category == WorldCatalogCategory.pet),
+    if (first(WorldCatalogCategory.transport) case final WorldCatalogItem t) t,
+    if (first(WorldCatalogCategory.home) case final WorldCatalogItem h) h,
+  ];
+}
 
 /// Полоса прогресса из шести отрезков.
 class StepBar extends StatelessWidget {
@@ -312,6 +317,7 @@ class LookStep extends StatelessWidget {
     required this.profile,
     required this.name,
     required this.onPick,
+    required this.onGender,
     this.showArt = true,
   });
 
@@ -319,6 +325,10 @@ class LookStep extends StatelessWidget {
   final WorldProfile profile;
   final TextEditingController name;
   final void Function(String species, int look) onPick;
+
+  /// Мальчик или девочка (open-questions К11). 🟡 Арта по полу в реестре
+  /// пока нет — выбор сохраняется, картинка та же.
+  final ValueChanged<FinniGender> onGender;
 
   /// Крупный Финни над плитками. В альбомной он стоит в левой панели.
   final bool showArt;
@@ -333,6 +343,25 @@ class LookStep extends StatelessWidget {
           Center(child: _Finni(registry: registry, profile: profile)),
           const SizedBox(height: Gap.sm),
         ],
+        Row(
+          children: <Widget>[
+            for (final (FinniGender g, String title) in <(FinniGender, String)>[
+              (FinniGender.boy, 'Мальчик'),
+              (FinniGender.girl, 'Девочка'),
+            ]) ...<Widget>[
+              if (g != FinniGender.boy) const SizedBox(width: Gap.sm),
+              Expanded(
+                child: _GenderButton(
+                  key: ValueKey<String>('gender:${g.name}'),
+                  title: title,
+                  selected: profile.gender == g,
+                  onTap: () => onGender(g),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: Gap.sm),
         for (final String s in species) ...<Widget>[
           Text(_speciesTitles[s] ?? s, style: _soft),
           const SizedBox(height: Gap.xs),
@@ -377,6 +406,50 @@ class LookStep extends StatelessWidget {
     final List<String>? looks = registry?.finniLooks(s);
     if (looks == null || looks.length < look) return null;
     return looks[look - 1];
+  }
+}
+
+/// Кнопка «Мальчик» / «Девочка»: выбранная залита, у неё галочка — не
+/// только цвет (ТЗ 3.6.5). Крупный шрифт ужимает подпись, а не ломает ряд.
+class _GenderButton extends StatelessWidget {
+  const _GenderButton({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(selected ? '✓ $title' : title,
+          maxLines: 1, style: const TextStyle(fontSize: 18)),
+    );
+    const Size min = Size(0, TapSize.min);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: title,
+      excludeSemantics: true,
+      child: selected
+          ? FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                  minimumSize: min,
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.sm)),
+              onPressed: onTap,
+              child: label)
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: min,
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.sm)),
+              onPressed: onTap,
+              child: label),
+    );
   }
 }
 
@@ -644,6 +717,7 @@ class GoalStep extends StatelessWidget {
   const GoalStep({
     super.key,
     required this.saved,
+    required this.goals,
     required this.finniName,
     required this.chosen,
     required this.reason,
@@ -651,6 +725,9 @@ class GoalStep extends StatelessWidget {
   });
 
   final int saved;
+
+  /// Цели с названием и ценой — из каталога мира ([onboardingGoals]).
+  final List<WorldCatalogItem> goals;
   final String finniName;
   final String? chosen;
   final String? reason;
@@ -673,10 +750,12 @@ class GoalStep extends StatelessWidget {
             spacing: Gap.sm,
             runSpacing: Gap.sm,
             children: <Widget>[
-              for (final CatalogEntry g in _goals)
+              // Цена видна до выбора (ТЗ 2.5.7.2).
+              for (final WorldCatalogItem g in goals)
                 ChoiceChip(
                   key: ValueKey<String>('goal:${g.id}'),
-                  label: Text(g.title, style: const TextStyle(fontSize: 18)),
+                  label: Text('${g.title} · ${g.price} 💰',
+                      style: const TextStyle(fontSize: 18)),
                   selected: chosen == g.id,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   padding: const EdgeInsets.symmetric(

@@ -1,4 +1,7 @@
+import 'package:finlit/data/onboarding_store.dart';
+import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +38,10 @@ Future<WorldState> _walk(WidgetTester tester,
       find.byKey(const ValueKey<String>('onboarding-nick')), 'Звёздочка');
   await tester.pump();
   await _tapNext(tester); // 3 → 4
+  final Finder girl = find.byKey(const ValueKey<String>('gender:girl'));
+  await tester.ensureVisible(girl);
+  await tester.tap(girl);
+  await tester.pump();
   final Finder look = find.byKey(const ValueKey<String>('look:finni-a2:3'));
   await tester.ensureVisible(look);
   await tester.tap(look);
@@ -69,10 +76,13 @@ void main() {
     expect(ws.snapshot.want, 0);
     expect(ws.snapshot.unallocated, 0);
     expect(ws.snapshot.activeGoalId, 'pet_fish');
-    expect(ws.profile.childNick, 'Звёздочка');
-    expect(ws.profile.finniName, 'Бублик');
-    expect(ws.profile.species, 'finni-a2');
-    expect(ws.profile.look, 3);
+    final OnboardingProgress p = ws.world.onboarding;
+    expect(p.nickname, 'Звёздочка');
+    expect(p.finniName, 'Бублик');
+    expect(p.finniSpecies, 'finni-a2');
+    expect(p.finniLook, 3);
+    expect(p.finniGender, FinniGender.girl);
+    expect(p.done, isTrue);
     expect(find.byType(WorldOnboardingScreen), findsNothing,
         reason: 'в конце — переход в комнату');
   });
@@ -103,11 +113,95 @@ void main() {
         final WorldState ws =
             await _walk(tester, textScale: scale, size: o.value);
         expect(ws.phase, WeekPhase.living);
-        expect(ws.profile.look, 3);
+        expect(ws.world.onboarding.finniLook, 3);
+        expect(ws.world.onboarding.finniGender, FinniGender.girl);
         expect(tester.takeException(), isNull);
       });
     }
   }
+
+  // Ловит: после перезапуска онбординг начинается с нуля и ник потерян —
+  // экран должен продолжить с сохранённого шага (A14).
+  testWidgets('сохранённый шаг 3: экран продолжает с облика, ник на месте',
+      (WidgetTester tester) async {
+    final FakeWorld world = FakeWorld(
+      onboarding: const OnboardingProgress(
+          step: OnboardingProgress.stepFinni, nickname: 'Звёздочка'),
+    );
+    await pumpWorldScreen(tester, const WorldOnboardingScreen(), world: world);
+    await _settle(tester);
+    expect(find.text('Шаг 4 из 6'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('gender:boy')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Назад'));
+    await _settle(tester);
+    final TextField nick = tester.widget<TextField>(
+        find.byKey(const ValueKey<String>('onboarding-nick')));
+    expect(nick.controller!.text, 'Звёздочка');
+  });
+
+  // Ловит: шаги не доходят до хранилища — после перезапуска всё заново.
+  testWidgets('ник, облик и имя уходят в хук сохранения',
+      (WidgetTester tester) async {
+    final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
+    final FakeWorld world = FakeWorld(
+        saveOnboarding: (Map<String, Object?> json) async => saved.add(json));
+    await pumpWorldScreen(tester, const WorldOnboardingScreen(), world: world);
+    await _tapNext(tester);
+    await _tapNext(tester);
+    await tester.enterText(
+        find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
+    await tester.pump();
+    await _tapNext(tester);
+    expect(saved.last['nickname'], 'Кот');
+    expect(saved.last['step'], OnboardingProgress.stepFinni);
+
+    await tester.tap(find.byKey(const ValueKey<String>('gender:boy')));
+    await tester.pump();
+    expect(saved.last['finniGender'], 'boy');
+
+    await tester.enterText(
+        find.byKey(const ValueKey<String>('onboarding-finni-name')), 'Бублик');
+    await _tapNext(tester);
+    expect(saved.last['finniName'], 'Бублик');
+    expect(saved.last['step'], OnboardingProgress.stepMoney);
+  });
+
+  // Ловит: цели шага 6 без цены или из списка экранов, а не из каталога мира.
+  testWidgets('цели шага 6 — из каталога мира, цена видна до выбора',
+      (WidgetTester tester) async {
+    final FakeWorld world = FakeWorld()..startWeek();
+    world.plan(needs: 400, wants: 0, goal: 0);
+    await pumpWorldScreen(tester, const WorldOnboardingScreen(), world: world);
+    await _settle(tester);
+    expect(find.text('Шаг 6 из 6'), findsOneWidget);
+    final WorldCatalogItem fish = world.catalogItem('pet_fish')!;
+    expect(find.text('${fish.title} · ${fish.price} 💰'), findsOneWidget);
+  });
+
+  // Ловит: сброс оставляет сохранённый онбординг — после перезапуска
+  // ребёнок попадает в середину старого профиля.
+  test('сброс зовёт хук и берёт свежий мир', () async {
+    final MemoryStorage storage = MemoryStorage();
+    await saveOnboardingTo(storage)(
+        const OnboardingProgress(step: 3, nickname: 'Кот').toJson());
+    int resets = 0;
+    final WorldState ws = WorldState.persistent(
+      FakeWorld(onboarding: await loadOnboarding(storage)),
+      freshWorld: () => FakeWorld(saveOnboarding: saveOnboardingTo(storage)),
+      onReset: () async {
+        resets++;
+        await clearOnboarding(storage);
+      },
+    );
+    expect(ws.onboarding.nickname, 'Кот');
+    ws.reset();
+    await Future<void>.delayed(Duration.zero);
+    expect(resets, 1);
+    expect(ws.onboarding.nickname, isEmpty);
+    expect((await loadOnboarding(storage)).step, OnboardingProgress.stepIntro);
+    expect(await storage.read(onboardingStorageKey), isNull);
+  });
 
   // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни
   // и управление шага должны стоять рядом, «Дальше» — в правой панели.

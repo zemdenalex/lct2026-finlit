@@ -140,6 +140,57 @@ void main() {
     expect(scene.inflate(0.5).contains(finni.bottomRight), isTrue);
   });
 
+  // Ловит: тап по Финни показывает фразу экрана по уровню 😊, а не
+  // причину настроения от мира (A12, ТЗ 2.5.10.3).
+  testWidgets('тап по Финни — причина настроения от мира',
+      (WidgetTester tester) async {
+    final FakeWorld world = _livingWorld();
+    world.leisure('park');
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const RoomScreen(), world: world);
+    });
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('room:finni')));
+    await _step(tester);
+    final String reason = world.snapshot.moodReason.text;
+    expect(reason, isNotEmpty);
+    expect(
+        find.descendant(of: find.byType(SnackBar), matching: find.text(reason)),
+        findsOneWidget);
+  });
+
+  // Ловит: итоги недели молчат, почему у Финни такое настроение (S11).
+  testWidgets('итоги недели показывают причину настроения',
+      (WidgetTester tester) async {
+    final FakeWorld world = _livingWorld()..sleep();
+    await pumpWorldScreen(tester, const WeekReviewScreen(),
+        world: world, size: landscape);
+    final Finder pay = find.byKey(const ValueKey<String>('review:pay'));
+    await tester.ensureVisible(pay);
+    await tester.tap(pay);
+    await _step(tester);
+    expect(find.text('💬 ${world.snapshot.moodReason.text}'), findsOneWidget);
+  });
+
+  // Ловит: карточка цели берёт название и цену не из каталога мира.
+  testWidgets('карточка «Цель» — название и цена из каталога мира',
+      (WidgetTester tester) async {
+    final FakeWorld world = _livingWorld();
+    world.chooseGoal('pet_hamster');
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const RoomScreen(), world: world);
+    });
+    await _settle(tester);
+    final WorldCatalogItem goal = world.catalogItem('pet_hamster')!;
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey<String>('room:goal')),
+            matching: find.textContaining(
+                '${goal.title} · ${world.snapshot.saved} из ${goal.price}',
+                findRichText: true)),
+        findsOneWidget);
+  });
+
   // Ловит: «Спать» не закрывает неделю или не ведёт к итогам.
   testWidgets('«Спать» заканчивает неделю и открывает итоги',
       (WidgetTester tester) async {
