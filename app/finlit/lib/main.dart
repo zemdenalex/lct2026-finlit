@@ -13,7 +13,7 @@ import 'data/storage.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicenses);
-  final Storage storage = await FileStorage.open();
+  final Storage storage = await openDefaultStorage();
   runApp(
     ChangeNotifierProvider<AppState>(
       create: (_) => AppState(storage),
