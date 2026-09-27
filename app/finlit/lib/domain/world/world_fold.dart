@@ -2,6 +2,7 @@ import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
+import 'world_mood.dart';
 
 /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
 double roundEnergy(double v) => (v * 100).round() / 100;
@@ -73,6 +74,11 @@ class WorldState {
   int day = 0;
   int lastTapDay = -1;
 
+  /// Последнее, что изменило 😊: `reasonCode` записи и на сколько — для
+  /// причины настроения (A12).
+  String? moodCauseCode;
+  int moodCauseDelta = 0;
+
   /// Записи с неизвестным видом, пропущенные при чтении — не сюда: их
   /// считает загрузчик. Здесь только число свёрнутых записей.
   int entries = 0;
@@ -134,6 +140,12 @@ class WorldState {
         activeGoalId: activeGoalId,
         activePetId: activePetId,
         endedBy: endedBy,
+        moodReason: moodReasonFor(
+          happiness: happiness,
+          phase: phase,
+          causeCode: moodCauseCode,
+          causeDelta: moodCauseDelta,
+        ),
       );
 
   /// Свернуть журнал с нуля.
@@ -157,6 +169,14 @@ class WorldState {
 
     final Enum k = e.kind;
     final Map<String, Object?> a = e.args;
+    if (e.happiness != 0) {
+      // Итоги недели с помощью семьи объясняются помощью, а не остыванием.
+      moodCauseCode =
+          e.reasonCode == 'week.closed' && (a['fromFamily'] as int? ?? 0) > 0
+              ? 'bills.family_help'
+              : e.reasonCode;
+      moodCauseDelta = e.happiness;
+    }
     if (k == WorldLedgerKind.weekStarted) {
       weekNo = e.weekNo;
       phase = WeekPhase.planning;

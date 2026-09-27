@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'onboarding_keeper.dart';
 import 'week_bills.dart';
+import 'world_catalog.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_fold.dart';
@@ -26,14 +28,21 @@ class WorldGame implements World {
   WorldGame({
     this.config = const WorldConfig(),
     Iterable<WorldEntry> journal = const <WorldEntry>[],
-  }) : _journal = List<WorldEntry>.of(journal) {
+    OnboardingProgress onboarding = const OnboardingProgress(),
+    OnboardingSave? saveOnboarding,
+  })  : _journal = List<WorldEntry>.of(journal),
+        _onboarding = OnboardingKeeper(onboarding, saveOnboarding) {
     _state = WorldState.fold(_journal, config);
   }
 
   /// Восстановить мир из сохранённого журнала (перезапуск, ТЗ 2.5.13.1).
   /// Записи неизвестного вида пропускаются — их число в [unreadable].
-  factory WorldGame.fromJson(List<Object?> json,
-      {WorldConfig config = const WorldConfig()}) {
+  factory WorldGame.fromJson(
+    List<Object?> json, {
+    WorldConfig config = const WorldConfig(),
+    OnboardingProgress onboarding = const OnboardingProgress(),
+    OnboardingSave? saveOnboarding,
+  }) {
     final List<WorldEntry> entries = <WorldEntry>[];
     int bad = 0;
     for (final Object? raw in json) {
@@ -45,12 +54,21 @@ class WorldGame implements World {
         entries.add(e);
       }
     }
-    return WorldGame(config: config, journal: entries)..unreadable = bad;
+    return WorldGame(
+        config: config,
+        journal: entries,
+        onboarding: onboarding,
+        saveOnboarding: saveOnboarding)
+      ..unreadable = bad;
   }
 
   final WorldConfig config;
   final List<WorldEntry> _journal;
   late WorldState _state;
+
+  /// Онбординг (A14) — профиль, не деньги: живёт вне журнала, в своём ключе
+  /// `Storage`.
+  final OnboardingKeeper _onboarding;
 
   /// Сколько записей не удалось прочитать при восстановлении.
   int unreadable = 0;
@@ -167,6 +185,8 @@ class WorldGame implements World {
         0,
         math.min(config.maxShiftsPerWeek - _state.shiftsThisWeek,
             config.maxShiftsPerJobPerWeek - (_state.shiftsByJob[job.id] ?? 0)));
+    final String? locked = _lockedReason(job);
+    final double energyCost = _jobEnergy(job);
     return JobOffer(
       jobId: job.id,
       variant: job.variant,
@@ -176,13 +196,35 @@ class WorldGame implements World {
       stageStep: step,
       pay: pay,
       efficiencyBonusMax: (pay * config.efficiencyShare).round(),
-      energyCost: _jobEnergy(job),
+      energyCost: energyCost,
       shiftsLeft: left,
       goodScoreMin: config.goodScoreMin,
       goodEnergyExtra: config.goodShiftEnergyExtra,
       goodHappiness: config.goodShiftHappiness,
-      lockedReason: _lockedReason(job),
+      lockedReason: locked,
+      blockReason: _jobBlock(locked, left, energyCost),
     );
+  }
+
+  /// Почему смену нельзя взять сейчас (A13): фаза → замок → лимит → ⚡ — тот
+  /// же порядок и те же коды, что у отказов [completeJob].
+  BlockReason? _jobBlock(String? locked, int left, double energyCost) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('job');
+    if (locked != null) return BlockReason('job.locked', locked);
+    if (left == 0) {
+      return BlockReason(
+          'job.limit',
+          _state.shiftsThisWeek >= config.maxShiftsPerWeek
+              ? 'На этой неделе смен больше нет — хватит работать.'
+              : 'На этой неделе смен здесь больше нет.',
+          nextStep: 'Попробуй другую работу или отдохни');
+    }
+    if (_state.energy + _eps < energyCost) {
+      return BlockReason('job.energy',
+          'Нужно ⚡ $energyCost, есть ${roundEnergy(_state.energy)}.',
+          nextStep: 'Перекус, досуг подешевле или «Спать»');
+    }
+    return null;
   }
 
   @override
@@ -221,9 +263,177 @@ class WorldGame implements World {
         takeFromGoal: takeFromGoal,
       );
 
+  int get _petCount =>
+      config.pets.where((WorldPet p) => _state.owned.containsKey(p.id)).length;
+
+  // ─────────────────── C2: A10–A14 (контракт 27.09) ───────────────────
+
+  /// A10. 🔴 События недели на журнале — карточка A7: пока их нет, у мира на
+  /// журнале событие не появляется никогда. Поток B видит события на
+  /// `FakeWorld`.
+  @override
+  PendingEvent? get pendingEvent => null;
+
+  @override
+  String? get eventBuildingId => pendingEvent?.buildingId;
+
+  @override
+  WorldResult resolveEvent(String choiceId) {
+    // canDo здесь всегда отказывает: фаза или «событий нет».
+    return canDo(WorldAction.resolveEvent, id: choiceId)!.refusal;
+  }
+
+  @override
+  List<WorldCatalogItem> get catalog =>
+      catalogFromConfig(config, leisureEnergy: _leisureEnergy);
+
+  @override
+  WorldCatalogItem? catalogItem(String id) => findCatalogItem(catalog, id);
+
+  @override
+  OnboardingProgress get onboarding => _onboarding.progress;
+
+  @override
+  Future<WorldResult> setNickname(String nickname) =>
+      _onboarding.setNickname(nickname);
+
+  @override
+  Future<WorldResult> setFinniLook(
+          {String? species, FinniGender? gender, int? look}) =>
+      _onboarding.setFinniLook(species: species, gender: gender, look: look);
+
+  @override
+  Future<WorldResult> setFinniName(String name) =>
+      _onboarding.setFinniName(name);
+
+  @override
+  Future<WorldResult> setOnboardingStep(int step) => _onboarding.setStep(step);
+
+  /// A13. Правила отказа — одни на проверку заранее и на само действие:
+  /// действия начинаются с `canDo`, поэтому расхождения быть не может.
+  @override
+  BlockReason? canDo(WorldAction action, {String? id, String? variant}) {
+    final WeekPhase p = _state.phase;
+    final String key = id ?? '';
+    switch (action) {
+      case WorldAction.startWeek:
+        if (p == WeekPhase.review && !_state.billsPaid) {
+          return const BlockReason(
+              'week.bills_first', 'Сначала закроем счета этой недели.');
+        }
+        if (p != WeekPhase.onboarding && p != WeekPhase.review) {
+          return _phaseBlock('startWeek');
+        }
+        return null;
+      case WorldAction.plan:
+        return p == WeekPhase.planning ? null : _phaseBlock('plan');
+      case WorldAction.chooseGoal:
+        if (!_isGoalItem(key)) {
+          return BlockReason('goal.unknown', 'Такой цели нет: $key.');
+        }
+        if (_alreadyHas(key)) {
+          return const BlockReason('goal.owned', 'Это у Финни уже есть.');
+        }
+        return null;
+      case WorldAction.chooseFood:
+        if (config.food(key) == null) {
+          return BlockReason('food.unknown', 'Такой еды нет: $key.');
+        }
+        if (p != WeekPhase.planning && p != WeekPhase.living) {
+          return _phaseBlock('chooseFood');
+        }
+        return null;
+      case WorldAction.job:
+        if (p != WeekPhase.living) return _phaseBlock('job');
+        final WorldJob? job = config.job(key, variant);
+        if (job == null) {
+          return BlockReason('job.unknown', 'Такой работы нет: $key.');
+        }
+        return _offerFor(job).blockReason;
+      case WorldAction.buy:
+        return _buyBlock(key);
+      case WorldAction.leisure:
+        return _leisureBlock(key);
+      case WorldAction.sleep:
+        return p == WeekPhase.living ? null : _phaseBlock('sleep');
+      case WorldAction.payBills:
+        if (p != WeekPhase.review) return _phaseBlock('payBills');
+        if (_state.billsPaid) {
+          return const BlockReason(
+              'bills.paid', 'Счета этой недели уже закрыты.');
+        }
+        return null;
+      case WorldAction.resolveEvent:
+        if (p != WeekPhase.living) return _phaseBlock('event');
+        return const BlockReason('event.none', 'Сейчас событий нет.');
+    }
+  }
+
+  BlockReason? _buyBlock(String itemId) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('buy');
+    final int price = _priceOf(itemId);
+    if (_isGoalItem(itemId)) {
+      if (_alreadyHas(itemId)) {
+        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      }
+      if (_state.goal < price) {
+        return BlockReason(
+            'buy.goal_short', 'Не хватает ${price - _state.goal} в копилке.',
+            nextStep: 'Смена на работе или отложить с заработка');
+      }
+      return null;
+    }
+    if (itemId == config.snackId) {
+      if (_state.snacksThisWeek >= config.snackMaxPerWeek) {
+        return const BlockReason(
+            'buy.snack_limit', 'Перекусов на этой неделе хватит.');
+      }
+      if (_fromWantThenFree(price) == null) {
+        return BlockReason(
+            'buy.short', 'Не хватает ${price - _state.want - _state.free}.');
+      }
+      return null;
+    }
+    if ((config.cloth(itemId) ?? config.decorItem(itemId)) == null) {
+      return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
+    }
+    if (_state.owned.containsKey(itemId)) {
+      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+    }
+    if (_fromWantThenFree(price) == null) {
+      return BlockReason(
+          'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
+          nextStep: 'Смена на работе или подождать неделю');
+    }
+    return null;
+  }
+
+  BlockReason? _leisureBlock(String kind) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('leisure');
+    final WorldLeisure? l = config.leisureKind(kind);
+    if (l == null) {
+      return BlockReason('leisure.unknown', 'Такого отдыха нет: $kind.');
+    }
+    if (kind == 'pet_play' && _petCount == 0) {
+      return const BlockReason('leisure.no_pet', 'Сначала нужен питомец.');
+    }
+    final double cost = _leisureEnergy(l);
+    if (_state.energy + _eps < cost) {
+      return BlockReason('leisure.energy',
+          'Нужно ⚡ $cost, есть ${roundEnergy(_state.energy)}.');
+    }
+    if (_fromWantThenFree(l.price) == null) {
+      return BlockReason('leisure.short',
+          'Не хватает ${l.price - _state.want - _state.free}.');
+    }
+    return null;
+  }
+
   // ────────────────────────────── действия ──────────────────────────────
 
-  WorldResult _wrongPhase(String what) => WorldResult.refused(
+  WorldResult _wrongPhase(String what) => _phaseBlock(what).refusal;
+
+  BlockReason _phaseBlock(String what) => BlockReason(
         'phase.$what',
         switch (_state.phase) {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
@@ -237,14 +447,9 @@ class WorldGame implements World {
 
   @override
   WorldResult startWeek() {
+    final BlockReason? block = canDo(WorldAction.startWeek);
+    if (block != null) return block.refusal;
     final WeekPhase p = _state.phase;
-    if (p == WeekPhase.review && !_state.billsPaid) {
-      return const WorldResult.refused(
-          'week.bills_first', 'Сначала закроем счета этой недели.');
-    }
-    if (p != WeekPhase.onboarding && p != WeekPhase.review) {
-      return _wrongPhase('startWeek');
-    }
     final bool first = p == WeekPhase.onboarding;
     final int weekNo = _state.weekNo + 1;
     final double homeEnergy = config.home(_state.homeId)?.energyPerWeek ?? 0;
@@ -281,7 +486,8 @@ class WorldGame implements World {
   @override
   WorldResult plan(
       {required int needs, required int wants, required int goal}) {
-    if (_state.phase != WeekPhase.planning) return _wrongPhase('plan');
+    final BlockReason? block = canDo(WorldAction.plan);
+    if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
           'plan.negative', 'В конверт нельзя положить меньше нуля.');
@@ -329,12 +535,8 @@ class WorldGame implements World {
 
   @override
   WorldResult chooseGoal(String goalId) {
-    if (!_isGoalItem(goalId)) {
-      return WorldResult.refused('goal.unknown', 'Такой цели нет: $goalId.');
-    }
-    if (_alreadyHas(goalId)) {
-      return const WorldResult.refused('goal.owned', 'Это у Финни уже есть.');
-    }
+    final BlockReason? block = canDo(WorldAction.chooseGoal, id: goalId);
+    if (block != null) return block.refusal;
     _write(WorldChoiceKind.goalChosen, 'goal.chosen',
         args: <String, Object?>{'goalId': goalId});
     return WorldResult(
@@ -346,14 +548,9 @@ class WorldGame implements World {
 
   @override
   WorldResult chooseFood(String foodId) {
-    final WorldFood? food = config.food(foodId);
-    if (food == null) {
-      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
-    }
-    if (_state.phase != WeekPhase.planning &&
-        _state.phase != WeekPhase.living) {
-      return _wrongPhase('chooseFood');
-    }
+    final BlockReason? block = canDo(WorldAction.chooseFood, id: foodId);
+    if (block != null) return block.refusal;
+    final WorldFood food = config.food(foodId)!;
     _write(WorldChoiceKind.foodChosen, 'food.chosen',
         args: <String, Object?>{'foodId': foodId});
     return WorldResult(
@@ -376,23 +573,10 @@ class WorldGame implements World {
   @override
   WorldResult completeJob(String jobId,
       {String? variant, required double score}) {
-    if (_state.phase != WeekPhase.living) return _wrongPhase('job');
-    final WorldJob? job = config.job(jobId, variant);
-    if (job == null) {
-      return WorldResult.refused('job.unknown', 'Такой работы нет: $jobId.');
-    }
-    final JobOffer o = _offerFor(job);
-    if (o.locked) return WorldResult.refused('job.locked', o.lockedReason!);
-    if (o.shiftsLeft == 0) {
-      return const WorldResult.refused(
-          'job.limit', 'На этой неделе смен здесь больше нет.',
-          nextStep: 'Попробуй другую работу или отдохни');
-    }
-    if (_state.energy + _eps < o.energyCost) {
-      return WorldResult.refused('job.energy',
-          'Нужно ⚡ ${o.energyCost}, есть ${roundEnergy(_state.energy)}.',
-          nextStep: 'Перекус, досуг подешевле или «Спать»');
-    }
+    final BlockReason? block =
+        canDo(WorldAction.job, id: jobId, variant: variant);
+    if (block != null) return block.refusal;
+    final JobOffer o = _offerFor(config.job(jobId, variant)!);
     // P1: хорошая смена — бонус (P6), +1 опыт и чуть дороже: сверх карточки
     // ⚡ и 😊. ⚡ сверху — не больше, чем осталось: игра уже сыграна, смену
     // не отменяем и в минус не уходим. Обычная — ровно ставка.
@@ -487,19 +671,12 @@ class WorldGame implements World {
 
   @override
   WorldResult buy(String itemId) {
-    if (_state.phase != WeekPhase.living) return _wrongPhase('buy');
+    final BlockReason? block = canDo(WorldAction.buy, id: itemId);
+    if (block != null) return block.refusal;
     final String title = _titleOf(itemId);
     final int price = _priceOf(itemId);
 
     if (_isGoalItem(itemId)) {
-      if (_alreadyHas(itemId)) {
-        return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
-      }
-      if (_state.goal < price) {
-        return WorldResult.refused(
-            'buy.goal_short', 'Не хватает ${price - _state.goal} в копилке.',
-            nextStep: 'Смена на работе или отложить с заработка');
-      }
       final WorldLedgerKind kind = config.pet(itemId) != null
           ? WorldLedgerKind.petBought
           : config.transports.containsKey(itemId)
@@ -524,15 +701,7 @@ class WorldGame implements World {
     }
 
     if (itemId == config.snackId) {
-      if (_state.snacksThisWeek >= config.snackMaxPerWeek) {
-        return const WorldResult.refused(
-            'buy.snack_limit', 'Перекусов на этой неделе хватит.');
-      }
-      final ({int want, int free})? pay = _fromWantThenFree(price);
-      if (pay == null) {
-        return WorldResult.refused(
-            'buy.short', 'Не хватает ${price - _state.want - _state.free}.');
-      }
+      final ({int want, int free}) pay = _fromWantThenFree(price)!;
       final double gain = roundEnergy(
           math.min(config.energyMax, _state.energy + config.snackEnergyNow) -
               _state.energy);
@@ -550,20 +719,8 @@ class WorldGame implements World {
       );
     }
 
-    final WorldItem? item = config.cloth(itemId) ?? config.decorItem(itemId);
-    if (item == null) {
-      return WorldResult.refused(
-          'buy.unknown', 'Такого в магазине нет: $itemId.');
-    }
-    if (_state.owned.containsKey(itemId)) {
-      return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
-    }
-    final ({int want, int free})? pay = _fromWantThenFree(price);
-    if (pay == null) {
-      return WorldResult.refused(
-          'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
-          nextStep: 'Смена на работе или подождать неделю');
-    }
+    final WorldItem item = (config.cloth(itemId) ?? config.decorItem(itemId))!;
+    final ({int want, int free}) pay = _fromWantThenFree(price)!;
     final int dh = _happinessDelta(item.happinessByWeek.first);
     _write(WorldLedgerKind.itemOwned, 'buy.item',
         want: -pay.want,
@@ -581,29 +738,12 @@ class WorldGame implements World {
 
   @override
   WorldResult leisure(String kind) {
-    if (_state.phase != WeekPhase.living) return _wrongPhase('leisure');
-    final WorldLeisure? l = config.leisureKind(kind);
-    if (l == null) {
-      return WorldResult.refused(
-          'leisure.unknown', 'Такого отдыха нет: $kind.');
-    }
-    final int pets = config.pets
-        .where((WorldPet p) => _state.owned.containsKey(p.id))
-        .length;
-    if (kind == 'pet_play' && pets == 0) {
-      return const WorldResult.refused(
-          'leisure.no_pet', 'Сначала нужен питомец.');
-    }
+    final BlockReason? block = canDo(WorldAction.leisure, id: kind);
+    if (block != null) return block.refusal;
+    final WorldLeisure l = config.leisureKind(kind)!;
+    final int pets = _petCount;
     final double cost = _leisureEnergy(l);
-    if (_state.energy + _eps < cost) {
-      return WorldResult.refused('leisure.energy',
-          'Нужно ⚡ $cost, есть ${roundEnergy(_state.energy)}.');
-    }
-    final ({int want, int free})? pay = _fromWantThenFree(l.price);
-    if (pay == null) {
-      return WorldResult.refused('leisure.short',
-          'Не хватает ${l.price - _state.want - _state.free}.');
-    }
+    final ({int want, int free}) pay = _fromWantThenFree(l.price)!;
     final int raw = l.happiness + (kind == 'pet_play' ? pets - 1 : 0);
     final int capped = math.max(
         0,
@@ -654,7 +794,8 @@ class WorldGame implements World {
 
   @override
   WorldResult sleep() {
-    if (_state.phase != WeekPhase.living) return _wrongPhase('sleep');
+    final BlockReason? block = canDo(WorldAction.sleep);
+    if (block != null) return block.refusal;
     final bool bonus = _state.energy + _eps >= config.sleepMinLeftForBonus;
     int gain = 0;
     double carry = 0;
@@ -688,11 +829,8 @@ class WorldGame implements World {
 
   @override
   WorldResult payBills({bool takeFromGoal = false}) {
-    if (_state.phase != WeekPhase.review) return _wrongPhase('payBills');
-    if (_state.billsPaid) {
-      return const WorldResult.refused(
-          'bills.paid', 'Счета этой недели уже закрыты.');
-    }
+    final BlockReason? block = canDo(WorldAction.payBills);
+    if (block != null) return block.refusal;
     final int happinessBefore = _state.happiness;
     final WeekBills bills = billsPreview(takeFromGoal: takeFromGoal);
     final List<String> steps = <String>[];
