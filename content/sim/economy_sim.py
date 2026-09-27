@@ -54,6 +54,19 @@ class Economy:
         self.en = raw["energy"]
         self.transport = raw["transport"]
         self.growth = raw["growth"]
+        self.pay_growth = raw.get("jobs_pay_growth", {})
+        self.decor = raw.get("decor", {"items": []})
+
+    def pay_step(self, stage_id: str) -> float:
+        """P1: stage pay step (×1 / ×3 / ×10), from growth.stages[].pay_step."""
+        for s in self.growth["stages"]:
+            if s["id"] == stage_id:
+                return s.get("pay_step", 1)
+        return 1
+
+    def experience_mult(self, shifts_done: int) -> float:
+        """P1: pay × experience_mult_per_shift ^ shifts done over the whole game."""
+        return self.pay_growth.get("experience_mult_per_shift", 1.0) ** shifts_done
 
     def index(self, week: int) -> float:
         curve = self.pm["index_curve"]
@@ -174,6 +187,7 @@ class State:
     growth_points: int = 0
     stage: str = "stage_1"
     goal_idx: int = 0
+    experience: int = 0  # P1: shifts done over the whole game
 
 
 @dataclass
@@ -214,6 +228,9 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
     style = STYLES[style_id]
     rng = random.Random(seed)
     st = State(happiness=eco.hap["start"])
+    gift = eco.raw.get("start_gift")
+    if gift and gift.get("to") == "goal":
+        st.savings += gift["amount"]  # P2: start gift straight into the goal envelope
     logs: list[WeekLog] = []
     first_pet_week = None
     first_big_week = None
@@ -229,6 +246,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if st.prev_food:
             energy += eco.food[st.prev_food]["energy_next_week"]
         energy += eco.homes[st.home]["energy_per_week"]
+        energy = min(energy, eco.en.get("max_per_week", math.inf))
         st.carry = 0
         energy_start = energy
         food_id = style["food"]
@@ -265,7 +283,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 for perk in perks(st, eco, "pay_mult"):
                     if perk["job"] == jid:
                         mult += perk["value"]
-                p = eco.ix(pay, week) * mult
+                p = eco.ix(pay, week) * mult * eco.experience_mult(st.experience) * eco.pay_step(st.stage)
                 score = p / cost
                 if best is None or score > best[0]:
                     best = (score, jid, round(p), cost)
@@ -282,6 +300,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             st.cash += pay
             earned += pay
             shifts += 1
+            st.experience += 1
             per_job[jid] = per_job.get(jid, 0) + 1
 
         # --- snacks (💰 → ⚡), then maybe one more shift for the worker
@@ -301,6 +320,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                     st.cash += pay
                     earned += pay
                     shifts += 1
+                    st.experience += 1
                     per_job[jid] = per_job.get(jid, 0) + 1
 
         # --- leisure
@@ -541,7 +561,8 @@ def content_checks(eco: Economy, jobs, events) -> list[str]:
     problems = []
     raw = eco.raw
     required = len(raw["food"]["options"]) + 1 + 1  # food options, rent, pet food
-    optional = 1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
+    optional = (1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
+                + len(eco.decor["items"]))
     goals = sum(1 for p in raw["pets"]["roster"] if p["tier"] == "demo") + 1 + sum(1 for h in raw["homes"]["options"] if h.get("is_goal"))
     if required + optional < 8 or required == 0 or optional == 0:
         problems.append(f"покупок {required}+{optional} — меньше 8 двух типов (ТЗ 2.6)")
@@ -702,13 +723,22 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--slot-runs", type=int, default=10000, help="прогонов симуляции автомата для проверки правил")
+    ap.add_argument("--pay-growth", choices=["full", "experience", "off"], default="full",
+                    help="рост оплаты P1 для сравнения: full — опыт и ступень стадии (как в файле), "
+                         "experience — только опыт, off — без роста")
     args = ap.parse_args()
 
-    eco = Economy(load("economy.json"))
+    raw = load("economy.json")
+    if args.pay_growth != "full":
+        for s in raw["growth"]["stages"]:
+            s["pay_step"] = 1
+        if args.pay_growth == "off":
+            raw.get("jobs_pay_growth", {})["experience_mult_per_shift"] = 1.0
+    eco = Economy(raw)
     jobs = load("jobs.json")
     events = load("events.json")
 
-    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed}")
+    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed} · рост оплаты: {args.pay_growth}")
     print("Карманные по неделям:", [eco.pocket(w) for w in range(1, args.weeks + 1)])
     print()
 

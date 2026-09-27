@@ -40,6 +40,10 @@ flutter:
   assets:
     - assets/content/
     - assets/content/tasks/
+    # Контент нового мира (копия content/*.json из корня репозитория). Папки в
+    # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
+    # test/world_content_test.dart.
+    - assets/content/world/
     # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
     # распространять её вместе со шрифтом. Показываются на экране лицензий.
     - assets/fonts/OFL-Onest.txt
