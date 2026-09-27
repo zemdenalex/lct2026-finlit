@@ -2,6 +2,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('sleep:next')));
     await _step(tester);
     expect(find.byType(RoomScreen), findsNothing);
-    expect(find.textContaining('B8'), findsOneWidget);
+    expect(find.byType(WeekReviewScreen), findsOneWidget);
   });
 }
