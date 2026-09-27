@@ -220,12 +220,16 @@ void main() {
   testWidgets('ползунок «на цель» переносит выбранную сумму',
       (WidgetTester tester) async {
     final FakeWorld world = _living();
-    // Садовник без своей игры — заглушка «Сделать».
-    await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
+    // Светофор программиста — самая короткая смена.
+    await pumpWorldScreen(tester,
+        const JobPlayScreen(args: JobPlayArgs('programmer', variant: 'easy')),
         world: world);
     await _tap(tester, 'job:start');
-    await _tap(tester, 'game:placeholder:do');
+    for (final String id in <String>['red', 'yellow', 'green']) {
+      await _tap(tester, 'programmer:cmd:$id');
+    }
+    await _tap(tester, 'programmer:run');
+    await _tap(tester, 'programmer:done');
 
     final ResourceSnapshot before = world.snapshot;
     final Finder slider = find.byKey(const ValueKey<String>('job:slider'));

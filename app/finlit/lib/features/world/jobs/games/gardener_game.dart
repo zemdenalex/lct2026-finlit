@@ -1,0 +1,419 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/feel.dart';
+import '../../../../core/theme.dart';
+import '../mini_games.dart';
+
+/// Садовник: поливать сохнущие грядки (`docs/game/job-gardener.md`).
+///
+/// 🟡 Числа и тексты — копия `content/jobs.json → jobs.gardener`, пока
+/// контент работ не приходит в приложение через домен.
+///
+/// Два темпа. Обычный — 30 секунд, грядки сохнут сами. Спокойный — по ходам,
+/// без часов: включается при выключенных анимациях (ТЗ 3.6.7) или крупном
+/// шрифте. 🔴 Ключа `slowFactor` в `jobs.json` нет (open-questions), поэтому
+/// спокойный темп — не «медленнее в N раз», а ходы: ребёнок сам решает, когда
+/// дальше. Число ходов — локальная константа ниже.
+const int gardenerDurationSec = 30;
+const int gardenerBeds = 6;
+const int gardenerColumns = 3;
+const double gardenerDryMinSec = 2.0;
+const double gardenerDryMaxSec = 3.5;
+const double gardenerWiltAfterSec = 5.0;
+const int gardenerMaxDryAtOnce = 3;
+const double gardenerGreatShare = 0.9;
+const double gardenerOkShare = 0.6;
+
+const String gardenerLineGreat = 'Все грядки зелёные — огород сияет!';
+const String gardenerLineOk =
+    'Почти всё полили, пара листиков поникла, но оживут.';
+const String gardenerLineLow = 'Много сухих, но ничего — завтра поднимутся.';
+
+/// Спокойный темп: ходов за смену и через сколько ходов сухая грядка никнет.
+const int gardenerCalmTurns = 6;
+const int gardenerCalmWiltTurns = 2;
+
+/// Крупный шрифт, с которого темп спокойный.
+const double gardenerCalmTextScale = 1.3;
+
+const String gardenerHelp = 'Грядки понемногу сохнут: на сухой появляется '
+    'капля и надпись «Полей!». Нажми на такую грядку — она снова растёт. Не '
+    'успел — грядка поникнет, но не пропадёт: полей её, и она оживёт. Смена '
+    'идёт 30 секунд. Если анимации выключены или шрифт крупный, играешь по '
+    'ходам: полей сухие грядки и нажми «Дальше». Оплата от результата не '
+    'зависит.';
+
+Widget buildGardenerGame(BuildContext context, MiniGameArgs args) =>
+    GardenerGame(round: args.round, onDone: args.onDone);
+
+/// Что написать под итогом по доле политых.
+String gardenerResultLine(double share) => share >= gardenerGreatShare
+    ? gardenerLineGreat
+    : share >= gardenerOkShare
+        ? gardenerLineOk
+        : gardenerLineLow;
+
+enum GardenBed { growing, dry, wilted }
+
+class GardenerGame extends StatefulWidget {
+  const GardenerGame({super.key, this.round = 0, required this.onDone});
+
+  final int round;
+  final MiniGameDone onDone;
+
+  @override
+  State<GardenerGame> createState() => _GardenerGameState();
+}
+
+class _GardenerGameState extends State<GardenerGame> {
+  static const Duration _tick = Duration(milliseconds: 100);
+
+  late final math.Random _rng = math.Random(widget.round);
+  final List<GardenBed> _beds =
+      List<GardenBed>.filled(gardenerBeds, GardenBed.growing);
+
+  /// Обычный темп: когда грядка начала сохнуть (секунды). Спокойный: ход.
+  final List<double> _dryAt = List<double>.filled(gardenerBeds, 0);
+
+  bool? _calm;
+  Timer? _timer;
+  double _t = 0;
+  double _nextDry = 0;
+  int _turn = 0;
+  int _dried = 0;
+  int _watered = 0;
+  bool _over = false;
+  bool _sent = false;
+  String? _note;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_calm != null) return;
+    final bool calm = !context.motionOn ||
+        MediaQuery.textScalerOf(context).scale(1) >=
+            gardenerCalmTextScale - 1e-6;
+    _calm = calm;
+    if (calm) {
+      _dryTurn();
+    } else {
+      _dryOne();
+      _nextDry = _interval();
+      _timer = Timer.periodic(_tick, (_) => _onTick());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  double _interval() =>
+      gardenerDryMinSec +
+      _rng.nextDouble() * (gardenerDryMaxSec - gardenerDryMinSec);
+
+  int get _dryNow =>
+      _beds.where((GardenBed b) => b != GardenBed.growing).length;
+
+  /// Одна случайная растущая грядка начинает сохнуть (если есть место).
+  void _dryOne() {
+    if (_dryNow >= gardenerMaxDryAtOnce) return;
+    final List<int> free = <int>[
+      for (int i = 0; i < gardenerBeds; i++)
+        if (_beds[i] == GardenBed.growing) i,
+    ];
+    if (free.isEmpty) return;
+    final int i = free[_rng.nextInt(free.length)];
+    _beds[i] = GardenBed.dry;
+    _dryAt[i] = _calm! ? _turn.toDouble() : _t;
+    _dried++;
+  }
+
+  void _onTick() {
+    if (!mounted || _over) return;
+    setState(() {
+      _t += _tick.inMilliseconds / 1000;
+      for (int i = 0; i < gardenerBeds; i++) {
+        if (_beds[i] == GardenBed.dry &&
+            _t - _dryAt[i] >= gardenerWiltAfterSec) {
+          _beds[i] = GardenBed.wilted;
+        }
+      }
+      if (_t + 1e-9 >= gardenerDurationSec) {
+        _finish();
+        return;
+      }
+      if (_t + 1e-9 >= _nextDry) {
+        _dryOne();
+        _nextDry = _t + _interval();
+      }
+    });
+  }
+
+  /// Спокойный темп: в начале хода сохнут одна-две грядки.
+  void _dryTurn() {
+    final int count = _turn.isEven ? 1 : 2;
+    for (int k = 0; k < count; k++) {
+      _dryOne();
+    }
+  }
+
+  void _nextTurn() => setState(() {
+        _note = null;
+        for (int i = 0; i < gardenerBeds; i++) {
+          if (_beds[i] == GardenBed.dry &&
+              _turn + 1 - _dryAt[i] >= gardenerCalmWiltTurns) {
+            _beds[i] = GardenBed.wilted;
+          }
+        }
+        _turn++;
+        if (_turn >= gardenerCalmTurns) {
+          _finish();
+        } else {
+          _dryTurn();
+        }
+      });
+
+  void _finish() {
+    _timer?.cancel();
+    _timer = null;
+    _over = true;
+    _note = null;
+  }
+
+  void _water(int i) {
+    if (_over) return;
+    if (_beds[i] == GardenBed.growing) {
+      setState(() => _note = 'Эта грядка ещё влажная — поливать не нужно.');
+      return;
+    }
+    final bool wilted = _beds[i] == GardenBed.wilted;
+    setState(() {
+      _beds[i] = GardenBed.growing;
+      _watered++;
+      _note = wilted ? 'Грядка ${i + 1} ожила!' : null;
+    });
+    context.cue(Cue.done);
+  }
+
+  double get _share => _dried == 0 ? 1 : _watered / _dried;
+
+  void _done() {
+    if (_sent) return;
+    _sent = true;
+    widget.onDone(_share.clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final bool calm = _calm ?? false;
+    final int left = (gardenerDurationSec - _t).ceil().clamp(0, 999);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (!_over) ...<Widget>[
+          if (calm)
+            Text(
+              key: const ValueKey<String>('gardener:turn'),
+              'Ход ${_turn + 1} из $gardenerCalmTurns. Полей сухие грядки '
+              'и нажми «Дальше».',
+              style: text.bodyMedium,
+            )
+          else ...<Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.timer_outlined, color: AppColors.primary),
+                const SizedBox(width: Gap.xs),
+                Text(
+                  key: const ValueKey<String>('gardener:left'),
+                  'Осталось $left с',
+                  style: text.bodyMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: Gap.xs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Radii.chip),
+              child: LinearProgressIndicator(
+                value: (1 - _t / gardenerDurationSec).clamp(0.0, 1.0),
+                minHeight: 10,
+                color: SceneColors.leafDark,
+                backgroundColor: AppColors.grid,
+              ),
+            ),
+          ],
+          const SizedBox(height: Gap.sm),
+        ],
+        for (int row = 0; row * gardenerColumns < gardenerBeds; row++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Gap.sm),
+            child: Row(
+              children: <Widget>[
+                for (int c = 0; c < gardenerColumns; c++) ...<Widget>[
+                  if (c > 0) const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: _BedTile(
+                      index: row * gardenerColumns + c,
+                      state: _beds[row * gardenerColumns + c],
+                      onTap: _over
+                          ? null
+                          : () => _water(row * gardenerColumns + c),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (_note != null)
+          Text(
+            key: const ValueKey<String>('gardener:note'),
+            _note!,
+            style: text.bodyMedium,
+          ),
+        const SizedBox(height: Gap.sm),
+        if (_over) ...<Widget>[
+          _Box(
+            key: const ValueKey<String>('gardener:summary'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Icon(Icons.local_florist_rounded,
+                    color: SceneColors.leafDark),
+                const SizedBox(width: Gap.sm),
+                Expanded(
+                  child: Text(
+                    'Ты полил $_watered ${_bedsWord(_watered)} из $_dried.\n'
+                    '${gardenerResultLine(_share)}',
+                    style: text.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.md),
+          FilledButton.icon(
+            key: const ValueKey<String>('gardener:done'),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(TapSize.primary)),
+            onPressed: _done,
+            icon: const Icon(Icons.flag_rounded),
+            label: const Text('Закончить смену'),
+          ),
+        ] else if (calm)
+          FilledButton.icon(
+            key: const ValueKey<String>('gardener:next'),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(TapSize.primary)),
+            onPressed: _nextTurn,
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label:
+                Text(_turn == gardenerCalmTurns - 1 ? 'Закончить' : 'Дальше'),
+          ),
+      ],
+    );
+  }
+}
+
+String _bedsWord(int n) {
+  final int m10 = n % 10;
+  final int m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'грядку';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'грядки';
+  return 'грядок';
+}
+
+class _BedTile extends StatelessWidget {
+  const _BedTile({required this.index, required this.state, this.onTap});
+
+  final int index;
+  final GardenBed state;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, String label, Color bg, Color fg) = switch (state) {
+      GardenBed.growing => (
+          Icons.grass_rounded,
+          'Растёт',
+          AppColors.needsBg,
+          SceneColors.leafDark,
+        ),
+      GardenBed.dry => (
+          Icons.water_drop_rounded,
+          'Полей!',
+          const Color(0xFFF6E3B4),
+          SceneColors.blueprint,
+        ),
+      GardenBed.wilted => (
+          Icons.water_drop_rounded,
+          'Поникла',
+          const Color(0xFFE8D6C4),
+          SceneColors.barkDark,
+        ),
+    };
+    return Semantics(
+      button: true,
+      label: 'Грядка ${index + 1}: $label',
+      excludeSemantics: true,
+      child: Material(
+        key: ValueKey<String>('gardener:bed:$index'),
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.chip),
+          side: BorderSide(
+            color: state == GardenBed.growing ? AppColors.line : fg,
+            width: state == GardenBed.growing ? 1.5 : 3,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Radii.chip),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: TapSize.min + 24),
+            child: Padding(
+              padding: const EdgeInsets.all(Gap.xs),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(icon, color: fg, size: 32),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      key: ValueKey<String>('gardener:bed:$index:$label'),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Box extends StatelessWidget {
+  const _Box({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.needsBg,
+          borderRadius: BorderRadius.circular(Radii.chip),
+          border: Border.all(color: AppColors.line, width: 1.5),
+        ),
+        child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
+      );
+}

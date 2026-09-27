@@ -1,0 +1,422 @@
+import 'dart:collection';
+
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/features/world/jobs/games/courier_game.dart';
+import 'package:finlit/features/world/jobs/games/gardener_game.dart';
+import 'package:finlit/features/world/jobs/games/programmer_game.dart';
+import 'package:finlit/features/world/jobs/job_play_screen.dart';
+import 'package:finlit/features/world/world_routes.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/world_harness.dart';
+
+FakeWorld _living() => FakeWorld()
+  ..startWeek()
+  ..plan(needs: 100, wants: 100, goal: 0);
+
+/// Мир с купленным транспортом: копим стипендию, пока не хватит на велосипед.
+FakeWorld _withTransport() {
+  final FakeWorld w = FakeWorld();
+  for (int week = 0; week < 20; week++) {
+    w.startWeek();
+    final ResourceSnapshot s = w.snapshot;
+    w.plan(needs: 0, wants: 0, goal: s.unallocated);
+    if (w.snapshot.goal >= 1800) break;
+    w.sleep();
+    w.payBills();
+  }
+  expect(w.buy('transport_bike').ok, isTrue);
+  return w;
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// Для садовника в обычном темпе: таймер тикает всегда, pumpAndSettle нельзя.
+Future<void> _tapNow(WidgetTester tester, String key) async {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  await tester.ensureVisible(f);
+  await tester.pump();
+  await tester.tap(f);
+  await tester.pump();
+}
+
+String _textIn(WidgetTester tester, String key) {
+  final Finder box = find.byKey(ValueKey<String>(key));
+  return tester
+      .widgetList<Text>(find.descendant(
+          of: box, matching: find.byType(Text), matchRoot: true))
+      .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+      .join(' ');
+}
+
+Future<void> _pumpGame(WidgetTester tester, Widget game,
+    {bool disableAnimations = false, double textScale = 1}) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: buildAppTheme(),
+    builder: (BuildContext context, Widget? child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+          disableAnimations: disableAnimations,
+          textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: Scaffold(
+      body:
+          SingleChildScrollView(padding: const EdgeInsets.all(16), child: game),
+    ),
+  ));
+  await tester.pump();
+}
+
+bool _bedIs(String label, int i) => find
+    .byKey(ValueKey<String>('gardener:bed:$i:$label'))
+    .evaluate()
+    .isNotEmpty;
+
+/// Спокойный темп: поливаем всё сухое и жмём «Дальше» до конца.
+Future<void> _playGardenerCalm(WidgetTester tester,
+    {bool tapGreenOnce = false}) async {
+  bool tried = !tapGreenOnce;
+  for (int turn = 0; turn < gardenerCalmTurns; turn++) {
+    if (!tried) {
+      final int green =
+          List<int>.generate(gardenerBeds, (int i) => i).firstWhere(
+        (int i) => _bedIs('Растёт', i),
+      );
+      await _tap(tester, 'gardener:bed:$green');
+      expect(_textIn(tester, 'gardener:note'), contains('ещё влажная'));
+      tried = true;
+    }
+    for (int i = 0; i < gardenerBeds; i++) {
+      if (_bedIs('Полей!', i) || _bedIs('Поникла', i)) {
+        await _tap(tester, 'gardener:bed:$i');
+      }
+    }
+    await _tap(tester, 'gardener:next');
+  }
+}
+
+/// Лабиринт: кратчайший путь BFS как последовательность ходов.
+List<String> _route(CourierOrder o) {
+  final int n = o.size;
+  bool open(int r, int c) =>
+      r >= 0 && c >= 0 && r < n && c < n && '.SG'.contains(o.map[r][c]);
+  late (int, int) start;
+  late (int, int) goal;
+  for (int r = 0; r < n; r++) {
+    for (int c = 0; c < n; c++) {
+      if (o.map[r][c] == 'S') start = (r, c);
+      if (o.map[r][c] == 'G') goal = (r, c);
+    }
+  }
+  const Map<String, (int, int)> dirs = <String, (int, int)>{
+    'up': (-1, 0),
+    'down': (1, 0),
+    'left': (0, -1),
+    'right': (0, 1),
+  };
+  final Map<(int, int), ((int, int), String)> from =
+      <(int, int), ((int, int), String)>{};
+  final Queue<(int, int)> q = Queue<(int, int)>()..add(start);
+  final Set<(int, int)> seen = <(int, int)>{start};
+  while (q.isNotEmpty) {
+    final (int, int) p = q.removeFirst();
+    for (final MapEntry<String, (int, int)> d in dirs.entries) {
+      final (int, int) nx = (p.$1 + d.value.$1, p.$2 + d.value.$2);
+      if (open(nx.$1, nx.$2) && seen.add(nx)) {
+        from[nx] = (p, d.key);
+        q.add(nx);
+      }
+    }
+  }
+  if (!seen.contains(goal)) return const <String>[];
+  final List<String> moves = <String>[];
+  (int, int) at = goal;
+  while (at != start) {
+    moves.add(from[at]!.$2);
+    at = from[at]!.$1;
+  }
+  return moves.reversed.toList();
+}
+
+/// Курьер, ближний заказ: неверная посылка, стена, тупик, шаг назад — и
+/// доставка.
+Future<void> _playCourierNearWithMistakes(WidgetTester tester) async {
+  await _tap(tester, 'courier:parcel:p2');
+  expect(_textIn(tester, 'courier:feedback'), contains('Адрес другой'));
+  expect(find.byKey(const ValueKey<String>('courier:toRoute')), findsNothing);
+  await _tap(tester, 'courier:parcel:p1');
+  expect(_textIn(tester, 'courier:feedback'), contains('Та самая'));
+  await _tap(tester, 'courier:toRoute');
+
+  // Вниз со старта — дома.
+  await _tap(tester, 'courier:move:down');
+  expect(_textIn(tester, 'courier:note'), contains('дома'));
+  // В тупик (4, 1) и обратно.
+  for (final String m in <String>[
+    'right',
+    'down',
+    'down',
+    'right',
+    'down',
+    'down',
+  ]) {
+    await _tap(tester, 'courier:move:$m');
+  }
+  await _tap(tester, 'courier:move:left');
+  expect(_textIn(tester, 'courier:note'), contains('Тупик'));
+  await _tap(tester, 'courier:back');
+  expect(find.byKey(const ValueKey<String>('courier:note')), findsNothing);
+  // Соседняя клетка тапом, затем стрелкой.
+  await _tap(tester, 'courier:cell:4:3');
+  await _tap(tester, 'courier:move:right');
+  await _tap(tester, 'courier:done');
+}
+
+Future<void> _addBlocks(WidgetTester tester, List<String> ids) async {
+  for (final String id in ids) {
+    await _tap(tester, 'programmer:cmd:$id');
+  }
+}
+
+/// Программист, робот: поворот не в ту сторону → объяснение → исправление.
+Future<void> _playRobotWithMistake(WidgetTester tester) async {
+  await _addBlocks(tester, <String>['fwd', 'fwd', 'left', 'fwd', 'drop']);
+  await _tap(tester, 'programmer:run');
+  final String fb = _textIn(tester, 'programmer:feedback');
+  expect(fb, contains('Шаг 3'));
+  expect(fb, contains('налево'));
+  expect(fb, contains('направо'));
+  expect(find.byKey(const ValueKey<String>('programmer:done')), findsNothing);
+  // Убрать шаги 3–5 и поставить верные.
+  await _tap(tester, 'programmer:slot:2');
+  await _tap(tester, 'programmer:slot:2');
+  await _tap(tester, 'programmer:slot:2');
+  await _addBlocks(tester, <String>['right', 'fwd', 'drop']);
+  await _tap(tester, 'programmer:run');
+  expect(_textIn(tester, 'programmer:feedback'), contains('Всё сработало'));
+  await _tap(tester, 'programmer:done');
+}
+
+void main() {
+  group('садовник', () {
+    testWidgets('обычный темп: 30 секунд, итог, onDone один раз',
+        (WidgetTester tester) async {
+      final List<double> scores = <double>[];
+      await _pumpGame(tester, GardenerGame(onDone: scores.add));
+      expect(
+          find.byKey(const ValueKey<String>('gardener:left')), findsOneWidget);
+      // Поливаем всё сухое каждые полсекунды, кроме одной паузы.
+      for (int step = 0; step < 64; step++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        if (find
+            .byKey(const ValueKey<String>('gardener:summary'))
+            .evaluate()
+            .isNotEmpty) {
+          break;
+        }
+        if (step < 10 || step > 25) {
+          for (int i = 0; i < gardenerBeds; i++) {
+            if (_bedIs('Полей!', i) || _bedIs('Поникла', i)) {
+              await _tapNow(tester, 'gardener:bed:$i');
+            }
+          }
+        }
+      }
+      expect(_textIn(tester, 'gardener:summary'), contains('Ты полил'));
+      await _tapNow(tester, 'gardener:done');
+      await _tapNow(tester, 'gardener:done');
+      expect(scores, hasLength(1));
+      expect(scores.single, inInclusiveRange(0, 1));
+    });
+
+    testWidgets('анимации выключены — по ходам, без часов; проходится',
+        (WidgetTester tester) async {
+      final List<double> scores = <double>[];
+      await _pumpGame(tester, GardenerGame(onDone: scores.add),
+          disableAnimations: true);
+      expect(find.byKey(const ValueKey<String>('gardener:left')), findsNothing);
+      expect(
+          find.byKey(const ValueKey<String>('gardener:turn')), findsOneWidget);
+      // Время само не идёт.
+      await tester.pump(const Duration(seconds: 60));
+      expect(
+          find.byKey(const ValueKey<String>('gardener:summary')), findsNothing);
+      await _playGardenerCalm(tester, tapGreenOnce: true);
+      expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineGreat));
+      await _tap(tester, 'gardener:done');
+      expect(scores, <double>[1]);
+    });
+
+    testWidgets('в экране смены: ставка не зависит от политых, 360×640 при 1,3',
+        (WidgetTester tester) async {
+      final FakeWorld world = _living();
+      final JobOffer offer = world.offer('gardener')!;
+      final int free = world.snapshot.free;
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
+          world: world, textScale: 1.3);
+      await _tap(tester, 'job:start');
+      // Крупный шрифт — спокойный темп. Ничего не поливаем.
+      for (int t = 0; t < gardenerCalmTurns; t++) {
+        await _tap(tester, 'gardener:next');
+      }
+      expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineLow));
+      await _tap(tester, 'gardener:done');
+      expect(world.snapshot.free - free, offer.pay);
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey<String>('job:result:pay')))
+              .data,
+          '+${offer.pay}');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('курьер', () {
+    test('в каждом лабиринте есть путь от старта до дома клиента', () {
+      for (final CourierOrder o in courierOrders) {
+        expect(o.map.every((String row) => row.length == o.size), isTrue,
+            reason: o.id);
+        expect(_route(o), isNotEmpty, reason: o.id);
+        expect(o.parcels.where((CourierParcel p) => p.correct), hasLength(1),
+            reason: o.id);
+      }
+      expect(courierOrderFor('far').size, 9);
+    });
+
+    testWidgets('ошибки объясняются и исправляются, onDone один раз',
+        (WidgetTester tester) async {
+      final List<double> scores = <double>[];
+      await _pumpGame(tester, CourierGame(variant: 'near', onDone: scores.add));
+      await _playCourierNearWithMistakes(tester);
+      await _tap(tester, 'courier:done');
+      expect(scores, <double>[0.5]);
+    });
+
+    testWidgets('дальний заказ проходится', (WidgetTester tester) async {
+      final List<double> scores = <double>[];
+      await _pumpGame(tester, CourierGame(variant: 'far', onDone: scores.add));
+      await _tap(tester, 'courier:parcel:p3');
+      await _tap(tester, 'courier:toRoute');
+      for (final String m in _route(courierOrderFor('far'))) {
+        await _tap(tester, 'courier:move:$m');
+      }
+      await _tap(tester, 'courier:done');
+      expect(scores, <double>[1]);
+    });
+
+    testWidgets('в экране смены: с ошибками платит ставку; 360×640 при 1,3',
+        (WidgetTester tester) async {
+      final FakeWorld world = _withTransport();
+      final JobOffer offer = world.offer('courier', variant: 'near')!;
+      expect(offer.locked, isFalse);
+      final int free = world.snapshot.free;
+      await pumpWorldScreen(tester,
+          const JobPlayScreen(args: JobPlayArgs('courier', variant: 'near')),
+          world: world, textScale: 1.3);
+      await _tap(tester, 'job:start');
+      await _playCourierNearWithMistakes(tester);
+      expect(world.snapshot.free - free,
+          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey<String>('job:result:pay')))
+              .data,
+          '+${offer.pay}');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('программист', () {
+    test('проверка — симуляция, а не сравнение строк', () {
+      final ProgTask robot = programmerTaskFor('medium');
+      expect(programmerFirstMismatch(robot, robot.solution), isNull);
+      expect(
+          programmerFirstMismatch(
+              robot, <String>['fwd', 'fwd', 'left', 'fwd', 'drop']),
+          3);
+      expect(programmerFirstMismatch(robot, <String>['fwd']), 2);
+      final ProgTask garden = programmerTaskFor('hard');
+      expect(programmerFirstMismatch(garden, garden.solution), isNull);
+      // Лишний блок вместо нужного — расхождение на его шаге.
+      expect(
+          programmerFirstMismatch(garden, <String>[
+            'open',
+            'water1',
+            'turn',
+            'water2',
+            'close',
+            'extra_music',
+          ]),
+          6);
+      final ProgTask light = programmerTaskFor(null);
+      expect(light.id, 'traffic_light');
+      expect(programmerFirstMismatch(light, light.solution), isNull);
+    });
+
+    testWidgets('робот: ошибка на шаге объясняется и исправляется',
+        (WidgetTester tester) async {
+      final List<double> scores = <double>[];
+      await _pumpGame(
+          tester, ProgrammerGame(variant: 'medium', onDone: scores.add));
+      await _playRobotWithMistake(tester);
+      await _tap(tester, 'programmer:done');
+      expect(scores, <double>[0.5]);
+    });
+
+    testWidgets('светофор и полив проходятся без анимаций',
+        (WidgetTester tester) async {
+      for (final String tier in <String>['easy', 'hard']) {
+        final List<double> scores = <double>[];
+        final ProgTask task = programmerTaskFor(tier);
+        await _pumpGame(
+            tester,
+            ProgrammerGame(
+                key: ValueKey<String>(tier), variant: tier, onDone: scores.add),
+            disableAnimations: true);
+        await _addBlocks(tester, task.solution);
+        await _tap(tester, 'programmer:run');
+        await _tap(tester, 'programmer:done');
+        expect(scores, <double>[1], reason: tier);
+      }
+    });
+
+    testWidgets('в экране смены: с ошибкой платит ставку; 360×640 при 1,3',
+        (WidgetTester tester) async {
+      final FakeWorld world = _living();
+      final JobOffer offer = world.offer('programmer', variant: 'medium')!;
+      final int free = world.snapshot.free;
+      await pumpWorldScreen(
+          tester,
+          const JobPlayScreen(
+              args: JobPlayArgs('programmer', variant: 'medium')),
+          world: world,
+          textScale: 1.3);
+      await _tap(tester, 'job:start');
+      await _playRobotWithMistake(tester);
+      expect(world.snapshot.free - free,
+          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey<String>('job:result:pay')))
+              .data,
+          '+${offer.pay}');
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

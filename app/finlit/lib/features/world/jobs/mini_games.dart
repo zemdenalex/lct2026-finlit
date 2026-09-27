@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
+import 'games/courier_game.dart';
+import 'games/gardener_game.dart';
+import 'games/programmer_game.dart';
 
 /// Игра кончилась: оценка эффективности 0..1.
 ///
@@ -51,6 +54,9 @@ class MiniGame {
 const Map<String, MiniGame> miniGames = <String, MiniGame>{
   'cashier': MiniGame(help: cashierHelp, build: buildCashierGame),
   'consultant': MiniGame(help: consultantHelp, build: buildConsultantGame),
+  'gardener': MiniGame(help: gardenerHelp, build: buildGardenerGame),
+  'courier': MiniGame(help: courierHelp, build: buildCourierGame),
+  'programmer': MiniGame(help: programmerHelp, build: buildProgrammerGame),
 };
 
 /// Игра для работы без своей мини-игры: одна кнопка «Сделать» (оценка 1).
