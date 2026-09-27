@@ -59,8 +59,9 @@ class WorldGame implements World {
   List<Map<String, Object?>> toJson() =>
       _journal.map((WorldEntry e) => e.toJson()).toList();
 
-  /// Свёрнутое состояние — для итогов недели и отладки.
-  WorldState get state => _state;
+  /// Свёрнутое состояние — для итогов недели и отладки. Свежая свёртка, а не
+  /// живой объект: правка снаружи не должна менять мир мимо журнала.
+  WorldState get state => WorldState.fold(_journal, config);
 
   void _write(
     Enum kind,
