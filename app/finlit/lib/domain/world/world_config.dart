@@ -10,6 +10,8 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'world_events.dart';
+
 /// Уровень еды недели (`food.options[]`).
 class WorldFood {
   const WorldFood({
@@ -191,6 +193,9 @@ class WorldConfig {
     this.payPerks = const <String, ({String jobId, double mult})>{
       'pet_kitten': (jobId: 'consultant', mult: 1.1),
     },
+    this.events = const <WorldEventSpec>[],
+    this.eventsPerWeekMax = 2,
+    this.eventRepeatWeeks = 4,
   });
 
   // ── деньги ──
@@ -299,6 +304,19 @@ class WorldConfig {
   final Map<String, double> decayPerks;
   final Map<String, ({String jobId, double mult})> payPerks;
 
+  // ── события недели (A10, `events.json`) ──
+
+  /// События из `events.json → events[]` ([parseWorldEvents]). По умолчанию
+  /// пусто: тексты событий живут только в файле, и мир без загрузчика
+  /// событий не показывает (старые тесты чисел идут без них).
+  final List<WorldEventSpec> events;
+
+  /// `_rules.frequency`: не больше стольких событий за неделю (1–2).
+  final int eventsPerWeekMax;
+
+  /// `_rules.frequency`: одно и то же событие — не чаще раза в столько недель.
+  final int eventRepeatWeeks;
+
   WorldFood? food(String id) => _find(foods, (WorldFood f) => f.id == id);
   WorldHome? home(String id) => _find(homes, (WorldHome h) => h.id == id);
   WorldPet? pet(String id) => _find(pets, (WorldPet p) => p.id == id);
@@ -308,6 +326,8 @@ class WorldConfig {
       _find(leisure, (WorldLeisure l) => l.id == id);
   WorldJob? job(String id, String? variant) =>
       _find(jobs, (WorldJob j) => j.id == id && j.variant == variant);
+  WorldEventSpec? event(String id) =>
+      _find(events, (WorldEventSpec e) => e.id == id);
 
   static T? _find<T>(List<T> list, bool Function(T) test) {
     for (final T x in list) {

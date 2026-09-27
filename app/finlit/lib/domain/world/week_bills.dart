@@ -2,7 +2,10 @@ import 'world_config.dart';
 
 /// Какой обязательный счёт. Порядок значений = порядок оплаты:
 /// 🔴 корм питомцам первым (ТЗ §2 — питомцу навредить нельзя).
-enum BillKind { petFood, food, rent }
+///
+/// [extra] — добавка события к обязательному этой недели
+/// (`required_extra_pocket_x`, «сломался рюкзак»), платится последней.
+enum BillKind { petFood, food, rent, extra }
 
 /// Откуда заплачен один счёт.
 class BillPayment {
@@ -53,6 +56,7 @@ class WeekBills {
     required String foodId,
     required int rent,
     required bool takeFromGoal,
+    int extra = 0,
   }) {
     final int pockets = need + want + free;
     final WorldFood? chosen = config.food(foodId);
@@ -62,7 +66,7 @@ class WeekBills {
     if (chosen != null &&
         simple != null &&
         chosen.id != simple.id &&
-        pockets < petFood + chosen.price + rent) {
+        pockets < petFood + chosen.price + rent + extra) {
       eaten = simple;
       downgraded = true;
     }
@@ -79,6 +83,7 @@ class WeekBills {
         BillKind.petFood => petFood,
         BillKind.food => eaten?.price ?? 0,
         BillKind.rent => rent,
+        BillKind.extra => extra,
       };
       int due = amount;
       int take(int available) {

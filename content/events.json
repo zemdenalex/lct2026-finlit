@@ -4,6 +4,7 @@
   "_effects_schema": {
     "money_pocket_x": "± доля карманных ЭТОЙ недели, в кошелёк (минус — трата). Суммы относительные: подарок 200 на 1-й неделе огромный, на 10-й мелкий. Округление до монеты.",
     "savings_pocket_x": "± доля карманных, в копилку (цель).",
+    "savings_from": "откуда берётся savings_pocket_x > 0. Нет ключа (или \"gift\") — новые деньги, подарок (бабушка). \"wallet\" — перевод своих монет: из ХОЧУ, затем из заработка. \"pocket_money\" (в recurring) — часть карманных новой недели, до плана. Минус всегда тратит из копилки.",
     "required_extra_pocket_x": "добавка к обязательным тратам этой недели (например, новый рюкзак).",
     "happiness": "± 😊 сразу.",
     "energy": "± ⚡ сразу (досуг/работа внутри события).",
@@ -19,12 +20,14 @@
   "_rules": {
     "affordability": "Вариант, на который не хватает денег (в кошельке или копилке — смотря откуда платим) или сил ⚡, показывается, но недоступен: Финни говорит, чего и сколько не хватает (ТЗ 2.5.6.4). В каждом событии есть вариант без трат денег, поэтому выбор не пропадает.",
     "frequency": "1–2 события в неделю; одно и то же событие не чаще раза в 4 недели.",
+    "building": "events[].building — здание города с «!» (id из assets/art/registry.json → buildings: home, grocery, job-centre, pet-shop, park, cinema, piggy-bank).",
     "demo": "В демо-режиме все события доступны сразу, условия (conditions) можно пропустить (ТЗ 2.5.8.5)."
   },
   "events": [
     {
       "id": "cinema_vs_pet_food",
       "topic": "planning",
+      "building": "cinema",
       "conditions": {
         "has_pet": true,
         "min_week": 2
@@ -63,6 +66,7 @@
     {
       "id": "bike_sale_today",
       "topic": "savings",
+      "building": "grocery",
       "conditions": {
         "no_transport": true,
         "savings_min_share_of_goal": {
@@ -96,6 +100,7 @@
     {
       "id": "grandma_gift",
       "topic": "savings",
+      "building": "home",
       "conditions": {
         "min_week": 2
       },
@@ -136,6 +141,7 @@
     {
       "id": "backpack_broke",
       "topic": "planning",
+      "building": "grocery",
       "conditions": {
         "min_week": 3
       },
@@ -174,6 +180,7 @@
     {
       "id": "friend_birthday",
       "topic": "planning",
+      "building": "home",
       "conditions": {
         "min_week": 2
       },
@@ -214,6 +221,7 @@
     {
       "id": "friend_birthday_day",
       "topic": "planning",
+      "building": "home",
       "conditions": {
         "flag_any": [
           "gift_ready",
@@ -262,6 +270,7 @@
     {
       "id": "slot_machine_sim",
       "topic": "savings",
+      "building": "park",
       "conditions": {
         "min_week": 1
       },
@@ -331,6 +340,7 @@
     {
       "id": "want_cafe_empty_want",
       "topic": "planning",
+      "building": "cinema",
       "conditions": {
         "min_week": 2
       },
@@ -368,6 +378,7 @@
     {
       "id": "tired_but_good_shift",
       "topic": "planning",
+      "building": "job-centre",
       "conditions": {
         "energy_min": 3,
         "energy_max": 5
@@ -399,6 +410,7 @@
     {
       "id": "piggy_challenge",
       "topic": "savings",
+      "building": "piggy-bank",
       "conditions": {
         "min_week": 3
       },
@@ -410,8 +422,10 @@
           "label": "Откладывать по 10% карманных 4 недели",
           "effects": {
             "savings_pocket_x": 0.1,
+            "savings_from": "wallet",
             "recurring": {
               "savings_pocket_x": 0.1,
+              "savings_from": "pocket_money",
               "weeks": 4
             },
             "flag": "auto_save"
@@ -423,8 +437,10 @@
           "label": "Откладывать по 30% карманных 4 недели",
           "effects": {
             "savings_pocket_x": 0.3,
+            "savings_from": "wallet",
             "recurring": {
               "savings_pocket_x": 0.3,
+              "savings_from": "pocket_money",
               "weeks": 4
             },
             "flag": "auto_save"
@@ -443,6 +459,7 @@
     {
       "id": "clothes_sale",
       "topic": "planning",
+      "building": "grocery",
       "conditions": {
         "min_week": 3
       },

@@ -7,6 +7,7 @@ import 'week_bills.dart';
 import 'world_catalog.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
+import 'world_events.dart';
 import 'world_fold.dart';
 
 /// Мир Финни на журнале (карточки A2–A4).
@@ -260,6 +261,7 @@ class WorldGame implements World {
         petFood: _state.petFoodBill,
         foodId: _state.foodId,
         rent: _state.rentBill,
+        extra: _state.extraBill,
         takeFromGoal: takeFromGoal,
       );
 
@@ -268,19 +270,604 @@ class WorldGame implements World {
 
   // ─────────────────── C2: A10–A14 (контракт 27.09) ───────────────────
 
-  /// A10. 🔴 События недели на журнале — карточка A7: пока их нет, у мира на
-  /// журнале событие не появляется никогда. Поток B видит события на
-  /// `FakeWorld`.
-  @override
-  PendingEvent? get pendingEvent => null;
+  // ───────────────────── A10: события недели на журнале ─────────────────────
+  //
+  // Всё состояние событий — свёртка журнала (`WorldState`): какое ждёт
+  // выбора, сколько показано за неделю, когда показано каждое, метки и
+  // повторяющиеся эффекты. Здесь только правила.
+  //
+  // Расписание (`_rules.frequency`, решение 23.09 «по расписанию, не
+  // случайно»; порядок среди подходящих — Р3, пока так):
+  // - в начале недели (план подтверждён) — первое подходящее: сначала
+  //   продолжения (`flag_any`), потом по кругу с (неделя − 1)-го события;
+  // - внутри недели — только «реактивные» (условие по ⚡ или метке), после
+  //   действий, которые меняют ⚡; после продолжения — ещё одно по кругу;
+  // - не больше [WorldConfig.eventsPerWeekMax] за неделю, одно и то же — не
+  //   чаще раза в [WorldConfig.eventRepeatWeeks] недель.
+
+  WorldEventSpec? get _pendingSpec {
+    if (_state.phase != WeekPhase.living) return null;
+    final String? id = _state.pendingEventId;
+    return id == null ? null : config.event(id);
+  }
 
   @override
-  String? get eventBuildingId => pendingEvent?.buildingId;
+  PendingEvent? get pendingEvent {
+    final WorldEventSpec? e = _pendingSpec;
+    if (e == null) return null;
+    return PendingEvent(
+      id: e.id,
+      topic: e.topic,
+      title: e.title,
+      text: e.situation,
+      buildingId: e.buildingId,
+      choices: <PendingEventChoice>[
+        for (final WorldEventOptionSpec o in _visibleOptions(e))
+          PendingEventChoice(
+            id: o.id,
+            label: o.label,
+            preview: _preview(o),
+            blockReason: _choiceBlock(o),
+          ),
+      ],
+    );
+  }
+
+  @override
+  String? get eventBuildingId => _pendingSpec?.buildingId;
+
+  /// Метка свежая: поставлена раньше этой недели и после прошлого показа
+  /// события [e]. [shown] — событие уже показано на этой неделе (тогда
+  /// «прошлый показ» — тот, что был до нынешнего).
+  bool _flagFresh(String flag, WorldEventSpec e, {required bool shown}) {
+    final int? set = _state.flagsSetWeek[flag];
+    if (set == null || set >= _state.weekNo) return false;
+    final int since = shown
+        ? _state.eventPrevShown[e.id] ?? -1
+        : _state.eventLastShown[e.id] ?? -1;
+    return set > since;
+  }
+
+  /// Варианты показанного события: у варианта с `conditions.flag` — только
+  /// при свежей метке.
+  List<WorldEventOptionSpec> _visibleOptions(WorldEventSpec e) =>
+      <WorldEventOptionSpec>[
+        for (final WorldEventOptionSpec o in e.options)
+          if (o.conditions.flag == null ||
+              _flagFresh(o.conditions.flag!, e, shown: true))
+            o,
+      ];
+
+  /// Цель, о которой говорит событие: `transport` — активная цель, если это
+  /// транспорт, иначе первый транспорт каталога.
+  String _eventGoalItem(String goal) {
+    if (goal != 'transport') return goal;
+    final String? active = _state.activeGoalId;
+    if (active != null && config.transports.containsKey(active)) return active;
+    return config.transports.keys.isEmpty ? goal : config.transports.keys.first;
+  }
+
+  bool _eligible(WorldEventSpec e) {
+    final EventConditions c = e.conditions;
+    final int w = _state.weekNo;
+    final int? last = _state.eventLastShown[e.id];
+    if (last != null && w - last < config.eventRepeatWeeks) return false;
+    if (c.minWeek != null && w < c.minWeek!) return false;
+    if (c.hasPet != null && _state.hasAnyPet != c.hasPet) return false;
+    if (c.noTransport != null && _state.hasTransport == c.noTransport) {
+      return false;
+    }
+    final String? goal = c.savingsGoal;
+    if (goal != null) {
+      final String item = _eventGoalItem(goal);
+      if (_alreadyHas(item)) return false;
+      if (_state.goal + _eps < _priceOf(item) * (c.savingsShare ?? 0)) {
+        return false;
+      }
+    }
+    if (c.energyMin != null && _state.energy + _eps < c.energyMin!) {
+      return false;
+    }
+    if (c.energyMax != null && _state.energy - _eps > c.energyMax!) {
+      return false;
+    }
+    if (c.flagAny.isNotEmpty &&
+        !c.flagAny.any((String f) => _flagFresh(f, e, shown: false))) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Порядок проверки: продолжения, потом по кругу с (неделя − 1)-го.
+  List<WorldEventSpec> get _eventOrder {
+    final List<WorldEventSpec> all = config.events;
+    final int n = all.length;
+    if (n == 0) return const <WorldEventSpec>[];
+    final int start = (math.max(1, _state.weekNo) - 1) % n;
+    final List<WorldEventSpec> ring = <WorldEventSpec>[
+      for (int i = 0; i < n; i++) all[(start + i) % n],
+    ];
+    return <WorldEventSpec>[
+      ...ring.where((WorldEventSpec e) => e.conditions.flagAny.isNotEmpty),
+      ...ring.where((WorldEventSpec e) => e.conditions.flagAny.isEmpty),
+    ];
+  }
+
+  /// Показать событие, если пора: запись `eventShown`. [weekOpening] —
+  /// план только что подтверждён; иначе — только реактивные, а
+  /// [allowRing] разрешает ещё одно по кругу (после продолжения).
+  void _maybeShowEvent({required bool weekOpening, bool allowRing = false}) {
+    if (_state.phase != WeekPhase.living || _state.pendingEventId != null) {
+      return;
+    }
+    if (_state.eventsShownThisWeek >= config.eventsPerWeekMax) return;
+    for (final WorldEventSpec e in _eventOrder) {
+      if (!weekOpening && !allowRing && !e.conditions.reactive) continue;
+      if (!_eligible(e)) continue;
+      _write(WorldLedgerKind.eventShown, 'event.shown',
+          args: <String, Object?>{
+            'eventId': e.id,
+            'topic': e.topic,
+            'building': e.buildingId,
+          });
+      return;
+    }
+  }
+
+  int _pocketShare(double x) => (config.pocketMoney * x).round();
+
+  int _eventBuyPrice(EventEffects f) =>
+      (_priceOf(f.buy!) * (1 - f.discount)).round();
+
+  int _eventGoalPrice(EventEffects f, String item) =>
+      (_priceOf(item) * (1 - f.goalDiscountShare)).round();
+
+  int _leisureGain(WorldLeisure l, String kind) {
+    final int raw = l.happiness + (kind == 'pet_play' ? _petCount - 1 : 0);
+    return math.max(
+        0,
+        math.min(
+            raw, config.leisureWeeklyCap - _state.leisureHappinessThisWeek));
+  }
+
+  /// Почему вариант недоступен (`_rules.affordability`, ТЗ 2.5.6.4) — те же
+  /// коды, что у досуга, покупки и смены; остальное — `event.*`.
+  BlockReason? _choiceBlock(WorldEventOptionSpec o) {
+    final EventEffects f = o.effects;
+    final int pockets = _state.want + _state.free;
+    int wallet = 0;
+    int goal = 0;
+    double energy = 0;
+
+    final String? kind = f.leisure;
+    if (kind != null) {
+      final WorldLeisure? l = config.leisureKind(kind);
+      if (l == null) {
+        return BlockReason('leisure.unknown', 'Такого отдыха нет: $kind.');
+      }
+      if (kind == 'pet_play' && _petCount == 0) {
+        return const BlockReason('leisure.no_pet', 'Сначала нужен питомец.');
+      }
+      final double cost = _leisureEnergy(l);
+      if (_state.energy + _eps < cost) {
+        return BlockReason('leisure.energy',
+            'Нужно ⚡ $cost, есть ${roundEnergy(_state.energy)}.');
+      }
+      if (f.payFromSavings) {
+        if (_state.goal < l.price) {
+          return BlockReason('event.goal_short',
+              'В копилке ${_state.goal}, а нужно ${l.price}.');
+        }
+        goal += l.price;
+      } else {
+        if (pockets < l.price) {
+          return BlockReason(
+              'leisure.short', 'Не хватает ${l.price - pockets}.');
+        }
+        wallet += l.price;
+      }
+      energy += cost;
+    }
+
+    final String? item = f.buy;
+    if (item != null) {
+      if ((config.cloth(item) ?? config.decorItem(item)) == null) {
+        return BlockReason('buy.unknown', 'Такого в магазине нет: $item.');
+      }
+      if (_state.owned.containsKey(item)) {
+        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      }
+      final int price = _eventBuyPrice(f);
+      if (pockets < price) {
+        return BlockReason('buy.short', 'Не хватает ${price - pockets}.');
+      }
+      wallet += price;
+    }
+
+    final String? jobId = f.shift;
+    if (jobId != null) {
+      final WorldJob? job = config.job(jobId, null);
+      if (job == null) {
+        return BlockReason('job.unknown', 'Такой работы нет: $jobId.');
+      }
+      final JobOffer offer = _offerFor(job);
+      if (offer.blockReason != null) return offer.blockReason;
+      energy += offer.energyCost;
+    }
+
+    final String? goalRef = f.goalDiscountGoal;
+    if (goalRef != null) {
+      final String target = _eventGoalItem(goalRef);
+      if (!_isGoalItem(target)) {
+        return BlockReason('goal.unknown', 'Такой цели нет: $target.');
+      }
+      if (_alreadyHas(target)) {
+        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      }
+      goal += _eventGoalPrice(f, target);
+    }
+
+    if (f.savingsX < 0) goal += _pocketShare(-f.savingsX);
+    if (f.savingsX > 0 && f.savingsFrom != SavingsSource.gift) {
+      wallet += _pocketShare(f.savingsX);
+    }
+    if (f.moneyX < 0) wallet += _pocketShare(-f.moneyX);
+    if (f.energy < 0) energy -= f.energy;
+
+    if (_state.goal < goal) {
+      return BlockReason(
+          'event.goal_short', 'В копилке ${_state.goal}, а нужно $goal.');
+    }
+    if (pockets < wallet) {
+      return BlockReason('event.short', 'Не хватает ${wallet - pockets}.');
+    }
+    if (_state.energy + _eps < energy) {
+      return BlockReason('event.energy',
+          'Нужно ⚡ ${roundEnergy(energy)}, есть ${roundEnergy(_state.energy)}.');
+    }
+    return null;
+  }
+
+  /// Что изменится — до выбора. 😊 — примерно (до границ 0–100).
+  EffectPreview _preview(WorldEventOptionSpec o) {
+    final EventEffects f = o.effects;
+    int coins = _pocketShare(f.moneyX);
+    int goal = 0;
+    double energy = f.energy;
+    int happiness = f.happiness;
+
+    final int saved = _pocketShare(f.savingsX);
+    goal += saved;
+    if (saved > 0 && f.savingsFrom != SavingsSource.gift) coins -= saved;
+
+    final String? kind = f.leisure;
+    final WorldLeisure? l = kind == null ? null : config.leisureKind(kind);
+    if (l != null) {
+      if (f.payFromSavings) {
+        goal -= l.price;
+      } else {
+        coins -= l.price;
+      }
+      energy -= _leisureEnergy(l);
+      happiness += _leisureGain(l, kind!);
+    }
+    final String? item = f.buy;
+    final WorldItem? thing =
+        item == null ? null : config.cloth(item) ?? config.decorItem(item);
+    if (thing != null) {
+      coins -= _eventBuyPrice(f);
+      happiness += thing.happinessByWeek.first;
+    }
+    final WorldJob? job = f.shift == null ? null : config.job(f.shift!, null);
+    if (job != null) {
+      final JobOffer offer = _offerFor(job);
+      coins += offer.pay;
+      energy -= offer.energyCost;
+    }
+    final String? goalRef = f.goalDiscountGoal;
+    if (goalRef != null) {
+      goal -= _eventGoalPrice(f, _eventGoalItem(goalRef));
+      happiness += config.goalReachedBonus;
+    }
+    return EffectPreview(
+      coins: coins,
+      goal: goal,
+      energy: roundEnergy(energy),
+      happiness: _happinessDelta(happiness),
+      weeklyBill: _pocketShare(f.requiredExtraX),
+    );
+  }
+
+  static String _sourceName(SavingsSource s) => switch (s) {
+        SavingsSource.gift => 'gift',
+        SavingsSource.wallet => 'wallet',
+        SavingsSource.pocketMoney => 'pocket_money',
+      };
+
+  /// Эффект `recurring` в форме `events.json` — пишется в журнал выбора.
+  static Map<String, Object?> _recurringJson(EventEffects r) =>
+      <String, Object?>{
+        if (r.moneyX != 0) 'money_pocket_x': r.moneyX,
+        if (r.savingsX != 0) 'savings_pocket_x': r.savingsX,
+        if (r.savingsX != 0) 'savings_from': _sourceName(r.savingsFrom),
+        if (r.happiness != 0) 'happiness': r.happiness,
+      };
 
   @override
   WorldResult resolveEvent(String choiceId) {
-    // canDo здесь всегда отказывает: фаза или «событий нет».
-    return canDo(WorldAction.resolveEvent, id: choiceId)!.refusal;
+    final BlockReason? block = canDo(WorldAction.resolveEvent, id: choiceId);
+    if (block != null) return block.refusal;
+    final WorldEventSpec e = _pendingSpec!;
+    final WorldEventOptionSpec o = e.option(choiceId)!;
+    final EventEffects f = o.effects;
+    final ResourceSnapshot before = _state.snapshot;
+    final Map<String, Object?> base = <String, Object?>{
+      'eventId': e.id,
+      'choiceId': o.id,
+    };
+
+    // Симуляция «понарошку»: счёт считается один раз и пишется в журнал.
+    final SlotSimSpec? simSpec = f.simulation == null ? null : e.simulation;
+    final ({int spent, int won, int? accessorySpin})? sim =
+        simSpec?.run(_journal.length);
+    final String say = finniLine(
+      o.finni,
+      _onboarding.progress.nickname,
+      sim == null
+          ? const <String, String>{}
+          : <String, String>{'spent': '${sim.spent}', 'won': '${sim.won}'},
+    );
+
+    // 1. Сам выбор: прямые деньги, копилка, ⚡, 😊, метка, добавка к счёту.
+    int want = 0;
+    int free = 0;
+    int goal = 0;
+    int income = 0;
+    int wantLeft = _state.want;
+    void spend(int amount) {
+      final int w = math.min(wantLeft, amount);
+      wantLeft -= w;
+      want -= w;
+      free -= amount - w;
+    }
+
+    final int money = _pocketShare(f.moneyX);
+    if (money > 0) {
+      free += money;
+      income += money;
+    } else if (money < 0) {
+      spend(-money);
+    }
+    final int saved = _pocketShare(f.savingsX);
+    goal += saved;
+    if (saved > 0) {
+      if (f.savingsFrom == SavingsSource.gift) {
+        income += saved;
+      } else {
+        spend(saved);
+      }
+    }
+    final double de = roundEnergy(f.energy < 0
+        ? -math.min(-f.energy, _state.energy)
+        : math.min(f.energy, math.max(0.0, config.energyMax - _state.energy)));
+    final int extra = _pocketShare(f.requiredExtraX);
+    final EventEffects? rec = f.recurring;
+    // Цены досуга и смены — как на кнопке, до записи выбора: 😊 выбора
+    // меняет множитель ⚡, и проверка «хватает ли» должна совпасть с тратой.
+    final String? kind = f.leisure;
+    final WorldLeisure? l = kind == null ? null : config.leisureKind(kind);
+    final double leisureCost = l == null ? 0 : _leisureEnergy(l);
+    final int leisureGain = l == null ? 0 : _leisureGain(l, kind!);
+    final String? jobId = f.shift;
+    final JobOffer? shift =
+        jobId == null ? null : _offerFor(config.job(jobId, null)!);
+    _write(WorldLedgerKind.eventChoice, 'event.choice',
+        want: want,
+        free: free,
+        goal: goal,
+        energy: de,
+        happiness: _happinessDelta(f.happiness),
+        args: <String, Object?>{
+          ...base,
+          'topic': e.topic,
+          'reason': say,
+          if (f.flag != null) 'flag': f.flag,
+          if (extra != 0) 'extraBill': extra,
+          if (f.energyNextWeek != 0) 'energyNextWeek': f.energyNextWeek,
+          if (income > 0) 'income': income,
+          if (rec != null) 'recurring': _recurringJson(rec),
+          if (rec != null) 'recurringWeeks': f.recurringWeeks,
+        });
+
+    // 2. Последствия — каждое своей записью с причиной `event.*`.
+    bool spentEnergy = de < 0;
+    if (l != null) {
+      final ({int want, int free}) pay = f.payFromSavings
+          ? (want: 0, free: 0)
+          : _fromWantThenFree(l.price)!;
+      _write(WorldLedgerKind.leisure, 'event.leisure',
+          want: -pay.want,
+          free: -pay.free,
+          goal: f.payFromSavings ? -l.price : 0,
+          energy: -math.min(leisureCost, _state.energy),
+          happiness: _happinessDelta(leisureGain),
+          args: <String, Object?>{
+            ...base,
+            'kind': kind,
+            'price': l.price,
+            if (f.payFromSavings) 'fromGoal': true,
+          });
+      spentEnergy = true;
+    }
+    final String? item = f.buy;
+    if (item != null) {
+      final WorldItem thing = (config.cloth(item) ?? config.decorItem(item))!;
+      final int price = _eventBuyPrice(f);
+      final ({int want, int free}) pay = _fromWantThenFree(price)!;
+      _write(WorldLedgerKind.itemOwned, 'event.buy',
+          want: -pay.want,
+          free: -pay.free,
+          happiness: _happinessDelta(thing.happinessByWeek.first),
+          args: <String, Object?>{
+            ...base,
+            'itemId': item,
+            'price': price,
+            'discount': f.discount,
+          });
+    }
+    if (shift != null) {
+      // Смена из события — обычная (без мини-игры): ставка карточки, без
+      // опыта и бонуса, засчитывается в лимиты смен.
+      final Map<String, Object?> job = <String, Object?>{
+        ...base,
+        'jobId': jobId,
+        'pay': shift.pay,
+      };
+      _write(WorldLedgerKind.jobStarted, 'event.shift', args: job);
+      _write(WorldLedgerKind.jobPayout, 'event.shift',
+          free: shift.pay,
+          energy: -math.min(shift.energyCost, _state.energy),
+          args: <String, Object?>{
+            ...job,
+            'bonus': 0,
+            'score': 0.0,
+            'good': false,
+          });
+      spentEnergy = true;
+    }
+    final String? goalRef = f.goalDiscountGoal;
+    if (goalRef != null) {
+      final String target = _eventGoalItem(goalRef);
+      final int price = _eventGoalPrice(f, target);
+      final WorldLedgerKind bought = config.pet(target) != null
+          ? WorldLedgerKind.petBought
+          : config.transports.containsKey(target)
+              ? WorldLedgerKind.transportBought
+              : WorldLedgerKind.homeBought;
+      _write(bought, 'event.goal_discount',
+          goal: -price,
+          happiness: _happinessDelta(config.goalReachedBonus),
+          args: <String, Object?>{
+            ...base,
+            'itemId': target,
+            'price': price,
+            'discount': f.goalDiscountShare,
+          });
+    }
+    if (sim != null) {
+      _write(WorldLedgerKind.simulationRun, 'event.simulation',
+          args: <String, Object?>{
+            ...base,
+            'simulation': simSpec!.id,
+            'spent': sim.spent,
+            'won': sim.won,
+            if (sim.accessorySpin != null) 'accessory': simSpec.accessoryName,
+            if (sim.accessorySpin != null) 'accessorySpin': sim.accessorySpin,
+          });
+    }
+
+    final String tail = spentEnergy ? _afterEnergySpent() : '';
+    _maybeShowEvent(
+        weekOpening: false, allowRing: e.conditions.flagAny.isNotEmpty);
+    final ResourceSnapshot after = _state.snapshot;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'event.choice',
+      reason: '$say$tail',
+      nextStep: o.nextStep,
+      coins: after.available - before.available,
+      goal: after.goal - before.goal,
+      energy: roundEnergy(after.energy - before.energy),
+      happiness: after.happiness - before.happiness,
+    );
+  }
+
+  /// Повтор эффектов выбора в начале недели (`recurring`): запись
+  /// `eventChoice` с причиной `event.recurring` на каждый действующий.
+  /// Автоматический: не хватает — берётся сколько есть, без отказа.
+  ({int coins, int goal}) _applyRecurring() {
+    int coins = 0;
+    int goal = 0;
+    final int w = _state.weekNo;
+    final List<ActiveRecurring> due = _state.recurring
+        .where((ActiveRecurring r) => r.fromWeek <= w && w <= r.toWeek)
+        .toList();
+    for (final ActiveRecurring r in due) {
+      final EventEffects f = EventEffects.fromJson(
+          r.effect, 'recurring ${r.eventId}/${r.choiceId}',
+          recurring: true);
+      int unallocated = 0;
+      int want = 0;
+      int free = 0;
+      int g = 0;
+      int income = 0;
+      int unallocLeft = _state.unallocated;
+      int wantLeft = _state.want;
+      int freeLeft = _state.free;
+      int take(int amount, {required bool pocketFirst}) {
+        int left = amount;
+        if (pocketFirst) {
+          final int u = math.min(unallocLeft, left);
+          unallocLeft -= u;
+          unallocated -= u;
+          left -= u;
+        }
+        final int a = math.min(wantLeft, left);
+        wantLeft -= a;
+        want -= a;
+        left -= a;
+        final int b = math.min(freeLeft, left);
+        freeLeft -= b;
+        free -= b;
+        left -= b;
+        return amount - left;
+      }
+
+      final int money = _pocketShare(f.moneyX);
+      if (money > 0) {
+        free += money;
+        income += money;
+      } else if (money < 0) {
+        take(-money, pocketFirst: true);
+      }
+      final int saved = _pocketShare(f.savingsX);
+      if (saved > 0) {
+        switch (f.savingsFrom) {
+          case SavingsSource.gift:
+            g += saved;
+            income += saved;
+          case SavingsSource.pocketMoney:
+            final int u = math.min(unallocLeft, saved);
+            unallocLeft -= u;
+            unallocated -= u;
+            g += u;
+          case SavingsSource.wallet:
+            g += take(saved, pocketFirst: false);
+        }
+      } else if (saved < 0) {
+        g -= math.min(-saved, _state.goal);
+      }
+      final int dh = _happinessDelta(f.happiness);
+      if (unallocated == 0 && want == 0 && free == 0 && g == 0 && dh == 0) {
+        continue;
+      }
+      _write(WorldLedgerKind.eventChoice, 'event.recurring',
+          unallocated: unallocated,
+          want: want,
+          free: free,
+          goal: g,
+          happiness: dh,
+          args: <String, Object?>{
+            'eventId': r.eventId,
+            'choiceId': r.choiceId,
+            'week': w - r.fromWeek + 1,
+            'weeks': r.toWeek - r.fromWeek + 1,
+            if (income > 0) 'income': income,
+          });
+      coins += unallocated + want + free;
+      goal += g;
+    }
+    return (coins: coins, goal: goal);
   }
 
   @override
@@ -365,7 +952,15 @@ class WorldGame implements World {
         return null;
       case WorldAction.resolveEvent:
         if (p != WeekPhase.living) return _phaseBlock('event');
-        return const BlockReason('event.none', 'Сейчас событий нет.');
+        final WorldEventSpec? ev = _pendingSpec;
+        if (ev == null) {
+          return const BlockReason('event.none', 'Сейчас событий нет.');
+        }
+        if (id == null) return null;
+        for (final WorldEventOptionSpec o in _visibleOptions(ev)) {
+          if (o.id == id) return _choiceBlock(o);
+        }
+        return BlockReason('event.unknown', 'Такого варианта нет: $id.');
     }
   }
 
@@ -468,17 +1063,19 @@ class WorldGame implements World {
           args: <String, Object?>{'amount': config.startGift});
     }
     final int gift = first ? config.startGift : 0;
+    final ({int coins, int goal}) rec = _applyRecurring();
     return WorldResult(
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
-      reason: first
-          ? 'Финни переехал! Стипендия за учёбу — ${config.pocketMoney}'
-              '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
-          : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.',
+      reason: (first
+              ? 'Финни переехал! Стипендия за учёбу — ${config.pocketMoney}'
+                  '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
+              : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
+          (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
       nextStep:
           'Счёт недели от ${_state.weeklyBill} — разложи монеты по конвертам',
-      coins: config.pocketMoney,
-      goal: gift,
+      coins: config.pocketMoney + rec.coins,
+      goal: gift + rec.goal,
       energy: energy,
     );
   }
@@ -511,6 +1108,7 @@ class WorldGame implements World {
           'goal': goal,
           'free': rest,
         });
+    _maybeShowEvent(weekOpening: true);
     final int bill = _state.weeklyBill;
     return WorldResult(
       ok: true,
@@ -607,6 +1205,7 @@ class WorldGame implements World {
           'good': good,
         });
     final String tail = _afterEnergySpent();
+    _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,
       reasonCode: 'job.payout',
@@ -710,6 +1309,7 @@ class WorldGame implements World {
           free: -pay.free,
           energy: gain,
           args: <String, Object?>{'itemId': itemId, 'price': price});
+      _maybeShowEvent(weekOpening: false);
       return WorldResult(
         ok: true,
         reasonCode: 'buy.snack',
@@ -757,6 +1357,7 @@ class WorldGame implements World {
         happiness: dh,
         args: <String, Object?>{'kind': kind, 'price': l.price});
     final String tail = _afterEnergySpent();
+    _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,
       reasonCode: 'leisure.done',
