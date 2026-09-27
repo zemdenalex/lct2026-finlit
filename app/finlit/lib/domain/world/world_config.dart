@@ -1,0 +1,531 @@
+/// Числа нового мира — один объект, который домен получает снаружи.
+///
+/// 🔴 Домен не читает файлы (`layering_test`). Загрузчик `content/economy.json`
+/// и `jobs.json` (карточка A1) строит [WorldConfig] и передаёт в `WorldGame`.
+/// До этого значения по умолчанию = Настя v13 (27.09) + решения 27.09
+/// (`docs/game/open-questions.md` P1–P4): рыбка 400, стартовый подарок 200.
+///
+/// Имена полей повторяют ключи `economy.json`, чтобы загрузчик был прямым
+/// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
+library;
+
+/// Уровень еды недели (`food.options[]`).
+class WorldFood {
+  const WorldFood({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.happiness,
+    required this.energyNextWeek,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+
+  /// 😊 за неделю, когда эта еда съедена.
+  final int happiness;
+
+  /// ⚡ на следующую неделю.
+  final double energyNextWeek;
+}
+
+/// Жильё (`homes.options[]`). Цена 0 — стартовое, не цель.
+class WorldHome {
+  const WorldHome({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.weeklyCost,
+    required this.energyPerWeek,
+    required this.happinessPerWeek,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+  final int weeklyCost;
+  final double energyPerWeek;
+  final int happinessPerWeek;
+
+  bool get isGoal => price > 0;
+}
+
+/// Питомец (`pets.roster[]`).
+class WorldPet {
+  const WorldPet({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.foodPerWeek,
+    required this.happinessPerWeek,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+  final int foodPerWeek;
+  final int happinessPerWeek;
+}
+
+/// Вещь из магазина: одежда (угасающая 😊), декор (+😊 один раз).
+class WorldItem {
+  const WorldItem({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.happinessByWeek,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+
+  /// 😊 по неделям владения: [0] — при покупке, [1] — через неделю…
+  /// У декора один элемент.
+  final List<int> happinessByWeek;
+}
+
+/// Досуг (`leisure`).
+class WorldLeisure {
+  const WorldLeisure({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.energy,
+    required this.happiness,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+
+  /// Базовая ⚡ без «на жизнь».
+  final double energy;
+  final int happiness;
+}
+
+/// Работа или её уровень (`jobs.json`). 🔴 [energy] — базовая цена, «на жизнь»
+/// добавляет домен.
+class WorldJob {
+  const WorldJob({
+    required this.id,
+    required this.title,
+    required this.pay,
+    required this.energy,
+    this.variant,
+    this.needs,
+  });
+
+  final String id;
+  final String? variant;
+  final String title;
+  final int pay;
+  final double energy;
+
+  /// Что открывает работу: `transport` или id вещи (питомца).
+  final String? needs;
+}
+
+/// Все числа нового мира.
+class WorldConfig {
+  const WorldConfig({
+    this.pocketMoney = 400,
+    this.startGift = 200,
+    this.energyBasePerWeek = 10,
+    this.energyMax = 14,
+    this.livingDrainPerAction = 1,
+    this.sleepMinLeftForBonus = 1,
+    this.sleepCarryNextWeek = 1,
+    this.sleepHappiness = 3,
+    this.exhaustedHappiness = 0,
+    this.happinessStart = 50,
+    this.happinessMin = 0,
+    this.happinessMax = 100,
+    this.happinessNeutral = 50,
+    this.payMultPerPoint = 0.004,
+    this.payMultMin = 0.9,
+    this.payMultMax = 1.15,
+    this.energyCostMultPerPoint = 0.005,
+    this.energyCostMultMin = 0.85,
+    this.energyCostMultMax = 1.15,
+    this.weeklyDecayBase = 6,
+    this.weeklyDecayK = 0.5,
+    this.leisureWeeklyCap = 16,
+    this.goalReachedBonus = 10,
+    this.petsHappinessCap = 14,
+    this.petTapHappiness = 1,
+    this.familyHelpHappiness = -6,
+    this.simpleFoodId = 'food_simple',
+    this.startFoodId = 'food_simple',
+    this.startHomeId = 'home_room',
+    this.maxShiftsPerWeek = 5,
+    this.maxShiftsPerJobPerWeek = 2,
+    this.experienceGrowth = 1.03,
+    this.efficiencyShare = 0.1,
+    this.savedRegularlyMinShare = 0.1,
+    this.stageMinPoints = const <int>[0, 4, 9],
+    this.stageSteps = const <int>[1, 3, 10],
+    this.snackId = 'snack',
+    this.snackPrice = 120,
+    this.snackEnergyNow = 1,
+    this.snackMaxPerWeek = 2,
+    this.transportPrice = 1800,
+    this.transportDiscount = 0.5,
+    this.transportMinJobEnergy = 1,
+    this.foods = _foods,
+    this.homes = _homes,
+    this.pets = _pets,
+    this.transports = _transports,
+    this.clothes = _clothes,
+    this.decor = _decor,
+    this.leisure = _leisure,
+    this.jobs = _jobs,
+    this.sleepHappinessPerks = const <String, int>{'pet_hamster': 2},
+    this.sleepCarryPerks = const <String, double>{'pet_turtle': 1},
+    this.decayPerks = const <String, double>{'pet_fish': -1},
+    this.payPerks = const <String, ({String jobId, double mult})>{
+      'pet_kitten': (jobId: 'consultant', mult: 1.1),
+    },
+  });
+
+  // ── деньги ──
+  final int pocketMoney;
+  final int startGift;
+
+  // ── ⚡ ──
+  final double energyBasePerWeek;
+  final double energyMax;
+  final double livingDrainPerAction;
+  final double sleepMinLeftForBonus;
+  final double sleepCarryNextWeek;
+  final int sleepHappiness;
+
+  /// v13 слайд 16: «когда энергия закончилась — нет штрафа». В старом файле −2.
+  final int exhaustedHappiness;
+
+  // ── 😊 ──
+  final int happinessStart;
+  final int happinessMin;
+  final int happinessMax;
+  final int happinessNeutral;
+  final double payMultPerPoint;
+  final double payMultMin;
+  final double payMultMax;
+  final double energyCostMultPerPoint;
+  final double energyCostMultMin;
+  final double energyCostMultMax;
+
+  /// Остывание в конце недели: base + k × (😊 на начало недели − нейтраль).
+  /// v13: 6 при 😊 50 (в старом файле 12).
+  final double weeklyDecayBase;
+  final double weeklyDecayK;
+  final int leisureWeeklyCap;
+  final int goalReachedBonus;
+  final int petsHappinessCap;
+  final int petTapHappiness;
+
+  /// `shortfall_rule.order[family_help].happiness`.
+  final int familyHelpHappiness;
+
+  // ── счета ──
+  /// Куда понижается еда при нехватке (`shortfall_rule.order[downgrade_food].to`).
+  final String simpleFoodId;
+  final String startFoodId;
+  final String startHomeId;
+
+  // ── работа ──
+  final int maxShiftsPerWeek;
+  final int maxShiftsPerJobPerWeek;
+  final double experienceGrowth;
+
+  /// Бонус за эффективность: доля ставки при оценке 1. 🟡 Число не решено.
+  final double efficiencyShare;
+
+  // ── рост ──
+  final double savedRegularlyMinShare;
+
+  /// Пороги очков по стадиям в порядке `WorldStage.values`.
+  final List<int> stageMinPoints;
+
+  /// Ступень оплаты по стадиям (×1 / ×3 / ×10).
+  final List<int> stageSteps;
+
+  // ── перекус ──
+  final String snackId;
+  final int snackPrice;
+  final double snackEnergyNow;
+  final int snackMaxPerWeek;
+
+  // ── транспорт ──
+  final int transportPrice;
+  final double transportDiscount;
+  final double transportMinJobEnergy;
+
+  // ── каталоги ──
+  final List<WorldFood> foods;
+  final List<WorldHome> homes;
+  final List<WorldPet> pets;
+
+  /// id транспорта → название. Цена у всех [transportPrice].
+  final Map<String, String> transports;
+  final List<WorldItem> clothes;
+  final List<WorldItem> decor;
+  final List<WorldLeisure> leisure;
+  final List<WorldJob> jobs;
+
+  // ── перки питомцев (`pets.roster[].perk`) ──
+  final Map<String, int> sleepHappinessPerks;
+  final Map<String, double> sleepCarryPerks;
+  final Map<String, double> decayPerks;
+  final Map<String, ({String jobId, double mult})> payPerks;
+
+  WorldFood? food(String id) => _find(foods, (WorldFood f) => f.id == id);
+  WorldHome? home(String id) => _find(homes, (WorldHome h) => h.id == id);
+  WorldPet? pet(String id) => _find(pets, (WorldPet p) => p.id == id);
+  WorldItem? cloth(String id) => _find(clothes, (WorldItem c) => c.id == id);
+  WorldItem? decorItem(String id) => _find(decor, (WorldItem d) => d.id == id);
+  WorldLeisure? leisureKind(String id) =>
+      _find(leisure, (WorldLeisure l) => l.id == id);
+  WorldJob? job(String id, String? variant) =>
+      _find(jobs, (WorldJob j) => j.id == id && j.variant == variant);
+
+  static T? _find<T>(List<T> list, bool Function(T) test) {
+    for (final T x in list) {
+      if (test(x)) return x;
+    }
+    return null;
+  }
+
+  // ─────────────────────── значения по умолчанию: v13 ───────────────────────
+
+  static const List<WorldFood> _foods = <WorldFood>[
+    WorldFood(
+        id: 'food_simple',
+        title: 'Простая еда',
+        price: 200,
+        happiness: 1,
+        energyNextWeek: 0),
+    WorldFood(
+        id: 'food_regular',
+        title: 'Обычная еда',
+        price: 300,
+        happiness: 3,
+        energyNextWeek: 1),
+    WorldFood(
+        id: 'food_tasty',
+        title: 'Вкусная еда',
+        price: 450,
+        happiness: 7,
+        energyNextWeek: 2),
+  ];
+
+  static const List<WorldHome> _homes = <WorldHome>[
+    WorldHome(
+        id: 'home_room',
+        title: 'Комната',
+        price: 0,
+        weeklyCost: 250,
+        energyPerWeek: 0,
+        happinessPerWeek: 0),
+    WorldHome(
+        id: 'home_flat',
+        title: 'Квартира',
+        price: 4000,
+        weeklyCost: 400,
+        energyPerWeek: 1,
+        happinessPerWeek: 4),
+    WorldHome(
+        id: 'home_house',
+        title: 'Дом',
+        price: 12000,
+        weeklyCost: 700,
+        energyPerWeek: 2,
+        happinessPerWeek: 8),
+  ];
+
+  /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.
+  static const List<WorldPet> _pets = <WorldPet>[
+    WorldPet(
+        id: 'pet_fish',
+        title: 'Рыбка',
+        price: 400,
+        foodPerWeek: 40,
+        happinessPerWeek: 3),
+    WorldPet(
+        id: 'pet_hamster',
+        title: 'Хомяк',
+        price: 750,
+        foodPerWeek: 60,
+        happinessPerWeek: 4),
+    WorldPet(
+        id: 'pet_turtle',
+        title: 'Черепаха',
+        price: 900,
+        foodPerWeek: 50,
+        happinessPerWeek: 4),
+    WorldPet(
+        id: 'pet_kitten',
+        title: 'Котёнок',
+        price: 1800,
+        foodPerWeek: 120,
+        happinessPerWeek: 6),
+    WorldPet(
+        id: 'pet_dog',
+        title: 'Собака',
+        price: 3200,
+        foodPerWeek: 180,
+        happinessPerWeek: 7),
+  ];
+
+  static const Map<String, String> _transports = <String, String>{
+    'transport_bike': 'Велосипед',
+    'transport_scooter': 'Самокат',
+    'transport_skateboard': 'Скейт',
+  };
+
+  static const List<WorldItem> _clothes = <WorldItem>[
+    WorldItem(
+        id: 'cloth_cap',
+        title: 'Кепка',
+        price: 300,
+        happinessByWeek: <int>[6, 3, 1]),
+    WorldItem(
+        id: 'cloth_scarf',
+        title: 'Шарф',
+        price: 350,
+        happinessByWeek: <int>[6, 3, 1]),
+    WorldItem(
+        id: 'cloth_hoodie',
+        title: 'Толстовка',
+        price: 600,
+        happinessByWeek: <int>[9, 5, 2]),
+    WorldItem(
+        id: 'cloth_sneakers',
+        title: 'Кроссовки',
+        price: 800,
+        happinessByWeek: <int>[11, 6, 3]),
+  ];
+
+  static const List<WorldItem> _decor = <WorldItem>[
+    WorldItem(
+        id: 'poster_city',
+        title: 'Плакат «Город»',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'poster_pets',
+        title: 'Плакат «Питомцы»',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'poster_music',
+        title: 'Плакат «Музыка»',
+        price: 450,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'plant_cactus',
+        title: 'Кактус',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'plant_flower',
+        title: 'Цветок',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'plant_floor',
+        title: 'Напольное растение',
+        price: 650,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'light_bulb',
+        title: 'Лампочка',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'light_garland_short',
+        title: 'Короткая гирлянда',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'light_garland_long',
+        title: 'Длинная гирлянда',
+        price: 750,
+        happinessByWeek: <int>[3]),
+  ];
+
+  static const List<WorldLeisure> _leisure = <WorldLeisure>[
+    WorldLeisure(id: 'park', title: 'Парк', price: 0, energy: 1, happiness: 6),
+    WorldLeisure(
+        id: 'cafe',
+        title: 'Кафе с друзьями',
+        price: 200,
+        energy: 1,
+        happiness: 9),
+    WorldLeisure(
+        id: 'cinema',
+        title: 'Кино с друзьями',
+        price: 300,
+        energy: 2,
+        happiness: 12),
+    WorldLeisure(
+        id: 'pet_play',
+        title: 'Игра с питомцем',
+        price: 0,
+        energy: 1,
+        happiness: 4),
+  ];
+
+  static const List<WorldJob> _jobs = <WorldJob>[
+    WorldJob(
+        id: 'consultant', title: 'Продавец-консультант', pay: 300, energy: 2),
+    WorldJob(id: 'cashier', title: 'Кассир', pay: 260, energy: 2),
+    WorldJob(id: 'gardener', title: 'Садовник', pay: 180, energy: 1),
+    WorldJob(
+        id: 'programmer',
+        variant: 'easy',
+        title: 'Программист · лёгкая',
+        pay: 260,
+        energy: 2),
+    WorldJob(
+        id: 'programmer',
+        variant: 'medium',
+        title: 'Программист · средняя',
+        pay: 360,
+        energy: 3),
+    WorldJob(
+        id: 'programmer',
+        variant: 'hard',
+        title: 'Программист · сложная',
+        pay: 460,
+        energy: 4),
+    WorldJob(
+        id: 'courier',
+        variant: 'near',
+        title: 'Курьер · близко',
+        pay: 300,
+        energy: 2,
+        needs: 'transport'),
+    WorldJob(
+        id: 'courier',
+        variant: 'district',
+        title: 'Курьер · район',
+        pay: 400,
+        energy: 3,
+        needs: 'transport'),
+    WorldJob(
+        id: 'courier',
+        variant: 'far',
+        title: 'Курьер · далеко',
+        pay: 520,
+        energy: 4,
+        needs: 'transport'),
+    WorldJob(
+        id: 'dog_walker',
+        title: 'Выгульщик собак',
+        pay: 220,
+        energy: 1,
+        needs: 'pet_dog'),
+  ];
+}
