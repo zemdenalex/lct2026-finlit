@@ -7,6 +7,7 @@ import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../world_routes.dart';
+import '../world_state.dart';
 
 /// Куда ведёт здание города: id из `assets/art/registry.json → buildings`
 /// → маршрут нового мира (`docs/game/screen-city-iso.md`, «Правила»).
@@ -106,9 +107,14 @@ class _CityScreenState extends State<CityScreen> {
     }
   }
 
+  /// Параметр — для тестов; из таблицы маршрутов берётся из [WorldState].
+  String? get _eventId =>
+      widget.eventBuildingId ?? maybeWorldState(context)?.eventBuildingId;
+
   CityBuilding? get _eventBuilding {
+    final String? id = _eventId;
     for (final CityBuilding b in cityBuildings) {
-      if (b.id == widget.eventBuildingId) return b;
+      if (b.id == id) return b;
     }
     return null;
   }

@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import '../../domain/world/contract.dart';
 import '../../domain/world/fake_world.dart';
@@ -24,6 +25,15 @@ class WorldState extends ChangeNotifier {
   /// Последний итог действия — для карточки «почему» на экране.
   WorldResult? lastResult;
 
+  /// Здание с событием недели («!» в городе, S2). 🟡 Заглушка на стороне
+  /// экранов: в контракте пока нет событий (A7) — появятся, берём оттуда.
+  String? eventBuildingId;
+
+  void setEventBuilding(String? id) {
+    eventBuildingId = id;
+    notifyListeners();
+  }
+
   /// Выполнить действие мира и перерисовать всех слушателей.
   WorldResult act(WorldResult Function(World w) action) {
     final WorldResult r = action(_world);
@@ -42,6 +52,7 @@ class WorldState extends ChangeNotifier {
     _world = world ?? FakeWorld();
     profile = const WorldProfile();
     lastResult = null;
+    eventBuildingId = null;
     notifyListeners();
   }
 }
@@ -80,4 +91,14 @@ class WorldProfile {
         childNick: childNick ?? this.childNick,
         finniName: finniName ?? this.finniName,
       );
+}
+
+/// [WorldState] над деревом или null — для экранов, которые показывают и в
+/// тестах без провайдера.
+WorldState? maybeWorldState(BuildContext context, {bool listen = true}) {
+  try {
+    return Provider.of<WorldState>(context, listen: listen);
+  } on ProviderNotFoundException {
+    return null;
+  }
 }
