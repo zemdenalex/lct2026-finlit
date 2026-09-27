@@ -39,6 +39,7 @@ class WorldGame implements World {
     Iterable<WorldEntry> journal = const <WorldEntry>[],
     OnboardingProgress onboarding = const OnboardingProgress(),
     OnboardingSave? saveOnboarding,
+    this.onJournalChanged,
   })  : _journal = List<WorldEntry>.of(journal),
         _onboarding = OnboardingKeeper(onboarding, saveOnboarding) {
     _state = WorldState.fold(_journal, config);
@@ -51,6 +52,7 @@ class WorldGame implements World {
     WorldConfig config = const WorldConfig(),
     OnboardingProgress onboarding = const OnboardingProgress(),
     OnboardingSave? saveOnboarding,
+    void Function()? onJournalChanged,
   }) {
     final List<WorldEntry> entries = <WorldEntry>[];
     int bad = 0;
@@ -67,11 +69,19 @@ class WorldGame implements World {
         config: config,
         journal: entries,
         onboarding: onboarding,
-        saveOnboarding: saveOnboarding)
+        saveOnboarding: saveOnboarding,
+        onJournalChanged: onJournalChanged)
       ..unreadable = bad;
   }
 
   final WorldConfig config;
+
+  /// Журнал пополнился (ТЗ 2.5.13.1). Зовётся на **каждую** запись, в том
+  /// числе посреди действия из нескольких записей, поэтому сохранять журнал
+  /// прямо отсюда нельзя — только отметить и сохранить позже, когда действие
+  /// закончилось (`lib/data/world_save.dart`). Отказ записей не пишет — и не
+  /// зовёт. Домен про диск не знает.
+  final void Function()? onJournalChanged;
   final List<WorldEntry> _journal;
   late WorldState _state;
 
@@ -123,6 +133,7 @@ class WorldGame implements World {
     );
     _journal.add(e);
     _state.apply(e);
+    onJournalChanged?.call();
   }
 
   /// Изменение 😊, которое реально случится с учётом границ 0–100.

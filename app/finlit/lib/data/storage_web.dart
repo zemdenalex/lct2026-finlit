@@ -56,11 +56,14 @@ class WebStorage implements Storage {
     if (raw == null) return null;
     try {
       return (jsonDecode(raw) as Map<Object?, Object?>).cast<String, Object?>();
-    } on FormatException {
-      // То же правило, что у файла: битая запись не роняет запуск.
-      await delete(key);
-      return null;
-    } on TypeError {
+    } on Object {
+      // То же правило, что у файла: битая запись не роняет запуск, а
+      // откладывается в [brokenKey].
+      try {
+        await write(brokenKey(key), <String, Object?>{'raw': raw});
+      } on Object {
+        // Квота кончилась — запуск всё равно важнее.
+      }
       await delete(key);
       return null;
     }

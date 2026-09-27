@@ -27,12 +27,23 @@ class FileStorage implements Storage {
   Future<Map<String, Object?>?> read(String key) async {
     final File f = _file(key);
     if (!f.existsSync()) return null;
+    String raw = '';
     try {
-      return (jsonDecode(await f.readAsString()) as Map<Object?, Object?>)
-          .cast<String, Object?>();
-    } on FormatException {
+      raw = await f.readAsString();
+      return (jsonDecode(raw) as Map<Object?, Object?>).cast<String, Object?>();
+    } on Object catch (e) {
+      // Ошибка ввода-вывода — не порча: файл не трогаем, пусть решает
+      // вызывающий.
+      if (e is! FormatException && e is! TypeError) rethrow;
       // Битый файл не должен ронять запуск: §3.4 запрещает потерю прогресса,
       // но упавшее на старте приложение хуже, чем начатая заново игра.
+      // Не JSON, не объект, не UTF-8. Содержимое откладывается в
+      // [brokenKey], а не стирается: его ещё можно разобрать.
+      try {
+        await write(brokenKey(key), <String, Object?>{'raw': raw});
+      } on Object {
+        // Отложить не вышло — запуск всё равно важнее.
+      }
       await f.delete();
       return null;
     }
