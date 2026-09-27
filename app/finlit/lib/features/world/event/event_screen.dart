@@ -81,7 +81,7 @@ class _EventScreenState extends State<EventScreen> {
   Widget build(BuildContext context) {
     final WorldState? ws = maybeWorldState(context);
     final PendingEvent? ev = _resolved ?? ws?.world.pendingEvent;
-    final String finni = ws?.profile.finniName ?? 'Финни';
+    final String finni = ws?.finniName ?? 'Финни';
     final ({PendingEventChoice choice, WorldResult result})? outcome = _outcome;
     final WorldResult? refusal = _refusal;
     final bool land = WorldLayout.isLandscape(context);
