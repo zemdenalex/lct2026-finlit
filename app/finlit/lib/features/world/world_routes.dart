@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
+import 'demo/world_demo_screen.dart';
 import 'dev/sprite_test_screen.dart';
 import 'event/event_screen.dart';
 import 'home/room_screen.dart';
@@ -32,6 +34,8 @@ abstract final class WorldRoutes {
   static const String event = '/w/event'; // S10 · B8
   static const String review = '/w/review'; // S11 · B8
   static const String sprites = '/w/dev/sprites'; // B0
+  static const String adult = '/w/adult'; // S14 · B9
+  static const String demo = '/w/demo'; // S16 · B9
 }
 
 /// Аргумент маршрута [WorldRoutes.job]: какую смену играть.
@@ -55,4 +59,6 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.event: (_) => const EventScreen(),
   WorldRoutes.review: (_) => const WeekReviewScreen(),
   WorldRoutes.sprites: (_) => const SpriteTestScreen(),
+  WorldRoutes.adult: (_) => const WorldAdultScreen(),
+  WorldRoutes.demo: (_) => const WorldDemoScreen(),
 };
