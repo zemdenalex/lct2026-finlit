@@ -69,9 +69,10 @@ cd app/finlit && flutter pub deps --style=compact
 | stabilityai/stable-diffusion-xl-base-1.0 | CreativeML Open RAIL++-M | [карточка модели](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0), [текст лицензии](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md) |
 | nerijs/pixel-art-xl (LoRA для SDXL) | CreativeML Open RAIL-M | [карточка модели](https://huggingface.co/nerijs/pixel-art-xl) |
 
-Обе лицензии разрешают использовать и распространять результаты генерации, в том числе в
-продукте, при соблюдении ограничений на назначение использования (приложение для детей о
-финансовой грамотности под них не попадает).
+Обе лицензии из семейства OpenRAIL: они разрешают использование модели и её результатов, но
+ограничивают назначение использования (список ограничений — приложение к тексту лицензии).
+🟡 заполнить: Денис — сверить с текстом обеих лицензий и процитировать пункт о праве на
+результаты генерации и об ограничениях.
 
 🟡 заполнить: Денис — условия использования изображений ChatGPT (ссылка на действующие Terms
 of Use OpenAI и дата), подтвердить, что права на результат генерации у команды.
