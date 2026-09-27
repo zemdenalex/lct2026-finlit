@@ -1,0 +1,249 @@
+import '../ledger/ledger_entry.dart' show LedgerKind;
+import 'contract.dart';
+import 'world_config.dart';
+import 'world_entry.dart';
+import 'world_mood.dart';
+
+/// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
+double roundEnergy(double v) => (v * 100).round() / 100;
+
+/// Состояние мира, **свёрнутое** из журнала. Нигде не хранится.
+///
+/// 🔴 Единственный способ получить деньги, ⚡, 😊, фазу недели и владение —
+/// [WorldState.fold]. Поэтому перезапуск = та же свёртка того же журнала
+/// (ТЗ 2.5.13.1), а число не меняется без записи с причиной (ТЗ 2.5.4.3).
+class WorldState {
+  WorldState._(this.config)
+      : happiness = config.happinessStart,
+        happinessAtWeekStart = config.happinessStart,
+        foodId = config.startFoodId,
+        homeId = config.startHomeId,
+        rentHomeId = config.startHomeId;
+
+  final WorldConfig config;
+
+  WeekPhase phase = WeekPhase.onboarding;
+  int weekNo = 0;
+
+  // ── деньги ──
+  int need = 0;
+  int want = 0;
+  int goal = 0;
+  int free = 0;
+  int unallocated = 0;
+
+  // ── ⚡ и 😊 ──
+  double energy = 0;
+  int happiness;
+  int happinessAtWeekStart;
+
+  // ── рост ──
+  int growthPoints = 0;
+  int experience = 0;
+
+  // ── выборы и владение ──
+  String foodId;
+
+  /// Где Финни живёт сейчас (последний купленный дом).
+  String homeId;
+
+  /// За какое жильё платим на этой неделе: дом на момент начала недели.
+  String rentHomeId;
+  String? activeGoalId;
+  String? activePetId;
+
+  /// id вещи → номер недели покупки.
+  final Map<String, int> owned = <String, int>{};
+
+  // ── неделя ──
+  WeekEnd? endedBy;
+  bool billsPaid = false;
+  int shiftsThisWeek = 0;
+  final Map<String, int> shiftsByJob = <String, int>{};
+  int leisureHappinessThisWeek = 0;
+  int snacksThisWeek = 0;
+  int incomeThisWeek = 0;
+
+  /// Чистое отложенное за неделю: взносы в ЦЕЛЬ минус снятое из неё.
+  int depositsThisWeek = 0;
+
+  /// ⚡, которые закрытая неделя передаёт следующей: сон + еда.
+  double carryNextWeek = 0;
+
+  /// Игровой день = число действий, тративших ⚡, за всю игру (T7).
+  int day = 0;
+  int lastTapDay = -1;
+
+  /// Последнее, что изменило 😊: `reasonCode` записи и на сколько — для
+  /// причины настроения (A12).
+  String? moodCauseCode;
+  int moodCauseDelta = 0;
+
+  /// Записи с неизвестным видом, пропущенные при чтении — не сюда: их
+  /// считает загрузчик. Здесь только число свёрнутых записей.
+  int entries = 0;
+
+  int get available => need + want + free + unallocated;
+
+  /// Сколько монет в карманах, из которых платятся счета (без ЦЕЛИ).
+  int get pockets => need + want + free;
+
+  WorldStage get stage {
+    WorldStage s = WorldStage.values.first;
+    for (int i = 0; i < WorldStage.values.length; i++) {
+      if (i < config.stageMinPoints.length &&
+          growthPoints >= config.stageMinPoints[i]) {
+        s = WorldStage.values[i];
+      }
+    }
+    return s;
+  }
+
+  double get stageStep {
+    final int i = stage.index;
+    return i < config.stageSteps.length ? config.stageSteps[i] : 1;
+  }
+
+  bool get hasTransport => config.transports.keys.any(owned.containsKey);
+
+  bool get hasAnyPet =>
+      config.pets.any((WorldPet p) => owned.containsKey(p.id));
+
+  /// Питомцы, которые едят и радуют на этой неделе: купленные раньше неё.
+  Iterable<WorldPet> get feedingPets => config.pets
+      .where((WorldPet p) => owned.containsKey(p.id) && owned[p.id]! < weekNo);
+
+  int get petFoodBill =>
+      feedingPets.fold<int>(0, (int a, WorldPet p) => a + p.foodPerWeek);
+
+  int get foodBill => config.food(foodId)?.price ?? 0;
+
+  int get rentBill => config.home(rentHomeId)?.weeklyCost ?? 0;
+
+  int get weeklyBill => petFoodBill + foodBill + rentBill;
+
+  ResourceSnapshot get snapshot => ResourceSnapshot(
+        weekNo: weekNo,
+        need: need,
+        want: want,
+        goal: goal,
+        free: free,
+        unallocated: unallocated,
+        energy: energy,
+        happiness: happiness,
+        growthPoints: growthPoints,
+        stage: stage,
+        experience: experience,
+        shiftsThisWeek: shiftsThisWeek,
+        weeklyBill: weeklyBill,
+        owned: Set<String>.unmodifiable(owned.keys),
+        activeGoalId: activeGoalId,
+        activePetId: activePetId,
+        endedBy: endedBy,
+        moodReason: moodReasonFor(
+          happiness: happiness,
+          phase: phase,
+          causeCode: moodCauseCode,
+          causeDelta: moodCauseDelta,
+        ),
+      );
+
+  /// Свернуть журнал с нуля.
+  static WorldState fold(Iterable<WorldEntry> journal, WorldConfig config) {
+    final WorldState s = WorldState._(config);
+    journal.forEach(s.apply);
+    return s;
+  }
+
+  /// Применить одну запись. Вызывается только свёрткой и `WorldGame` сразу
+  /// после записи в журнал — других путей изменить состояние нет.
+  void apply(WorldEntry e) {
+    entries++;
+    need += e.need;
+    want += e.want;
+    goal += e.goal;
+    free += e.free;
+    unallocated += e.unallocated;
+    energy = roundEnergy(energy + e.energy);
+    happiness += e.happiness;
+
+    final Enum k = e.kind;
+    final Map<String, Object?> a = e.args;
+    if (e.happiness != 0) {
+      // Итоги недели с помощью семьи объясняются помощью, а не остыванием.
+      moodCauseCode =
+          e.reasonCode == 'week.closed' && (a['fromFamily'] as int? ?? 0) > 0
+              ? 'bills.family_help'
+              : e.reasonCode;
+      moodCauseDelta = e.happiness;
+    }
+    if (k == WorldLedgerKind.weekStarted) {
+      weekNo = e.weekNo;
+      phase = WeekPhase.planning;
+      rentHomeId = homeId;
+      happinessAtWeekStart = happiness;
+      endedBy = null;
+      billsPaid = false;
+      shiftsThisWeek = 0;
+      shiftsByJob.clear();
+      leisureHappinessThisWeek = 0;
+      snacksThisWeek = 0;
+      depositsThisWeek = 0;
+      incomeThisWeek = 0;
+      carryNextWeek = 0;
+    } else if (k == LedgerKind.pocketMoney) {
+      incomeThisWeek += e.unallocated;
+    } else if (k == LedgerKind.planConfirmed) {
+      phase = WeekPhase.living;
+      depositsThisWeek += e.goal;
+    } else if (k == WorldLedgerKind.jobPayout) {
+      // P1: опыт — только за хорошо сделанную смену. Записи до 27.09 без
+      // флага `good` считаются как раньше (каждая смена — опыт).
+      if (a['good'] as bool? ?? true) experience++;
+      shiftsThisWeek++;
+      final String job = a['jobId']! as String;
+      shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
+      incomeThisWeek += e.free;
+      day++;
+    } else if (k == WorldLedgerKind.leisure) {
+      leisureHappinessThisWeek += e.happiness;
+      day++;
+    } else if (k == WorldLedgerKind.goalSliderDeposit) {
+      depositsThisWeek += e.goal;
+    } else if (k == LedgerKind.savingsWithdraw) {
+      // T1 «отложено ≥ 10 % дохода» — чистое отложенное: снятое из копилки
+      // (вручную или на счета) вычитается, иначе «положил и снял» даёт очко.
+      depositsThisWeek += e.goal;
+    } else if (k == WorldLedgerKind.petTapHappiness) {
+      lastTapDay = day;
+    } else if (k == LedgerKind.purchase) {
+      if (a['itemId'] == config.snackId) snacksThisWeek++;
+    } else if (k == WorldLedgerKind.petBought ||
+        k == WorldLedgerKind.transportBought ||
+        k == WorldLedgerKind.homeBought ||
+        k == WorldLedgerKind.itemOwned) {
+      final String id = a['itemId']! as String;
+      owned[id] = e.weekNo;
+      if (k == WorldLedgerKind.petBought) activePetId ??= id;
+      if (k == WorldLedgerKind.homeBought) homeId = id;
+      if (activeGoalId == id) activeGoalId = null;
+    } else if (k == WorldLedgerKind.activePetChanged) {
+      activePetId = a['petId']! as String;
+    } else if (k == WorldChoiceKind.goalChosen) {
+      activeGoalId = a['goalId']! as String;
+    } else if (k == WorldChoiceKind.foodChosen) {
+      foodId = a['foodId']! as String;
+    } else if (k == WorldLedgerKind.sleep) {
+      phase = WeekPhase.review;
+      endedBy = WeekEnd.sleep;
+      carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
+    } else if (k == WorldLedgerKind.energyOut) {
+      phase = WeekPhase.review;
+      endedBy = WeekEnd.energyOut;
+    } else if (k == LedgerKind.periodClosed) {
+      billsPaid = true;
+      growthPoints += a['points'] as int? ?? 0;
+      carryNextWeek += (a['foodEnergyNext'] as num? ?? 0).toDouble();
+    }
+  }
+}

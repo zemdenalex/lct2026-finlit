@@ -30,6 +30,11 @@ def strip_notes(obj):
     return obj
 
 
+def dround(x: float) -> int:
+    """Round half away from zero, like Dart's num.round() in the domain."""
+    return int(math.floor(abs(x) + 0.5)) * (1 if x >= 0 else -1)
+
+
 def load(name: str):
     path = CONTENT / name
     if not path.exists():
@@ -54,6 +59,38 @@ class Economy:
         self.en = raw["energy"]
         self.transport = raw["transport"]
         self.growth = raw["growth"]
+        self.pay_growth = raw.get("jobs_pay_growth", {})
+        self.decor = raw.get("decor", {"items": []})
+
+    def pay_step(self, stage_id: str) -> float:
+        """P1: small stage pay step after moving (growth.stages[].pay_step)."""
+        for s in self.growth["stages"]:
+            if s["id"] == stage_id:
+                return s.get("pay_step", 1)
+        return 1
+
+    def experience_mult(self, good_shifts: int) -> float:
+        """P1: pay × experience_mult_per_shift ^ well-done shifts over the whole game."""
+        return self.pay_growth.get("experience_mult_per_shift", 1.0) ** good_shifts
+
+    def is_good(self, score: float) -> bool:
+        """P1: a shift is well done when the mini-game score reaches good_score_min."""
+        return score >= self.pay_growth.get("good_score_min", 0.0) - 1e-9
+
+    def efficiency_bonus(self, rate: int, score: float) -> int:
+        """P6: up to efficiency_bonus_max_share of the rate, scaled by score, good shifts only."""
+        if not self.is_good(score):
+            return 0
+        top = dround(rate * self.pay_growth.get("efficiency_bonus_max_share", 0.0))  # JobOffer.efficiencyBonusMax
+        return dround(top * score)  # JobOffer.bonusFor
+
+    def shift_energy(self, base: float, h: float, transport: bool, drain: float) -> float:
+        """Same order as the domain: base × mood, then transport delta with min_cost, then +living."""
+        e = base * self.energy_mult(h)
+        if transport:
+            eff = next(x for x in self.transport["effects"] if x["type"] == "shift_energy_delta")
+            e = max(eff["min_cost"], e + eff["value"])
+        return round(e + drain, 2)
 
     def index(self, week: int) -> float:
         curve = self.pm["index_curve"]
@@ -111,6 +148,7 @@ STYLES = {
         "goals": ["pet_hamster", "transport", "pet_turtle", "home_flat"],
         "clothes_every": 0,
         "snacks": 0,
+        "scores": [1.0],
     },
     "spender": {
         "label": "Транжира",
@@ -125,6 +163,7 @@ STYLES = {
         "goals": ["pet_hamster"],
         "clothes_every": 3,
         "snacks": 0,
+        "scores": [0.5, 1.0],
     },
     "worker": {
         "label": "Трудяга",
@@ -139,6 +178,7 @@ STYLES = {
         "goals": ["transport", "pet_kitten", "home_flat", "pet_dog"],
         "clothes_every": 0,
         "snacks": 2,
+        "scores": [1.0],
     },
     "balanced": {
         "label": "Баланс",
@@ -153,6 +193,7 @@ STYLES = {
         "goals": ["pet_hamster", "transport", "home_flat"],
         "clothes_every": 4,
         "snacks": 0,
+        "scores": [1.0, 0.75, 0.5],
     },
 }
 
@@ -174,6 +215,8 @@ class State:
     growth_points: int = 0
     stage: str = "stage_1"
     goal_idx: int = 0
+    experience: int = 0  # P1: well-done shifts over the whole game
+    shifts_total: int = 0  # every shift, drives the style's score cycle
 
 
 @dataclass
@@ -194,6 +237,8 @@ class WeekLog:
     ended_by: str
     bought: list
     stage: str
+    experience: int
+    good_shifts: int
 
 
 def perks(st: State, eco: Economy, ptype: str):
@@ -214,6 +259,9 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
     style = STYLES[style_id]
     rng = random.Random(seed)
     st = State(happiness=eco.hap["start"])
+    gift = eco.raw.get("start_gift")
+    if gift and gift.get("to") == "goal":
+        st.savings += gift["amount"]  # P2: start gift straight into the goal envelope
     logs: list[WeekLog] = []
     first_pet_week = None
     first_big_week = None
@@ -229,6 +277,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if st.prev_food:
             energy += eco.food[st.prev_food]["energy_next_week"]
         energy += eco.homes[st.home]["energy_per_week"]
+        energy = min(energy, eco.en.get("max_per_week", math.inf))
         st.carry = 0
         energy_start = energy
         food_id = style["food"]
@@ -243,11 +292,9 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             return sum(required_cost(st, eco, week, food_id)) if style["reserve_required"] else 0
 
         def action_cost(base_energy: float, is_shift: bool) -> float:
-            e = base_energy
-            if is_shift and st.transport:
-                eff = eco.transport["effects"][1]
-                e = max(eff["min_cost"], e + eff["value"])
-            return e * eco.energy_mult(st.happiness + hap_week) + drain
+            if is_shift:
+                return eco.shift_energy(base_energy, st.happiness + hap_week, st.transport, drain)
+            return base_energy * eco.energy_mult(st.happiness + hap_week) + drain
 
         def best_shift():
             best = None
@@ -264,12 +311,35 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 mult = eco.pay_mult(st.happiness + hap_week)
                 for perk in perks(st, eco, "pay_mult"):
                     if perk["job"] == jid:
-                        mult += perk["value"]
-                p = eco.ix(pay, week) * mult
-                score = p / cost
-                if best is None or score > best[0]:
-                    best = (score, jid, round(p), cost)
+                        mult *= 1 + perk["value"]  # same as the domain: a share, multiplied
+                p = eco.ix(pay, week) * mult * eco.experience_mult(st.experience) * eco.pay_step(st.stage)
+                value = p / cost
+                if best is None or value > best[0]:
+                    best = (value, jid, dround(p), cost)
             return best
+
+        good_shifts = 0
+
+        def do_shift(b) -> None:
+            """One shift: the rate is fixed before the game, the score decides the rest (P1, P4, P6)."""
+            nonlocal energy, earned, shifts, hap_week, good_shifts
+            _, jid, rate, cost = b
+            scores = style["scores"]
+            score = scores[st.shifts_total % len(scores)]
+            st.shifts_total += 1
+            pay = rate + eco.efficiency_bonus(rate, score)
+            energy -= cost
+            if eco.is_good(score):
+                extra = eco.pay_growth.get("good_shift_energy_extra", 0.0)
+                energy -= min(extra, max(0.0, energy))  # never below zero; the shift is not undone
+                hap_week += eco.pay_growth.get("good_shift_happiness", 0)
+                st.experience += 1
+                good_shifts += 1
+            energy = round(energy, 2)
+            st.cash += pay
+            earned += pay
+            shifts += 1
+            per_job[jid] = per_job.get(jid, 0) + 1
 
         # --- shifts
         week_cap = min(style["max_shifts"], eco.raw["week"].get("max_shifts_per_week", 99))
@@ -277,12 +347,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             b = best_shift()
             if b is None:
                 break
-            _, jid, pay, cost = b
-            energy -= cost
-            st.cash += pay
-            earned += pay
-            shifts += 1
-            per_job[jid] = per_job.get(jid, 0) + 1
+            do_shift(b)
 
         # --- snacks (💰 → ⚡), then maybe one more shift for the worker
         snack = eco.en["snack"]
@@ -296,12 +361,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             if style_id == "worker" and shifts < week_cap:
                 b = best_shift()
                 if b:
-                    _, jid, pay, cost = b
-                    energy -= cost
-                    st.cash += pay
-                    earned += pay
-                    shifts += 1
-                    per_job[jid] = per_job.get(jid, 0) + 1
+                    do_shift(b)
 
         # --- leisure
         plan = style["leisure"][(week - 1) % len(style["leisure"])]
@@ -349,7 +409,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         # --- week end: sleep or exhausted
         cheapest = min(
             [action_cost(en, True) for _, _, _, en, ub in eco.job_options() if not ub]
-            + [eco.leisure["park"]["energy"] * eco.energy_mult(st.happiness) + drain]
+            + [action_cost(eco.leisure["park"]["energy"], False)]
         )
         if style["sleep_early"] and energy >= eco.en["sleep"]["min_left_for_bonus"]:
             ended_by = "sleep"
@@ -440,7 +500,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             st.growth_points += g["points"]["required_covered"]
         if shortfall == 0:
             st.growth_points += g["points"]["plan_kept"]
-        if income and deposit >= g["saved_regularly_min_share"] * income:
+        net_saved = deposit - withdrawn  # like the domain: money taken from the goal is subtracted
+        if income and net_saved > 0 and net_saved >= g["saved_regularly_min_share"] * income:
             st.growth_points += g["points"]["saved_regularly"]
         for s in g["stages"]:
             if st.growth_points >= s["min_points"]:
@@ -451,9 +512,10 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         st.prev_food = food_id
         logs.append(WeekLog(week, pocket, earned, shifts, required_total, shortfall, int(family), withdrawn,
                             deposit, int(st.cash), int(st.savings), round(st.happiness, 1), round(energy_start, 1),
-                            ended_by, bought, st.stage))
+                            ended_by, bought, st.stage, st.experience, good_shifts))
         if verbose:
-            print(f"  [{style_id}] w{week}: pocket {pocket} earned {earned} ({shifts} sh) req {required_total} "
+            print(f"  [{style_id}] w{week}: pocket {pocket} earned {earned} ({shifts} sh, {good_shifts} good, "
+                  f"exp {st.experience}) req {required_total} "
                   f"short {shortfall} fam {int(family)} cash {int(st.cash)} sav {int(st.savings)} "
                   f"😊 {st.happiness:.0f} ⚡0 {energy_start:.1f} {ended_by} {bought}")
 
@@ -541,7 +603,8 @@ def content_checks(eco: Economy, jobs, events) -> list[str]:
     problems = []
     raw = eco.raw
     required = len(raw["food"]["options"]) + 1 + 1  # food options, rent, pet food
-    optional = 1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
+    optional = (1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
+                + len(eco.decor["items"]))
     goals = sum(1 for p in raw["pets"]["roster"] if p["tier"] == "demo") + 1 + sum(1 for h in raw["homes"]["options"] if h.get("is_goal"))
     if required + optional < 8 or required == 0 or optional == 0:
         problems.append(f"покупок {required}+{optional} — меньше 8 двух типов (ТЗ 2.6)")
@@ -702,13 +765,32 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--slot-runs", type=int, default=10000, help="прогонов симуляции автомата для проверки правил")
+    ap.add_argument("--pay-growth", choices=["full", "experience", "off"], default="full",
+                    help="рост оплаты P1 для сравнения: full — опыт и ступень стадии (как в файле), "
+                         "experience — только опыт, off — без роста")
+    ap.add_argument("--decay", type=float, default=None,
+                    help="переопределить happiness.weekly_decay.base для сравнения (P7 открыт: 6 / 9 / 12); "
+                         "файл не меняется")
     args = ap.parse_args()
 
-    eco = Economy(load("economy.json"))
+    raw = load("economy.json")
+    if args.decay is not None:
+        raw["happiness"]["weekly_decay"]["base"] = args.decay
+    if args.pay_growth != "full":
+        for s in raw["growth"]["stages"]:
+            s["pay_step"] = 1
+        if args.pay_growth == "off":
+            raw.get("jobs_pay_growth", {})["experience_mult_per_shift"] = 1.0
+    eco = Economy(raw)
     jobs = load("jobs.json")
     events = load("events.json")
 
-    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed}")
+    pg = eco.pay_growth
+    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed} · рост оплаты: {args.pay_growth} · "
+          f"остывание 😊 {eco.hap['weekly_decay']['base']:g}")
+    print(f"P1: ступени {[s.get('pay_step', 1) for s in eco.growth['stages']]} · опыт ×{pg.get('experience_mult_per_shift', 1)} "
+          f"за хорошую смену (оценка ≥ {pg.get('good_score_min', 0)}) · хорошая смена +{pg.get('good_shift_energy_extra', 0)}⚡ "
+          f"{pg.get('good_shift_happiness', 0)}😊 · бонус до {pg.get('efficiency_bonus_max_share', 0):.0%}")
     print("Карманные по неделям:", [eco.pocket(w) for w in range(1, args.weeks + 1)])
     print()
 
@@ -733,6 +815,14 @@ def main():
         goals = [f"н{l.week}:{b[5:]}" for l in r["logs"] for b in l.bought if b.startswith("GOAL:")]
         shifts = [l.shifts for l in r["logs"]]
         print(f"  {STYLES[sid]['label']:<9} {', '.join(goals) or '—'} · смен/нед {shifts}")
+    print()
+    print("Заработок по неделям (без карманных) и опыт к концу:")
+    for sid, r in results.items():
+        L = r["logs"]
+        good = sum(l.good_shifts for l in L)
+        total = sum(l.shifts for l in L)
+        print(f"  {STYLES[sid]['label']:<9} {[l.earned for l in L]} · хороших смен {good}/{total} · "
+              f"опыт {L[-1].experience} (×{eco.experience_mult(L[-1].experience):.2f}) · {L[-1].stage}")
     print()
 
     problems = analytic_checks(eco, args.weeks) + result_checks(results, eco)

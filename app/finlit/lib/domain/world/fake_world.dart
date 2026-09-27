@@ -2,6 +2,10 @@ import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'onboarding_keeper.dart';
+import 'world_catalog.dart';
+import 'world_config.dart';
+import 'world_mood.dart';
 
 /// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
 ///
@@ -11,16 +15,34 @@ import 'contract.dart';
 /// Когда A1 перенесёт v13 в JSON, а A2–A8 реализуют [World] на журнале,
 /// фейк заменяется одной строкой и удаляется.
 ///
+/// Рост оплаты (P1, пересмотр 27.09), бонус за эффективность (P6), перк
+/// котёнка и скидка транспорта читаются из [config] — тех же значений по
+/// умолчанию, что у `WorldGame()`; тест загрузчика сверяет их с
+/// `content/economy.json`. Остальные числа фейка — константы ниже.
+///
 /// Упрощения фейка — не решения для домена:
 /// - остывание 😊 считается от 😊 на начало недели (так сходится пример
 ///   Насти «неделя 1 → 😊 64»); правило для домена — A2;
-/// - опыт — общее число смен всех работ;
+/// - опыт — число хорошо сделанных смен всех работ (P1);
 /// - оплата фиксируется в момент [completeJob] (между карточкой и концом игры
 ///   ничего не меняется); в домене — запись `jobStarted`;
-/// - бонус за эффективность — до 10 % ставки, число не решено;
-/// - счета платятся из НУЖНО → заработок → ХОЧУ без диалога.
+/// - счета платятся из НУЖНО → заработок → ХОЧУ без диалога;
+/// - события недели (A10) — шесть из `content/events.json`, текстами оттуда,
+///   по расписанию: неделя N берёт N-е по кругу, если подходят условия и оно
+///   не было раньше чем 4 недели назад; одно событие в неделю, выбирается при
+///   подтверждении плана. Здание с «!» задаёт фейк (в файле поля нет, Р4).
+///   Доход события кладётся в кошелёк (в файле — выбор ребёнка);
+/// - каталог (A11) строится из [config] — те же числа по умолчанию, что у
+///   констант ниже; тест сверяет цены каталога со списанием в [buy].
 class FakeWorld implements World {
-  FakeWorld();
+  FakeWorld({
+    this.config = const WorldConfig(),
+    OnboardingProgress onboarding = const OnboardingProgress(),
+    OnboardingSave? saveOnboarding,
+  }) : _onboarding = OnboardingKeeper(onboarding, saveOnboarding);
+
+  /// Числа роста оплаты, бонуса, перков и транспорта — общие с доменом.
+  final WorldConfig config;
 
   // ─────────── числа v13 (перенос в economy.json — карточка A1) ───────────
 
@@ -51,19 +73,6 @@ class FakeWorld implements World {
   static const int _snackMaxPerWeek = 2;
   static const int _maxShiftsPerWeek = 5;
   static const int _maxShiftsPerJobPerWeek = 2;
-  static const double _experienceGrowth = 1.03;
-  static const double _efficiencyShare = 0.1;
-  static const double _savedRegularlyMinShare = 0.1;
-  static const Map<WorldStage, int> _stageMinPoints = <WorldStage, int>{
-    WorldStage.village: 0,
-    WorldStage.town: 4,
-    WorldStage.moscow: 9,
-  };
-  static const Map<WorldStage, int> _stageStep = <WorldStage, int>{
-    WorldStage.village: 1,
-    WorldStage.town: 3,
-    WorldStage.moscow: 10,
-  };
 
   static const Map<String, _Food> _foods = <String, _Food>{
     'food_simple': _Food('Простая еда', 200, 1, 0),
@@ -179,6 +188,30 @@ class FakeWorld implements World {
   // Переходит на следующую неделю.
   double _carryEnergy = 0;
 
+  /// Добавка к обязательному счёту этой недели от события (рюкзак).
+  int _extraBill = 0;
+
+  // События (A10).
+  String? _weekEventId;
+  bool _eventResolved = false;
+  final Map<String, int> _eventShownWeek = <String, int>{};
+  final Set<String> _flags = <String>{};
+
+  // Причина настроения (A12): последнее, что изменило 😊.
+  String? _moodCode;
+  int _moodDelta = 0;
+
+  void _moodCause(String code, int delta) {
+    if (delta == 0) return;
+    _moodCode = code;
+    _moodDelta = delta;
+  }
+
+  final OnboardingKeeper _onboarding;
+
+  /// Метки событий (`events.json → _flags`) — для отладки и раздела взрослого.
+  Set<String> get flags => Set<String>.unmodifiable(_flags);
+
   final List<({String kind, String reason})> _log =
       <({String kind, String reason})>[];
 
@@ -197,10 +230,17 @@ class FakeWorld implements World {
   WorldStage get _stage {
     WorldStage stage = WorldStage.village;
     for (final WorldStage s in WorldStage.values) {
-      if (_growthPoints >= _stageMinPoints[s]!) stage = s;
+      if (s.index < config.stageMinPoints.length &&
+          _growthPoints >= config.stageMinPoints[s.index]) {
+        stage = s;
+      }
     }
     return stage;
   }
+
+  double get _stageStep => _stage.index < config.stageSteps.length
+      ? config.stageSteps[_stage.index]
+      : 1;
 
   bool get _hasTransport => _transports.keys.any(_owned.containsKey);
 
@@ -212,7 +252,10 @@ class FakeWorld implements World {
       _feedingPets.fold<int>(0, (int a, String id) => a + _pets[id]!.food);
 
   int get _weeklyBill =>
-      _petFoodBill + _foods[_foodId]!.price + _homes[_rentHomeId]!.rent;
+      _petFoodBill +
+      _foods[_foodId]!.price +
+      _homes[_rentHomeId]!.rent +
+      _extraBill;
 
   @override
   ResourceSnapshot get snapshot => ResourceSnapshot(
@@ -233,6 +276,12 @@ class FakeWorld implements World {
         activeGoalId: _activeGoalId,
         activePetId: _activePetId,
         endedBy: _endedBy,
+        moodReason: moodReasonFor(
+          happiness: _happiness,
+          phase: _phase,
+          causeCode: _moodCode,
+          causeDelta: _moodDelta,
+        ),
       );
 
   double get _energyMult => (1 - 0.005 * (_happiness - _happinessNeutral))
@@ -246,9 +295,14 @@ class FakeWorld implements World {
   /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
   static double _r(double v) => (v * 100).round() / 100;
 
+  /// База × настроение, затем скидка транспорта не ниже минимума, затем
+  /// «на жизнь» — тот же порядок, что у домена.
   double _jobEnergy(_Job job) {
     double cost = job.energy * _energyMult;
-    if (_hasTransport) cost = math.max(1, cost - 0.5);
+    if (_hasTransport) {
+      cost = math.max(
+          config.transportMinJobEnergy, cost - config.transportDiscount);
+    }
     return _r(cost + _livingDrain);
   }
 
@@ -256,10 +310,13 @@ class FakeWorld implements World {
       _r(l.energy * _energyMult + _livingDrain);
 
   JobOffer _offerFor(_Job job) {
-    final double growth = math.pow(_experienceGrowth, _experience).toDouble();
-    final int step = _stageStep[_stage]!;
-    final double perk =
-        job.id == 'consultant' && _owned.containsKey('pet_kitten') ? 1.1 : 1;
+    final double growth =
+        math.pow(config.experienceGrowth, _experience).toDouble();
+    final double step = _stageStep;
+    double perk = 1;
+    config.payPerks.forEach((String owner, ({String jobId, double mult}) p) {
+      if (p.jobId == job.id && _owned.containsKey(owner)) perk *= p.mult;
+    });
     final int pay = (job.pay * growth * step * _payMult * perk).round();
     final int left = math.max(
         0,
@@ -273,6 +330,7 @@ class FakeWorld implements World {
         !_owned.containsKey(job.needs)) {
       locked = 'Откроется, когда появится собака';
     }
+    final double energyCost = _jobEnergy(job);
     return JobOffer(
       jobId: job.id,
       variant: job.variant,
@@ -281,11 +339,35 @@ class FakeWorld implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * _efficiencyShare).round(),
-      energyCost: _jobEnergy(job),
+      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
+      energyCost: energyCost,
       shiftsLeft: left,
+      goodScoreMin: config.goodScoreMin,
+      goodEnergyExtra: config.goodShiftEnergyExtra,
+      goodHappiness: config.goodShiftHappiness,
       lockedReason: locked,
+      blockReason: _jobBlock(locked, left, energyCost),
     );
+  }
+
+  /// A13: фаза → замок → лимит → ⚡, как у отказов [completeJob].
+  BlockReason? _jobBlock(String? locked, int left, double energyCost) {
+    if (_phase != WeekPhase.living) return _phaseBlock('job');
+    if (locked != null) return BlockReason('job.locked', locked);
+    if (left == 0) {
+      return BlockReason(
+          'job.limit',
+          _shiftsThisWeek >= _maxShiftsPerWeek
+              ? 'На этой неделе смен больше нет — хватит работать.'
+              : 'На этой неделе смен здесь больше нет.',
+          nextStep: 'Попробуй другую работу или отдохни');
+    }
+    if (_energy + _eps < energyCost) {
+      return BlockReason(
+          'job.energy', 'Нужно ⚡ $energyCost, есть ${_r(_energy)}.',
+          nextStep: 'Перекус, досуг подешевле или «Спать»');
+    }
+    return null;
   }
 
   @override
@@ -314,9 +396,576 @@ class FakeWorld implements World {
 
   static const double _eps = 1e-9;
 
+  _Job? _job(String jobId, String? variant) {
+    for (final _Job j in _jobs) {
+      if (j.id == jobId && j.variant == variant) return j;
+    }
+    return null;
+  }
+
+  int get _petCount => _pets.keys.where(_owned.containsKey).length;
+
+  /// Досуг: 😊 до недельного колпака, ⚡, запись. Деньги списывает вызывающий
+  /// (из ХОЧУ и заработка — досуг, из копилки — событие).
+  ({int raw, int gain}) _spendLeisure(String kind, _Leisure l) {
+    // Цена в ⚡ — по 😊 **до** досуга, как у домена.
+    final double cost = _leisureEnergy(l);
+    final int raw = l.happiness + (kind == 'pet_play' ? _petCount - 1 : 0);
+    final int gain = math.max(
+        0, math.min(raw, _leisureWeeklyCap - _leisureHappinessThisWeek));
+    _leisureHappinessThisWeek += gain;
+    final int before = _happiness;
+    _happiness = (_happiness + gain).clamp(0, 100);
+    _moodCause('leisure.done', _happiness - before);
+    _energy = _r(_energy - cost);
+    _write(WorldLedgerKind.leisure, '${l.title}: +$gain 😊');
+    return (raw: raw, gain: gain);
+  }
+
+  // ─────────────────── C2: A10–A14 (контракт 27.09) ───────────────────
+
+  @override
+  List<WorldCatalogItem> get catalog => catalogFromConfig(config,
+      leisureEnergy: (WorldLeisure l) =>
+          _r(l.energy * _energyMult + _livingDrain));
+
+  @override
+  WorldCatalogItem? catalogItem(String id) => findCatalogItem(catalog, id);
+
+  @override
+  OnboardingProgress get onboarding => _onboarding.progress;
+
+  @override
+  Future<WorldResult> setNickname(String nickname) =>
+      _onboarding.setNickname(nickname);
+
+  @override
+  Future<WorldResult> setFinniLook(
+          {String? species, FinniGender? gender, int? look}) =>
+      _onboarding.setFinniLook(species: species, gender: gender, look: look);
+
+  @override
+  Future<WorldResult> setFinniName(String name) =>
+      _onboarding.setFinniName(name);
+
+  @override
+  Future<WorldResult> setOnboardingStep(int step) => _onboarding.setStep(step);
+
+  @override
+  BlockReason? canDo(WorldAction action, {String? id, String? variant}) {
+    final String key = id ?? '';
+    switch (action) {
+      case WorldAction.startWeek:
+        if (_phase == WeekPhase.review && !_billsPaid) {
+          return const BlockReason(
+              'week.bills_first', 'Сначала закроем счета этой недели.');
+        }
+        if (_phase != WeekPhase.onboarding && _phase != WeekPhase.review) {
+          return _phaseBlock('startWeek');
+        }
+        return null;
+      case WorldAction.plan:
+        return _phase == WeekPhase.planning ? null : _phaseBlock('plan');
+      case WorldAction.chooseGoal:
+        if (!_isGoalItem(key)) {
+          return BlockReason('goal.unknown', 'Такой цели нет: $key.');
+        }
+        if (_owned.containsKey(key) ||
+            (_transports.containsKey(key) && _hasTransport)) {
+          return const BlockReason('goal.owned', 'Это у Финни уже есть.');
+        }
+        return null;
+      case WorldAction.chooseFood:
+        if (!_foods.containsKey(key)) {
+          return BlockReason('food.unknown', 'Такой еды нет: $key.');
+        }
+        if (_phase != WeekPhase.planning && _phase != WeekPhase.living) {
+          return _phaseBlock('chooseFood');
+        }
+        return null;
+      case WorldAction.job:
+        if (_phase != WeekPhase.living) return _phaseBlock('job');
+        final _Job? job = _job(key, variant);
+        if (job == null) {
+          return BlockReason('job.unknown', 'Такой работы нет: $key.');
+        }
+        return _offerFor(job).blockReason;
+      case WorldAction.buy:
+        return _buyBlock(key);
+      case WorldAction.leisure:
+        return _leisureBlock(key);
+      case WorldAction.sleep:
+        return _phase == WeekPhase.living ? null : _phaseBlock('sleep');
+      case WorldAction.payBills:
+        if (_phase != WeekPhase.review) return _phaseBlock('payBills');
+        if (_billsPaid) {
+          return const BlockReason(
+              'bills.paid', 'Счета этой недели уже закрыты.');
+        }
+        return null;
+      case WorldAction.resolveEvent:
+        if (_phase != WeekPhase.living) return _phaseBlock('event');
+        final _FakeEvent? ev = _pending;
+        if (ev == null) {
+          return const BlockReason('event.none', 'Сейчас событий нет.');
+        }
+        if (id == null) return null;
+        for (final _FakeChoice c in ev.choices) {
+          if (c.id == id) return _choiceBlock(c);
+        }
+        return BlockReason('event.unknown', 'Такого варианта нет: $id.');
+    }
+  }
+
+  BlockReason? _buyBlock(String itemId) {
+    if (_phase != WeekPhase.living) return _phaseBlock('buy');
+    final int price = _priceOf(itemId);
+    if (_isGoalItem(itemId)) {
+      if (_owned.containsKey(itemId) ||
+          (_transports.containsKey(itemId) && _hasTransport)) {
+        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      }
+      if (_goal < price) {
+        return BlockReason(
+            'buy.goal_short', 'Не хватает ${price - _goal} в копилке.',
+            nextStep: 'Смена на работе или отложить с заработка');
+      }
+      return null;
+    }
+    if (itemId == _snackId) {
+      if (_snacksThisWeek >= _snackMaxPerWeek) {
+        return const BlockReason(
+            'buy.snack_limit', 'Перекусов на этой неделе хватит.');
+      }
+      if (_want + _free < price) {
+        return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.');
+      }
+      return null;
+    }
+    if (!_clothes.containsKey(itemId) && !_decor.containsKey(itemId)) {
+      return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
+    }
+    if (_owned.containsKey(itemId)) {
+      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+    }
+    if (_want + _free < price) {
+      return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.',
+          nextStep: 'Смена на работе или подождать неделю');
+    }
+    return null;
+  }
+
+  BlockReason? _leisureBlock(String kind) {
+    if (_phase != WeekPhase.living) return _phaseBlock('leisure');
+    final _Leisure? l = _leisure[kind];
+    if (l == null) {
+      return BlockReason('leisure.unknown', 'Такого отдыха нет: $kind.');
+    }
+    if (kind == 'pet_play' && _petCount == 0) {
+      return const BlockReason('leisure.no_pet', 'Сначала нужен питомец.');
+    }
+    final double cost = _leisureEnergy(l);
+    if (_energy + _eps < cost) {
+      return BlockReason(
+          'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
+    }
+    if (_want + _free < l.price) {
+      return BlockReason(
+          'leisure.short', 'Не хватает ${l.price - _want - _free}.');
+    }
+    return null;
+  }
+
+  // ─────────────────────────── события (A10) ───────────────────────────
+
+  _FakeEvent? get _pending {
+    if (_phase != WeekPhase.living || _eventResolved) return null;
+    for (final _FakeEvent e in _events) {
+      if (e.id == _weekEventId) return e;
+    }
+    return null;
+  }
+
+  /// Событие недели — при подтверждении плана, по расписанию: неделя N
+  /// начинает с N-го по кругу и берёт первое подходящее.
+  void _scheduleEvent() {
+    _weekEventId = null;
+    _eventResolved = false;
+    final int n = _events.length;
+    for (int i = 0; i < n; i++) {
+      final _FakeEvent e = _events[(_weekNo - 1 + i) % n];
+      if (_weekNo < e.minWeek) continue;
+      if (e.needsPet && _petCount == 0) continue;
+      final int? last = _eventShownWeek[e.id];
+      if (last != null && _weekNo - last < 4) continue;
+      _weekEventId = e.id;
+      _eventShownWeek[e.id] = _weekNo;
+      _write(WorldLedgerKind.eventShown, 'Событие: ${e.title}');
+      return;
+    }
+  }
+
+  int _pocketShare(double x) => (_pocketMoney * x).round();
+
+  int _choicePrice(_FakeChoice c) {
+    final String? buy = c.buy;
+    if (buy != null) return (_priceOf(buy) * (1 - c.discount)).round();
+    final String? kind = c.leisure;
+    if (kind != null) return _leisure[kind]!.price;
+    return 0;
+  }
+
+  BlockReason? _choiceBlock(_FakeChoice c) {
+    final int price = _choicePrice(c);
+    final String? kind = c.leisure;
+    if (kind != null) {
+      final double cost = _leisureEnergy(_leisure[kind]!);
+      if (_energy + _eps < cost) {
+        return BlockReason(
+            'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
+      }
+      if (c.payFromGoal) {
+        if (_goal < price) {
+          return BlockReason(
+              'event.goal_short', 'В копилке $_goal, а нужно $price.');
+        }
+      } else if (_want + _free < price) {
+        return BlockReason(
+            'leisure.short', 'Не хватает ${price - _want - _free}.');
+      }
+    }
+    final String? buy = c.buy;
+    if (buy != null) {
+      if (_owned.containsKey(buy)) {
+        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      }
+      if (_want + _free < price) {
+        return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.');
+      }
+    }
+    if (c.savingsX < 0 && _goal < _pocketShare(-c.savingsX)) {
+      return BlockReason('event.goal_short',
+          'В копилке $_goal, а нужно ${_pocketShare(-c.savingsX)}.');
+    }
+    if (c.moneyX < 0 && _want + _free < _pocketShare(-c.moneyX)) {
+      return BlockReason('event.short',
+          'Не хватает ${_pocketShare(-c.moneyX) - _want - _free}.');
+    }
+    if (c.energy < 0 && _energy + _eps < -c.energy) {
+      return BlockReason(
+          'event.energy', 'Нужно ⚡ ${-c.energy}, есть ${_r(_energy)}.');
+    }
+    return null;
+  }
+
+  EffectPreview _preview(_FakeChoice c) {
+    int coins = _pocketShare(c.moneyX);
+    int goal = _pocketShare(c.savingsX);
+    int happiness = c.happiness;
+    double energy = c.energy;
+    final int price = _choicePrice(c);
+    final String? kind = c.leisure;
+    if (kind != null) {
+      final _Leisure l = _leisure[kind]!;
+      if (c.payFromGoal) {
+        goal -= price;
+      } else {
+        coins -= price;
+      }
+      energy -= _leisureEnergy(l);
+      final int raw = l.happiness + (kind == 'pet_play' ? _petCount - 1 : 0);
+      happiness += math.max(
+          0, math.min(raw, _leisureWeeklyCap - _leisureHappinessThisWeek));
+    }
+    final String? buy = c.buy;
+    if (buy != null) {
+      coins -= price;
+      happiness += _clothes[buy]?.fade.first ?? _decorHappiness;
+    }
+    return EffectPreview(
+      coins: coins,
+      goal: goal,
+      energy: _r(energy),
+      happiness: happiness,
+      weeklyBill: _pocketShare(c.billX),
+    );
+  }
+
+  /// Реплика Финни с ником. Ника ещё нет — обращение просто опускается.
+  String _say(String text) {
+    final String nick = _onboarding.progress.nickname;
+    String s = text
+        .replaceAll('{spent}', '${_slotSpins * _slotSpinPrice}')
+        .replaceAll('{won}', '$_slotWon');
+    if (nick.isNotEmpty) return s.replaceAll('{nick}', nick);
+    s = s.replaceAll(', {nick}', '').replaceAll('{nick}, ', '');
+    s = s.replaceAll('{nick}', '');
+    return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  }
+
+  @override
+  PendingEvent? get pendingEvent {
+    final _FakeEvent? e = _pending;
+    if (e == null) return null;
+    return PendingEvent(
+      id: e.id,
+      topic: e.topic,
+      title: e.title,
+      text: e.text,
+      buildingId: e.buildingId,
+      choices: <PendingEventChoice>[
+        for (final _FakeChoice c in e.choices)
+          PendingEventChoice(
+            id: c.id,
+            label: c.label,
+            preview: _preview(c),
+            blockReason: _choiceBlock(c),
+          ),
+      ],
+    );
+  }
+
+  @override
+  String? get eventBuildingId => _pending?.buildingId;
+
+  @override
+  WorldResult resolveEvent(String choiceId) {
+    final BlockReason? block = canDo(WorldAction.resolveEvent, id: choiceId);
+    if (block != null) return block.refusal;
+    final _FakeEvent e = _pending!;
+    final _FakeChoice c =
+        e.choices.firstWhere((_FakeChoice x) => x.id == choiceId);
+
+    final int availableBefore = snapshot.available;
+    final int goalBefore = _goal;
+    final double energyBefore = _energy;
+    final int happinessBefore = _happiness;
+    bool spentEnergy = false;
+
+    final int price = _choicePrice(c);
+    final String? kind = c.leisure;
+    if (kind != null) {
+      if (c.payFromGoal) {
+        _goal -= price;
+        _depositsThisWeek -= price;
+      } else {
+        _payFromWantThenFree(price);
+      }
+      _spendLeisure(kind, _leisure[kind]!);
+      spentEnergy = true;
+    }
+    final String? buy = c.buy;
+    if (buy != null) {
+      _payFromWantThenFree(price);
+      _owned[buy] = _weekNo;
+      _happiness = (_happiness + (_clothes[buy]?.fade.first ?? _decorHappiness))
+          .clamp(0, 100);
+      _write(WorldLedgerKind.itemOwned, '${_titleOf(buy)} за $price');
+    }
+    final int money = _pocketShare(c.moneyX);
+    if (money > 0) {
+      _free += money;
+      _incomeThisWeek += money;
+    } else if (money < 0) {
+      _payFromWantThenFree(-money);
+    }
+    final int saved = _pocketShare(c.savingsX);
+    _goal += saved;
+    _depositsThisWeek += saved;
+    _extraBill += _pocketShare(c.billX);
+    _happiness = (_happiness + c.happiness).clamp(0, 100);
+    if (c.energy != 0) {
+      _energy = _r(math.min(_energyMax, math.max(0, _energy + c.energy)));
+      spentEnergy = spentEnergy || c.energy < 0;
+    }
+    final String? flag = c.flag;
+    if (flag != null) _flags.add(flag);
+    _eventResolved = true;
+    _write(WorldLedgerKind.eventChoice, '${e.id}: ${c.id}');
+    _moodCause('event.choice', _happiness - happinessBefore);
+
+    // Действие потратило ⚡ — неделя могла кончиться (как у досуга).
+    final String tail = spentEnergy ? _afterEnergySpent() : '';
+    return WorldResult(
+      ok: true,
+      reasonCode: 'event.choice',
+      reason: '${_say(c.finni)}$tail',
+      nextStep: c.nextStep,
+      coins: snapshot.available - availableBefore,
+      goal: _goal - goalBefore,
+      energy: _r(_energy - energyBefore),
+      happiness: _happiness - happinessBefore,
+    );
+  }
+
+  /// Симуляция автомата «понарошку» — итог фиксированный: 20 вращений по
+  /// 10, выиграно бы 70 (не больше половины потраченного, `max_win_share`).
+  static const int _slotSpins = 20;
+  static const int _slotSpinPrice = 10;
+  static const int _slotWon = 70;
+
+  /// Шесть событий из `content/events.json` (тексты оттуда). Здание — выбор
+  /// фейка: в файле поля нет (open-questions Р4).
+  static const List<_FakeEvent> _events = <_FakeEvent>[
+    _FakeEvent(
+      'slot_machine_sim',
+      'savings',
+      'park',
+      'Друг в парке зовёт испытать удачу',
+      'В парке стоит автомат с призами. Друг зовёт попробовать, а Финни '
+          'предлагает сначала посмотреть, как он работает, — понарошку.',
+      1,
+      <_FakeChoice>[
+        _FakeChoice(
+            'simulate',
+            'Прокрутить понарошку 20 раз',
+            '{nick}, смотри счёт: потрачено бы {spent}, выиграно бы {won}. '
+                'Автомат всегда забирает больше, чем отдаёт.',
+            flag: 'slot_sim_done'),
+        _FakeChoice('just_play_park', 'Отказаться и погулять с другом',
+            'Ну его, {nick}! Погуляли с другом — и монеты все на месте.',
+            leisure: 'park'),
+      ],
+    ),
+    _FakeEvent(
+      'grandma_gift',
+      'savings',
+      'home',
+      'Бабушка подарила деньги',
+      'Бабушка приехала в гости и подарила деньги — столько же, сколько '
+          'карманные за неделю.',
+      2,
+      <_FakeChoice>[
+        _FakeChoice('all_to_goal', 'Всё в копилку',
+            '{nick}, копилка прямо подпрыгнула! Смотри, до цели стало ближе.',
+            savingsX: 1, happiness: 2),
+        _FakeChoice('half_half', 'Половину в копилку, половину себе',
+            'И на цель, и на радость, {nick}. Что купим на свою половину?',
+            savingsX: 0.5, moneyX: 0.5, happiness: 4),
+        _FakeChoice('treat', 'Потратить на что-нибудь классное',
+            '{nick}, деньги в кошельке — выбирай, что хочется! Цель подождёт.',
+            moneyX: 1,
+            happiness: 3,
+            nextStep: 'Можно перевести часть в копилку в любой момент на '
+                'экране цели.'),
+      ],
+    ),
+    _FakeEvent(
+      'want_cafe_empty_want',
+      'planning',
+      'cinema',
+      'В ХОЧУ пусто, а хочется в кафе',
+      'Друзья зовут в кафе, но конверт ХОЧУ уже пустой. В копилке кое-что '
+          'есть.',
+      2,
+      <_FakeChoice>[
+        _FakeChoice(
+            'from_savings',
+            'Взять из копилки',
+            'Посидели классно, {nick}! Цель чуть отодвинулась — на экране цели '
+                'видно, на сколько.',
+            leisure: 'cafe',
+            payFromGoal: true,
+            nextStep: 'В следующем плане можно положить в ХОЧУ побольше.'),
+        _FakeChoice('park_free', 'Позвать в парк — там бесплатно',
+            '{nick}, в парке тоже нормально потусили! И копилка целая.',
+            leisure: 'park'),
+        _FakeChoice(
+            'next_week',
+            'Подождать до новых карманных',
+            'Окей, {nick}, на следующей неделе положим в ХОЧУ побольше — и в '
+                'кафе!',
+            flag: 'want_bigger_next_plan'),
+      ],
+    ),
+    _FakeEvent(
+      'backpack_broke',
+      'planning',
+      'grocery',
+      'Сломался рюкзак',
+      'У рюкзака оторвалась лямка. Без рюкзака в школу неудобно — это новая '
+          'обязательная трата.',
+      3,
+      <_FakeChoice>[
+        _FakeChoice(
+            'cheap_one',
+            'Купить простой рюкзак',
+            '{nick}, новый рюкзак есть, и недорого. Минус из НУЖНО — значит, '
+                'план немного поменялся.',
+            billX: 0.4),
+        _FakeChoice('good_from_savings', 'Купить хороший из копилки',
+            'Классный рюкзак, {nick}! Копилка похудела, цель чуть отодвинулась.',
+            savingsX: -0.8,
+            happiness: 4,
+            nextStep: 'Смена-другая — и копилка вернётся к прежнему.'),
+        _FakeChoice('fix_it', 'Починить самим',
+            'Мы его зашили, {nick}! Сил ушло, а монет ни одной.',
+            energy: -2, happiness: 2),
+      ],
+    ),
+    _FakeEvent(
+      'clothes_sale',
+      'planning',
+      'grocery',
+      'Распродажа в магазине одежды',
+      'В магазине одежды распродажа: толстовка за полцены. Она не нужна '
+          'прямо сейчас, но очень нравится.',
+      3,
+      <_FakeChoice>[
+        _FakeChoice(
+            'buy',
+            'Купить толстовку',
+            '{nick}, толстовка огонь! Радость от обновки через пару недель '
+                'поутихнет, а вещь останется.',
+            buy: 'cloth_hoodie',
+            discount: 0.5,
+            nextStep: 'Если на обязательное станет не хватать, выручит смена.'),
+        _FakeChoice(
+            'put_on_list',
+            'Добавить в список «хочу потом»',
+            'Записали, {nick}. Если через неделю всё ещё будет хотеться — '
+                'значит, правда нужна.',
+            flag: 'hoodie_wishlist'),
+        _FakeChoice('skip', 'Не покупать',
+            'Окей, {nick}, монеты остаются на то, что задумали.'),
+      ],
+    ),
+    _FakeEvent(
+      'cinema_vs_pet_food',
+      'planning',
+      'cinema',
+      'Друзья зовут в кино',
+      'Друзья идут в кино прямо сейчас. Билет недешёвый, а корм питомцу на '
+          'эту неделю ещё не отложен.',
+      2,
+      <_FakeChoice>[
+        _FakeChoice(
+            'go',
+            'Пойти в кино',
+            'Кино было огонь, {nick}! Корм ещё не отложен — глянем в конце '
+                'недели, хватает ли.',
+            leisure: 'cinema',
+            nextStep: 'Если на корм не хватит, можно взять смену до «Спать».'),
+        _FakeChoice('park_instead', 'Позвать всех в парк',
+            '{nick}, в парке тоже весело вышло! И на корм ничего не потратили.',
+            leisure: 'park'),
+        _FakeChoice(
+            'later',
+            'Сходить на следующей неделе',
+            'Ладно, {nick}, запланируем кино на следующую неделю. Отложим на '
+                'билет в ХОЧУ?',
+            happiness: -2,
+            flag: 'cinema_planned'),
+      ],
+      needsPet: true,
+    ),
+  ];
+
   // ────────────────────────────── действия ──────────────────────────────
 
-  WorldResult _wrongPhase(String what) => WorldResult.refused(
+  WorldResult _wrongPhase(String what) => _phaseBlock(what).refusal;
+
+  BlockReason _phaseBlock(String what) => BlockReason(
         'phase.$what',
         switch (_phase) {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
@@ -330,13 +979,8 @@ class FakeWorld implements World {
 
   @override
   WorldResult startWeek() {
-    if (_phase == WeekPhase.review && !_billsPaid) {
-      return const WorldResult.refused(
-          'week.bills_first', 'Сначала закроем счета этой недели.');
-    }
-    if (_phase != WeekPhase.onboarding && _phase != WeekPhase.review) {
-      return _wrongPhase('startWeek');
-    }
+    final BlockReason? block = canDo(WorldAction.startWeek);
+    if (block != null) return block.refusal;
     final bool first = _phase == WeekPhase.onboarding;
     _phase = WeekPhase.weekStart;
     _weekNo++;
@@ -352,6 +996,9 @@ class FakeWorld implements World {
     _depositsThisWeek = 0;
     _endedBy = null;
     _billsPaid = false;
+    _extraBill = 0;
+    _weekEventId = null;
+    _eventResolved = false;
     int goalDelta = 0;
     if (first) {
       _goal += _startGift;
@@ -381,7 +1028,8 @@ class FakeWorld implements World {
   @override
   WorldResult plan(
       {required int needs, required int wants, required int goal}) {
-    if (_phase != WeekPhase.planning) return _wrongPhase('plan');
+    final BlockReason? block = canDo(WorldAction.plan);
+    if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
           'plan.negative', 'В конверт нельзя положить меньше нуля.');
@@ -399,6 +1047,7 @@ class FakeWorld implements World {
     _unallocated = 0;
     _depositsThisWeek += goal;
     _phase = WeekPhase.living;
+    _scheduleEvent();
     _write(LedgerKind.planConfirmed,
         'План: нужно $needs, хочу $wants, цель $goal, в кошелёк $rest');
     return WorldResult(
@@ -420,13 +1069,8 @@ class FakeWorld implements World {
 
   @override
   WorldResult chooseGoal(String goalId) {
-    if (!_isGoalItem(goalId)) {
-      return WorldResult.refused('goal.unknown', 'Такой цели нет: $goalId.');
-    }
-    if (_owned.containsKey(goalId) ||
-        (_transports.containsKey(goalId) && _hasTransport)) {
-      return const WorldResult.refused('goal.owned', 'Это у Финни уже есть.');
-    }
+    final BlockReason? block = canDo(WorldAction.chooseGoal, id: goalId);
+    if (block != null) return block.refusal;
     _activeGoalId = goalId;
     return WorldResult(
       ok: true,
@@ -437,13 +1081,9 @@ class FakeWorld implements World {
 
   @override
   WorldResult chooseFood(String foodId) {
-    final _Food? food = _foods[foodId];
-    if (food == null) {
-      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
-    }
-    if (_phase != WeekPhase.planning && _phase != WeekPhase.living) {
-      return _wrongPhase('chooseFood');
-    }
+    final BlockReason? block = canDo(WorldAction.chooseFood, id: foodId);
+    if (block != null) return block.refusal;
+    final _Food food = _foods[foodId]!;
     _foodId = foodId;
     return WorldResult(
       ok: true,
@@ -469,47 +1109,49 @@ class FakeWorld implements World {
   @override
   WorldResult completeJob(String jobId,
       {String? variant, required double score}) {
-    if (_phase != WeekPhase.living) return _wrongPhase('job');
-    _Job? job;
-    for (final _Job j in _jobs) {
-      if (j.id == jobId && j.variant == variant) job = j;
-    }
-    if (job == null) {
-      return WorldResult.refused('job.unknown', 'Такой работы нет: $jobId.');
-    }
-    final JobOffer o = _offerFor(job);
-    if (o.locked) return WorldResult.refused('job.locked', o.lockedReason!);
-    if (o.shiftsLeft == 0) {
-      return const WorldResult.refused(
-          'job.limit', 'На этой неделе смен здесь больше нет.',
-          nextStep: 'Попробуй другую работу или отдохни');
-    }
-    if (_energy + _eps < o.energyCost) {
-      return WorldResult.refused(
-          'job.energy', 'Нужно ⚡ ${o.energyCost}, есть ${_r(_energy)}.',
-          nextStep: 'Перекус, досуг подешевле или «Спать»');
-    }
-    final int bonus = (o.efficiencyBonusMax * score.clamp(0.0, 1.0)).round();
+    final BlockReason? block =
+        canDo(WorldAction.job, id: jobId, variant: variant);
+    if (block != null) return block.refusal;
+    final JobOffer o = _offerFor(_job(jobId, variant)!);
+    // P1: хорошая смена — бонус, +1 опыт, сверх карточки ⚡ (не больше, чем
+    // осталось) и 😊; обычная — ровно ставка. Как в домене.
+    final double s = score.clamp(0.0, 1.0);
+    final bool good = o.isGoodScore(s);
+    final int bonus = o.bonusFor(s);
     final int pay = o.pay + bonus;
+    final double extra = good
+        ? math.max(0.0, math.min(o.goodEnergyExtra, _energy - o.energyCost))
+        : 0.0;
+    final double spent = _r(o.energyCost + extra);
+    final int before = _happiness;
+    if (good) {
+      _happiness = (_happiness + o.goodHappiness).clamp(0, 100);
+      _experience++;
+    }
     _free += pay;
     _incomeThisWeek += pay;
-    _energy = _r(_energy - o.energyCost);
-    _experience++;
+    _energy = _r(_energy - spent);
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
+    _moodCause('job.payout', _happiness - before);
     _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
-    _write(WorldLedgerKind.jobPayout, '${o.title}: +$pay');
+    _write(WorldLedgerKind.jobPayout,
+        '${o.title}: +$pay${good ? ', хорошая смена' : ''}');
     final String tail = _afterEnergySpent();
     return WorldResult(
       ok: true,
       reasonCode: 'job.payout',
-      reason: '${o.title}: заплатили ${o.pay}'
-          '${bonus > 0 ? ' и $bonus за эффективность' : ''}.$tail',
+      reason: good
+          ? '${o.title}: хорошая работа! Заплатили ${o.pay}'
+              '${bonus > 0 ? ' и $bonus за эффективность' : ''}, опыт +1.$tail'
+          : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
+              'сделанную смену.$tail',
       nextStep: _activeGoalId == null
           ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
           : 'Сколько отложить на цель?',
       coins: pay,
-      energy: -o.energyCost,
+      energy: -spent,
+      happiness: _happiness - before,
     );
   }
 
@@ -563,24 +1205,17 @@ class FakeWorld implements World {
 
   @override
   WorldResult buy(String itemId) {
-    if (_phase != WeekPhase.living) return _wrongPhase('buy');
+    final BlockReason? block = canDo(WorldAction.buy, id: itemId);
+    if (block != null) return block.refusal;
     final String title = _titleOf(itemId);
     final int price = _priceOf(itemId);
 
     if (_isGoalItem(itemId)) {
-      if (_owned.containsKey(itemId) ||
-          (_transports.containsKey(itemId) && _hasTransport)) {
-        return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
-      }
-      if (_goal < price) {
-        return WorldResult.refused(
-            'buy.goal_short', 'Не хватает ${price - _goal} в копилке.',
-            nextStep: 'Смена на работе или отложить с заработка');
-      }
       _goal -= price;
       _owned[itemId] = _weekNo;
       final int before = _happiness;
       _happiness = (_happiness + _goalReachedBonus).clamp(0, 100);
+      _moodCause('buy.goal', _happiness - before);
       if (_pets.containsKey(itemId)) {
         _activePetId ??= itemId;
         _write(WorldLedgerKind.petBought, '$title за $price');
@@ -604,14 +1239,7 @@ class FakeWorld implements World {
     }
 
     if (itemId == _snackId) {
-      if (_snacksThisWeek >= _snackMaxPerWeek) {
-        return const WorldResult.refused(
-            'buy.snack_limit', 'Перекусов на этой неделе хватит.');
-      }
-      if (!_payFromWantThenFree(price)) {
-        return WorldResult.refused(
-            'buy.short', 'Не хватает ${price - _want - _free}.');
-      }
+      _payFromWantThenFree(price);
       _snacksThisWeek++;
       final double before = _energy;
       _energy = _r(math.min(_energyMax, _energy + _snackEnergy));
@@ -625,22 +1253,12 @@ class FakeWorld implements World {
     }
 
     final bool cloth = _clothes.containsKey(itemId);
-    if (!cloth && !_decor.containsKey(itemId)) {
-      return WorldResult.refused(
-          'buy.unknown', 'Такого в магазине нет: $itemId.');
-    }
-    if (_owned.containsKey(itemId)) {
-      return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
-    }
-    if (!_payFromWantThenFree(price)) {
-      return WorldResult.refused(
-          'buy.short', 'Не хватает ${price - _want - _free}.',
-          nextStep: 'Смена на работе или подождать неделю');
-    }
+    _payFromWantThenFree(price);
     _owned[itemId] = _weekNo;
     final int gain = cloth ? _clothes[itemId]!.fade.first : _decorHappiness;
     final int before = _happiness;
     _happiness = (_happiness + gain).clamp(0, 100);
+    _moodCause('buy.item', _happiness - before);
     _write(WorldLedgerKind.itemOwned, '$title за $price');
     return WorldResult(
       ok: true,
@@ -653,34 +1271,15 @@ class FakeWorld implements World {
 
   @override
   WorldResult leisure(String kind) {
-    if (_phase != WeekPhase.living) return _wrongPhase('leisure');
-    final _Leisure? l = _leisure[kind];
-    if (l == null) {
-      return WorldResult.refused(
-          'leisure.unknown', 'Такого отдыха нет: $kind.');
-    }
-    final int pets = _pets.keys.where(_owned.containsKey).length;
-    if (kind == 'pet_play' && pets == 0) {
-      return const WorldResult.refused(
-          'leisure.no_pet', 'Сначала нужен питомец.');
-    }
+    final BlockReason? block = canDo(WorldAction.leisure, id: kind);
+    if (block != null) return block.refusal;
+    final _Leisure l = _leisure[kind]!;
     final double cost = _leisureEnergy(l);
-    if (_energy + _eps < cost) {
-      return WorldResult.refused(
-          'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
-    }
-    if (!_payFromWantThenFree(l.price)) {
-      return WorldResult.refused(
-          'leisure.short', 'Не хватает ${l.price - _want - _free}.');
-    }
-    final int raw = l.happiness + (kind == 'pet_play' ? pets - 1 : 0);
-    final int gain = math.max(
-        0, math.min(raw, _leisureWeeklyCap - _leisureHappinessThisWeek));
-    _leisureHappinessThisWeek += gain;
+    _payFromWantThenFree(l.price);
     final int before = _happiness;
-    _happiness = (_happiness + gain).clamp(0, 100);
-    _energy = _r(_energy - cost);
-    _write(WorldLedgerKind.leisure, '${l.title}: +$gain 😊');
+    final ({int raw, int gain}) h = _spendLeisure(kind, l);
+    final int raw = h.raw;
+    final int gain = h.gain;
     final String tail = _afterEnergySpent();
     return WorldResult(
       ok: true,
@@ -709,6 +1308,7 @@ class FakeWorld implements World {
     _lastTapDay = _day;
     final int before = _happiness;
     _happiness = (_happiness + _petTapHappiness).clamp(0, 100);
+    _moodCause('pet.tap', _happiness - before);
     _write(WorldLedgerKind.petTapHappiness, '${_pets[petId]!.title}: +1 😊');
     return WorldResult(
       ok: true,
@@ -720,7 +1320,8 @@ class FakeWorld implements World {
 
   @override
   WorldResult sleep() {
-    if (_phase != WeekPhase.living) return _wrongPhase('sleep');
+    final BlockReason? block = canDo(WorldAction.sleep);
+    if (block != null) return block.refusal;
     final bool bonus = _energy + _eps >= _sleepMinLeft;
     int gain = 0;
     if (bonus) {
@@ -729,6 +1330,7 @@ class FakeWorld implements World {
     }
     final int before = _happiness;
     _happiness = (_happiness + gain).clamp(0, 100);
+    _moodCause(bonus ? 'sleep.bonus' : 'sleep.plain', _happiness - before);
     _phase = WeekPhase.review;
     _endedBy = WeekEnd.sleep;
     _write(WorldLedgerKind.sleep, bonus ? 'Спать раньше: бонус' : 'Спать');
@@ -763,14 +1365,12 @@ class FakeWorld implements World {
 
   @override
   WorldResult payBills({bool takeFromGoal = false}) {
-    if (_phase != WeekPhase.review) return _wrongPhase('payBills');
-    if (_billsPaid) {
-      return const WorldResult.refused(
-          'bills.paid', 'Счета этой недели уже закрыты.');
-    }
+    final BlockReason? block = canDo(WorldAction.payBills);
+    if (block != null) return block.refusal;
     final int money = _need + _want + _free;
     final int petFood = _petFoodBill;
-    final int rent = _homes[_rentHomeId]!.rent;
+    // Добавка события (рюкзак) — обязательная, платится вместе с жильём.
+    final int rent = _homes[_rentHomeId]!.rent + _extraBill;
     String eatenFood = _foodId;
     final List<String> steps = <String>[];
 
@@ -792,6 +1392,8 @@ class FakeWorld implements World {
       withdrawn = math.min(missing, _goal);
       _goal -= withdrawn;
       missing -= withdrawn;
+      // Очко «откладывал» — за чистое отложенное, как в домене.
+      _depositsThisWeek -= withdrawn;
       steps.add('$withdrawn из копилки');
     }
 
@@ -824,6 +1426,8 @@ class FakeWorld implements World {
     weekly -= decay.round();
     if (familyHelped) weekly += _familyHelpHappiness;
     _happiness = (_happiness + weekly).clamp(0, 100);
+    _moodCause(familyHelped ? 'bills.family_help' : 'week.closed',
+        _happiness - before);
 
     // Очки роста (T1).
     final WorldStage stageBefore = _stage;
@@ -838,7 +1442,7 @@ class FakeWorld implements World {
       why.add('без нехватки');
     }
     if (_depositsThisWeek > 0 &&
-        _depositsThisWeek >= _incomeThisWeek * _savedRegularlyMinShare) {
+        _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare) {
       points++;
       why.add('отложено не меньше 10 % дохода');
     }
@@ -875,6 +1479,8 @@ class FakeWorld implements World {
     }
     _goal -= amount;
     _free += amount;
+    // Чистое отложенное: положил и снял в ту же неделю — очка нет (как домен).
+    _depositsThisWeek -= amount;
     _write(LedgerKind.savingsWithdraw, 'Снято из копилки: $amount');
     return WorldResult(
       ok: true,
@@ -943,4 +1549,49 @@ class _Job {
 
   /// Что нужно, чтобы открыть: `transport` или id питомца.
   final String? needs;
+}
+
+/// Событие фейка — подмножество `events.json → events[]`.
+class _FakeEvent {
+  const _FakeEvent(this.id, this.topic, this.buildingId, this.title, this.text,
+      this.minWeek, this.choices,
+      {this.needsPet = false});
+  final String id;
+  final String topic;
+  final String buildingId;
+  final String title;
+  final String text;
+  final int minWeek;
+  final List<_FakeChoice> choices;
+  final bool needsPet;
+}
+
+/// Вариант события: эффекты из `_effects_schema` (доли — от карманных).
+class _FakeChoice {
+  const _FakeChoice(this.id, this.label, this.finni,
+      {this.nextStep,
+      this.leisure,
+      this.payFromGoal = false,
+      this.moneyX = 0,
+      this.savingsX = 0,
+      this.billX = 0,
+      this.happiness = 0,
+      this.energy = 0,
+      this.buy,
+      this.discount = 0,
+      this.flag});
+  final String id;
+  final String label;
+  final String finni;
+  final String? nextStep;
+  final String? leisure;
+  final bool payFromGoal;
+  final double moneyX;
+  final double savingsX;
+  final double billX;
+  final int happiness;
+  final double energy;
+  final String? buy;
+  final double discount;
+  final String? flag;
 }

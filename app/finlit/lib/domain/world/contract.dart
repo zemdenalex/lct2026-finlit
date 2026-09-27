@@ -13,8 +13,9 @@ library;
 /// Стадия роста = где живёт Финни (open-questions T3: деревня → пригород →
 /// Москва). 🟡 Названия на экране ещё обсуждаются командой — в коде только id.
 ///
-/// Пороги очков (0 / 4 / 9, T2) и ступень оплаты (×1 / ×3 / ×10, P1) —
-/// данные `economy.json`, а не поля перечисления.
+/// Пороги очков (0 / 4 / 9, T2) и небольшая ступень оплаты после переезда
+/// (P1, `growth.stages[].pay_step`) — данные `economy.json`, а не поля
+/// перечисления.
 enum WorldStage { village, town, moscow }
 
 /// Этап игровой недели (`docs/game/week-loop.md`).
@@ -153,6 +154,7 @@ class ResourceSnapshot {
     this.activeGoalId,
     this.activePetId,
     this.endedBy,
+    this.moodReason = MoodReason.neutral,
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -184,7 +186,8 @@ class ResourceSnapshot {
 
   final WorldStage stage;
 
-  /// Опыт = число сделанных смен за всю игру (P1).
+  /// Опыт = число **хорошо** сделанных смен за всю игру (P1, пересмотр
+  /// 27.09): оценка мини-игры не ниже [JobOffer.goodScoreMin].
   final int experience;
 
   final int shiftsThisWeek;
@@ -202,6 +205,10 @@ class ResourceSnapshot {
 
   /// Чем кончилась неделя — только в [WeekPhase.review].
   final WeekEnd? endedBy;
+
+  /// Почему у Финни такое настроение — одной фразой (ТЗ 2.5.10.3, карточка
+  /// A12): тап по Финни в комнате, итоги недели S11.
+  final MoodReason moodReason;
 
   /// Доступно сейчас (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное.
   int get available => need + want + free + unallocated;
@@ -271,7 +278,12 @@ class WorldResult {
 ///
 /// 🔴 Оплата считается при показе и не меняется от времени и ошибок (P4):
 /// [pay] = база × 1,03^опыт × ступень стадии × настроение × перки.
-/// Бонус за эффективность — сверху, по оценке после игры, до [efficiencyBonusMax].
+///
+/// P1 (пересмотр 27.09): после игры оценка 0..1. **Хорошая смена** (оценка
+/// ≥ [goodScoreMin]) даёт +1 опыт и бонус за эффективность ([bonusFor], до
+/// [efficiencyBonusMax] = 20 % ставки, P6), но стоит сверх карточки
+/// [goodEnergyExtra] ⚡ и [goodHappiness] 😊. **Обычная** — ровно [pay], без
+/// опыта и бонуса, ⚡ ровно [energyCost].
 class JobOffer {
   const JobOffer({
     required this.jobId,
@@ -283,8 +295,12 @@ class JobOffer {
     required this.efficiencyBonusMax,
     required this.energyCost,
     required this.shiftsLeft,
+    required this.goodScoreMin,
+    required this.goodEnergyExtra,
+    required this.goodHappiness,
     this.variant,
     this.lockedReason,
+    this.blockReason,
   });
 
   /// id работы из `economy.json → jobs`.
@@ -301,25 +317,499 @@ class JobOffer {
   /// «Опыт +X %» на доске: (1,03^опыт − 1) × 100, округлено.
   final int experiencePercent;
 
-  /// Ступень стадии: ×1 / ×3 / ×10.
-  final int stageStep;
+  /// Ступень стадии после переезда (`growth.stages[].pay_step`), сейчас
+  /// ×1 / ×1,25 / ×1,5. 🔴 Дробная с 27.09 (была `int` при ×1 / ×3 / ×10):
+  /// на экране — через форматтер, иначе интерполяция покажет «×2.0».
+  final double stageStep;
 
   /// Сколько заплатят — известно до начала игры.
   final int pay;
 
-  /// «+ за эффективность»: максимум сверху при лучшей оценке.
+  /// «+ за эффективность»: максимум сверху при оценке 1 (хорошая смена).
   final int efficiencyBonusMax;
 
   /// Цена в ⚡ целиком: база × настроение − транспорт + 1 «на жизнь».
+  /// Столько нужно, чтобы начать; хорошая смена стоит ещё [goodEnergyExtra].
   final double energyCost;
 
   /// Сколько смен этой работы ещё можно взять на этой неделе.
   final int shiftsLeft;
 
+  /// Порог «хорошо сделано» для оценки 0..1 (`good_score_min`).
+  final double goodScoreMin;
+
+  /// ⚡ сверх [energyCost] за хорошую смену (`good_shift_energy_extra`).
+  /// Списывается после игры и не больше, чем осталось: смена не отменяется.
+  final double goodEnergyExtra;
+
+  /// 😊 за хорошую смену (`good_shift_happiness`, отрицательное).
+  final int goodHappiness;
+
   /// Почему закрыта («нужен транспорт»), или null, если открыта.
   final String? lockedReason;
 
   bool get locked => lockedReason != null;
+
+  /// Почему смену нельзя взять **прямо сейчас** (карточка A13), или null.
+  ///
+  /// Те же правила и в том же порядке, что у [World.completeJob] и
+  /// [World.canDo] с [WorldAction.job]: фаза недели → закрыта ([lockedReason],
+  /// «нужен транспорт») → смены кончились → мало ⚡. [BlockReason.code] равен
+  /// `reasonCode` отказа `completeJob` — доска S6 не держит свою копию правил.
+  ///
+  /// 🔴 Не путать с [locked]: [locked] — только постоянный замок (транспорт,
+  /// собака), а здесь ещё фаза, лимит смен и ⚡.
+  final BlockReason? blockReason;
+
+  /// Смену нельзя взять сейчас — по любой причине из [blockReason].
+  bool get blocked => blockReason != null;
+
+  /// Хорошо ли сделана смена с такой оценкой.
+  bool isGoodScore(double score) => score >= goodScoreMin - 1e-9;
+
+  /// Бонус за эффективность при оценке [score]: 0 за обычную смену, иначе
+  /// [efficiencyBonusMax] × оценка, до монеты.
+  int bonusFor(double score) {
+    final double s = score.clamp(0.0, 1.0);
+    return isGoodScore(s) ? (efficiencyBonusMax * s).round() : 0;
+  }
+}
+
+// ═══════════════ C2 (27.09): дыры, найденные потоком B — A10–A14 ═══════════════
+//
+// Всё ниже — **добавление**: старые поля и методы не переименованы, у новых
+// полей снимка и карточки значения по умолчанию, поэтому существующие вызовы
+// конструкторов собираются как раньше.
+
+/// Причина настроения Финни (карточка A12, ТЗ 2.5.10.3): код + фраза.
+class MoodReason {
+  const MoodReason(this.code, this.text);
+
+  /// Ключ текста в `copy.json`: `mood.leisure`, `mood.family_help`, …
+  final String code;
+
+  /// Одна фраза для ребёнка: тап по Финни, итоги недели.
+  final String text;
+
+  /// Причины нет — обычное настроение.
+  static const MoodReason neutral =
+      MoodReason('mood.neutral', 'У Финни обычное настроение.');
+
+  @override
+  String toString() => 'MoodReason($code: $text)';
+}
+
+/// Почему действие сейчас нельзя сделать (карточка A13).
+///
+/// [code] и [text] — ровно те, что вернёт само действие отказом
+/// ([WorldResult.reasonCode], [WorldResult.reason]): экран может заранее
+/// погасить кнопку и подписать её, не держа своей копии правил.
+class BlockReason {
+  const BlockReason(this.code, this.text, {this.nextStep});
+
+  /// `phase.job`, `job.limit`, `job.energy`, `job.locked`, `buy.short`, …
+  final String code;
+
+  /// Чего не хватает, голосом Финни.
+  final String text;
+
+  /// Что можно сделать вместо этого, если есть что предложить.
+  final String? nextStep;
+
+  /// Тот же отказ в виде итога действия.
+  WorldResult get refusal =>
+      WorldResult.refused(code, text, nextStep: nextStep);
+
+  @override
+  String toString() => 'BlockReason($code: $text)';
+}
+
+/// Что проверяет [World.canDo]. Аргумент `id` — у каждого свой.
+enum WorldAction {
+  /// [World.startWeek].
+  startWeek,
+
+  /// [World.plan]. Проверяется только фаза: суммы плана — в самом `plan`.
+  plan,
+
+  /// [World.chooseGoal], `id` — цель.
+  chooseGoal,
+
+  /// [World.chooseFood], `id` — уровень еды.
+  chooseFood,
+
+  /// [World.completeJob], `id` — работа, `variant` — уровень.
+  job,
+
+  /// [World.buy], `id` — товар.
+  buy,
+
+  /// [World.leisure], `id` — вид досуга.
+  leisure,
+
+  /// [World.sleep].
+  sleep,
+
+  /// [World.payBills].
+  payBills,
+
+  /// [World.resolveEvent], `id` — вариант выбора (без него — есть ли что
+  /// решать вообще).
+  resolveEvent,
+}
+
+/// Раздел каталога (карточка A11).
+enum WorldCatalogCategory {
+  /// Питомец — цель, покупается из ЦЕЛИ целиком.
+  pet,
+
+  /// Транспорт — цель.
+  transport,
+
+  /// Жильё — цель. Стартовой комнаты в каталоге нет: она не продаётся.
+  home,
+
+  /// Одежда — из ХОЧУ, радость угасает за три недели.
+  clothes,
+
+  /// Декор комнаты — из ХОЧУ, радость один раз.
+  decor,
+
+  /// Перекус — из ХОЧУ, ⚡ сразу, не больше [WorldCatalogItem.weeklyLimit]
+  /// в неделю.
+  snack,
+
+  /// Уровень еды недели — выбор, а не покупка ([World.chooseFood]).
+  food,
+
+  /// Досуг ([World.leisure]).
+  leisure,
+}
+
+/// Позиция каталога: всё, что экран показывает **до** действия (карточка
+/// A11). Цены и эффекты — только отсюда, в коде экранов чисел нет.
+///
+/// Каталог живой: ⚡ досуга зависит от 😊, поэтому [World.catalog] читается
+/// заново после каждого действия, а не кешируется экраном.
+class WorldCatalogItem {
+  const WorldCatalogItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.price,
+    this.weeklyCost = 0,
+    this.happiness = 0,
+    this.happinessByWeek = const <int>[],
+    this.energy = 0,
+    this.requires,
+    this.requiresText,
+    this.perk,
+    this.weeklyLimit,
+  });
+
+  /// id для [World.buy], [World.chooseGoal], [World.chooseFood],
+  /// [World.leisure].
+  final String id;
+
+  /// Название по-русски.
+  final String title;
+
+  final WorldCatalogCategory category;
+
+  /// Цена в монетах. У еды — цена за неделю (она же [weeklyCost]).
+  final int price;
+
+  /// Сколько прибавится к недельному счёту, пока вещь есть: корм питомца
+  /// (со следующей недели после покупки), плата за жильё, еда.
+  final int weeklyCost;
+
+  /// 😊: питомец, еда, жильё — в неделю; одежда — при покупке (дальше по
+  /// [happinessByWeek]); декор — один раз; досуг — за раз (до недельного
+  /// колпака).
+  final int happiness;
+
+  /// Одежда: 😊 по неделям владения, [0] — при покупке. У остальных пусто.
+  final List<int> happinessByWeek;
+
+  /// ⚡ со знаком: перекус — сразу (+); еда — на следующую неделю (+);
+  /// жильё — к запасу каждой недели (+); досуг — **цена сейчас** (−), уже с
+  /// поправкой на 😊 и +1 «на жизнь».
+  final double energy;
+
+  /// Что нужно, чтобы открылось: `any_pet`, `transport` или id вещи. null —
+  /// открыто всегда.
+  final String? requires;
+
+  /// То же по-русски: «Нужен питомец».
+  final String? requiresText;
+
+  /// Что ещё даёт (перк питомца, транспорт), одной фразой.
+  final String? perk;
+
+  /// Сколько раз в неделю можно (перекус), или null — без лимита.
+  final int? weeklyLimit;
+
+  /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё).
+  bool get isGoal =>
+      category == WorldCatalogCategory.pet ||
+      category == WorldCatalogCategory.transport ||
+      category == WorldCatalogCategory.home;
+}
+
+/// Что изменится, если выбрать вариант события — показывается **до** выбора
+/// (карточка A10). Все поля — изменения, как у [WorldResult].
+class EffectPreview {
+  const EffectPreview({
+    this.coins = 0,
+    this.goal = 0,
+    this.energy = 0,
+    this.happiness = 0,
+    this.weeklyBill = 0,
+  });
+
+  /// Изменение доступных монет (💰).
+  final int coins;
+
+  /// Изменение накоплений (ЦЕЛЬ).
+  final int goal;
+
+  /// Изменение ⚡ сейчас.
+  final double energy;
+
+  /// Изменение 😊 — примерно: до границ 0–100 и недельного колпака досуга.
+  final int happiness;
+
+  /// Добавка к обязательному счёту этой недели (сломался рюкзак).
+  final int weeklyBill;
+
+  /// Ничего не меняется в числах.
+  bool get isEmpty =>
+      coins == 0 &&
+      goal == 0 &&
+      energy.abs() < 1e-9 &&
+      happiness == 0 &&
+      weeklyBill == 0;
+
+  /// Коротко для кнопки: «−200 из копилки · −2 ⚡ · +9 😊».
+  String get text {
+    if (isEmpty) return 'Без трат';
+    String signed(int v) => v > 0 ? '+$v' : '−${-v}';
+    String en(double v) {
+      final double a = v.abs();
+      final String n = a == a.roundToDouble()
+          ? a.round().toString()
+          : a.toStringAsFixed(1).replaceAll('.', ',');
+      return '${v > 0 ? '+' : '−'}$n';
+    }
+
+    return <String>[
+      if (coins != 0) '${signed(coins)} 💰',
+      if (goal > 0) '+$goal в копилку',
+      if (goal < 0) '−${-goal} из копилки',
+      if (weeklyBill != 0) '${signed(weeklyBill)} к счёту недели',
+      if (energy.abs() >= 1e-9) '${en(energy)} ⚡',
+      if (happiness != 0) '${signed(happiness)} 😊',
+    ].join(' · ');
+  }
+
+  @override
+  String toString() => 'EffectPreview($text)';
+}
+
+/// Вариант выбора в событии.
+class PendingEventChoice {
+  const PendingEventChoice({
+    required this.id,
+    required this.label,
+    required this.preview,
+    this.blockReason,
+  });
+
+  /// `options[].id` из `events.json` — аргумент [World.resolveEvent].
+  final String id;
+
+  final String label;
+
+  /// Что изменится — до выбора.
+  final EffectPreview preview;
+
+  /// Почему вариант сейчас недоступен (не хватает денег или ⚡), или null.
+  /// Недоступный вариант показывается, но гаснет (`_rules.affordability`,
+  /// ТЗ 2.5.6.4). Бесплатный вариант в событии есть всегда.
+  final BlockReason? blockReason;
+
+  bool get available => blockReason == null;
+}
+
+/// Событие недели, которое ждёт ребёнка (карточка A10, S10).
+class PendingEvent {
+  const PendingEvent({
+    required this.id,
+    required this.topic,
+    required this.title,
+    required this.text,
+    required this.buildingId,
+    required this.choices,
+  });
+
+  /// `events[].id` из `events.json`.
+  final String id;
+
+  /// `planning` или `savings` — для раздела взрослого, ребёнку не
+  /// показывается.
+  final String topic;
+
+  final String title;
+
+  /// Ситуация (`situation`).
+  final String text;
+
+  /// Здание города с «!» (`city_screen.dart → cityBuildings`: `home`,
+  /// `grocery`, `job-centre`, `pet-shop`, `park`, `cinema`, `piggy-bank`).
+  /// 🔴 В `events.json` поля нет (open-questions Р4) — пока задаёт мир.
+  final String buildingId;
+
+  final List<PendingEventChoice> choices;
+}
+
+/// Облик Финни: мальчик или девочка (open-questions К11).
+enum FinniGender { boy, girl }
+
+/// Как мир сохраняет прогресс онбординга. Домен не знает про файлы: адаптер
+/// над `Storage` — `lib/data/onboarding_store.dart`.
+typedef OnboardingSave = Future<void> Function(Map<String, Object?> json);
+
+/// Прогресс онбординга S0 (карточка A14): что ребёнок уже выбрал и с какого
+/// шага продолжить после перезапуска.
+///
+/// Шаги — как на экране потока B, с нуля: 0 комната · 1 три решения · 2 ник ·
+/// 3 облик и имя · 4 карманные и конверты · 5 первая цель · 6 готово.
+///
+/// 🔴 Шаги 4–5 решает **фаза мира**, а не сохранённый [step]: карманные
+/// недели 1 начисляются один раз `startWeek`, и продолжать надо оттуда, где
+/// мир, — см. [resumeStep].
+class OnboardingProgress {
+  const OnboardingProgress({
+    this.step = stepIntro,
+    this.nickname = '',
+    this.finniSpecies,
+    this.finniGender,
+    this.finniLook,
+    this.finniName = defaultFinniName,
+  });
+
+  static const int stepIntro = 0;
+  static const int stepDecisions = 1;
+  static const int stepNickname = 2;
+  static const int stepFinni = 3;
+  static const int stepMoney = 4;
+  static const int stepGoal = 5;
+  static const int stepDone = 6;
+
+  /// Ник и имя Финни — от 1 до 16 символов (ТЗ 2.5.1.2).
+  static const int maxNameLength = 16;
+  static const String defaultFinniName = 'Финни';
+
+  /// С какого шага продолжить (сохранённый).
+  final int step;
+
+  /// Ник ребёнка; пусто — ещё не выбран.
+  final String nickname;
+
+  /// Вид Финни — id из `assets/registry.json → finni` (`finni-a1`…).
+  final String? finniSpecies;
+
+  final FinniGender? finniGender;
+
+  /// Вариант облика 1..N — тег `idle-N` в листе вида.
+  final int? finniLook;
+
+  final String finniName;
+
+  bool get done => step >= stepDone;
+
+  /// Шаг, с которого продолжить, с учётом фазы мира:
+  /// - неделя ещё не начата — не дальше шага облика (переход с него и
+  ///   начинает неделю 1);
+  /// - неделя 1 ждёт плана — шаг карманных;
+  /// - план есть, цели нет — шаг цели; цель есть — готово;
+  /// - неделя 2 и дальше — готово всегда: онбординг бывает только в неделе 1.
+  ///
+  /// [goalChosen] — цель выбрана **или уже куплена** (`buy` снимает
+  /// `activeGoalId`); проще звать [resumeFrom].
+  int resumeStep(
+      {required WeekPhase phase, required bool goalChosen, int weekNo = 1}) {
+    if (done || weekNo > 1) return stepDone;
+    return switch (phase) {
+      WeekPhase.onboarding => step < stepFinni ? step : stepFinni,
+      WeekPhase.weekStart || WeekPhase.planning => stepMoney,
+      WeekPhase.living || WeekPhase.review => goalChosen ? stepDone : stepGoal,
+    };
+  }
+
+  /// [resumeStep] по снимку мира: цель выбрана, если есть активная цель или
+  /// Финни уже чем-то владеет (на шаге 6 ребёнок в магазин не попадает, так
+  /// что вещь в неделе 1 — это купленная цель).
+  int resumeFrom(
+          {required WeekPhase phase, required ResourceSnapshot snapshot}) =>
+      resumeStep(
+        phase: phase,
+        weekNo: snapshot.weekNo,
+        goalChosen: snapshot.activeGoalId != null || snapshot.owned.isNotEmpty,
+      );
+
+  OnboardingProgress copyWith({
+    int? step,
+    String? nickname,
+    String? finniSpecies,
+    FinniGender? finniGender,
+    int? finniLook,
+    String? finniName,
+  }) =>
+      OnboardingProgress(
+        step: step ?? this.step,
+        nickname: nickname ?? this.nickname,
+        finniSpecies: finniSpecies ?? this.finniSpecies,
+        finniGender: finniGender ?? this.finniGender,
+        finniLook: finniLook ?? this.finniLook,
+        finniName: finniName ?? this.finniName,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'step': step,
+        'nickname': nickname,
+        if (finniSpecies != null) 'finniSpecies': finniSpecies,
+        if (finniGender != null) 'finniGender': finniGender!.name,
+        if (finniLook != null) 'finniLook': finniLook,
+        'finniName': finniName,
+      };
+
+  /// Из сохранённого. null или битые поля — значения по умолчанию, а не
+  /// падение: лучше пройти шаг заново, чем не запуститься.
+  factory OnboardingProgress.fromJson(Map<String, Object?>? json) {
+    if (json == null) return const OnboardingProgress();
+    final Object? step = json['step'];
+    final Object? nick = json['nickname'];
+    final Object? species = json['finniSpecies'];
+    final Object? gender = json['finniGender'];
+    final Object? look = json['finniLook'];
+    final Object? name = json['finniName'];
+    FinniGender? g;
+    for (final FinniGender v in FinniGender.values) {
+      if (v.name == gender) g = v;
+    }
+    return OnboardingProgress(
+      step: step is int ? step.clamp(stepIntro, stepDone) : stepIntro,
+      nickname: nick is String ? nick : '',
+      finniSpecies: species is String ? species : null,
+      finniGender: g,
+      finniLook: look is int ? look : null,
+      finniName: name is String && name.isNotEmpty ? name : defaultFinniName,
+    );
+  }
+
+  @override
+  String toString() => 'OnboardingProgress(${toJson()})';
 }
 
 /// Мир Финни — всё, что экраны читают и делают.
@@ -354,9 +844,11 @@ abstract class World {
   /// Выбрать уровень еды недели (`food.options[].id`). Меняет счёт недели.
   WorldResult chooseFood(String foodId);
 
-  /// Смена сделана. Оплата — как на карточке [offer] + бонус за
-  /// эффективность по [score] 0..1; ошибки ставку не снижают. ⚡ списывается
-  /// только здесь: вышел из игры — ничего не потрачено.
+  /// Смена сделана. Оплата — как на карточке [offer]; ошибки ставку не
+  /// снижают. Хорошая смена ([JobOffer.isGoodScore]) — плюс бонус
+  /// [JobOffer.bonusFor], +1 опыт, сверх цены [JobOffer.goodEnergyExtra] ⚡ и
+  /// [JobOffer.goodHappiness] 😊. ⚡ списывается только здесь: вышел из
+  /// игры — ничего не потрачено.
   WorldResult completeJob(String jobId,
       {String? variant, required double score});
 
@@ -384,4 +876,51 @@ abstract class World {
   /// Снять из копилки в кошелёк заработка. Экран сначала показывает превью
   /// «было / станет» и спрашивает подтверждение (ТЗ 2.5.7.5).
   WorldResult withdrawFromGoal(int amount);
+
+  // ───────────── C2 (27.09): A10–A14, добавлено для потока B ─────────────
+
+  /// A10. Событие недели, которое ждёт выбора, или null. Появляется, когда
+  /// неделя идёт ([WeekPhase.living]), и уходит после [resolveEvent].
+  PendingEvent? get pendingEvent;
+
+  /// A10. Здание города, над которым «!» — [PendingEvent.buildingId] или null.
+  String? get eventBuildingId;
+
+  /// A10. Выбрать вариант события. Отказ — если события нет или вариант
+  /// недоступен ([PendingEventChoice.blockReason]); ничего не изменилось.
+  /// После любого выбора [WorldResult.reason] — объяснение Финни
+  /// (ТЗ 2.5.8.3), [WorldResult.nextStep] — что дальше.
+  WorldResult resolveEvent(String choiceId);
+
+  /// A11. Каталог: цели, товары, декор, еда, досуг — с названием, ценой,
+  /// недельным счётом, эффектом и условием открытия.
+  List<WorldCatalogItem> get catalog;
+
+  /// A11. Позиция каталога по id или null.
+  WorldCatalogItem? catalogItem(String id);
+
+  /// A13. Почему действие сейчас не выйдет, или null — выйдет. Те же
+  /// правила, в том же порядке и с теми же кодами, что у самого действия.
+  /// Проверки, которым нужна сумма (`plan`, `depositToGoal`,
+  /// `withdrawFromGoal`), остаются в действии.
+  BlockReason? canDo(WorldAction action, {String? id, String? variant});
+
+  /// A14. Что уже выбрано в онбординге и с какого шага продолжить.
+  OnboardingProgress get onboarding;
+
+  /// A14. Шаг «ник»: 1–16 символов после обрезки пробелов. Сохраняется
+  /// сразу; продолжение — с шага облика.
+  Future<WorldResult> setNickname(String nickname);
+
+  /// A14. Шаг «облик»: вид, мальчик/девочка, вариант. null — не менять.
+  /// Сохраняется сразу; шаг не сдвигается (имя — на том же экране).
+  Future<WorldResult> setFinniLook(
+      {String? species, FinniGender? gender, int? look});
+
+  /// A14. Имя Финни: пусто — «Финни», не длиннее 16. Сохраняется сразу;
+  /// продолжение — с шага карманных.
+  Future<WorldResult> setFinniName(String name);
+
+  /// A14. Записать шаг как есть (0..6): шаги без выбора, «назад», «готово».
+  Future<WorldResult> setOnboardingStep(int step);
 }
