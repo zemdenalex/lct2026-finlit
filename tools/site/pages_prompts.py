@@ -42,7 +42,8 @@ button.copy,button.up{border:1px solid var(--accent);background:var(--accent);co
 
 
 # Rounds, newest first: (json, txt, heading). Picks: code -> mark shown next to the prompt.
-ROUNDS = [("obrazcy-stilya-2", "Раунд 2: Финни-существо (мальчик + девочка) и здания Москвы"),
+ROUNDS = [("obrazcy-stilya-3", "Раунд 3: комнаты по стадиям — альбомные, стиль S3 (делать сейчас)"),
+          ("obrazcy-stilya-2", "Раунд 2: Финни-существо (мальчик + девочка) и здания Москвы (делать сейчас)"),
           ("obrazcy-stilya", "Раунд 1: 5 категорий × 5 стилей")]
 PICKS = {"F-S1": "✅ выбран", "C-S2": "✅ выбран", "L-S5": "✅ выбран", "R-S3": "✅ выбран", "L-S4": "❌ худший"}
 
