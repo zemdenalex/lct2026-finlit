@@ -17,7 +17,7 @@ import 'world_content.dart';
 /// ```dart
 /// final WorldGame world = await openWorldGame(
 ///   read: rootBundle.loadString,
-///   storage: await FileStorage.open(),
+///   storage: await openDefaultStorage(),
 /// );
 /// ```
 Future<WorldConfig> loadWorldConfig(ReadAsset read) async =>

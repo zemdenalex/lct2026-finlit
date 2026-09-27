@@ -17,7 +17,7 @@ import 'features/world/world_state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicenses);
-  final Storage storage = await FileStorage.open();
+  final Storage storage = await openDefaultStorage();
   // Новый мир (поток B): пока FakeWorld. Онбординг продолжается после
   // перезапуска (A14); сброс стирает сохранённый прогресс.
   final OnboardingSave saveOnboarding = saveOnboardingTo(storage);

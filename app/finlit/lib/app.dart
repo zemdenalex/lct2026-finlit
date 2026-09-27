@@ -27,6 +27,16 @@ class FinniApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // 🔴 Тёмной темы нет намеренно — см. комментарий в core/theme.dart.
       initialRoute: AppRoutes.boot,
+      // В браузере начальный маршрут берётся из адресной строки: после
+      // перезагрузки на `#/home` стек собирался бы как [заставка, /home],
+      // и заставка заменяла бы верхний экран, а не себя. Запуск всегда идёт
+      // через заставку — она сама решает, куда дальше, как на телефоне.
+      onGenerateInitialRoutes: (String _) => <Route<void>>[
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: AppRoutes.boot),
+          builder: appRoutes[AppRoutes.boot]!,
+        ),
+      ],
       routes: appRoutes,
       builder: (BuildContext context, Widget? child) {
         final MediaQueryData mq = MediaQuery.of(context);

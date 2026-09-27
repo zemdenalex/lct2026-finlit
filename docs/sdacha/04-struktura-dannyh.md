@@ -1,0 +1,149 @@
+# Структура данных: профиль, экономика, работа, прогресс
+
+> §5 п.4 ТЗ: «структура данных профиля, игровой экономики, заданий и прогресса».
+> Источники: `app/finlit/lib/domain/world/contract.dart`, `world_entry.dart`, `world_fold.dart`
+> и `content/*.json`.
+
+## 1. Общий принцип
+
+Данные делятся на две части:
+
+- **контент** — числа и тексты игры, одинаковые у всех (`content/*.json`, только чтение);
+- **профиль** — то, что сделал ребёнок: выбор в онбординге и журнал игровых действий.
+
+Деньги, ⚡, 😊, опыт, очки роста и стадия **не хранятся отдельными полями**: это результат
+свёртки журнала (`WorldState.fold`).
+
+## 2. Профиль
+
+### 2.1. Онбординг — `OnboardingProgress`
+
+Хранится в ключе `world_onboarding` (`lib/data/onboarding_store.dart`).
+
+| Поле | Тип | Что | Требование |
+|---|---|---|---|
+| `step` | int 0–6 | С какого шага продолжить онбординг | перезапуск на середине |
+| `nickname` | string, 1–16 символов | Ник ребёнка; реальное имя не спрашивается | 2.5.1.2, 3.5.1 |
+| `finniSpecies` | string | Вид Финни, id из `assets/registry.json` (`finni-a1` …) | 2.5.2.1 |
+| `finniGender` | `boy` / `girl` | Облик мальчика или девочки | 2.5.2.1 |
+| `finniLook` | int | Вариант облика внутри вида (тег `idle-N`) | 2.5.2.1 |
+| `finniName` | string, 1–16 символов, по умолчанию «Финни» | Игровое имя | 2.5.2.2 |
+
+### 2.2. Журнал — `WorldEntry`
+
+Одна запись = одно изменение и его причина. Все числа в записи — **изменения**, а не значения.
+
+| Поле | Тип | Что |
+|---|---|---|
+| `seq` | int | Порядковый номер, с 0 |
+| `weekNo` | int | Игровая неделя |
+| `kind` | string | Вид записи: `world.*` (новый мир), `ledger.*` (общие виды), `choice.*` (выбор без денег) |
+| `reasonCode` | string | Код причины — ключ текста для ребёнка |
+| `need` · `want` · `goal` · `free` · `unallocated` | int | Изменение конвертов НУЖНО, ХОЧУ, ЦЕЛЬ, кошелька заработка и неразложенных карманных |
+| `energy` | double | Изменение ⚡ |
+| `happiness` | int | Изменение 😊, уже с учётом границ 0–100 |
+| `args` | object | Подробности: id работы, товара, сумма, оценка смены, итог недели |
+
+Сериализация — `WorldEntry.toJson` / `fromJson`. Запись неизвестного вида (от старой или
+будущей версии) пропускается и не роняет приложение.
+
+**Виды записей** (`WorldLedgerKind` в `contract.dart`): `weekStarted`, `startGift`, `billPaid`,
+`billMissed`, `jobStarted`, `jobPayout`, `goalSliderDeposit`, `leisure`, `sleep`, `energyOut`,
+`eventShown`, `eventChoice`, `petBought`, `transportBought`, `homeBought`, `itemOwned`,
+`activePetChanged`, `petTapHappiness`, `familyHelp`, `simulationRun`, `parentBonus`,
+`stageChanged`. Из общих видов (`LedgerKind`) новый мир использует `pocketMoney`,
+`planConfirmed`, `purchase`, `savingsWithdraw`, `periodClosed`. Выборы без денег
+(`WorldChoiceKind`): `goalChosen`, `foodChosen`.
+
+Пример записи — оплата хорошей смены консультанта:
+
+```json
+{"seq": 7, "weekNo": 1, "kind": "world.jobPayout", "reasonCode": "job.payout",
+ "free": 357, "energy": -3.5, "happiness": -1,
+ "args": {"jobId": "consultant", "pay": 300, "bonus": 57, "score": 0.95, "good": true}}
+```
+
+🔴 **Журнал нового мира пока не сохраняется на диск.** `openWorldGame`
+(`lib/data/world_game_loader.dart`) загружает контент и онбординг, а сохранение журнала —
+отдельная задача. 🟡 заполнить: Денис — ключ хранения и формат файла после того, как
+сохранение появится (требование 2.5.13.1).
+
+### 2.3. Снимок — `ResourceSnapshot` (выводится, не хранится)
+
+| Поле | Что |
+|---|---|
+| `weekNo` | Номер недели, с 1 (до первой — 0) |
+| `need`, `want`, `goal`, `free`, `unallocated` | Конверты НУЖНО, ХОЧУ, ЦЕЛЬ (= накоплено), кошелёк заработка, неразложенное |
+| `available` | Доступно (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное. ЦЕЛЬ сюда не входит |
+| `energy` | ⚡ 0–14 |
+| `happiness` | 😊 0–100 |
+| `growthPoints` | Очки роста за всю игру, никогда не уменьшаются |
+| `stage` | `village` / `town` / `moscow` |
+| `experience` | Число хорошо сделанных смен за всю игру |
+| `shiftsThisWeek` | Смен на этой неделе |
+| `weeklyBill` | Сколько спишется в конце недели: еда + корм + жильё + добавка события |
+| `owned` | id всего, чем Финни владеет: питомцы, транспорт, жильё, вещи |
+| `activeGoalId`, `activePetId` | Текущая цель и питомец в комнате |
+| `endedBy` | Чем кончилась неделя: `energyOut` или `sleep` |
+| `moodReason` | Причина настроения одной фразой |
+
+## 3. Экономика — `content/economy.json`
+
+| Раздел | Ключевые поля | Значения сейчас |
+|---|---|---|
+| `pocket_money` | `base`, `index_curve` | 400 в неделю; индексация выключена (все 1,0) |
+| `start_gift` | `amount`, `to` | 200 в ЦЕЛЬ при первом запуске |
+| `week` | `max_shifts_per_week`, `max_shifts_per_job_per_week`, `required_charged_at` | 5 смен, 2 на одну работу; обязательное списывается в конце недели |
+| `energy` | `base_per_week`, `max_per_week`, `living_drain_per_action`, `sleep`, `exhausted`, `snack` | 10, 14, 1; сон +1 ⚡ и +3 😊; перекус 120 → +1 ⚡, до 2 в неделю |
+| `happiness` | `start`, `pay_mult`, `energy_cost_mult`, `weekly_decay`, `leisure_weekly_cap`, `goal_reached_bonus` | 50; ±0,004 и ±0,005 на пункт; остывание 6 + 0,5 × (😊 − 50); досуг ≤ 16 в неделю; цель +10 |
+| `food.options[]` | `price`, `happiness`, `energy_next_week` | простая 200 / +1 / 0 · обычная 300 / +3 / +1 · вкусная 450 / +7 / +2 |
+| `homes.options[]` | `price`, `weekly_cost`, `energy_per_week`, `happiness_per_week` | комната 0 / 250 · квартира 4 000 / 400 / +1 / +4 · дом 12 000 / 700 / +2 / +8 |
+| `pets.roster[]` | `price`, `food_per_week`, `happiness_per_week`, `perk`, `tier` | рыбка 400, хомяк 750, черепаха 900, котёнок 1 800, собака 3 200 (к демо); жабка, змея, аксолотль — резерв |
+| `transport` | `price`, `effects[]`, `options[]` | 1 800; открывает курьера, смена дешевле на 0,5 ⚡; велосипед, самокат, скейт |
+| `clothing.items[]` | `price`, `fade[3]` | кепка 300, шарф 350, толстовка 600, кроссовки 800 |
+| `decor.items[]` | `price`, `group`; `happiness_once` | 9 предметов 200–750; +3 😊 один раз |
+| `leisure.options[]` | `price`, `energy`, `happiness` | парк 0 / 1 / 6 · кафе 200 / 1 / 9 · кино 300 / 2 / 12 · игра с питомцем 0 / 1 / 4 (+1 за каждого питомца сверх первого) |
+| `jobs` | `pay`, `energy` (или `tiers[]`), `unlocked`, `unlocked_by` | консультант 300 / 2 · кассир 260 / 2 · садовник 180 / 1 · программист 260–460 / 2–4 · курьер 300–520 / 2–4 (нужен транспорт) · выгульщик 220 / 1 (нужна собака) |
+| `jobs_pay_growth` | `experience_mult_per_shift`, `good_score_min`, `good_shift_*`, `efficiency_bonus_max_share` | 1,03; 0,75; +0,5 ⚡ и −1 😊; 20 % |
+| `shortfall_rule.order[]` | шаги правила нехватки | корм первым → простая еда → копилка с согласия → «семья помогает» −6 😊 |
+| `growth` | `points`, `saved_regularly_min_share`, `stages[]` | по 1 очку за 3 причины; 10 %; стадии 0 / 4 / 9, ступень оплаты ×1 / ×1,25 / ×1,5 |
+
+Ключи с `_` — комментарии: игра и симулятор их пропускают.
+
+## 4. Работа — `content/jobs.json`
+
+Содержание мини-игр, уровень 1. Оплаты и ⚡ здесь нет — только ссылки на `economy.json → jobs`.
+
+| Работа | Что в файле |
+|---|---|
+| `consultant` | `sets[]` — 4 набора по 3 товара (`items[]` с характеристиками), покупатель (`customer.line`, `budget`, `best_fit`, реплики `feedback_*`) |
+| `cashier` | `coins[]`, `bills[]`, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`, `change`), `feedback` |
+| `gardener` | `duration_sec` 30, `beds` 6, интервалы засыхания, пороги `great_share` / `ok_share`, строки итога |
+| `courier` | `orders[]` — 3 заказа (`tier`, `maze`, `dead_ends`, `obstacles`, `order_card`, `parcels[]`), `wrong_turn_rule` |
+| `programmer` | `tasks[]` — 3 задачи (`tier`, `device`, `goal`, `blocks[]`, `solution[]`, `hint_on_error`) |
+
+## 5. Задания-события — `content/events.json`
+
+| Поле | Что |
+|---|---|
+| `id`, `topic` | id и тема: `planning` или `savings` |
+| `building` | Здание города, над которым горит «!» |
+| `conditions` | Когда событие может появиться (неделя, ⚡, метка) |
+| `title`, `situation` | Заголовок и ситуация для ребёнка |
+| `options[]` | 2–3 варианта: `label`, `effects` (схема — `_effects_schema`), реплика Финни с объяснением |
+| `_rules` | Частота (1–2 в неделю, одно событие не чаще раза в 4 недели), доступность вариантов |
+| `_flags` | Метки, которые ставят события, и кто их читает |
+
+Список всех событий с логикой и объяснениями — в
+[07-obrazovatelnyy-kontent.md](07-obrazovatelnyy-kontent.md).
+
+## 6. Прогресс
+
+Прогресс — тоже свёртка журнала:
+
+- **очки роста** — сумма `args.points` из записей `periodClosed` (закрытие недели);
+- **стадия** — последний порог из `growth.stages[].min_points`, который набран;
+- **опыт** — число записей `jobPayout` с `args.good = true`;
+- **история недели** — записи журнала с этим `weekNo`: смены, покупки, события, счета.
+
+Формулы — в [06-formuly.md](06-formuly.md).
