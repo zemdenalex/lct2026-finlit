@@ -483,6 +483,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         row('👛', 'Заработок', _before.free, now.free),
         row('🐷', 'Копилка', _before.goal, now.goal),
         row('😊', 'Настроение', _before.happiness, now.happiness),
+        // Почему такое настроение — одной фразой от мира (ТЗ 2.5.10.3).
+        '💬 ${now.moodReason.text}',
       ],
     );
   }

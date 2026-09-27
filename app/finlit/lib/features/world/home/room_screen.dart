@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_routes.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
@@ -84,7 +83,7 @@ class _RoomScreenState extends State<RoomScreen> {
           'Неделя закончится сейчас. '
               '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
           if (short > 0)
-            '${s.profile.finniName}: «На счета не хватает $short. '
+            '${s.finniName}: «На счета не хватает $short. '
                 'Может, сначала возьмём смену?»',
         ].join('\n\n')),
         actions: <Widget>[
@@ -123,16 +122,8 @@ class _RoomScreenState extends State<RoomScreen> {
     _sayResult(_state.act((World w) => w.petTap(petId)));
   }
 
-  /// 🟡 Контракт не отдаёт `moodReason` — фраза по уровню 😊.
-  void _tapFinni(WorldState s) {
-    final int h = s.snapshot.happiness;
-    final String name = s.profile.finniName;
-    _say(h < 35
-        ? '$name грустит ($h 😊): давно не отдыхал. Сходи в парк или поиграй с питомцем.'
-        : h < 65
-            ? '$name спокоен ($h 😊). Отдых и новые вещи поднимут настроение.'
-            : '$name доволен ($h 😊)! С хорошим настроением работа идёт легче.');
-  }
+  /// Тап по Финни — причина настроения одной фразой от мира (ТЗ 2.5.10.3).
+  void _tapFinni() => _say(_state.snapshot.moodReason.text);
 
   void _help() {
     showDialog<void>(
@@ -186,6 +177,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget build(BuildContext context) {
     final WorldState s = context.watch<WorldState>();
     final ResourceSnapshot snap = s.snapshot;
+    final WorldProfile profile = s.profile;
     final WeekPhase phase = s.phase;
     final _NextStep next = _nextStep(s);
     final String? decor = snap.owned.where(isDecorId).firstOrNull;
@@ -214,26 +206,29 @@ class _RoomScreenState extends State<RoomScreen> {
       builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
         art: a.data,
         stage: snap.stage,
-        species: s.profile.species,
-        idleTag: s.profile.idleTag,
-        finniName: s.profile.finniName,
+        species: profile.species,
+        idleTag: profile.idleTag,
+        finniName: profile.finniName,
         happiness: snap.happiness,
         petId: snap.activePetId,
         petAwake: _petAwake,
         decorId: decor,
-        onFinniTap: () => _tapFinni(s),
+        onFinniTap: _tapFinni,
         onPetTap:
             snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
       ),
     );
     // Карточка цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
-    final int price = goalId == null ? 0 : (catalogEntry(goalId)?.price ?? 0);
+    final WorldCatalogItem? goal =
+        goalId == null ? null : s.world.catalogItem(goalId);
+    final int price = goal?.price ?? 0;
+    final String goalTitle = goal?.title ?? goalId ?? '';
     final String goalText = goalId == null
         ? 'не выбрана · 🐷 ${snap.saved}'
         : price <= 0
-            ? '${catalogTitle(goalId)} · накоплено ${snap.saved}'
-            : '${catalogTitle(goalId)} · ${snap.saved} из $price'
+            ? '$goalTitle · накоплено ${snap.saved}'
+            : '$goalTitle · ${snap.saved} из $price'
                 '${snap.saved >= price ? ' — хватает!' : ', осталось ${price - snap.saved}'}';
     Widget goalCard({bool bar = false}) => _InfoCard(
           key: const ValueKey<String>('room:goal'),

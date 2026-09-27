@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,8 +32,10 @@ class WorldOnboardingScreen extends StatefulWidget {
 
 class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   static const int _total = 6;
-  static const int _stepMoney = 4;
-  static const int _stepGoal = 5;
+  static const int _stepNick = OnboardingProgress.stepNickname;
+  static const int _stepFinni = OnboardingProgress.stepFinni;
+  static const int _stepMoney = OnboardingProgress.stepMoney;
+  static const int _stepGoal = OnboardingProgress.stepGoal;
 
   final Future<AssetRegistry?> _registry = AssetRegistry.load()
       .then<AssetRegistry?>((AssetRegistry r) => r,
@@ -54,19 +58,22 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   String? _goalId;
   String? _goalReason;
 
+  /// Идёт сохранение шага — «Дальше» и «Назад» ждут.
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
     final WorldState ws = context.read<WorldState>();
-    _profile = ws.profile;
-    _nick = TextEditingController(text: _profile.childNick);
-    _name = TextEditingController(text: _profile.finniName);
+    final OnboardingProgress saved = ws.onboarding;
+    _profile = WorldProfile.of(saved);
+    _nick = TextEditingController(text: saved.nickname);
+    _name = TextEditingController(text: saved.finniName);
     _goalId = ws.snapshot.activeGoalId;
-    _step = switch (ws.phase) {
-      WeekPhase.onboarding => 0,
-      WeekPhase.weekStart || WeekPhase.planning => _stepMoney,
-      _ => _stepGoal,
-    };
+    // Продолжаем с сохранённого шага, но шаги 4–5 решает фаза мира (A14).
+    // «Готово» здесь — последний шаг: экран открыли заново уже после.
+    final int resume = saved.resumeFrom(phase: ws.phase, snapshot: ws.snapshot);
+    _step = resume > _stepGoal ? _stepGoal : resume;
     if (ws.phase == WeekPhase.planning) _presetPlan(ws.snapshot);
   }
 
@@ -94,8 +101,11 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     return n.isEmpty ? 'Финни' : n;
   }
 
-  bool get _canGoOn => switch (_step) {
-        2 => _nickText.isNotEmpty && _nickText.length <= 16,
+  bool get _canGoOn =>
+      !_busy &&
+      switch (_step) {
+        _stepNick => _nickText.isNotEmpty &&
+            _nickText.length <= OnboardingProgress.maxNameLength,
         _stepMoney => _canPlan,
         _stepGoal => _goalId != null,
         _ => true,
@@ -107,27 +117,61 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     return _needs + _wants + _goal <= ws.snapshot.unallocated;
   }
 
-  void _saveProfile() {
-    _profile = _profile.copyWith(childNick: _nickText, finniName: _finniName);
-    context.read<WorldState>().setProfile(_profile);
-  }
-
   void _say(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _next() {
+  /// Облик сохраняется в мире сразу при выборе — превью и сохранение
+  /// меняются вместе.
+  void _pickLook({String? species, int? look, FinniGender? gender}) {
+    setState(() => _profile =
+        _profile.copyWith(species: species, look: look, gender: gender));
+    unawaited(context
+        .read<WorldState>()
+        .setFinniLook(species: species, look: look, gender: gender));
+  }
+
+  /// Шаг «ник»: мир сохраняет ник и сам переводит на шаг облика.
+  Future<WorldResult> _saveNick(WorldState ws) => ws.setNickname(_nickText);
+
+  /// Шаг «облик и имя»: облик (с выбранным по умолчанию) и имя.
+  Future<WorldResult> _saveLookAndName(WorldState ws) async {
+    final WorldResult look = await ws.setFinniLook(
+        species: _profile.species,
+        look: _profile.look,
+        gender: _profile.gender);
+    if (!look.ok) return look;
+    return ws.setFinniName(_name.text);
+  }
+
+  Future<void> _next() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _advance();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _advance() async {
     final WorldState ws = context.read<WorldState>();
     switch (_step) {
-      case 2:
-      case 3:
-        _saveProfile();
-        if (_step == 3 && ws.phase == WeekPhase.onboarding) {
-          final WorldResult r = ws.act((World w) => w.startWeek());
-          if (!r.ok) return _say(r.reason);
-          _weekReason = r.reason;
+      case _stepNick:
+        final WorldResult r = await _saveNick(ws);
+        if (!mounted) return;
+        if (!r.ok) return _say(r.reason);
+      case _stepFinni:
+        final WorldResult r = await _saveLookAndName(ws);
+        if (!mounted) return;
+        if (!r.ok) return _say(r.reason);
+        _profile = _profile.copyWith(finniName: ws.onboarding.finniName);
+        if (ws.phase == WeekPhase.onboarding) {
+          final WorldResult w = ws.act((World w) => w.startWeek());
+          if (!w.ok) return _say(w.reason);
+          _weekReason = w.reason;
           _presetPlan(ws.snapshot);
         }
       case _stepMoney:
@@ -136,18 +180,34 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               (World w) => w.plan(needs: _needs, wants: _wants, goal: _goal));
           if (!r.ok) return _say(r.reason);
         }
+        await ws.setOnboardingStep(_stepGoal);
+        if (!mounted) return;
       case _stepGoal:
-        _saveProfile();
-        Navigator.pushReplacementNamed<void, void>(context, WorldRoutes.room);
+        await ws.setOnboardingStep(OnboardingProgress.stepDone);
+        if (!mounted) return;
+        unawaited(Navigator.pushReplacementNamed<void, void>(
+            context, WorldRoutes.room));
         return;
+      default:
+        await ws.setOnboardingStep(_step + 1);
+        if (!mounted) return;
     }
     setState(() => _step++);
   }
 
-  void _back() {
-    if (_step == 0) return;
-    if (_step == 2 || _step == 3) _saveProfile();
-    setState(() => _step--);
+  Future<void> _back() async {
+    if (_step == 0 || _busy) return;
+    final WorldState ws = context.read<WorldState>();
+    setState(() => _busy = true);
+    // Уже набранное не теряется: ник и имя сохраняются и при «Назад».
+    if (_step == _stepFinni) await _saveLookAndName(ws);
+    if (_step == _stepNick && _nickText.isNotEmpty) await _saveNick(ws);
+    await ws.setOnboardingStep(_step - 1);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _step--;
+    });
   }
 
   void _chooseGoal(String id) {
@@ -178,14 +238,16 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
       switch (_step) {
         0 => IntroStep(registry: reg, profile: _profile, showArt: showArt),
         1 => const DecisionsStep(),
-        2 => NickStep(controller: _nick, onChanged: () => setState(() {})),
-        3 => LookStep(
+        _stepNick =>
+          NickStep(controller: _nick, onChanged: () => setState(() {})),
+        _stepFinni => LookStep(
             registry: reg,
             profile: _profile,
             showArt: showArt,
             name: _name,
-            onPick: (String species, int look) => setState(() =>
-                _profile = _profile.copyWith(species: species, look: look)),
+            onPick: (String species, int look) =>
+                _pickLook(species: species, look: look),
+            onGender: (FinniGender g) => _pickLook(gender: g),
           ),
         _stepMoney => MoneyStep(
             snapshot: ws.snapshot,
@@ -202,6 +264,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           ),
         _ => GoalStep(
             saved: ws.snapshot.goal,
+            goals: onboardingGoals(ws.world.catalog),
             finniName: _finniName,
             chosen: _goalId,
             reason: _goalReason,

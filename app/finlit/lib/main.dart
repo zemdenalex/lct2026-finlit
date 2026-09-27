@@ -8,19 +8,34 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'app_state.dart';
 import 'core/speaker.dart';
+import 'data/onboarding_store.dart';
 import 'data/storage.dart';
+import 'domain/world/contract.dart';
+import 'domain/world/fake_world.dart';
 import 'features/world/world_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicenses);
   final Storage storage = await FileStorage.open();
+  // Новый мир (поток B): пока FakeWorld. Онбординг продолжается после
+  // перезапуска (A14); сброс стирает сохранённый прогресс.
+  final OnboardingSave saveOnboarding = saveOnboardingTo(storage);
+  final World world = FakeWorld(
+    onboarding: await loadOnboarding(storage),
+    saveOnboarding: saveOnboarding,
+  );
   runApp(
     MultiProvider(
       providers: <ChangeNotifierProvider<ChangeNotifier>>[
         ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
-        // Новый мир (поток B): пока FakeWorld, подмена — в WorldState.
-        ChangeNotifierProvider<WorldState>(create: (_) => WorldState()),
+        ChangeNotifierProvider<WorldState>(
+          create: (_) => WorldState.persistent(
+            world,
+            freshWorld: () => FakeWorld(saveOnboarding: saveOnboarding),
+            onReset: () => clearOnboarding(storage),
+          ),
+        ),
       ],
       child: const FinniApp(),
     ),

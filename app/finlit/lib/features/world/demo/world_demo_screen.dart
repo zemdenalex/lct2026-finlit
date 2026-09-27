@@ -127,7 +127,10 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     if (!yes || !mounted) return;
     final WorldState st = _state;
     st.reset();
-    st.setProfile(st.profile.copyWith(childNick: 'Тест'));
+    // Тестовый ник, а онбординг — с первого шага.
+    await st.setNickname('Тест');
+    await st.setOnboardingStep(OnboardingProgress.stepIntro);
+    if (!mounted) return;
     WorldDemoSession.resetDone = true;
     setState(() {
       _report = null;
@@ -157,7 +160,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final List<WorldCheckStep> steps = WorldChecklist.of(
       snapshot: s,
       phase: st.phase,
-      finniName: st.profile.finniName,
+      finniName: st.finniName,
       kinds: kinds,
       resetDone: WorldDemoSession.resetDone,
       adultOpened: WorldDemoSession.adultOpened,
