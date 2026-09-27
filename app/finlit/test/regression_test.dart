@@ -18,8 +18,7 @@ void main() {
   // без этой строки второй boot() в файле виснет навсегда и без вывода.
   setUp(rootBundle.clear);
 
-  testWidgets(
-      '§3.5.5 взрослый в демо-режиме не стирает игру ребёнка',
+  testWidgets('§3.5.5 взрослый в демо-режиме не стирает игру ребёнка',
       (WidgetTester tester) async {
     final MemoryStorage storage = MemoryStorage();
 
@@ -41,6 +40,27 @@ void main() {
     expect(app.game.snapshot.wallet.unallocated, childCoins);
   });
 
+  // Защищает: §3.5 — удаление профиля не оставляет его копий. С A16
+  // хранилище не стирает нечитаемый профиль, а откладывает в
+  // `profile_broken`; удаление, которое стирало только `profile`, оставляло
+  // эту копию навсегда. Уронит: удаление или сброс забывают [brokenKey].
+  testWidgets('§3.5 удаление профиля стирает и отложенную испорченную копию',
+      (WidgetTester tester) async {
+    final MemoryStorage storage = MemoryStorage();
+    await storage.write(brokenKey('profile'), <String, Object?>{'raw': 'x'});
+    await storage
+        .write(brokenKey('profile_demo'), <String, Object?>{'raw': 'y'});
+
+    final AppState app = AppState(storage);
+    await app.boot();
+    await app.deleteActiveProfile();
+    expect(await storage.read(brokenKey('profile')), isNull);
+
+    await app.setDemoMode(true);
+    await app.resetDemoProfile();
+    expect(await storage.read(brokenKey('profile_demo')), isNull);
+  });
+
   testWidgets('§2.5.4.2 задание до начала недели не съедает карманные',
       (WidgetTester tester) async {
     final AppState app = AppState(MemoryStorage());
@@ -48,8 +68,8 @@ void main() {
 
     // Первая неделя прожита целиком.
     await app.act((Game g) => g.startPeriod());
-    await app.act((Game g) => g.confirmPlan(
-        Allocation(needs: 0, wants: 0, savings: g.snapshot.wallet.unallocated)));
+    await app.act((Game g) => g.confirmPlan(Allocation(
+        needs: 0, wants: 0, savings: g.snapshot.wallet.unallocated)));
     await app.closePeriod();
 
     // Ребёнок открывает задания раньше, чем нажимает «Начать неделю».
@@ -101,10 +121,10 @@ void main() {
           savings: income - need.price,
         )));
     await first.act((Game g) => g.buy(need));
-    await first.act((Game g) => g.completeTask(first.content.tasks.first,
-        best: true));
-    await first.act((Game g) => g.allocate(
-        Envelope.savings, first.game.snapshot.wallet.unallocated));
+    await first
+        .act((Game g) => g.completeTask(first.content.tasks.first, best: true));
+    await first.act((Game g) =>
+        g.allocate(Envelope.savings, first.game.snapshot.wallet.unallocated));
 
     final GameSnapshot before = first.game.snapshot;
     final int purchases = first.game.ledger
@@ -144,8 +164,8 @@ void main() {
     await first.act((Game g) => g.startPeriod());
     await first.act((Game g) => g.confirmPlan(Allocation(
         needs: g.snapshot.wallet.unallocated, wants: 0, savings: 0)));
-    await first.act((Game g) => g.completeTask(first.content.tasks.first,
-        best: true));
+    await first
+        .act((Game g) => g.completeTask(first.content.tasks.first, best: true));
     await first.act((Game g) =>
         g.allocate(Envelope.savings, first.game.snapshot.wallet.unallocated));
     await first.closePeriod();
@@ -169,10 +189,9 @@ void main() {
   test('профиль с котом, сохранённый до 23.09, открывается белкой', () {
     // 🔴 Первым видом раньше был кот. `byName('cat')` после переименования
     // бросил бы исключение, и ребёнок потерял бы игру при обновлении.
-    final Map<String, Object?> json =
-        GameProfile.fresh(isDemo: false).toJson()..['species'] = 'cat';
+    final Map<String, Object?> json = GameProfile.fresh(isDemo: false).toJson()
+      ..['species'] = 'cat';
     final GameProfile p = GameProfile.fromJson(json);
     expect(p.species, PetSpecies.squirrel);
   });
 }
-

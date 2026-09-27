@@ -63,10 +63,14 @@
  "args": {"jobId": "consultant", "pay": 300, "bonus": 57, "score": 0.95, "good": true}}
 ```
 
-🔴 **Журнал нового мира пока не сохраняется на диск.** `openWorldGame`
-(`lib/data/world_game_loader.dart`) загружает контент и онбординг, а сохранение журнала —
-отдельная задача. 🟡 заполнить: Денис — ключ хранения и формат файла после того, как
-сохранение появится (требование 2.5.13.1).
+**Хранение журнала (ТЗ 2.5.13.1).** `openSavedWorld` (`lib/data/world_save.dart`) пишет журнал
+под ключом `world_journal` как `{"v": 1, "journal": [...записи выше...]}` после каждого
+действия, которое что-то записало (отказ ничего не пишет), и собирает мир из него на старте
+(`WorldGame.fromJson`). Записи идут по одной, в порядке вызова; журнал читается после того, как
+действие закончилось, а не посреди него. Онбординг — отдельно, `world_onboarding`. Испорченное
+сохранение не роняет запуск: мир начинается заново, исходное значение откладывается в
+`world_journal_broken`; записи неизвестного вида пропускаются, их число — `WorldGame.unreadable`.
+🟡 Экраны пока на `FakeWorld` — подключение в `main.dart` ветки экранов.
 
 ### 2.3. Снимок — `ResourceSnapshot` (выводится, не хранится)
 
@@ -93,9 +97,9 @@
 |---|---|---|
 | `pocket_money` | `base`, `index_curve` | 400 в неделю; индексация выключена (все 1,0) |
 | `start_gift` | `amount`, `to` | 200 в ЦЕЛЬ при первом запуске |
-| `week` | `max_shifts_per_week`, `max_shifts_per_job_per_week`, `required_charged_at` | 5 смен, 2 на одну работу; обязательное списывается в конце недели |
+| `week` | `max_shifts_per_week`, `max_shifts_per_job_per_week`, `required_charged_at` | 4 смены (P8), 2 на одну работу; обязательное списывается в конце недели |
 | `energy` | `base_per_week`, `max_per_week`, `living_drain_per_action`, `sleep`, `exhausted`, `snack` | 10, 14, 1; сон +1 ⚡ и +3 😊; перекус 120 → +1 ⚡, до 2 в неделю |
-| `happiness` | `start`, `pay_mult`, `energy_cost_mult`, `weekly_decay`, `leisure_weekly_cap`, `goal_reached_bonus` | 50; ±0,004 и ±0,005 на пункт; остывание 6 + 0,5 × (😊 − 50); досуг ≤ 16 в неделю; цель +10 |
+| `happiness` | `start`, `pay_mult`, `energy_cost_mult`, `weekly_decay`, `day_drain`, `week_growth`, `leisure_weekly_cap`, `goal_reached_bonus` | 50; ±0,004 и ±0,005 на пункт от 😊 на начало недели; остывание 6 + 0,7 × (😊₀ − 50); −1 за игровой день; рост недели +2, без роста −3 × недель подряд (до −9), рост дохода от 10 %; досуг ≤ 16 в неделю; цель +10 |
 | `food.options[]` | `price`, `happiness`, `energy_next_week` | простая 200 / +1 / 0 · обычная 300 / +3 / +1 · вкусная 450 / +7 / +2 |
 | `homes.options[]` | `price`, `weekly_cost`, `energy_per_week`, `happiness_per_week` | комната 0 / 250 · квартира 4 000 / 400 / +1 / +4 · дом 12 000 / 700 / +2 / +8 |
 | `pets.roster[]` | `price`, `food_per_week`, `happiness_per_week`, `perk`, `tier` | рыбка 400, хомяк 750, черепаха 900, котёнок 1 800, собака 3 200 (к демо); жабка, змея, аксолотль — резерв |
@@ -104,7 +108,7 @@
 | `decor.items[]` | `price`, `group`; `happiness_once` | 9 предметов 200–750; +3 😊 один раз |
 | `leisure.options[]` | `price`, `energy`, `happiness` | парк 0 / 1 / 6 · кафе 200 / 1 / 9 · кино 300 / 2 / 12 · игра с питомцем 0 / 1 / 4 (+1 за каждого питомца сверх первого) |
 | `jobs` | `pay`, `energy` (или `tiers[]`), `unlocked`, `unlocked_by` | консультант 300 / 2 · кассир 260 / 2 · садовник 180 / 1 · программист 260–460 / 2–4 · курьер 300–520 / 2–4 (нужен транспорт) · выгульщик 220 / 1 (нужна собака) |
-| `jobs_pay_growth` | `experience_mult_per_shift`, `good_score_min`, `good_shift_*`, `efficiency_bonus_max_share` | 1,03; 0,75; +0,5 ⚡ и −1 😊; 20 % |
+| `jobs_pay_growth` | `experience_mult_per_shift`, `good_score_min`, `good_shift_*`, `efficiency_bonus_max_share` | 1,02 (P8); 0,75; +0,5 ⚡ и −1 😊; 20 % |
 | `shortfall_rule.order[]` | шаги правила нехватки | корм первым → простая еда → копилка с согласия → «семья помогает» −6 😊 |
 | `growth` | `points`, `saved_regularly_min_share`, `stages[]` | по 1 очку за 3 причины; 10 %; стадии 0 / 4 / 9, ступень оплаты ×1 / ×1,25 / ×1,5 |
 

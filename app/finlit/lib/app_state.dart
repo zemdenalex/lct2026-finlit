@@ -43,6 +43,7 @@ class AppState extends ChangeNotifier {
   Game get game => _game!;
   bool get demoMode => _demoMode;
   ActionResult? get lastFeedback => _lastFeedback;
+
   /// Итоги последней закрытой недели (§2.5.11.1).
   ///
   /// 🔴 Поле в памяти — только кеш только что закрытой недели. Если его нет
@@ -103,7 +104,7 @@ class AppState extends ChangeNotifier {
 
   /// Сброс тестового профиля к исходному состоянию (§2.5.13).
   Future<void> resetDemoProfile() async {
-    await _storage.delete(_kDemo);
+    await _deleteProfile(_kDemo);
     // Сброшенный профиль — это профиль с обычными числами, значит и контент
     // ему нужен обычный: иначе экраны остались бы в масштабе стёртой игры.
     if (_demoMode) await _openProfile(_kDemo, isDemo: true);
@@ -119,8 +120,16 @@ class AppState extends ChangeNotifier {
   /// уверяло, что Финни остался на месте.
   Future<void> deleteActiveProfile() async {
     final String key = _demoMode ? _kDemo : _kMain;
-    await _storage.delete(key);
+    await _deleteProfile(key);
     await _openProfile(key, isDemo: _demoMode);
+  }
+
+  /// Профиль и его отложенная испорченная копия ([brokenKey]): хранилище
+  /// откладывает нечитаемый профиль, а не стирает его, и копия — тоже
+  /// данные ребёнка (§3.5).
+  Future<void> _deleteProfile(String key) async {
+    await _storage.delete(key);
+    await _storage.delete(brokenKey(key));
   }
 
   /// Любое игровое действие проходит здесь: результат становится карточкой
