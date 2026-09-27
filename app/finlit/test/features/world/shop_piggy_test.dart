@@ -1,0 +1,167 @@
+import 'package:finlit/core/art/sprite_anim.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/features/world/piggy/piggy_screen.dart';
+import 'package:finlit/features/world/shop/pet_shop_screen.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/world_harness.dart';
+
+/// Неделя идёт, все карманные в копилке: 600 накоплено, тратить нечего.
+FakeWorld _savedWorld() {
+  final FakeWorld w = FakeWorld()..startWeek();
+  expect(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated).ok, isTrue);
+  return w;
+}
+
+/// Экран с настоящим реестром арта. 🔴 Всегда через runAsync: реестр
+/// кешируется на весь запуск, и загрузка, начатая в фейковом времени,
+/// не завершится и в следующих тестах.
+Future<void> _pump(WidgetTester tester, Widget screen, World w,
+    {double textScale = 1}) async {
+  await tester.runAsync(() async {
+    await pumpWorldScreen(tester, screen, world: w, textScale: textScale);
+    for (int i = 0; i < 10; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await tester.pump();
+    }
+  });
+  await _step(tester);
+}
+
+/// Спрайты анимируются бесконечно — pumpAndSettle не дождётся покоя.
+Future<void> _step(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Список экрана (вертикальный), а не вкладки.
+final Finder _list = find.byWidgetPredicate(
+    (Widget w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
+  }
+  await tester.ensureVisible(f);
+  await tester.pump();
+  await tester.tap(f);
+  await _step(tester);
+}
+
+String _text(WidgetTester tester, String key) => tester
+    .widgetList<Text>(find.descendant(
+        of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text)))
+    .map((Text t) => t.data)
+    .join(' ');
+
+void main() {
+  // Ловит: превью счёта врёт — ребёнок покупает питомца, а со следующей
+  // недели счёт другой, чем ему показали до покупки.
+  testWidgets('превью счёта недели = счёт мира через неделю после питомца',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    await _pump(tester, const PetShopScreen(), w);
+
+    await _tap(tester, 'buy:pet_fish');
+    final RegExpMatch m =
+        RegExp(r'(\d+) → (\d+)').firstMatch(_text(tester, 'bill:preview'))!;
+    expect(int.parse(m[1]!), w.snapshot.weeklyBill);
+    final int promised = int.parse(m[2]!);
+    expect(promised, greaterThan(w.snapshot.weeklyBill));
+
+    await _tap(tester, 'confirm:yes');
+    expect(w.snapshot.owned, contains('pet_fish'));
+    // На этой неделе рыбка ещё не ест.
+    expect(w.snapshot.weeklyBill, int.parse(m[1]!));
+
+    expect(w.sleep().ok, isTrue);
+    expect(w.payBills().ok, isTrue);
+    expect(w.startWeek().ok, isTrue);
+    expect(w.snapshot.weeklyBill, promised);
+  });
+
+  // Ловит: при нехватке экран молчит или что-то списывает.
+  testWidgets('покупка без денег: причина и ничего не изменилось',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    await _pump(tester, const WorldShopScreen(), w);
+    final ResourceSnapshot before = w.snapshot;
+
+    await tester.tap(find.text('Хочу'));
+    await _step(tester);
+    await _tap(tester, 'buy:poster_city');
+    await _tap(tester, 'confirm:yes');
+
+    expect(_text(tester, 'result:card'), contains('Не хватает 200'));
+    expect(find.byKey(const ValueKey<String>('result:next')), findsOneWidget);
+    final ResourceSnapshot after = w.snapshot;
+    expect(after.available, before.available);
+    expect(after.goal, before.goal);
+    expect(after.owned, before.owned);
+  });
+
+  testWidgets('питомец дороже копилки: причина, копилка цела',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    await _pump(tester, const PetShopScreen(), w);
+
+    await _tap(tester, 'buy:pet_dog');
+    await _tap(tester, 'confirm:yes');
+
+    expect(_text(tester, 'result:card'), contains('Не хватает 2600'));
+    expect(w.snapshot.goal, 600);
+    expect(w.snapshot.owned, isNot(contains('pet_dog')));
+  });
+
+  // Ловит: снятие без отдельного подтверждения (ТЗ 2.5.7.5).
+  testWidgets('снять из копилки — только после подтверждения',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    await _pump(tester, const PiggyScreen(), w);
+
+    for (int i = 0; i < 5; i++) {
+      await _tap(tester, 'withdraw:plus');
+    }
+    await _tap(tester, 'withdraw:go');
+    expect(find.textContaining('было 600 → станет 550'), findsOneWidget);
+    await _tap(tester, 'confirm:no');
+    expect(w.snapshot.goal, 600);
+
+    await _tap(tester, 'withdraw:go');
+    await _tap(tester, 'confirm:yes');
+    expect(w.snapshot.goal, 550);
+    expect(w.snapshot.free, 50);
+  });
+
+  // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.
+  for (final (String name, Widget screen) in <(String, Widget)>[
+    ('магазин', const WorldShopScreen()),
+    ('зоомагазин', const PetShopScreen()),
+    ('копилка', const PiggyScreen()),
+  ]) {
+    testWidgets('$name влезает в 360×640 при шрифте 1,3',
+        (WidgetTester tester) async {
+      final FakeWorld w = _savedWorld();
+      w.chooseGoal('pet_fish');
+      await _pump(tester, screen, w, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      if (screen is PetShopScreen) {
+        expect(find.byType(SpriteAnim), findsWidgets);
+      }
+      if (screen is WorldShopScreen) {
+        for (final String tab in <String>['Хочу', 'Одежда']) {
+          await tester.tap(find.text(tab));
+          await _step(tester);
+          expect(tester.takeException(), isNull);
+        }
+      }
+      await tester.drag(_list.first, const Offset(0, -2000));
+      await _step(tester);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

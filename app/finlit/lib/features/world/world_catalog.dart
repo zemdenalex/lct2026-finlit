@@ -6,11 +6,11 @@
 /// получит каталог), файл заменяется загрузкой оттуда — экраны не меняются.
 library;
 
-enum CatalogSection { pet, transport, home, clothes, decor, snack }
+enum CatalogSection { pet, transport, home, clothes, decor, snack, food }
 
 class CatalogEntry {
   const CatalogEntry(this.id, this.title, this.section, this.price,
-      {this.weeklyCost = 0});
+      {this.weeklyCost = 0, this.happiness = 0, this.energy = 0, this.perk});
 
   final String id;
   final String title;
@@ -20,6 +20,17 @@ class CatalogEntry {
   /// Прибавка к недельному счёту со следующей недели: корм, аренда.
   final int weeklyCost;
 
+  /// 😊: питомец, еда, жильё — в неделю; одежда — в первую неделю (потом угасает);
+  /// декор — один раз.
+  final int happiness;
+
+  /// ⚡: перекус — сразу; еда — прибавка на следующую неделю; жильё — к
+  /// запасу каждой недели.
+  final double energy;
+
+  /// Что ещё даёт питомец (перк), одной фразой.
+  final String? perk;
+
   /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё).
   bool get isGoal =>
       section == CatalogSection.pet ||
@@ -27,37 +38,78 @@ class CatalogEntry {
       section == CatalogSection.home;
 }
 
+/// Декор: +3 😊 один раз за новый предмет.
+const int _decorHappiness = 3;
+
+const String _transportPerk = 'Открывает работу курьера, смены легче';
+
+/// Плата за стартовую комнату в неделю — от неё считается разница, когда
+/// ребёнок копит на квартиру или дом. Сама комната не цель и в каталоге
+/// не продаётся.
+const int roomWeeklyCost = 250;
+
+/// Уровень еды, с которого начинается игра.
+const String defaultFoodId = 'food_simple';
+
 const List<CatalogEntry> worldCatalog = <CatalogEntry>[
-  CatalogEntry('pet_fish', 'Рыбка', CatalogSection.pet, 400, weeklyCost: 40),
-  CatalogEntry('pet_hamster', 'Хомяк', CatalogSection.pet, 750, weeklyCost: 60),
+  CatalogEntry('pet_fish', 'Рыбка', CatalogSection.pet, 400,
+      weeklyCost: 40, happiness: 3, perk: 'Настроение остывает медленнее'),
+  CatalogEntry('pet_hamster', 'Хомяк', CatalogSection.pet, 750,
+      weeklyCost: 60, happiness: 4, perk: 'Радость за ранний сон'),
   CatalogEntry('pet_turtle', 'Черепаха', CatalogSection.pet, 900,
-      weeklyCost: 50),
+      weeklyCost: 50, happiness: 4, perk: 'Ранний сон бережёт больше ⚡'),
   CatalogEntry('pet_kitten', 'Котёнок', CatalogSection.pet, 1800,
-      weeklyCost: 120),
-  CatalogEntry('pet_dog', 'Собака', CatalogSection.pet, 3200, weeklyCost: 180),
-  CatalogEntry('transport_bike', 'Велосипед', CatalogSection.transport, 1800),
-  CatalogEntry('transport_scooter', 'Самокат', CatalogSection.transport, 1800),
-  CatalogEntry('transport_skateboard', 'Скейт', CatalogSection.transport, 1800),
+      weeklyCost: 120,
+      happiness: 6,
+      perk: 'Консультанту платят на 10 % больше'),
+  CatalogEntry('pet_dog', 'Собака', CatalogSection.pet, 3200,
+      weeklyCost: 180,
+      happiness: 7,
+      perk: 'Открывает работу «Выгульщик собак»'),
+  CatalogEntry('transport_bike', 'Велосипед', CatalogSection.transport, 1800,
+      perk: _transportPerk),
+  CatalogEntry('transport_scooter', 'Самокат', CatalogSection.transport, 1800,
+      perk: _transportPerk),
+  CatalogEntry('transport_skateboard', 'Скейт', CatalogSection.transport, 1800,
+      perk: _transportPerk),
   CatalogEntry('home_flat', 'Квартира', CatalogSection.home, 4000,
-      weeklyCost: 400),
+      weeklyCost: 400, happiness: 4, energy: 1),
   CatalogEntry('home_house', 'Дом', CatalogSection.home, 12000,
-      weeklyCost: 700),
-  CatalogEntry('cloth_cap', 'Кепка', CatalogSection.clothes, 300),
-  CatalogEntry('cloth_scarf', 'Шарф', CatalogSection.clothes, 350),
-  CatalogEntry('cloth_hoodie', 'Толстовка', CatalogSection.clothes, 600),
-  CatalogEntry('cloth_sneakers', 'Кроссовки', CatalogSection.clothes, 800),
-  CatalogEntry('poster_city', 'Плакат «Город»', CatalogSection.decor, 200),
-  CatalogEntry('poster_pets', 'Плакат «Питомцы»', CatalogSection.decor, 300),
-  CatalogEntry('poster_music', 'Плакат «Музыка»', CatalogSection.decor, 450),
-  CatalogEntry('plant_cactus', 'Кактус', CatalogSection.decor, 250),
-  CatalogEntry('plant_flower', 'Цветок', CatalogSection.decor, 400),
-  CatalogEntry('plant_floor', 'Напольное растение', CatalogSection.decor, 650),
-  CatalogEntry('light_bulb', 'Лампочка', CatalogSection.decor, 300),
+      weeklyCost: 700, happiness: 8, energy: 2),
+  CatalogEntry('cloth_cap', 'Кепка', CatalogSection.clothes, 300, happiness: 6),
+  CatalogEntry('cloth_scarf', 'Шарф', CatalogSection.clothes, 350,
+      happiness: 6),
+  CatalogEntry('cloth_hoodie', 'Толстовка', CatalogSection.clothes, 600,
+      happiness: 9),
+  CatalogEntry('cloth_sneakers', 'Кроссовки', CatalogSection.clothes, 800,
+      happiness: 11),
+  CatalogEntry('poster_city', 'Плакат «Город»', CatalogSection.decor, 200,
+      happiness: _decorHappiness),
+  CatalogEntry('poster_pets', 'Плакат «Питомцы»', CatalogSection.decor, 300,
+      happiness: _decorHappiness),
+  CatalogEntry('poster_music', 'Плакат «Музыка»', CatalogSection.decor, 450,
+      happiness: _decorHappiness),
+  CatalogEntry('plant_cactus', 'Кактус', CatalogSection.decor, 250,
+      happiness: _decorHappiness),
+  CatalogEntry('plant_flower', 'Цветок', CatalogSection.decor, 400,
+      happiness: _decorHappiness),
+  CatalogEntry('plant_floor', 'Напольное растение', CatalogSection.decor, 650,
+      happiness: _decorHappiness),
+  CatalogEntry('light_bulb', 'Лампочка', CatalogSection.decor, 300,
+      happiness: _decorHappiness),
   CatalogEntry(
-      'light_garland_short', 'Короткая гирлянда', CatalogSection.decor, 500),
+      'light_garland_short', 'Короткая гирлянда', CatalogSection.decor, 500,
+      happiness: _decorHappiness),
   CatalogEntry(
-      'light_garland_long', 'Длинная гирлянда', CatalogSection.decor, 750),
-  CatalogEntry('snack', 'Перекус', CatalogSection.snack, 120),
+      'light_garland_long', 'Длинная гирлянда', CatalogSection.decor, 750,
+      happiness: _decorHappiness),
+  CatalogEntry('snack', 'Перекус', CatalogSection.snack, 120, energy: 1),
+  CatalogEntry('food_simple', 'Простая еда', CatalogSection.food, 200,
+      happiness: 1),
+  CatalogEntry('food_regular', 'Обычная еда', CatalogSection.food, 300,
+      happiness: 3, energy: 1),
+  CatalogEntry('food_tasty', 'Вкусная еда', CatalogSection.food, 450,
+      happiness: 7, energy: 2),
 ];
 
 /// Позиция по id или null.
