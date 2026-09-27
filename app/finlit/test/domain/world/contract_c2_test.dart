@@ -170,6 +170,33 @@ void _contractC2(NewWorld newWorld) {
 
     return run();
   });
+
+  // Уронит: `buy` снимает activeGoalId, и перезапуск после покупки цели в
+  // неделе 1 (пример Насти — рыбка) или на неделе 2 открывал онбординг снова.
+  test(
+      'A14: цель куплена в неделе 1 или идёт неделя 2 — онбординг не '
+      'возвращается', () {
+    const OnboardingProgress stuck =
+        OnboardingProgress(step: OnboardingProgress.stepMoney);
+    final World w = newWorld(onboarding: stuck)..startWeek();
+    expect(stuck.resumeFrom(phase: w.phase, snapshot: w.snapshot),
+        OnboardingProgress.stepMoney);
+    w.plan(needs: 0, wants: 0, goal: 200); // + подарок 200 = 400
+    expect(stuck.resumeFrom(phase: w.phase, snapshot: w.snapshot),
+        OnboardingProgress.stepGoal);
+    w.chooseGoal('pet_fish');
+    expect(w.buy('pet_fish').ok, isTrue);
+    expect(w.snapshot.activeGoalId, isNull);
+    expect(stuck.resumeFrom(phase: w.phase, snapshot: w.snapshot),
+        OnboardingProgress.stepDone);
+
+    w.sleep();
+    w.payBills();
+    w.startWeek();
+    expect(w.phase, WeekPhase.planning);
+    expect(stuck.resumeFrom(phase: w.phase, snapshot: w.snapshot),
+        OnboardingProgress.stepDone);
+  });
 }
 
 void _fakeEvents() {

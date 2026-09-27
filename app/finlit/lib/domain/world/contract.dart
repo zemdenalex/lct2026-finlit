@@ -732,15 +732,31 @@ class OnboardingProgress {
   /// - неделя ещё не начата — не дальше шага облика (переход с него и
   ///   начинает неделю 1);
   /// - неделя 1 ждёт плана — шаг карманных;
-  /// - план есть, цели нет — шаг цели; цель есть — готово.
-  int resumeStep({required WeekPhase phase, required bool goalChosen}) {
-    if (done) return stepDone;
+  /// - план есть, цели нет — шаг цели; цель есть — готово;
+  /// - неделя 2 и дальше — готово всегда: онбординг бывает только в неделе 1.
+  ///
+  /// [goalChosen] — цель выбрана **или уже куплена** (`buy` снимает
+  /// `activeGoalId`); проще звать [resumeFrom].
+  int resumeStep(
+      {required WeekPhase phase, required bool goalChosen, int weekNo = 1}) {
+    if (done || weekNo > 1) return stepDone;
     return switch (phase) {
       WeekPhase.onboarding => step < stepFinni ? step : stepFinni,
       WeekPhase.weekStart || WeekPhase.planning => stepMoney,
       WeekPhase.living || WeekPhase.review => goalChosen ? stepDone : stepGoal,
     };
   }
+
+  /// [resumeStep] по снимку мира: цель выбрана, если есть активная цель или
+  /// Финни уже чем-то владеет (на шаге 6 ребёнок в магазин не попадает, так
+  /// что вещь в неделе 1 — это купленная цель).
+  int resumeFrom(
+          {required WeekPhase phase, required ResourceSnapshot snapshot}) =>
+      resumeStep(
+        phase: phase,
+        weekNo: snapshot.weekNo,
+        goalChosen: snapshot.activeGoalId != null || snapshot.owned.isNotEmpty,
+      );
 
   OnboardingProgress copyWith({
     int? step,
