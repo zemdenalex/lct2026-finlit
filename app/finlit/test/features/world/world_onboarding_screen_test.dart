@@ -195,12 +195,16 @@ void main() {
       },
     );
     expect(ws.onboarding.nickname, 'Кот');
-    ws.reset();
-    await Future<void>.delayed(Duration.zero);
+    await ws.reset();
     expect(resets, 1);
     expect(ws.onboarding.nickname, isEmpty);
     expect((await loadOnboarding(storage)).step, OnboardingProgress.stepIntro);
     expect(await storage.read(onboardingStorageKey), isNull);
+
+    // Ловит: стирание шло без ожидания и съедало выбор, сделанный сразу
+    // после сброса (демо-панель ставит ник «Тест» следом за сбросом).
+    await ws.setNickname('Тест');
+    expect((await loadOnboarding(storage)).nickname, 'Тест');
   });
 
   // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни

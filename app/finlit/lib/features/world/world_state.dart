@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -102,13 +100,17 @@ class WorldState extends ChangeNotifier {
 
   /// Сброс к первому запуску (демо-панель, раздел взрослого): новый мир и
   /// стёртый сохранённый онбординг.
-  void reset([World? world]) {
+  ///
+  /// 🔴 Ждать завершения: стирание сохранённого идёт после замены мира, и
+  /// выбор в онбординге, сделанный до конца стирания, был бы стёрт вместе
+  /// со старым.
+  Future<void> reset([World? world]) async {
     _world = world ?? _freshWorld?.call() ?? FakeWorld();
     lastResult = null;
     eventBuildingId = null;
     notifyListeners();
     final Future<void> Function()? hook = _onReset;
-    if (hook != null) unawaited(hook());
+    if (hook != null) await hook();
   }
 }
 

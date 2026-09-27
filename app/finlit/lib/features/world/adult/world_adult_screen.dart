@@ -491,7 +491,8 @@ class _Content extends StatelessWidget {
         ) ??
         false;
     if (!yes || !context.mounted) return;
-    context.read<WorldState>().reset();
+    await context.read<WorldState>().reset();
+    if (!context.mounted) return;
     WorldDemoSession.resetDone = true;
     await Navigator.of(context)
         .pushNamedAndRemoveUntil(WorldRoutes.onboarding, (_) => false);

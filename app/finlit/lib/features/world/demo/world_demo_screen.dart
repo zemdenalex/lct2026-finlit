@@ -126,7 +126,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
         false;
     if (!yes || !mounted) return;
     final WorldState st = _state;
-    st.reset();
+    await st.reset();
     // Тестовый ник, а онбординг — с первого шага.
     await st.setNickname('Тест');
     await st.setOnboardingStep(OnboardingProgress.stepIntro);
