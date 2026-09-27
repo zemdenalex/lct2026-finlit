@@ -1,0 +1,946 @@
+import 'dart:math' as math;
+
+import '../ledger/ledger_entry.dart' show LedgerKind;
+import 'contract.dart';
+
+/// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
+///
+/// 🔴 Не источник истины. Числа — Настя v13 (27.09) и `open-questions` P1–P4,
+/// вписаны константами ниже, потому что `content/economy.json` ещё хранит
+/// старую шкалу (карманные 40), а домен не читает файлы (`layering_test`).
+/// Когда A1 перенесёт v13 в JSON, а A2–A8 реализуют [World] на журнале,
+/// фейк заменяется одной строкой и удаляется.
+///
+/// Упрощения фейка — не решения для домена:
+/// - остывание 😊 считается от 😊 на начало недели (так сходится пример
+///   Насти «неделя 1 → 😊 64»); правило для домена — A2;
+/// - опыт — общее число смен всех работ;
+/// - оплата фиксируется в момент [completeJob] (между карточкой и концом игры
+///   ничего не меняется); в домене — запись `jobStarted`;
+/// - бонус за эффективность — до 10 % ставки, число не решено;
+/// - счета платятся из НУЖНО → заработок → ХОЧУ без диалога.
+class FakeWorld implements World {
+  FakeWorld();
+
+  // ─────────── числа v13 (перенос в economy.json — карточка A1) ───────────
+
+  static const int _pocketMoney = 400;
+  static const int _startGift = 200;
+  static const double _energyWeekStart = 10;
+  static const double _energyMax = 14;
+  static const double _livingDrain = 1;
+  static const int _happinessStart = 50;
+  static const int _happinessNeutral = 50;
+  static const int _sleepHappiness = 3;
+  static const double _sleepMinLeft = 1;
+  static const double _sleepCarry = 1;
+
+  /// v13, слайд 16: «когда энергия закончилась — нет бонуса сна и нет штрафа
+  /// −2». В файле пока −2 (open-questions Р1).
+  static const int _exhaustedHappiness = 0;
+
+  /// v13, слайд 16: остывание 6 при 😊 50, сильнее при высокой.
+  static const double _decayBase = 6;
+  static const double _decayK = 0.5;
+  static const int _leisureWeeklyCap = 16;
+  static const int _goalReachedBonus = 10;
+  static const int _familyHelpHappiness = -6;
+  static const int _petsHappinessCap = 14;
+  static const int _petTapHappiness = 1;
+  static const int _decorHappiness = 3;
+  static const int _snackMaxPerWeek = 2;
+  static const int _maxShiftsPerWeek = 5;
+  static const int _maxShiftsPerJobPerWeek = 2;
+  static const double _experienceGrowth = 1.03;
+  static const double _efficiencyShare = 0.1;
+  static const double _savedRegularlyMinShare = 0.1;
+  static const Map<WorldStage, int> _stageMinPoints = <WorldStage, int>{
+    WorldStage.village: 0,
+    WorldStage.town: 4,
+    WorldStage.moscow: 9,
+  };
+  static const Map<WorldStage, int> _stageStep = <WorldStage, int>{
+    WorldStage.village: 1,
+    WorldStage.town: 3,
+    WorldStage.moscow: 10,
+  };
+
+  static const Map<String, _Food> _foods = <String, _Food>{
+    'food_simple': _Food('Простая еда', 200, 1, 0),
+    'food_regular': _Food('Обычная еда', 300, 3, 1),
+    'food_tasty': _Food('Вкусная еда', 450, 7, 2),
+  };
+  static const String _simpleFood = 'food_simple';
+
+  static const Map<String, _Home> _homes = <String, _Home>{
+    'home_room': _Home('Комната', 0, 250, 0, 0),
+    'home_flat': _Home('Квартира', 4000, 400, 1, 4),
+    'home_house': _Home('Дом', 12000, 700, 2, 8),
+  };
+
+  /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.
+  static const Map<String, _Pet> _pets = <String, _Pet>{
+    'pet_fish': _Pet('Рыбка', 400, 40, 3),
+    'pet_hamster': _Pet('Хомяк', 750, 60, 4),
+    'pet_turtle': _Pet('Черепаха', 900, 50, 4),
+    'pet_kitten': _Pet('Котёнок', 1800, 120, 6),
+    'pet_dog': _Pet('Собака', 3200, 180, 7),
+  };
+
+  static const int _transportPrice = 1800;
+  static const Map<String, String> _transports = <String, String>{
+    'transport_bike': 'Велосипед',
+    'transport_scooter': 'Самокат',
+    'transport_skateboard': 'Скейт',
+  };
+
+  /// Одежда: 😊 угасает за три недели (`fade`).
+  static const Map<String, _Cloth> _clothes = <String, _Cloth>{
+    'cloth_cap': _Cloth('Кепка', 300, <int>[6, 3, 1]),
+    'cloth_scarf': _Cloth('Шарф', 350, <int>[6, 3, 1]),
+    'cloth_hoodie': _Cloth('Толстовка', 600, <int>[9, 5, 2]),
+    'cloth_sneakers': _Cloth('Кроссовки', 800, <int>[11, 6, 3]),
+  };
+
+  /// Декор: +3 😊 один раз за новый предмет.
+  static const Map<String, _Priced> _decor = <String, _Priced>{
+    'poster_city': _Priced('Плакат «Город»', 200),
+    'poster_pets': _Priced('Плакат «Питомцы»', 300),
+    'poster_music': _Priced('Плакат «Музыка»', 450),
+    'plant_cactus': _Priced('Кактус', 250),
+    'plant_flower': _Priced('Цветок', 400),
+    'plant_floor': _Priced('Напольное растение', 650),
+    'light_bulb': _Priced('Лампочка', 300),
+    'light_garland_short': _Priced('Короткая гирлянда', 500),
+    'light_garland_long': _Priced('Длинная гирлянда', 750),
+  };
+
+  static const String _snackId = 'snack';
+  static const int _snackPrice = 120;
+  static const double _snackEnergy = 1;
+
+  static const Map<String, _Leisure> _leisure = <String, _Leisure>{
+    'park': _Leisure('Парк', 0, 1, 6),
+    'cafe': _Leisure('Кафе с друзьями', 200, 1, 9),
+    'cinema': _Leisure('Кино с друзьями', 300, 2, 12),
+    'pet_play': _Leisure('Игра с питомцем', 0, 1, 4),
+  };
+
+  /// Работы: оплата и базовая ⚡ (без «на жизнь»). Ключ — `jobId` или
+  /// `jobId/variant`.
+  static const List<_Job> _jobs = <_Job>[
+    _Job('consultant', null, 'Продавец-консультант', 300, 2),
+    _Job('cashier', null, 'Кассир', 260, 2),
+    _Job('gardener', null, 'Садовник', 180, 1),
+    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2),
+    _Job('programmer', 'medium', 'Программист · средняя', 360, 3),
+    _Job('programmer', 'hard', 'Программист · сложная', 460, 4),
+    _Job('courier', 'near', 'Курьер · близко', 300, 2, needs: 'transport'),
+    _Job('courier', 'district', 'Курьер · район', 400, 3, needs: 'transport'),
+    _Job('courier', 'far', 'Курьер · далеко', 520, 4, needs: 'transport'),
+    _Job('dog_walker', null, 'Выгульщик собак', 220, 1, needs: 'pet_dog'),
+  ];
+
+  // ───────────────────────────── состояние ─────────────────────────────
+
+  WeekPhase _phase = WeekPhase.onboarding;
+  int _weekNo = 0;
+  int _need = 0;
+  int _want = 0;
+  int _goal = 0;
+  int _free = 0;
+  int _unallocated = 0;
+  double _energy = 0;
+  int _happiness = _happinessStart;
+  int _happinessAtWeekStart = _happinessStart;
+  int _growthPoints = 0;
+  int _experience = 0;
+  String _foodId = _simpleFood;
+  String _homeId = 'home_room';
+  String _rentHomeId = 'home_room';
+  String? _activeGoalId;
+  String? _activePetId;
+  WeekEnd? _endedBy;
+  bool _billsPaid = false;
+
+  /// Что куплено и на какой неделе.
+  final Map<String, int> _owned = <String, int>{};
+
+  // Недельные счётчики.
+  int _shiftsThisWeek = 0;
+  final Map<String, int> _shiftsByJob = <String, int>{};
+  int _leisureHappinessThisWeek = 0;
+  int _snacksThisWeek = 0;
+  int _incomeThisWeek = 0;
+  int _depositsThisWeek = 0;
+  int _day = 0;
+  int _lastTapDay = -1;
+
+  // Переходит на следующую неделю.
+  double _carryEnergy = 0;
+
+  final List<({String kind, String reason})> _log =
+      <({String kind, String reason})>[];
+
+  /// Журнал фейка — для отладки экранов. У домена журнал настоящий.
+  List<({String kind, String reason})> get log =>
+      List<({String kind, String reason})>.unmodifiable(_log);
+
+  void _write(Enum kind, String reason) =>
+      _log.add((kind: kind.name, reason: reason));
+
+  // ─────────────────────────────── чтение ───────────────────────────────
+
+  @override
+  WeekPhase get phase => _phase;
+
+  WorldStage get _stage {
+    WorldStage stage = WorldStage.village;
+    for (final WorldStage s in WorldStage.values) {
+      if (_growthPoints >= _stageMinPoints[s]!) stage = s;
+    }
+    return stage;
+  }
+
+  bool get _hasTransport => _transports.keys.any(_owned.containsKey);
+
+  /// Питомцы, которые едят и радуют на этой неделе: купленные раньше неё.
+  Iterable<String> get _feedingPets => _pets.keys
+      .where((String id) => _owned.containsKey(id) && _owned[id]! < _weekNo);
+
+  int get _petFoodBill =>
+      _feedingPets.fold<int>(0, (int a, String id) => a + _pets[id]!.food);
+
+  int get _weeklyBill =>
+      _petFoodBill + _foods[_foodId]!.price + _homes[_rentHomeId]!.rent;
+
+  @override
+  ResourceSnapshot get snapshot => ResourceSnapshot(
+        weekNo: _weekNo,
+        need: _need,
+        want: _want,
+        goal: _goal,
+        free: _free,
+        unallocated: _unallocated,
+        energy: _energy,
+        happiness: _happiness,
+        growthPoints: _growthPoints,
+        stage: _stage,
+        experience: _experience,
+        shiftsThisWeek: _shiftsThisWeek,
+        weeklyBill: _weeklyBill,
+        owned: Set<String>.unmodifiable(_owned.keys),
+        activeGoalId: _activeGoalId,
+        activePetId: _activePetId,
+        endedBy: _endedBy,
+      );
+
+  double get _energyMult => (1 - 0.005 * (_happiness - _happinessNeutral))
+      .clamp(0.85, 1.15)
+      .toDouble();
+
+  double get _payMult => (1 + 0.004 * (_happiness - _happinessNeutral))
+      .clamp(0.9, 1.15)
+      .toDouble();
+
+  /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
+  static double _r(double v) => (v * 100).round() / 100;
+
+  double _jobEnergy(_Job job) {
+    double cost = job.energy * _energyMult;
+    if (_hasTransport) cost = math.max(1, cost - 0.5);
+    return _r(cost + _livingDrain);
+  }
+
+  double _leisureEnergy(_Leisure l) =>
+      _r(l.energy * _energyMult + _livingDrain);
+
+  JobOffer _offerFor(_Job job) {
+    final double growth = math.pow(_experienceGrowth, _experience).toDouble();
+    final int step = _stageStep[_stage]!;
+    final double perk =
+        job.id == 'consultant' && _owned.containsKey('pet_kitten') ? 1.1 : 1;
+    final int pay = (job.pay * growth * step * _payMult * perk).round();
+    final int left = math.max(
+        0,
+        math.min(_maxShiftsPerWeek - _shiftsThisWeek,
+            _maxShiftsPerJobPerWeek - (_shiftsByJob[job.id] ?? 0)));
+    String? locked;
+    if (job.needs == 'transport' && !_hasTransport) {
+      locked = 'Нужен транспорт: велосипед, самокат или скейт';
+    } else if (job.needs != null &&
+        job.needs != 'transport' &&
+        !_owned.containsKey(job.needs)) {
+      locked = 'Откроется, когда появится собака';
+    }
+    return JobOffer(
+      jobId: job.id,
+      variant: job.variant,
+      title: job.title,
+      basePay: job.pay,
+      experiencePercent: ((growth - 1) * 100).round(),
+      stageStep: step,
+      pay: pay,
+      efficiencyBonusMax: (pay * _efficiencyShare).round(),
+      energyCost: _jobEnergy(job),
+      shiftsLeft: left,
+      lockedReason: locked,
+    );
+  }
+
+  @override
+  List<JobOffer> get jobBoard => _jobs.map(_offerFor).toList();
+
+  @override
+  JobOffer? offer(String jobId, {String? variant}) {
+    for (final _Job j in _jobs) {
+      if (j.id == jobId && j.variant == variant) return _offerFor(j);
+    }
+    return null;
+  }
+
+  /// Самое дешёвое по ⚡ действие, доступное сейчас.
+  double get _cheapestAction {
+    double best = double.infinity;
+    for (final MapEntry<String, _Leisure> e in _leisure.entries) {
+      if (e.key == 'pet_play' && !_pets.keys.any(_owned.containsKey)) continue;
+      best = math.min(best, _leisureEnergy(e.value));
+    }
+    for (final JobOffer o in jobBoard) {
+      if (!o.locked && o.shiftsLeft > 0) best = math.min(best, o.energyCost);
+    }
+    return best;
+  }
+
+  static const double _eps = 1e-9;
+
+  // ────────────────────────────── действия ──────────────────────────────
+
+  WorldResult _wrongPhase(String what) => WorldResult.refused(
+        'phase.$what',
+        switch (_phase) {
+          WeekPhase.onboarding => 'Сначала начнём первую неделю.',
+          WeekPhase.weekStart ||
+          WeekPhase.planning =>
+            'Сначала план недели: разложи карманные по конвертам.',
+          WeekPhase.living => 'Неделя ещё идёт.',
+          WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
+        },
+      );
+
+  @override
+  WorldResult startWeek() {
+    if (_phase == WeekPhase.review && !_billsPaid) {
+      return const WorldResult.refused(
+          'week.bills_first', 'Сначала закроем счета этой недели.');
+    }
+    if (_phase != WeekPhase.onboarding && _phase != WeekPhase.review) {
+      return _wrongPhase('startWeek');
+    }
+    final bool first = _phase == WeekPhase.onboarding;
+    _phase = WeekPhase.weekStart;
+    _weekNo++;
+    _rentHomeId = _homeId;
+    _energy = _r(math.min(
+        _energyMax, _energyWeekStart + _homes[_homeId]!.energy + _carryEnergy));
+    _carryEnergy = 0;
+    _happinessAtWeekStart = _happiness;
+    _shiftsThisWeek = 0;
+    _shiftsByJob.clear();
+    _leisureHappinessThisWeek = 0;
+    _snacksThisWeek = 0;
+    _depositsThisWeek = 0;
+    _endedBy = null;
+    _billsPaid = false;
+    int goalDelta = 0;
+    if (first) {
+      _goal += _startGift;
+      goalDelta = _startGift;
+      _write(WorldLedgerKind.startGift,
+          'Подарок на новоселье: $_startGift в копилку');
+    }
+    _unallocated += _pocketMoney;
+    _incomeThisWeek = _pocketMoney;
+    _write(WorldLedgerKind.weekStarted,
+        'Неделя $_weekNo: стипендия $_pocketMoney, ⚡ $_energy');
+    _phase = WeekPhase.planning;
+    return WorldResult(
+      ok: true,
+      reasonCode: first ? 'week.first' : 'week.start',
+      reason: first
+          ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
+              '$_startGift уже в копилке.'
+          : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
+      nextStep: 'Счёт недели от $_weeklyBill — разложи монеты по конвертам',
+      coins: _pocketMoney,
+      goal: goalDelta,
+      energy: _energy,
+    );
+  }
+
+  @override
+  WorldResult plan(
+      {required int needs, required int wants, required int goal}) {
+    if (_phase != WeekPhase.planning) return _wrongPhase('plan');
+    if (needs < 0 || wants < 0 || goal < 0) {
+      return const WorldResult.refused(
+          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+    }
+    final int total = needs + wants + goal;
+    if (total > _unallocated) {
+      return WorldResult.refused('plan.too_much',
+          'Разложено $total, а есть $_unallocated. Убери ${total - _unallocated}.');
+    }
+    final int rest = _unallocated - total;
+    _need += needs;
+    _want += wants;
+    _goal += goal;
+    _free += rest;
+    _unallocated = 0;
+    _depositsThisWeek += goal;
+    _phase = WeekPhase.living;
+    _write(LedgerKind.planConfirmed,
+        'План: нужно $needs, хочу $wants, цель $goal, в кошелёк $rest');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'plan.confirmed',
+      reason: 'План готов: нужно $needs, хочу $wants, цель $goal.',
+      nextStep: needs < _weeklyBill
+          ? 'На счета не хватает ${_weeklyBill - needs} — можно взять смену'
+          : null,
+      coins: -goal,
+      goal: goal,
+    );
+  }
+
+  bool _isGoalItem(String id) =>
+      _pets.containsKey(id) ||
+      _transports.containsKey(id) ||
+      (_homes.containsKey(id) && _homes[id]!.price > 0);
+
+  @override
+  WorldResult chooseGoal(String goalId) {
+    if (!_isGoalItem(goalId)) {
+      return WorldResult.refused('goal.unknown', 'Такой цели нет: $goalId.');
+    }
+    if (_owned.containsKey(goalId) ||
+        (_transports.containsKey(goalId) && _hasTransport)) {
+      return const WorldResult.refused('goal.owned', 'Это у Финни уже есть.');
+    }
+    _activeGoalId = goalId;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'goal.chosen',
+      reason: 'Копим на цель: ${_titleOf(goalId)}, ${_priceOf(goalId)}.',
+    );
+  }
+
+  @override
+  WorldResult chooseFood(String foodId) {
+    final _Food? food = _foods[foodId];
+    if (food == null) {
+      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    if (_phase != WeekPhase.planning && _phase != WeekPhase.living) {
+      return _wrongPhase('chooseFood');
+    }
+    _foodId = foodId;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'food.chosen',
+      reason:
+          '${food.title} на неделю — ${food.price}. Счёт недели: $_weeklyBill.',
+    );
+  }
+
+  /// Проверка конца недели по ⚡ после действия, которое её тратит.
+  String _afterEnergySpent() {
+    _day++;
+    if (_energy + _eps < _cheapestAction) {
+      _phase = WeekPhase.review;
+      _endedBy = WeekEnd.energyOut;
+      _happiness = (_happiness + _exhaustedHappiness).clamp(0, 100);
+      _write(WorldLedgerKind.energyOut, 'Силы кончились — Финни лёг спать');
+      return ' Силы кончились — Финни устал и лёг спать.';
+    }
+    return '';
+  }
+
+  @override
+  WorldResult completeJob(String jobId,
+      {String? variant, required double score}) {
+    if (_phase != WeekPhase.living) return _wrongPhase('job');
+    _Job? job;
+    for (final _Job j in _jobs) {
+      if (j.id == jobId && j.variant == variant) job = j;
+    }
+    if (job == null) {
+      return WorldResult.refused('job.unknown', 'Такой работы нет: $jobId.');
+    }
+    final JobOffer o = _offerFor(job);
+    if (o.locked) return WorldResult.refused('job.locked', o.lockedReason!);
+    if (o.shiftsLeft == 0) {
+      return const WorldResult.refused(
+          'job.limit', 'На этой неделе смен здесь больше нет.',
+          nextStep: 'Попробуй другую работу или отдохни');
+    }
+    if (_energy + _eps < o.energyCost) {
+      return WorldResult.refused(
+          'job.energy', 'Нужно ⚡ ${o.energyCost}, есть ${_r(_energy)}.',
+          nextStep: 'Перекус, досуг подешевле или «Спать»');
+    }
+    final int bonus = (o.efficiencyBonusMax * score.clamp(0.0, 1.0)).round();
+    final int pay = o.pay + bonus;
+    _free += pay;
+    _incomeThisWeek += pay;
+    _energy = _r(_energy - o.energyCost);
+    _experience++;
+    _shiftsThisWeek++;
+    _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
+    _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
+    _write(WorldLedgerKind.jobPayout, '${o.title}: +$pay');
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'job.payout',
+      reason: '${o.title}: заплатили ${o.pay}'
+          '${bonus > 0 ? ' и $bonus за эффективность' : ''}.$tail',
+      nextStep: _activeGoalId == null
+          ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
+          : 'Сколько отложить на цель?',
+      coins: pay,
+      energy: -o.energyCost,
+    );
+  }
+
+  @override
+  WorldResult depositToGoal(int amount) {
+    if (amount <= 0) {
+      return const WorldResult.refused(
+          'goal.deposit_zero', 'Ничего не отложено — это тоже выбор.');
+    }
+    if (amount > _free) {
+      return WorldResult.refused(
+          'goal.deposit_too_much', 'В кошельке только $_free.');
+    }
+    _free -= amount;
+    _goal += amount;
+    _depositsThisWeek += amount;
+    _write(WorldLedgerKind.goalSliderDeposit, 'На цель: $amount');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'goal.deposit',
+      reason: 'Отложено на цель $amount. В кошельке осталось $_free.',
+      coins: -amount,
+      goal: amount,
+    );
+  }
+
+  String _titleOf(String id) =>
+      _pets[id]?.title ??
+      _transports[id] ??
+      _homes[id]?.title ??
+      _clothes[id]?.title ??
+      _decor[id]?.title ??
+      (id == _snackId ? 'Перекус' : id);
+
+  int _priceOf(String id) =>
+      _pets[id]?.price ??
+      (_transports.containsKey(id) ? _transportPrice : null) ??
+      _homes[id]?.price ??
+      _clothes[id]?.price ??
+      _decor[id]?.price ??
+      (id == _snackId ? _snackPrice : 0);
+
+  /// Платит из ХОЧУ, затем из заработка. Возвращает false, если не хватает.
+  bool _payFromWantThenFree(int price) {
+    if (_want + _free < price) return false;
+    final int fromWant = math.min(_want, price);
+    _want -= fromWant;
+    _free -= price - fromWant;
+    return true;
+  }
+
+  @override
+  WorldResult buy(String itemId) {
+    if (_phase != WeekPhase.living) return _wrongPhase('buy');
+    final String title = _titleOf(itemId);
+    final int price = _priceOf(itemId);
+
+    if (_isGoalItem(itemId)) {
+      if (_owned.containsKey(itemId) ||
+          (_transports.containsKey(itemId) && _hasTransport)) {
+        return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
+      }
+      if (_goal < price) {
+        return WorldResult.refused(
+            'buy.goal_short', 'Не хватает ${price - _goal} в копилке.',
+            nextStep: 'Смена на работе или отложить с заработка');
+      }
+      _goal -= price;
+      _owned[itemId] = _weekNo;
+      final int before = _happiness;
+      _happiness = (_happiness + _goalReachedBonus).clamp(0, 100);
+      if (_pets.containsKey(itemId)) {
+        _activePetId ??= itemId;
+        _write(WorldLedgerKind.petBought, '$title за $price');
+      } else if (_transports.containsKey(itemId)) {
+        _write(WorldLedgerKind.transportBought, '$title за $price');
+      } else {
+        _homeId = itemId;
+        _write(WorldLedgerKind.homeBought, '$title за $price');
+      }
+      if (_activeGoalId == itemId) _activeGoalId = null;
+      final String food = _pets.containsKey(itemId)
+          ? ' Корм +${_pets[itemId]!.food} к счёту со следующей недели.'
+          : '';
+      return WorldResult(
+        ok: true,
+        reasonCode: 'buy.goal',
+        reason: 'Цель достигнута: $title!$food',
+        goal: -price,
+        happiness: _happiness - before,
+      );
+    }
+
+    if (itemId == _snackId) {
+      if (_snacksThisWeek >= _snackMaxPerWeek) {
+        return const WorldResult.refused(
+            'buy.snack_limit', 'Перекусов на этой неделе хватит.');
+      }
+      if (!_payFromWantThenFree(price)) {
+        return WorldResult.refused(
+            'buy.short', 'Не хватает ${price - _want - _free}.');
+      }
+      _snacksThisWeek++;
+      final double before = _energy;
+      _energy = _r(math.min(_energyMax, _energy + _snackEnergy));
+      return WorldResult(
+        ok: true,
+        reasonCode: 'buy.snack',
+        reason: 'Перекус: +${_r(_energy - before)} ⚡.',
+        coins: -price,
+        energy: _r(_energy - before),
+      );
+    }
+
+    final bool cloth = _clothes.containsKey(itemId);
+    if (!cloth && !_decor.containsKey(itemId)) {
+      return WorldResult.refused(
+          'buy.unknown', 'Такого в магазине нет: $itemId.');
+    }
+    if (_owned.containsKey(itemId)) {
+      return const WorldResult.refused('buy.owned', 'Это у Финни уже есть.');
+    }
+    if (!_payFromWantThenFree(price)) {
+      return WorldResult.refused(
+          'buy.short', 'Не хватает ${price - _want - _free}.',
+          nextStep: 'Смена на работе или подождать неделю');
+    }
+    _owned[itemId] = _weekNo;
+    final int gain = cloth ? _clothes[itemId]!.fade.first : _decorHappiness;
+    final int before = _happiness;
+    _happiness = (_happiness + gain).clamp(0, 100);
+    _write(WorldLedgerKind.itemOwned, '$title за $price');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'buy.item',
+      reason: 'Куплено: $title.',
+      coins: -price,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult leisure(String kind) {
+    if (_phase != WeekPhase.living) return _wrongPhase('leisure');
+    final _Leisure? l = _leisure[kind];
+    if (l == null) {
+      return WorldResult.refused(
+          'leisure.unknown', 'Такого отдыха нет: $kind.');
+    }
+    final int pets = _pets.keys.where(_owned.containsKey).length;
+    if (kind == 'pet_play' && pets == 0) {
+      return const WorldResult.refused(
+          'leisure.no_pet', 'Сначала нужен питомец.');
+    }
+    final double cost = _leisureEnergy(l);
+    if (_energy + _eps < cost) {
+      return WorldResult.refused(
+          'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
+    }
+    if (!_payFromWantThenFree(l.price)) {
+      return WorldResult.refused(
+          'leisure.short', 'Не хватает ${l.price - _want - _free}.');
+    }
+    final int raw = l.happiness + (kind == 'pet_play' ? pets - 1 : 0);
+    final int gain = math.max(
+        0, math.min(raw, _leisureWeeklyCap - _leisureHappinessThisWeek));
+    _leisureHappinessThisWeek += gain;
+    final int before = _happiness;
+    _happiness = (_happiness + gain).clamp(0, 100);
+    _energy = _r(_energy - cost);
+    _write(WorldLedgerKind.leisure, '${l.title}: +$gain 😊');
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'leisure.done',
+      reason: gain < raw
+          ? '${l.title}. Весело, но на этой неделе отдых радует уже меньше.$tail'
+          : '${l.title} — Финни отдохнул.$tail',
+      coins: -l.price,
+      energy: -cost,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult petTap(String petId) {
+    if (!_owned.containsKey(petId) || !_pets.containsKey(petId)) {
+      return const WorldResult.refused('pet.none', 'Такого питомца пока нет.');
+    }
+    if (_lastTapDay == _day) {
+      return WorldResult(
+        ok: true,
+        reasonCode: 'pet.tap_again',
+        reason: '${_pets[petId]!.title} рад тебе!',
+      );
+    }
+    _lastTapDay = _day;
+    final int before = _happiness;
+    _happiness = (_happiness + _petTapHappiness).clamp(0, 100);
+    _write(WorldLedgerKind.petTapHappiness, '${_pets[petId]!.title}: +1 😊');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'pet.tap',
+      reason: '${_pets[petId]!.title} рад тебе — Финни веселее.',
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult sleep() {
+    if (_phase != WeekPhase.living) return _wrongPhase('sleep');
+    final bool bonus = _energy + _eps >= _sleepMinLeft;
+    int gain = 0;
+    if (bonus) {
+      gain = _sleepHappiness + (_owned.containsKey('pet_hamster') ? 2 : 0);
+      _carryEnergy = _sleepCarry + (_owned.containsKey('pet_turtle') ? 1 : 0);
+    }
+    final int before = _happiness;
+    _happiness = (_happiness + gain).clamp(0, 100);
+    _phase = WeekPhase.review;
+    _endedBy = WeekEnd.sleep;
+    _write(WorldLedgerKind.sleep, bonus ? 'Спать раньше: бонус' : 'Спать');
+    final int money = _need + _want + _free;
+    return WorldResult(
+      ok: true,
+      reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
+      reason: bonus
+          ? 'Финни выспался: +$gain 😊 и +$_carryEnergy ⚡ на следующую неделю.'
+          : 'Финни лёг спать.',
+      nextStep: money < _weeklyBill
+          ? 'На счета не хватает ${_weeklyBill - money} — посмотрим, что можно сделать'
+          : null,
+      happiness: _happiness - before,
+    );
+  }
+
+  /// Списать [amount] из карманов по порядку: НУЖНО → заработок → ХОЧУ.
+  void _spend(int amount) {
+    int left = amount;
+    final int n = math.min(_need, left);
+    _need -= n;
+    left -= n;
+    final int f = math.min(_free, left);
+    _free -= f;
+    left -= f;
+    final int w = math.min(_want, left);
+    _want -= w;
+    left -= w;
+    assert(left == 0, 'списано больше, чем было');
+  }
+
+  @override
+  WorldResult payBills({bool takeFromGoal = false}) {
+    if (_phase != WeekPhase.review) return _wrongPhase('payBills');
+    if (_billsPaid) {
+      return const WorldResult.refused(
+          'bills.paid', 'Счета этой недели уже закрыты.');
+    }
+    final int money = _need + _want + _free;
+    final int petFood = _petFoodBill;
+    final int rent = _homes[_rentHomeId]!.rent;
+    String eatenFood = _foodId;
+    final List<String> steps = <String>[];
+
+    // 1. Корм питомцам — первым: питомцу навредить нельзя (ТЗ §2).
+    // 2. На выбранную еду не хватает — простая еда.
+    if (money < petFood + _foods[eatenFood]!.price + rent &&
+        eatenFood != _simpleFood) {
+      eatenFood = _simpleFood;
+      steps.add('взяли простую еду');
+    }
+    final int due = petFood + _foods[eatenFood]!.price + rent;
+    int missing = math.max(0, due - money);
+    final int fromPockets = due - missing;
+    _spend(fromPockets);
+
+    // 3. Из накоплений — только с согласия.
+    int withdrawn = 0;
+    if (missing > 0 && takeFromGoal && _goal > 0) {
+      withdrawn = math.min(missing, _goal);
+      _goal -= withdrawn;
+      missing -= withdrawn;
+      steps.add('$withdrawn из копилки');
+    }
+
+    // 4. Остаток — «семья помогает».
+    final bool familyHelped = missing > 0;
+    final int before = _happiness;
+    if (familyHelped) {
+      steps.add('семья помогла с $missing');
+      _write(WorldLedgerKind.familyHelp, 'Семья помогла: $missing');
+    }
+    _write(WorldLedgerKind.billPaid,
+        'Счета: корм $petFood, еда ${_foods[eatenFood]!.price}, жильё $rent');
+
+    // Недельное 😊: еда, питомцы, дом, одежда, остывание, помощь семьи.
+    int weekly = _foods[eatenFood]!.happiness;
+    weekly += math.min(
+        _petsHappinessCap,
+        _feedingPets.fold<int>(
+            0, (int a, String id) => a + _pets[id]!.happiness));
+    weekly += _homes[_rentHomeId]!.happiness;
+    for (final MapEntry<String, _Cloth> c in _clothes.entries) {
+      final int? bought = _owned[c.key];
+      if (bought == null) continue;
+      final int age = _weekNo - bought;
+      if (age >= 1 && age < c.value.fade.length) weekly += c.value.fade[age];
+    }
+    final double decay = _decayBase +
+        _decayK * (_happinessAtWeekStart - _happinessNeutral) +
+        (_feedingPets.contains('pet_fish') ? -1 : 0);
+    weekly -= decay.round();
+    if (familyHelped) weekly += _familyHelpHappiness;
+    _happiness = (_happiness + weekly).clamp(0, 100);
+
+    // Очки роста (T1).
+    final WorldStage stageBefore = _stage;
+    int points = 0;
+    final List<String> why = <String>[];
+    if (!familyHelped) {
+      points++;
+      why.add('обязательное закрыто своими деньгами');
+    }
+    if (steps.isEmpty) {
+      points++;
+      why.add('без нехватки');
+    }
+    if (_depositsThisWeek > 0 &&
+        _depositsThisWeek >= _incomeThisWeek * _savedRegularlyMinShare) {
+      points++;
+      why.add('отложено не меньше 10 % дохода');
+    }
+    _growthPoints += points;
+    final bool grew = _stage != stageBefore;
+    if (grew) {
+      _write(WorldLedgerKind.stageChanged, 'Новая стадия: ${_stage.name}');
+    }
+
+    _carryEnergy += _foods[eatenFood]!.energyNext;
+    _billsPaid = true;
+
+    final String shortfall =
+        steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';
+    return WorldResult(
+      ok: true,
+      reasonCode: familyHelped ? 'bills.family_help' : 'bills.paid',
+      reason: 'Счета недели — $due.$shortfall Очки роста: +$points'
+          '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
+          '${grew ? ' Финни переезжает дальше!' : ''}',
+      nextStep: 'Новая неделя',
+      coins: -fromPockets,
+      goal: -withdrawn,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult withdrawFromGoal(int amount) {
+    if (_phase == WeekPhase.onboarding) return _wrongPhase('withdraw');
+    if (amount <= 0 || amount > _goal) {
+      return WorldResult.refused(
+          'goal.withdraw_bad', 'В копилке $_goal — столько снять не выйдет.');
+    }
+    _goal -= amount;
+    _free += amount;
+    _write(LedgerKind.savingsWithdraw, 'Снято из копилки: $amount');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'goal.withdraw',
+      reason: 'Снято из копилки $amount. Было ${_goal + amount}, стало $_goal.',
+      coins: amount,
+      goal: -amount,
+    );
+  }
+}
+
+class _Food {
+  const _Food(this.title, this.price, this.happiness, this.energyNext);
+  final String title;
+  final int price;
+  final int happiness;
+  final double energyNext;
+}
+
+class _Home {
+  const _Home(this.title, this.price, this.rent, this.energy, this.happiness);
+  final String title;
+  final int price;
+  final int rent;
+  final double energy;
+  final int happiness;
+}
+
+class _Pet {
+  const _Pet(this.title, this.price, this.food, this.happiness);
+  final String title;
+  final int price;
+  final int food;
+  final int happiness;
+}
+
+class _Priced {
+  const _Priced(this.title, this.price);
+  final String title;
+  final int price;
+}
+
+class _Cloth {
+  const _Cloth(this.title, this.price, this.fade);
+  final String title;
+  final int price;
+  final List<int> fade;
+}
+
+class _Leisure {
+  const _Leisure(this.title, this.price, this.energy, this.happiness);
+  final String title;
+  final int price;
+  final double energy;
+  final int happiness;
+}
+
+class _Job {
+  const _Job(this.id, this.variant, this.title, this.pay, this.energy,
+      {this.needs});
+  final String id;
+  final String? variant;
+  final String title;
+  final int pay;
+  final double energy;
+
+  /// Что нужно, чтобы открыть: `transport` или id питомца.
+  final String? needs;
+}
