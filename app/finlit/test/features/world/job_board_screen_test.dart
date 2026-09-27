@@ -1,0 +1,181 @@
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/features/world/jobs/board/job_offer_card.dart';
+import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/world_routes.dart';
+import 'package:finlit/features/world/world_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+/// Ловит: экран показывает не те числа, что в `world.jobBoard` (оплата
+/// пересчитана на экране), закрытую смену можно начать, «Взяться» уводит
+/// не в ту смену, до плана недели смена стартует, доска не влезает в
+/// 360 × 640 при шрифте 1,3.
+///
+/// Маршрут смены — зонд, который запоминает аргументы: сама мини-игра в
+/// работе у другого агента.
+void main() {
+  late List<RouteSettings> pushed;
+
+  FakeWorld livingWorld() {
+    final FakeWorld w = FakeWorld();
+    w.startWeek();
+    w.plan(needs: 250, wants: 0, goal: 0);
+    return w;
+  }
+
+  Future<WorldState> pump(WidgetTester tester, World world,
+      {double textScale = 1}) async {
+    pushed = <RouteSettings>[];
+    final WorldState ws = WorldState(world);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<WorldState>.value(
+      value: ws,
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const JobBoardScreen(),
+        onGenerateRoute: (RouteSettings s) {
+          pushed.add(s);
+          return MaterialPageRoute<void>(
+              settings: s,
+              builder: (_) => Scaffold(body: Text('route ${s.name}')));
+        },
+      ),
+    ));
+    await tester.pump();
+    return ws;
+  }
+
+  String textOf(WidgetTester tester, String key) {
+    final Finder f = find.descendant(
+        of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text));
+    return tester.widget<Text>(f.first).data!;
+  }
+
+  testWidgets('числа каждой карточки — ровно из world.jobBoard',
+      (WidgetTester tester) async {
+    final FakeWorld w = livingWorld();
+    // Настроение и опыт не нулевые: оплата не совпадает с базой.
+    w.leisure('park');
+    w.completeJob('gardener', score: 1);
+    await pump(tester, w);
+    final List<JobOffer> board = w.jobBoard;
+    expect(board.any((JobOffer o) => o.pay != o.basePay), isTrue);
+    for (final JobOffer o in board) {
+      final String k = offerKey(o);
+      expect(find.byKey(ValueKey<String>('jobs:card:$k')), findsOneWidget,
+          reason: k);
+      expect(
+          tester.widget<Text>(find.byKey(ValueKey<String>('jobs:pay:$k'))).data,
+          'Заплатят ${o.pay}',
+          reason: k);
+      expect(
+          textOf(tester, 'jobs:energy:$k'), '⚡ ${energyCostText(o.energyCost)}',
+          reason: k);
+      expect(textOf(tester, 'jobs:exp:$k'), '📈 опыт +${o.experiencePercent} %',
+          reason: k);
+      expect(textOf(tester, 'jobs:bonus:$k'),
+          '⭐ + до ${o.efficiencyBonusMax} за эффективность',
+          reason: k);
+      expect(
+          textOf(tester, 'jobs:left:$k'), '📅 смен на неделе: ${o.shiftsLeft}',
+          reason: k);
+    }
+    expect(energyCostText(2.9), '2,9');
+    expect(energyCostText(3), '3');
+  });
+
+  testWidgets('курьер без транспорта: причина и никакого перехода',
+      (WidgetTester tester) async {
+    final FakeWorld w = livingWorld();
+    await pump(tester, w);
+    final JobOffer courier = w.offer('courier', variant: 'near')!;
+    expect(courier.locked, isTrue);
+    const String k = 'courier/near';
+    expect(find.byKey(const ValueKey<String>('jobs:take:$k')), findsNothing);
+    final Finder blocked =
+        find.byKey(const ValueKey<String>('jobs:blocked:$k'));
+    expect(textOf(tester, 'jobs:blocked:$k'), courier.lockedReason);
+    await tester.ensureVisible(blocked);
+    await tester.tap(blocked);
+    await tester.pumpAndSettle();
+    expect(pushed, isEmpty);
+  });
+
+  testWidgets('«Взяться» открывает смену с нужной работой и уровнем',
+      (WidgetTester tester) async {
+    await pump(tester, livingWorld());
+    for (final (String job, String? variant) in <(String, String?)>[
+      ('consultant', null),
+      ('programmer', 'medium'),
+    ]) {
+      pushed.clear();
+      final String k = variant == null ? job : '$job/$variant';
+      final Finder take = find.byKey(ValueKey<String>('jobs:take:$k'));
+      await tester.ensureVisible(take);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(take).height, greaterThanOrEqualTo(48));
+      await tester.tap(take);
+      await tester.pumpAndSettle();
+      expect(pushed.single.name, WorldRoutes.job);
+      final JobPlayArgs args = pushed.single.arguments! as JobPlayArgs;
+      expect(args.jobId, job);
+      expect(args.variant, variant);
+      Navigator.of(tester.element(find.text('route ${WorldRoutes.job}'))).pop();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('до плана недели смену не взять, и сказано почему',
+      (WidgetTester tester) async {
+    final FakeWorld w = FakeWorld()..startWeek();
+    expect(w.phase, WeekPhase.planning);
+    await pump(tester, w);
+    expect(find.byKey(const ValueKey<String>('jobs:banner')), findsOneWidget);
+    expect(find.byWidgetPredicate((Widget x) {
+      final Key? key = x.key;
+      return key is ValueKey<String> && key.value.startsWith('jobs:take:');
+    }), findsNothing);
+    expect(textOf(tester, 'jobs:blocked:consultant'), contains('план недели'));
+  });
+
+  testWidgets('мало ⚡ — причина вместо кнопки', (WidgetTester tester) async {
+    final FakeWorld w = livingWorld();
+    final JobOffer o = w.offer('programmer', variant: 'hard')!;
+    expect(
+        JobBoardScreen.blockedReason(o, WeekPhase.living, o.energyCost - 0.5),
+        contains('Не хватает ⚡'));
+    expect(JobBoardScreen.blockedReason(o, WeekPhase.living, o.energyCost),
+        isNull);
+  });
+
+  testWidgets('влезает в 360 × 640 при шрифте 1,3',
+      (WidgetTester tester) async {
+    final FakeWorld w = livingWorld();
+    await pump(tester, w, textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    final Finder scroll = find.byType(Scrollable).last;
+    for (final JobOffer o in w.jobBoard) {
+      final Finder card =
+          find.byKey(ValueKey<String>('jobs:card:${offerKey(o)}'));
+      await tester.scrollUntilVisible(card, 200, scrollable: scroll);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(card).right, lessThanOrEqualTo(360));
+    }
+    expect(
+        tester.getSize(find.byKey(const ValueKey<String>('jobs:back'))).height,
+        greaterThanOrEqualTo(48));
+    expect(
+        tester.getSize(find.byKey(const ValueKey<String>('jobs:help'))).height,
+        greaterThanOrEqualTo(48));
+  });
+}

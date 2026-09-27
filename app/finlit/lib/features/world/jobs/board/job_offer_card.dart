@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme.dart';
+import '../../../../core/widgets.dart';
+import '../../../../domain/world/contract.dart';
+
+/// Ключ карточки смены: `jobId` или `jobId/variant`.
+String offerKey(JobOffer o) =>
+    o.variant == null ? o.jobId : '${o.jobId}/${o.variant}';
+
+/// ⚡ как в домене, без округления до 0,5: «3», «2,9», «2,95».
+String energyCostText(double e) {
+  if (e == e.roundToDouble()) return e.toInt().toString();
+  String s = e.toStringAsFixed(2);
+  while (s.endsWith('0')) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s.replaceAll('.', ',');
+}
+
+/// Карточка одной смены на доске S6.
+///
+/// 🔴 Все числа — поля [JobOffer] как есть: экран оплату не пересчитывает.
+/// Если взять нельзя — вместо кнопки причина словами ([blockedReason]).
+class JobOfferCard extends StatelessWidget {
+  const JobOfferCard({
+    super.key,
+    required this.offer,
+    required this.blockedReason,
+    required this.onTake,
+  });
+
+  final JobOffer offer;
+
+  /// Почему смену сейчас не взять, или null — можно.
+  final String? blockedReason;
+  final VoidCallback onTake;
+
+  @override
+  Widget build(BuildContext context) {
+    final JobOffer o = offer;
+    final String k = offerKey(o);
+    final bool locked = o.locked;
+    final String energy = energyCostText(o.energyCost);
+    return Panel(
+      key: ValueKey<String>('jobs:card:$k'),
+      color: locked ? AppColors.grid : AppColors.surface,
+      padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(locked ? Icons.lock_rounded : Icons.work_rounded,
+                  size: 22,
+                  color: locked ? AppColors.inkSoft : AppColors.primary),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(o.title,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink)),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          Semantics(
+            label: 'Заплатят ${o.pay} монет',
+            excludeSemantics: true,
+            child: Row(
+              children: <Widget>[
+                const CoinDot(size: 20),
+                const SizedBox(width: Gap.sm),
+                Flexible(
+                  child: Text('Заплатят ${o.pay}',
+                      key: ValueKey<String>('jobs:pay:$k'),
+                      style: AppType.number(20)
+                          .copyWith(fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.xs),
+          Wrap(
+            spacing: Gap.sm,
+            runSpacing: Gap.xs,
+            children: <Widget>[
+              _Fact(
+                  key: ValueKey<String>('jobs:energy:$k'),
+                  text: '⚡ $energy',
+                  semantic: 'Потратит энергии: $energy'),
+              _Fact(
+                  key: ValueKey<String>('jobs:exp:$k'),
+                  text: '📈 опыт +${o.experiencePercent} %',
+                  semantic:
+                      'Прибавка за опыт: ${o.experiencePercent} процентов'),
+              if (o.stageStep > 1)
+                _Fact(
+                    key: ValueKey<String>('jobs:step:$k'),
+                    text: '🏙 ставка ×${o.stageStep}',
+                    semantic: 'Ставка на этой стадии: ×${o.stageStep}'),
+              _Fact(
+                  key: ValueKey<String>('jobs:bonus:$k'),
+                  text: '⭐ + до ${o.efficiencyBonusMax} за эффективность',
+                  semantic: 'Сверху до ${o.efficiencyBonusMax} монет, '
+                      'если сделать хорошо'),
+              _Fact(
+                  key: ValueKey<String>('jobs:left:$k'),
+                  text: '📅 смен на неделе: ${o.shiftsLeft}',
+                  semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
+                      'на этой неделе'),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          if (blockedReason == null)
+            SizedBox(
+              height: TapSize.min,
+              child: FilledButton.icon(
+                key: ValueKey<String>('jobs:take:$k'),
+                onPressed: onTake,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Взяться',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+            )
+          else
+            Semantics(
+              label: 'Сейчас не взять: $blockedReason',
+              excludeSemantics: true,
+              child: Container(
+                key: ValueKey<String>('jobs:blocked:$k'),
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Gap.sm, vertical: Gap.xs),
+                decoration: BoxDecoration(
+                  color: AppColors.paper,
+                  borderRadius: BorderRadius.circular(Radii.chip),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                        locked
+                            ? Icons.lock_outline_rounded
+                            : Icons.info_outline_rounded,
+                        color: AppColors.inkSoft),
+                    const SizedBox(width: Gap.sm),
+                    Expanded(
+                      child: Text(blockedReason!,
+                          style: const TextStyle(
+                              fontSize: 16, color: AppColors.ink)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Одно число карточки: значок и подпись словами (цвет — не единственный
+/// сигнал, ТЗ 3.6.5).
+class _Fact extends StatelessWidget {
+  const _Fact({super.key, required this.text, required this.semantic});
+
+  final String text;
+  final String semantic;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: semantic,
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppColors.paper,
+            borderRadius: BorderRadius.circular(Radii.chip),
+          ),
+          child: Text(text,
+              style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+        ),
+      );
+}
