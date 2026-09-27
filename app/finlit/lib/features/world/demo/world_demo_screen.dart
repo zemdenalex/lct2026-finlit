@@ -6,6 +6,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fake_world.dart';
 import '../shop/shop_kit.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'world_autopilot.dart';
@@ -162,114 +163,172 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
       adultOpened: WorldDemoSession.adultOpened,
     );
 
+    final bool land = WorldLayout.isLandscape(context);
+    // Порядок: 0 профиль, 1 автопилот, 2 неделя, 3 экраны, 4 чек-лист.
+    final List<Widget> sections = <Widget>[
+      _Section(
+        title: 'Тестовый профиль',
+        children: <Widget>[
+          Text(
+              'Неделя ${s.weekNo} · ${_phaseTitle(st.phase)} · стадия '
+              '${stageTitle(s.stage)} · очков роста ${s.growthPoints}',
+              key: const ValueKey<String>('demo:status'),
+              style: kitText),
+          _Action(
+            id: 'reset',
+            icon: Icons.restart_alt_rounded,
+            title: 'Сбросить тестовый профиль',
+            text: 'Назад к первому запуску, с подтверждением.',
+            onPressed: _reset,
+          ),
+        ],
+      ),
+      _Section(
+        title: 'Автопилот',
+        children: <Widget>[
+          const Text(
+              'Действия ребёнка подряд: план → смена → в копилку → '
+              '«Спать» → счета.',
+              style: kitSoft),
+          _Action(
+            id: 'auto1',
+            icon: Icons.skip_next_rounded,
+            title: 'Сыграть 1 неделю',
+            onPressed: () => _runWeeks(1),
+          ),
+          _Action(
+            id: 'auto5',
+            icon: Icons.fast_forward_rounded,
+            title: 'Сыграть 5 недель',
+            onPressed: () => _runWeeks(5),
+          ),
+          _Action(
+            id: 'stage3',
+            icon: Icons.trending_up_rounded,
+            title: 'Дойти до 3-й стадии',
+            text: 'Играет недели, пока Финни не переедет в Москву.',
+            onPressed: _toStage3,
+          ),
+          if (!land && _report != null) _ReportView(report: _report!),
+        ],
+      ),
+      _Section(
+        title: 'Неделя',
+        children: <Widget>[
+          _Action(
+            id: 'sleep',
+            icon: Icons.bedtime_rounded,
+            title: 'Закончить неделю',
+            text: st.phase == WeekPhase.living
+                ? 'Как «Спать»: дальше счета и итоги.'
+                : 'Доступно, когда неделя идёт.',
+            onPressed: st.phase == WeekPhase.living ? _endWeek : null,
+          ),
+          const _Action(
+            id: 'energy',
+            icon: Icons.bolt_rounded,
+            title: 'Полная ⚡',
+            text: 'Пока нет: в мире нет действия «демо» с записью в '
+                'журнал.',
+          ),
+          const _Action(
+            id: 'jobs',
+            icon: Icons.work_rounded,
+            title: 'Открыть все профессии',
+            text: 'Пока нет: курьер без транспорта — только в домене.',
+          ),
+          const _Action(
+            id: 'events',
+            icon: Icons.priority_high_rounded,
+            title: 'Показать все события',
+            text: 'Пока нет: событий в контракте ещё нет (A7).',
+          ),
+        ],
+      ),
+      _Section(
+        title: 'Экраны',
+        children: <Widget>[
+          for (final (String route, String name) in WorldDemoScreen.screens)
+            _Action(
+              id: 'go:$route',
+              icon: Icons.open_in_new_rounded,
+              title: name,
+              onPressed: () => _go(route),
+            ),
+        ],
+      ),
+      _Checklist(steps: steps, onGo: _go),
+    ];
+
+    const String help =
+        'Панель для эксперта (ТЗ 2.5.13.2): обязательные этапы подряд '
+        'без ожидания.\n\n'
+        'Автопилот играет недели теми же действиями, что ребёнок: план, '
+        'одна самая дешёвая смена, остальное в копилку, «Спать», счета. '
+        'Под ним — что случилось каждую неделю.\n\n'
+        'Чек-лист отмечает шаги Приложения А сам, по журналу и ресурсам.';
+
+    if (!land) {
+      return WorldPage(
+        id: 'demo',
+        title: 'Проверка',
+        snapshot: s,
+        helpTitle: 'Режим проверки',
+        result: _last,
+        help: help,
+        body: ListView(
+          key: const ValueKey<String>('demo:list'),
+          padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+          children: sections,
+        ),
+      );
+    }
+    // Альбомная: слева кнопки (автопилот — первым, он нужен чаще всего;
+    // профиль, неделя, экраны), справа итог последнего действия, журнал
+    // автопилота и чек-лист. Итог не отдаётся каркасу — иначе он занял бы
+    // третью колонку.
     return WorldPage(
       id: 'demo',
       title: 'Проверка',
       snapshot: s,
       helpTitle: 'Режим проверки',
-      result: _last,
-      help: 'Панель для эксперта (ТЗ 2.5.13.2): обязательные этапы подряд '
-          'без ожидания.\n\n'
-          'Автопилот играет недели теми же действиями, что ребёнок: план, '
-          'одна самая дешёвая смена, остальное в копилку, «Спать», счета. '
-          'Ниже — что случилось каждую неделю.\n\n'
-          'Чек-лист отмечает шаги Приложения А сам, по журналу и ресурсам.',
-      body: ListView(
-        key: const ValueKey<String>('demo:list'),
-        padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+      help: help,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _Section(
-            title: 'Тестовый профиль',
-            children: <Widget>[
-              Text(
-                  'Неделя ${s.weekNo} · ${_phaseTitle(st.phase)} · стадия '
-                  '${stageTitle(s.stage)} · очков роста ${s.growthPoints}',
-                  key: const ValueKey<String>('demo:status'),
-                  style: kitText),
-              _Action(
-                id: 'reset',
-                icon: Icons.restart_alt_rounded,
-                title: 'Сбросить тестовый профиль',
-                text: 'Назад к первому запуску, с подтверждением.',
-                onPressed: _reset,
-              ),
-            ],
+          Expanded(
+            child: ListView(
+              key: const ValueKey<String>('demo:list'),
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.sm, Gap.md),
+              children: <Widget>[
+                sections[1],
+                sections[0],
+                sections[2],
+                sections[3],
+              ],
+            ),
           ),
-          _Section(
-            title: 'Автопилот',
-            children: <Widget>[
-              const Text(
-                  'Действия ребёнка подряд: план → смена → в копилку → '
-                  '«Спать» → счета.',
-                  style: kitSoft),
-              _Action(
-                id: 'auto1',
-                icon: Icons.skip_next_rounded,
-                title: 'Сыграть 1 неделю',
-                onPressed: () => _runWeeks(1),
-              ),
-              _Action(
-                id: 'auto5',
-                icon: Icons.fast_forward_rounded,
-                title: 'Сыграть 5 недель',
-                onPressed: () => _runWeeks(5),
-              ),
-              _Action(
-                id: 'stage3',
-                icon: Icons.trending_up_rounded,
-                title: 'Дойти до 3-й стадии',
-                text: 'Играет недели, пока Финни не переедет в Москву.',
-                onPressed: _toStage3,
-              ),
-              if (_report != null) _ReportView(report: _report!),
-            ],
+          Expanded(
+            child: ListView(
+              key: const ValueKey<String>('demo:log'),
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.md),
+              children: <Widget>[
+                if (_last != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Gap.md),
+                    child: ResultCard(_last!),
+                  ),
+                if (_report != null)
+                  _Section(
+                    title: 'Журнал автопилота',
+                    children: <Widget>[_ReportView(report: _report!)],
+                  ),
+                sections[4],
+              ],
+            ),
           ),
-          _Section(
-            title: 'Неделя',
-            children: <Widget>[
-              _Action(
-                id: 'sleep',
-                icon: Icons.bedtime_rounded,
-                title: 'Закончить неделю',
-                text: st.phase == WeekPhase.living
-                    ? 'Как «Спать»: дальше счета и итоги.'
-                    : 'Доступно, когда неделя идёт.',
-                onPressed: st.phase == WeekPhase.living ? _endWeek : null,
-              ),
-              const _Action(
-                id: 'energy',
-                icon: Icons.bolt_rounded,
-                title: 'Полная ⚡',
-                text: 'Пока нет: в мире нет действия «демо» с записью в '
-                    'журнал.',
-              ),
-              const _Action(
-                id: 'jobs',
-                icon: Icons.work_rounded,
-                title: 'Открыть все профессии',
-                text: 'Пока нет: курьер без транспорта — только в домене.',
-              ),
-              const _Action(
-                id: 'events',
-                icon: Icons.priority_high_rounded,
-                title: 'Показать все события',
-                text: 'Пока нет: событий в контракте ещё нет (A7).',
-              ),
-            ],
-          ),
-          _Section(
-            title: 'Экраны',
-            children: <Widget>[
-              for (final (String route, String name) in WorldDemoScreen.screens)
-                _Action(
-                  id: 'go:$route',
-                  icon: Icons.open_in_new_rounded,
-                  title: name,
-                  onPressed: () => _go(route),
-                ),
-            ],
-          ),
-          _Checklist(steps: steps, onGo: _go),
         ],
       ),
     );

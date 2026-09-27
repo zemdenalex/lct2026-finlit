@@ -87,6 +87,45 @@ void main() {
       expect(find.byKey(const ValueKey<String>('leisure:delta')), findsNothing);
     });
 
+    // Ловит: в альбомной (основной) варианты не видны разом, итог прячется
+    // под карточками или экран переполняется при шрифте 1,3.
+    testWidgets('альбомная 640 × 360, шрифт 1,3: парк, итог сбоку',
+        (WidgetTester tester) async {
+      final FakeWorld w = livingWorld();
+      final ResourceSnapshot before = w.snapshot;
+      await pumpWorldScreen(tester, const LeisureScreen(place: 'park'),
+          world: w, size: landscape, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      // Варианты — сеткой: вторая карточка справа от первой, в одном ряду.
+      for (final String k in <String>['park', 'cafe', 'cinema']) {
+        expect(find.byKey(ValueKey<String>('leisure:card:$k')), findsOneWidget);
+      }
+      final Rect park = tester
+          .getRect(find.byKey(const ValueKey<String>('leisure:card:park')));
+      final Rect cafe = tester
+          .getRect(find.byKey(const ValueKey<String>('leisure:card:cafe')));
+      expect(cafe.left, greaterThan(park.right));
+      expect(cafe.top, park.top);
+
+      await tap(tester, 'leisure:go:park');
+
+      final ResourceSnapshot after = w.snapshot;
+      expect(after.energy, lessThan(before.energy));
+      expect(after.happiness, greaterThan(before.happiness));
+      expect(tester.takeException(), isNull);
+      final Finder result =
+          find.byKey(const ValueKey<String>('leisure:result'));
+      expect(result.hitTestable(), findsOneWidget);
+      // Итог — справа от карточек, а не над ними.
+      expect(
+          tester.getTopLeft(result).dx,
+          greaterThan(tester
+              .getTopRight(
+                  find.byKey(const ValueKey<String>('leisure:card:park')))
+              .dx));
+      expect(textIn(tester, 'hud:energy'), WorldHud.energyText(after.energy));
+    });
+
     testWidgets('игра с питомцем — только если питомец есть',
         (WidgetTester tester) async {
       await pumpWorldScreen(tester, const LeisureScreen(place: 'park'),
@@ -100,9 +139,9 @@ void main() {
 
   group('S11 итоги', () {
     Future<WorldState> pumpReview(WidgetTester tester, World w,
-        {double textScale = 1}) async {
+        {double textScale = 1, Size size = portrait}) async {
       final WorldState ws = WorldState(w);
-      tester.view.physicalSize = const Size(360, 640);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ChangeNotifierProvider<WorldState>.value(
@@ -174,6 +213,53 @@ void main() {
           findsOneWidget);
     });
 
+    // Ловит: в альбомной (основной) раскладке итоги не доходят до новой
+    // недели или «Новая неделя» уезжает с прокруткой.
+    testWidgets('альбомная 640 × 360, шрифт 1,3: спать → счета → новая неделя',
+        (WidgetTester tester) async {
+      final FakeWorld w = livingWorld();
+      w.sleep();
+      final int week = w.snapshot.weekNo;
+      await pumpReview(tester, w, size: landscape, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      // Кнопки оплаты прибиты — нажимаются без прокрутки; счёт начинается
+      // на экране, «почему кончилась» — справа от него.
+      for (final String k in <String>['review:pay', 'review:pay_goal']) {
+        expect(find.byKey(ValueKey<String>(k)).hitTestable(), findsOneWidget,
+            reason: k);
+      }
+      final Rect bills =
+          tester.getRect(find.byKey(const ValueKey<String>('review:bills')));
+      expect(bills.top, lessThan(landscape.height / 2));
+      expect(
+          tester
+              .getRect(find.byKey(const ValueKey<String>('review:ended')))
+              .left,
+          greaterThan(bills.right));
+      expect(
+          find.byKey(const ValueKey<String>('review:new_week')), findsNothing,
+          reason: 'до оплаты новой недели нет');
+
+      await tap(tester, 'review:pay');
+      expectNotNegative(w.snapshot);
+      expect(tester.takeException(), isNull);
+      // Две колонки: итог оплаты слева, рост справа — рядом.
+      final Offset paid = tester
+          .getCenter(find.byKey(const ValueKey<String>('review:bills_result')));
+      final Offset growth =
+          tester.getCenter(find.byKey(const ValueKey<String>('review:growth')));
+      expect(growth.dx, greaterThan(paid.dx));
+      // «Новая неделя» прибита — нажимается без прокрутки.
+      final Finder next = find.byKey(const ValueKey<String>('review:new_week'));
+      expect(next.hitTestable(), findsOneWidget);
+      await tester.tap(next);
+      await tester.pump();
+      await tester.pump();
+      expect(w.snapshot.weekNo, week + 1);
+      expect(w.phase, WeekPhase.planning);
+      expect(find.text('room probe'), findsOneWidget);
+    });
+
     testWidgets('влезает в 360 × 640 при шрифте 1,3',
         (WidgetTester tester) async {
       final FakeWorld w = livingWorld();
@@ -204,6 +290,32 @@ void main() {
           findsOneWidget);
       // Событий в контракте нет (A7): мир не тронут.
       expect(ws.snapshot.available, before.available);
+    });
+
+    // Ловит: в альбомной выбор уезжает под текст ситуации, а последствие —
+    // под сгиб экрана.
+    testWidgets('альбомная 640 × 360, шрифт 1,3: ситуация слева, выбор справа',
+        (WidgetTester tester) async {
+      final WorldState ws = WorldState(livingWorld())..setEventBuilding('park');
+      await pumpWorldScreen(tester, const EventScreen(),
+          state: ws, size: landscape, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      final double titleX = tester
+          .getCenter(find.byKey(const ValueKey<String>('event:title')))
+          .dx;
+      final Finder choice =
+          find.byKey(const ValueKey<String>('event:choice:simulate'));
+      expect(choice.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(choice).dx, greaterThan(titleX));
+
+      await tester.tap(choice);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final Finder outcome =
+          find.byKey(const ValueKey<String>('event:outcome'));
+      expect(outcome, findsOneWidget);
+      expect(tester.getTopLeft(outcome).dx, greaterThan(titleX));
+      expect(ws.eventBuildingId, isNull);
     });
   });
 }
