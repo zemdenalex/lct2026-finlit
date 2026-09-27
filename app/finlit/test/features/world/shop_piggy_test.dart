@@ -85,37 +85,84 @@ void main() {
     expect(w.snapshot.weeklyBill, promised);
   });
 
-  // Ловит: при нехватке экран молчит или что-то списывает.
-  testWidgets('покупка без денег: причина и ничего не изменилось',
+  // Ловит: при нехватке экран молчит, даёт нажать или что-то списывает.
+  // Причина — та, что вернул бы мир (`canDo`), с суммой из каталога мира.
+  testWidgets('покупка без денег: кнопка погашена, причина мира на карточке',
       (WidgetTester tester) async {
     final FakeWorld w = _savedWorld();
     await _pump(tester, const WorldShopScreen(), w);
     final ResourceSnapshot before = w.snapshot;
+    final int price = w.catalogItem('poster_city')!.price;
 
     await tester.tap(find.text('Хочу'));
     await _step(tester);
-    await _tap(tester, 'buy:poster_city');
-    await _tap(tester, 'confirm:yes');
+    final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
+    await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
+    expect(tester.widget<FilledButton>(buy).onPressed, isNull);
+    final BlockReason block = w.canDo(WorldAction.buy, id: 'poster_city')!;
+    expect(block.text, contains('Не хватает $price'));
+    expect(_text(tester, 'block:poster_city'), contains(block.text));
+    expect(_text(tester, 'block:poster_city'), contains(block.nextStep!));
 
-    expect(_text(tester, 'result:card'), contains('Не хватает 200'));
-    expect(find.byKey(const ValueKey<String>('result:next')), findsOneWidget);
+    await tester.tap(buy, warnIfMissed: false);
+    await _step(tester);
+    expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
     final ResourceSnapshot after = w.snapshot;
     expect(after.available, before.available);
     expect(after.goal, before.goal);
     expect(after.owned, before.owned);
   });
 
-  testWidgets('питомец дороже копилки: причина, копилка цела',
+  testWidgets('питомец дороже копилки: причина мира, копилка цела',
       (WidgetTester tester) async {
     final FakeWorld w = _savedWorld();
     await _pump(tester, const PetShopScreen(), w);
+    final int short = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
 
-    await _tap(tester, 'buy:pet_dog');
-    await _tap(tester, 'confirm:yes');
+    final Finder buy = find.byKey(const ValueKey<String>('buy:pet_dog'));
+    await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
+    expect(_text(tester, 'block:pet_dog'), contains('Не хватает $short'));
+    await tester.tap(buy, warnIfMissed: false);
+    await _step(tester);
 
-    expect(_text(tester, 'result:card'), contains('Не хватает 2600'));
+    expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
     expect(w.snapshot.goal, 600);
     expect(w.snapshot.owned, isNot(contains('pet_dog')));
+  });
+
+  // Ловит: цена на карточке разошлась с каталогом мира.
+  testWidgets('карточки зоомагазина: цена и корм из каталога мира',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    await _pump(tester, const PetShopScreen(), w);
+    final WorldCatalogItem fish = w.catalogItem('pet_fish')!;
+    final String card = _text(tester, 'card:pet_fish');
+    expect(card, contains(fish.title));
+    expect(card, contains('Корм ${fish.weeklyCost} в неделю'));
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey<String>('card:pet_fish')),
+            matching: find.textContaining('${fish.price}')),
+        findsWidgets);
+  });
+
+  // Ловит: в копилке кнопка «Купить» есть, хотя мир откажет, или причина
+  // своя, а не мира.
+  testWidgets('копилка: цель не по карману — причина мира вместо покупки',
+      (WidgetTester tester) async {
+    final FakeWorld w = _savedWorld();
+    w.chooseGoal('pet_dog');
+    await _pump(tester, const PiggyScreen(), w);
+    expect(find.byKey(const ValueKey<String>('piggy:buy')), findsNothing);
+    expect(_text(tester, 'piggy:block'),
+        contains(w.canDo(WorldAction.buy, id: 'pet_dog')!.text));
+
+    // Цель по карману — выбрана через экран, кнопка появилась.
+    await _tap(tester, 'goal:pet_fish');
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('piggy:buy')), -200,
+        scrollable: _list.first);
+    expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
   });
 
   // Ловит: снятие без отдельного подтверждения (ТЗ 2.5.7.5).

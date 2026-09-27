@@ -6,7 +6,6 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 
@@ -31,26 +30,89 @@ const TextStyle kitTitle =
 /// Минимальная кнопка (ТЗ: ≥ 48 dp).
 const Size kitButton = Size(48, 48);
 
+// ─────────────────────────────── каталог мира ───────────────────────────────
+
+/// Позиции раздела в порядке каталога мира.
+///
+/// 🔴 Каталог живой (⚡ досуга зависит от 😊): читать в `build` из
+/// `WorldState.world`, не кешировать.
+List<WorldCatalogItem> catalogOf(World w, WorldCatalogCategory c) =>
+    <WorldCatalogItem>[
+      for (final WorldCatalogItem i in w.catalog)
+        if (i.category == c) i
+    ];
+
+/// Выполнено ли условие открытия [WorldCatalogItem.requires]: `any_pet`,
+/// `transport` или id вещи. Правило открытия проверяет мир (`canDo`); здесь
+/// — только чтобы показать [WorldCatalogItem.requiresText] вместо позиции.
+bool requirementMet(World w, WorldCatalogItem i) {
+  final String? r = i.requires;
+  if (r == null) return true;
+  final Set<String> owned = w.snapshot.owned;
+  final WorldCatalogCategory? any = switch (r) {
+    'any_pet' => WorldCatalogCategory.pet,
+    'transport' => WorldCatalogCategory.transport,
+    _ => null,
+  };
+  if (any == null) return owned.contains(r);
+  return owned.any((String id) => w.catalogItem(id)?.category == any);
+}
+
+/// Отказ из-за этапа недели (`phase.*`): его показывают один раз над
+/// списком, а не на каждой карточке.
+bool isPhaseBlock(BlockReason? b) => b != null && b.code.startsWith('phase.');
+
 // ─────────────────────────────── счёт недели ───────────────────────────────
 
-/// Плата за жильё сейчас: самое дорогое купленное жильё или стартовая
-/// комната. 🟡 Контракт не отдаёт текущее жильё — выводится из `owned`.
-int currentRent(ResourceSnapshot s) {
-  int rent = roomWeeklyCost;
-  for (final CatalogEntry e in catalogSection(CatalogSection.home)) {
-    if (s.owned.contains(e.id)) rent = math.max(rent, e.weeklyCost);
+/// Уровень еды, выбранный в этом мире.
+///
+/// 🟡 Обход дыры в контракте: [ResourceSnapshot] не отдаёт текущую еду, а
+/// превью счёта при смене еды без неё не посчитать. Помним выбор экрана,
+/// привязанный к объекту мира; до выбора — самая дешёвая еда каталога (с неё
+/// начинается игра). Сброс мира — снова она.
+final Expando<String> _foodOf = Expando<String>('food');
+
+/// Еда недели: выбранная на экране или самая дешёвая в каталоге.
+WorldCatalogItem? chosenFood(World w) {
+  final String? id = _foodOf[w];
+  final WorldCatalogItem? picked = id == null ? null : w.catalogItem(id);
+  if (picked != null) return picked;
+  WorldCatalogItem? cheapest;
+  for (final WorldCatalogItem f in catalogOf(w, WorldCatalogCategory.food)) {
+    if (cheapest == null || f.price < cheapest.price) cheapest = f;
   }
-  return rent;
+  return cheapest;
 }
+
+/// Запомнить еду, которую мир принял ([World.chooseFood] вернул ok).
+void rememberFood(World w, String foodId) => _foodOf[w] = foodId;
 
 /// Каким станет счёт недели после покупки [e] — со следующей недели.
 ///
-/// Питомец добавляет корм, жильё меняет плату, остальное счёт не трогает.
-int weeklyBillAfter(ResourceSnapshot s, CatalogEntry e) => switch (e.section) {
-      CatalogSection.pet => s.weeklyBill + e.weeklyCost,
-      CatalogSection.home => s.weeklyBill - currentRent(s) + e.weeklyCost,
-      _ => s.weeklyBill,
-    };
+/// Питомец добавляет корм к нынешнему счёту. Жильё меняет плату: счёт
+/// следующей недели = еда + корм всех питомцев + плата за самое дорогое
+/// жильё. Остальное счёт не трогает. Все слагаемые — из каталога мира.
+int weeklyBillAfter(World w, WorldCatalogItem e) {
+  final ResourceSnapshot s = w.snapshot;
+  switch (e.category) {
+    case WorldCatalogCategory.pet:
+      return s.weeklyBill + e.weeklyCost;
+    case WorldCatalogCategory.home:
+      int pets = 0;
+      int rent = e.weeklyCost;
+      for (final String id in s.owned) {
+        final WorldCatalogItem? o = w.catalogItem(id);
+        if (o == null) continue;
+        if (o.category == WorldCatalogCategory.pet) pets += o.weeklyCost;
+        if (o.category == WorldCatalogCategory.home) {
+          rent = math.max(rent, o.weeklyCost);
+        }
+      }
+      return (chosenFood(w)?.weeklyCost ?? 0) + pets + rent;
+    default:
+      return s.weeklyBill;
+  }
+}
 
 /// Откуда платим: конверт иконкой и словом (не только цветом).
 enum PayFrom { need, want, goal }
@@ -61,9 +123,9 @@ enum PayFrom { need, want, goal }
       PayFrom.goal => (Icons.savings_rounded, 'ЦЕЛЬ', AppColors.savings),
     };
 
-PayFrom payFromOf(CatalogEntry e) => e.isGoal
+PayFrom payFromOf(WorldCatalogItem e) => e.isGoal
     ? PayFrom.goal
-    : e.section == CatalogSection.food
+    : e.category == WorldCatalogCategory.food
         ? PayFrom.need
         : PayFrom.want;
 
@@ -192,8 +254,8 @@ Future<bool> confirmAction(
 }
 
 /// Подтверждение покупки из каталога: цена, конверт, что даёт, счёт недели.
-Future<bool> confirmBuy(
-    BuildContext context, ResourceSnapshot s, CatalogEntry e) {
+Future<bool> confirmBuy(BuildContext context, World w, WorldCatalogItem e) {
+  final ResourceSnapshot s = w.snapshot;
   final PayFrom from = payFromOf(e);
   final String pay = switch (from) {
     PayFrom.goal => 'Платим из копилки: там ${s.goal}.',
@@ -207,39 +269,81 @@ Future<bool> confirmBuy(
     lines: <String>[
       'Цена: ${e.price}. $pay',
       if (effectText(e) case final String fx) fx,
-      if (e.section == CatalogSection.pet)
+      if (e.category == WorldCatalogCategory.pet)
         'Корм ${e.weeklyCost} в неделю — ест со следующей недели.',
-      if (e.section == CatalogSection.home)
+      if (e.category == WorldCatalogCategory.home)
         'Плата за жильё ${e.weeklyCost} в неделю — со следующей недели.',
     ],
     preview: BillPreview(
       now: s.weeklyBill,
-      after: weeklyBillAfter(s, e),
+      after: weeklyBillAfter(w, e),
       when: 'со следующей недели',
     ),
     yes: 'Купить',
   );
 }
 
+/// ⚡ без знака: 1 → «1», 1.5 → «1,5».
+String energyAbs(double v) {
+  final double a = v.abs();
+  return a == a.roundToDouble()
+      ? a.toInt().toString()
+      : a.toString().replaceAll('.', ',');
+}
+
 /// Что даёт позиция — словами, с иконками ⚡ / 😊. null — ничего.
-String? effectText(CatalogEntry e) {
-  String en(double v) => v == v.roundToDouble()
-      ? v.toInt().toString()
-      : v.toString().replaceAll('.', ',');
-  return switch (e.section) {
-    CatalogSection.pet => '😊 +${e.happiness} в неделю'
+String? effectText(WorldCatalogItem e) {
+  String plus(int v) => v < 0 ? '−${-v}' : '+$v';
+  final String en = energyAbs(e.energy);
+  return switch (e.category) {
+    WorldCatalogCategory.pet => '😊 ${plus(e.happiness)} в неделю'
         '${e.perk == null ? '' : '. ${e.perk}'}',
-    CatalogSection.transport => e.perk,
-    CatalogSection.home =>
-      '😊 +${e.happiness} и ⚡ +${en(e.energy)} каждую неделю',
-    CatalogSection.clothes =>
-      '😊 +${e.happiness} на неделю, потом радость угасает',
-    CatalogSection.decor => '😊 +${e.happiness} один раз',
-    CatalogSection.snack => '⚡ +${en(e.energy)} сразу',
-    CatalogSection.food => e.energy == 0
-        ? '😊 +${e.happiness} за неделю'
-        : '😊 +${e.happiness} за неделю, ⚡ +${en(e.energy)} на следующую',
+    WorldCatalogCategory.transport => e.perk,
+    WorldCatalogCategory.home =>
+      '😊 ${plus(e.happiness)} и ⚡ +$en каждую неделю',
+    WorldCatalogCategory.clothes => e.happinessByWeek.length > 1
+        ? '😊 ${plus(e.happinessByWeek.first)} в первую неделю, потом '
+            '${e.happinessByWeek.skip(1).map(plus).join(', ')}'
+        : '😊 ${plus(e.happiness)} на неделю, потом радость угасает',
+    WorldCatalogCategory.decor => '😊 ${plus(e.happiness)} один раз',
+    WorldCatalogCategory.snack => '⚡ +$en сразу'
+        '${e.weeklyLimit == null ? '' : ', не больше ${e.weeklyLimit} в неделю'}',
+    WorldCatalogCategory.food => e.energy == 0
+        ? '😊 ${plus(e.happiness)} за неделю'
+        : '😊 ${plus(e.happiness)} за неделю, ⚡ +$en на следующую',
+    WorldCatalogCategory.leisure => '⚡ −$en, 😊 ${plus(e.happiness)}',
   };
+}
+
+/// Почему сейчас нельзя: текст мира и что можно сделать (значок + слова,
+/// не только цвет).
+class BlockNote extends StatelessWidget {
+  const BlockNote(this.block, {super.key, this.showNext = true});
+
+  final BlockReason block;
+
+  /// Показать и [BlockReason.nextStep].
+  final bool showNext;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(Icons.info_outline_rounded,
+              size: 20, color: AppColors.wants),
+          const SizedBox(width: Gap.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(block.text, style: kitBody(context)),
+                if (showNext && block.nextStep != null)
+                  Text('Что можно: ${block.nextStep}', style: kitSoft),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 void showHelp(BuildContext context, String title, String text) {

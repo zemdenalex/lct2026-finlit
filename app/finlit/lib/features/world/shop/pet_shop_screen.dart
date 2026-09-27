@@ -6,7 +6,6 @@ import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
@@ -37,14 +36,14 @@ class _PetShopScreenState extends State<PetShopScreen> {
     }, onError: (Object _) {});
   }
 
-  void _choose(CatalogEntry e) {
+  void _choose(WorldCatalogItem e) {
     final WorldResult r = _state.act((World w) => w.chooseGoal(e.id));
     setState(() => _last = r);
   }
 
-  Future<void> _buy(CatalogEntry e) async {
+  Future<void> _buy(WorldCatalogItem e) async {
     final WorldState st = _state;
-    if (!await confirmBuy(context, st.snapshot, e) || !mounted) return;
+    if (!await confirmBuy(context, st.world, e) || !mounted) return;
     final WorldResult r = st.act((World w) => w.buy(e.id));
     setState(() => _last = r);
   }
@@ -52,7 +51,12 @@ class _PetShopScreenState extends State<PetShopScreen> {
   @override
   Widget build(BuildContext context) {
     final WorldState st = context.watch<WorldState>();
+    // Каталог и запреты читаются заново при каждой перерисовке: мир живой.
+    final World w = st.world;
     final ResourceSnapshot s = st.snapshot;
+    final List<WorldCatalogItem> pets = catalogOf(w, WorldCatalogCategory.pet);
+    final BlockReason? phase =
+        pets.isEmpty ? null : w.canDo(WorldAction.buy, id: pets.first.id);
     return WorldPage(
       id: 'pets',
       title: 'Зоомагазин',
@@ -82,13 +86,22 @@ class _PetShopScreenState extends State<PetShopScreen> {
               ],
             ),
           ),
+          // Этап недели: покупка закрыта — одной строкой над карточками.
+          if (isPhaseBlock(phase))
+            Padding(
+              key: const ValueKey<String>('pets:phase'),
+              padding: const EdgeInsets.only(bottom: Gap.sm),
+              child: BlockNote(phase!),
+            ),
           // Две колонки: у питомца две кнопки, им нужна ширина рядом.
           CardGrid(minCard: 240, maxColumns: 2, children: <Widget>[
-            for (final CatalogEntry p in catalogSection(CatalogSection.pet))
+            for (final WorldCatalogItem p in pets)
               _PetCard(
                 key: ValueKey<String>('card:${p.id}'),
                 pet: p,
                 snapshot: s,
+                buyBlock: w.canDo(WorldAction.buy, id: p.id),
+                goalBlock: w.canDo(WorldAction.chooseGoal, id: p.id),
                 sprite: _reg?.pet(p.id),
                 onChoose: () => _choose(p),
                 onBuy: () => _buy(p),
@@ -105,13 +118,19 @@ class _PetCard extends StatelessWidget {
     super.key,
     required this.pet,
     required this.snapshot,
+    required this.buyBlock,
+    required this.goalBlock,
     required this.sprite,
     required this.onChoose,
     required this.onBuy,
   });
 
-  final CatalogEntry pet;
+  final WorldCatalogItem pet;
   final ResourceSnapshot snapshot;
+
+  /// Почему «Купить» / «Копить» сейчас нельзя — ответ мира ([World.canDo]).
+  final BlockReason? buyBlock;
+  final BlockReason? goalBlock;
   final SpriteRef? sprite;
   final VoidCallback onChoose;
   final VoidCallback onBuy;
@@ -121,7 +140,8 @@ class _PetCard extends StatelessWidget {
     final ResourceSnapshot s = snapshot;
     final bool owned = s.owned.contains(pet.id);
     final bool active = s.activeGoalId == pet.id;
-    final int left = (pet.price - s.goal).clamp(0, pet.price);
+    // Отказ этапа недели показан над сеткой — на карточке только кнопка.
+    final BlockReason? buy = buyBlock;
     final SpriteRef? ref = sprite;
     final bool land = WorldLayout.isLandscape(context);
     return Padding(
@@ -181,12 +201,12 @@ class _PetCard extends StatelessWidget {
                         if (active)
                           const MarkLine(Icons.star_rounded, 'Копим на него',
                               color: AppColors.savings),
-                        Text(
-                          left == 0
-                              ? 'Накоплено хватает — можно купить'
-                              : 'Не хватает $left',
-                          style: kitSoft,
-                        ),
+                        if (buy == null)
+                          const Text('Накоплено хватает — можно купить',
+                              style: kitSoft)
+                        else if (!isPhaseBlock(buy))
+                          BlockNote(buy,
+                              key: ValueKey<String>('block:${pet.id}')),
                         const SizedBox(height: Gap.xs),
                         Wrap(
                           spacing: Gap.sm,
@@ -197,7 +217,7 @@ class _PetCard extends StatelessWidget {
                                 key: ValueKey<String>('goal:${pet.id}'),
                                 style: OutlinedButton.styleFrom(
                                     minimumSize: kitButton),
-                                onPressed: onChoose,
+                                onPressed: goalBlock == null ? onChoose : null,
                                 icon: const Icon(Icons.star_outline_rounded),
                                 label: const Text('Копить'),
                               ),
@@ -205,7 +225,7 @@ class _PetCard extends StatelessWidget {
                               key: ValueKey<String>('buy:${pet.id}'),
                               style: FilledButton.styleFrom(
                                   minimumSize: kitButton),
-                              onPressed: onBuy,
+                              onPressed: buy == null ? onBuy : null,
                               icon: const Icon(Icons.shopping_bag_rounded),
                               label: const Text('Купить'),
                             ),

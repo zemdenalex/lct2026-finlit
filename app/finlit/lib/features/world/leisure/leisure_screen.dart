@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
-import '../world_catalog.dart';
+import '../shop/shop_kit.dart' show catalogOf, isPhaseBlock, requirementMet;
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -14,10 +14,10 @@ import '../world_state.dart';
 /// Место приходит аргументом маршрута из города: `'park'` или `'cinema'`
 /// (кино и кафе — одно здание). Его варианты — первыми, остальные ниже.
 ///
-/// 🟡 Контракт не отдаёт цену досуга до действия — превью берётся из
-/// [leisureCatalog] и помечено «≈» (⚡ зависит от 😊, 😊 — от недельного
-/// колпака). Точные числа и «почему» — из [WorldResult] после выбора.
-/// Кнопка не гаснет от примерной проверки: решает мир, отказ объясняется.
+/// Цена, ⚡ и 😊 до выбора — из каталога мира ([World.catalog]): ⚡ там уже
+/// с поправкой на 😊 и +1 «на жизнь», поэтому каталог читается заново при
+/// каждой перерисовке. Можно ли пойти — решает мир ([World.canDo]): кнопка
+/// гаснет, а на карточке — его причина. Итог и «почему» — из [WorldResult].
 class LeisureScreen extends StatefulWidget {
   const LeisureScreen({super.key, this.place});
 
@@ -49,10 +49,6 @@ class LeisureScreen extends StatefulWidget {
         'cinema' => '🎬',
         _ => '🐾',
       };
-
-  /// Есть ли у Финни хоть один питомец.
-  static bool hasPet(ResourceSnapshot s) => s.owned
-      .any((String id) => catalogEntry(id)?.section == CatalogSection.pet);
 
   @override
   State<LeisureScreen> createState() => _LeisureScreenState();
@@ -87,11 +83,10 @@ class _LeisureScreenState extends State<LeisureScreen> {
               'настроение.\n\n'
               '💰 — сколько монет стоит. Платим из ХОЧУ, потом из заработка. '
               'Парк — бесплатно.\n'
-              '⚡ — сколько сил уйдёт, вместе с 1 «на жизнь».\n'
-              '😊 — насколько станет веселее.\n\n'
-              '«≈» значит «примерно»: с плохим настроением сил уходит больше, '
-              'а пятый поход за неделю радует меньше первого. Точные числа '
-              'появятся после выбора.'),
+              '⚡ — сколько сил уйдёт, вместе с «на жизнь». С плохим '
+              'настроением сил уходит больше — на карточке уже с этим.\n'
+              '😊 — насколько станет веселее. Если за неделю отдыхать много, '
+              'радость бывает меньше — точно покажем после выбора.'),
         ),
         actions: <Widget>[
           TextButton(
@@ -114,13 +109,29 @@ class _LeisureScreenState extends State<LeisureScreen> {
   @override
   Widget build(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
+    // Каталог живой: ⚡ досуга зависит от 😊 — читаем при каждой перерисовке.
+    final World w = ws.world;
     final ResourceSnapshot snap = ws.snapshot;
     final WeekPhase phase = ws.phase;
     final String? place = _place;
-    final bool pet = LeisureScreen.hasPet(snap);
-    final List<LeisureEntry> options = <LeisureEntry>[
-      for (final String k in LeisureScreen.orderFor(place))
-        if (k != 'pet_play' || pet) leisureEntry(k)!,
+    final List<WorldCatalogItem> all =
+        catalogOf(w, WorldCatalogCategory.leisure);
+    final List<String> order = LeisureScreen.orderFor(place);
+    int rank(WorldCatalogItem i) {
+      final int r = order.indexOf(i.id);
+      return r < 0 ? order.length : r;
+    }
+
+    // Порядок — по зданию; то, что пока закрыто (питомца нет), — запиской.
+    final List<WorldCatalogItem> sorted = <WorldCatalogItem>[...all]
+      ..sort((WorldCatalogItem a, WorldCatalogItem b) => rank(a) - rank(b));
+    final List<WorldCatalogItem> options = <WorldCatalogItem>[
+      for (final WorldCatalogItem i in sorted)
+        if (requirementMet(w, i)) i,
+    ];
+    final List<WorldCatalogItem> locked = <WorldCatalogItem>[
+      for (final WorldCatalogItem i in sorted)
+        if (!requirementMet(w, i)) i,
     ];
     final String? banner = switch (phase) {
       WeekPhase.living => null,
@@ -133,7 +144,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
     final Widget? result = _result == null
         ? null
         : _ResultCard(
-            result: _result!, title: leisureEntry(_resultKind!)?.title ?? '');
+            result: _result!, title: w.catalogItem(_resultKind!)?.title ?? '');
     final Widget? bannerNote = banner == null
         ? null
         : _Note(
@@ -145,17 +156,22 @@ class _LeisureScreenState extends State<LeisureScreen> {
         'Цена и радость видны заранее.',
         key: ValueKey<String>('leisure:intro'),
         style: TextStyle(fontSize: 16, color: AppColors.ink));
-    const Widget petNote = _Note(
-        key: ValueKey<String>('leisure:pet_note'),
-        icon: Icons.pets_rounded,
-        text: 'Когда появится питомец, с ним можно будет '
-            'играть — бесплатно.');
-    Widget card(LeisureEntry e) => _OptionCard(
+    // Закрытый вариант — короткая записка: условие из каталога.
+    final List<Widget> lockedNotes = <Widget>[
+      for (final WorldCatalogItem i in locked)
+        _Note(
+            key: ValueKey<String>(i.id == 'pet_play'
+                ? 'leisure:pet_note'
+                : 'leisure:locked:${i.id}'),
+            icon: i.id == 'pet_play' ? Icons.pets_rounded : Icons.lock_rounded,
+            text: '${i.requiresText ?? 'Пока закрыто'} — тогда '
+                '«${i.title}»${i.price == 0 ? ', бесплатно' : ''}.'),
+    ];
+    Widget card(WorldCatalogItem e) => _OptionCard(
           entry: e,
-          snap: snap,
+          block: w.canDo(WorldAction.leisure, id: e.id),
           compact: land,
-          enabled: phase == WeekPhase.living,
-          onGo: () => _go(e.kind),
+          onGo: () => _go(e.id),
         );
 
     return Scaffold(
@@ -190,14 +206,9 @@ class _LeisureScreenState extends State<LeisureScreen> {
             Expanded(
               child: land
                   ? _landscape(<Widget>[
-                      for (final LeisureEntry e in options) card(e),
+                      for (final WorldCatalogItem e in options) card(e),
                       // Клетка питомца, пока его нет, — короткая записка.
-                      if (!pet)
-                        const _Note(
-                            key: ValueKey<String>('leisure:pet_note'),
-                            icon: Icons.pets_rounded,
-                            text: 'Будет питомец — играть с ним '
-                                'бесплатно.'),
+                      ...lockedNotes,
                     ], side: <Widget>[
                       if (result != null) result,
                       if (bannerNote != null) bannerNote,
@@ -220,12 +231,12 @@ class _LeisureScreenState extends State<LeisureScreen> {
                             intro,
                             const SizedBox(height: Gap.sm),
                           ],
-                          for (final LeisureEntry e in options)
+                          for (final WorldCatalogItem e in options)
                             Padding(
                               padding: const EdgeInsets.only(bottom: Gap.sm),
                               child: card(e),
                             ),
-                          if (!pet) petNote,
+                          ...lockedNotes,
                         ],
                       ),
                     ),
@@ -294,19 +305,20 @@ class _LeisureScreenState extends State<LeisureScreen> {
   }
 }
 
-/// Карточка варианта: 💰 / ⚡ / 😊 до выбора и кнопка.
+/// Карточка варианта: 💰 / ⚡ / 😊 до выбора (из каталога) и кнопка.
 class _OptionCard extends StatelessWidget {
   const _OptionCard({
     required this.entry,
-    required this.snap,
-    required this.enabled,
+    required this.block,
     required this.onGo,
     this.compact = false,
   });
 
-  final LeisureEntry entry;
-  final ResourceSnapshot snap;
-  final bool enabled;
+  final WorldCatalogItem entry;
+
+  /// Почему сейчас нельзя — ответ мира ([World.canDo]); null — можно.
+  /// Отказ этапа недели на карточке не пишется: он в баннере.
+  final BlockReason? block;
   final VoidCallback onGo;
 
   /// Альбомная сетка: без строки «где», кнопка 48 dp прижата к низу,
@@ -314,7 +326,8 @@ class _OptionCard extends StatelessWidget {
   final bool compact;
 
   /// Предупреждение: значок + текст (не только цвет).
-  static Widget _warnLine(String w, {double top = Gap.xs}) => Padding(
+  static Widget _warnLine(String w, {Key? key, double top = Gap.xs}) => Padding(
+        key: key,
         padding: EdgeInsets.only(top: top),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,32 +345,34 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final LeisureEntry e = entry;
-    final double energy = e.baseEnergy + leisureLivingDrain;
-    final int spendable = snap.want + snap.free;
-    final int shortMoney = e.price - spendable;
-    final double shortEnergy = energy - snap.energy;
+    final WorldCatalogItem e = entry;
+    final BlockReason? b = block;
+    // ⚡ в каталоге со знаком (досуг тратит): на карточке — сколько уйдёт.
+    final double energy = -e.energy;
     final List<String> warn = <String>[
-      if (shortMoney > 0)
-        compact ? 'мало 💰' : 'не хватает $shortMoney 💰 (в ХОЧУ и заработке)',
-      if (shortEnergy > 0)
-        compact
-            ? 'мало ⚡'
-            : 'может не хватить ⚡: нужно ≈${WorldHud.energyText(energy)}',
+      if (b != null && !isPhaseBlock(b)) ...<String>[
+        b.text,
+        if (!compact && b.nextStep != null) 'Что можно: ${b.nextStep}',
+      ],
     ];
     final List<Widget> stats = <Widget>[
       Text(
-          key: ValueKey<String>('leisure:price:${e.kind}'),
+          key: ValueKey<String>('leisure:price:${e.id}'),
           e.price == 0 ? '💰 бесплатно' : '💰 ${e.price}',
           style: const TextStyle(fontSize: 16)),
-      Text('⚡ ≈${WorldHud.energyText(energy)}',
+      Text(
+          key: ValueKey<String>('leisure:energy:${e.id}'),
+          '⚡ ${WorldHud.energyText(energy)}',
           style: const TextStyle(fontSize: 16)),
-      Text('😊 ≈+${e.happiness}', style: const TextStyle(fontSize: 16)),
+      Text(
+          key: ValueKey<String>('leisure:happiness:${e.id}'),
+          '😊 +${e.happiness}',
+          style: const TextStyle(fontSize: 16)),
     ];
     // Карточка сетки 2 × 2: предупреждение слева от кнопки, а не над ней,
     // иначе две строки карточек не влезают в 640 × 360.
     final Widget go = FilledButton(
-      key: ValueKey<String>('leisure:go:${e.kind}'),
+      key: ValueKey<String>('leisure:go:${e.id}'),
       style: compact
           ? FilledButton.styleFrom(
               minimumSize: warn.isNotEmpty
@@ -365,11 +380,11 @@ class _OptionCard extends StatelessWidget {
                   : const Size.fromHeight(48),
               padding: const EdgeInsets.symmetric(horizontal: Gap.sm + Gap.xs))
           : null,
-      onPressed: enabled ? onGo : null,
-      child: Text(e.kind == 'pet_play' ? 'Поиграть' : 'Пойти'),
+      onPressed: b == null ? onGo : null,
+      child: Text(e.id == 'pet_play' ? 'Поиграть' : 'Пойти'),
     );
     return Container(
-      key: ValueKey<String>('leisure:card:${e.kind}'),
+      key: ValueKey<String>('leisure:card:${e.id}'),
       padding: EdgeInsets.all(compact ? Gap.sm : Gap.sm + Gap.xs),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -381,7 +396,7 @@ class _OptionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text(LeisureScreen.iconOf(e.kind),
+              Text(LeisureScreen.iconOf(e.id),
                   style: TextStyle(
                       fontSize: compact ? 20 : 28, height: compact ? 1 : null)),
               const SizedBox(width: Gap.sm),
@@ -393,7 +408,7 @@ class _OptionCard extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w800)),
                     if (!compact)
-                      Text(LeisureScreen.whereOf(e.kind),
+                      Text(LeisureScreen.whereOf(e.id),
                           style: const TextStyle(
                               fontSize: 16, color: AppColors.inkSoft)),
                   ],
@@ -408,7 +423,11 @@ class _OptionCard extends StatelessWidget {
             children: stats,
           ),
           if (!compact) ...<Widget>[
-            for (final String w in warn) _warnLine(w),
+            for (int i = 0; i < warn.length; i++)
+              _warnLine(warn[i],
+                  key: i == 0
+                      ? ValueKey<String>('leisure:block:${e.id}')
+                      : null),
             const SizedBox(height: Gap.sm),
             go,
           ] else ...<Widget>[
@@ -423,7 +442,12 @@ class _OptionCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        for (final String w in warn) _warnLine(w, top: 0),
+                        for (int i = 0; i < warn.length; i++)
+                          _warnLine(warn[i],
+                              key: i == 0
+                                  ? ValueKey<String>('leisure:block:${e.id}')
+                                  : null,
+                              top: 0),
                       ],
                     ),
                   ),
