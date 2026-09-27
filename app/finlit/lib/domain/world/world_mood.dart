@@ -43,12 +43,21 @@ MoodReason moodReasonFor({
           'mood.shortfall_food', 'На счета не хватило — Финни ел простую еду.'),
       'week.tired' => const MoodReason('mood.tired_week',
           'Силы кончились раньше сна — Финни не отдохнул как следует.'),
-      'week.stagnation' => const MoodReason(
-          'mood.stagnation',
-          'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
-              'больше, отложить на цель или купить мечту — и станет веселее.'),
-      'week.growth' => const MoodReason('mood.growth',
-          'Финни растёт: эта неделя лучше прошлой — и это радует!'),
+      // Рост и застой называются, только если не спорят с лицом Финни:
+      // неделя роста, после которой 😊 всё же упало, — «остыла»; застой, после
+      // которого 😊 выросло, — «удалась». Итог роста всё равно есть в
+      // итогах недели (`payBills.reason`).
+      'week.stagnation' => up
+          ? _weekGood
+          : const MoodReason(
+              'mood.stagnation',
+              'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
+                  'больше, отложить на цель или купить мечту — и станет '
+                  'веселее.'),
+      'week.growth' => causeDelta < 0
+          ? _cooling
+          : const MoodReason('mood.growth',
+              'Финни растёт: эта неделя лучше прошлой — и это радует!'),
       // Остальные — только если 😊 изменилось.
       _ when !changed => null,
       // Последствия выбора в событии (`event.*`) — те же причины, что у
@@ -74,13 +83,7 @@ MoodReason moodReasonFor({
           ? null
           : const MoodReason(
               'mood.hard_shift', 'Финни постарался на смене и немного устал.'),
-      'week.closed' => up
-          ? const MoodReason('mood.week_good',
-              'Неделя удалась: еда, дом и питомцы радуют Финни.')
-          : const MoodReason(
-              'mood.cooling',
-              'Неделя прошла, и радость немного остыла. Отдых, питомец или '
-                  'обновка её вернут.'),
+      'week.closed' => up ? _weekGood : _cooling,
       'event.choice' => up
           ? const MoodReason(
               'mood.event_good', 'Финни доволен тем, как всё вышло.')
@@ -103,6 +106,14 @@ MoodReason moodReasonFor({
   }
   return MoodReason.neutral;
 }
+
+const MoodReason _weekGood = MoodReason(
+    'mood.week_good', 'Неделя удалась: еда, дом и питомцы радуют Финни.');
+
+const MoodReason _cooling = MoodReason(
+    'mood.cooling',
+    'Неделя прошла, и радость немного остыла. Отдых, питомец или обновка её '
+        'вернут.');
 
 /// Код причины настроения для итогов недели — одно правило старшинства для
 /// свёртки журнала и `FakeWorld`.
