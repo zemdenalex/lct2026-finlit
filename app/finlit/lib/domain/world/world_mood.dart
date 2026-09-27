@@ -40,11 +40,17 @@ MoodReason moodReasonFor({
           'Силы кончились раньше сна — Финни не отдохнул как следует.'),
       // Остальные — только если 😊 изменилось.
       _ when !changed => null,
-      'leisure.done' =>
+      // Последствия выбора в событии (`event.*`) — те же причины, что у
+      // обычных досуга и покупок: последней 😊 меняет именно эта запись.
+      'leisure.done' ||
+      'event.leisure' =>
         const MoodReason('mood.leisure', 'Финни отдохнул — настроение лучше.'),
-      'buy.goal' =>
+      'buy.goal' ||
+      'event.goal_discount' =>
         const MoodReason('mood.goal', 'Цель достигнута — Финни очень рад!'),
-      'buy.item' => const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
+      'buy.item' ||
+      'event.buy' =>
+        const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>
         const MoodReason('mood.pet', 'Питомец рядом — Финни веселее.'),
       'sleep.bonus' =>

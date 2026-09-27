@@ -63,6 +63,7 @@ Map<String, Object?> _numbers(WorldConfig c) => <String, Object?>{
       ],
       'growth': <Object>[
         c.savedRegularlyMinShare,
+        c.growthPointsPerReason,
         ...c.stageMinPoints,
         ...c.stageSteps,
       ],
@@ -92,7 +93,8 @@ Map<String, Object?> _numbers(WorldConfig c) => <String, Object?>{
       ],
       'leisure': <String>[
         for (final WorldLeisure l in c.leisure)
-          '${l.id} ${l.price} ${l.energy} ${l.happiness}',
+          '${l.id} ${l.price} ${l.energy} ${l.happiness} ${l.perExtraPet} '
+              '${l.requires}',
       ],
       'jobs': <String>[
         for (final WorldJob j in c.jobs)

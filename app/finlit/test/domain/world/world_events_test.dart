@@ -169,6 +169,18 @@ void main() {
     expect(added.last.goal, -200, reason: 'кафе 200 — из копилки');
     expect(added.last.energy, lessThan(0));
     expect(rich.snapshot.goal, goalBefore - 200);
+    // A12: последней 😊 меняет запись досуга — причина «отдохнул», а не
+    // фраза по уровню.
+    expect(rich.snapshot.moodReason.code, 'mood.leisure');
+    // T1 — чистое отложенное: 100 в план, 200 из копилки на кафе → −100,
+    // очка «откладывал» нет.
+    expect(rich.sleep().ok, isTrue);
+    expect(rich.payBills().ok, isTrue);
+    expect(
+        rich.journal
+            .lastWhere((WorldEntry e) => e.reasonCode == 'week.closed')
+            .args['why'],
+        isNot(contains('saved_regularly')));
 
     final WorldGame poor =
         _world(<String>['want_cafe_empty_want'], startGift: 0);

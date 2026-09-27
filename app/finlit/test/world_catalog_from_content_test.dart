@@ -83,6 +83,39 @@ void main() {
     }
   });
 
+  // Защищает: мир, открытый из файлов, показывает события events.json
+  // (A10). Уронит: загрузчик не передал события в WorldConfig — тесты
+  // событий читают файл сами, мимо загрузчика, и этого не видят.
+  test('A10: мир из content/ показывает событие недели после плана', () async {
+    final WorldGame w =
+        await openWorldGame(read: _read, storage: MemoryStorage());
+    expect(w.startWeek().ok, isTrue);
+    final int have = w.snapshot.unallocated;
+    expect(w.plan(needs: have, wants: 0, goal: 0).ok, isTrue);
+    expect(w.pendingEvent?.id, 'slot_machine_sim');
+    expect(w.eventBuildingId, 'park');
+  });
+
+  // Защищает: опечатка в events.json видна при загрузке ошибкой загрузчика
+  // с именем файла, а не другим типом исключения. Уронит: FormatException
+  // разбора событий ушла наружу как есть.
+  test('A10: неизвестный эффект в events.json — WorldContentError', () async {
+    Future<String> broken(String path) async {
+      final String text = await _read(path);
+      return path.endsWith('events.json')
+          ? text.replaceFirst('"leisure": "cinema"', '"leisur": "cinema"')
+          : text;
+    }
+
+    await expectLater(
+      openWorldGame(read: broken, storage: MemoryStorage()),
+      throwsA(isA<WorldContentError>()
+          .having((WorldContentError e) => e.file, 'file', 'events.json')
+          .having((WorldContentError e) => e.path, 'path',
+              'events[0].options[0].effects.leisur')),
+    );
+  });
+
   // Защищает: онбординг переживает перезапуск на настоящем файловом
   // хранилище (A14). MemoryStorage не кодирует JSON и не перезаписывает
   // файл — здесь проверяется и то и другое. Уронит: в toJson попал не-JSON

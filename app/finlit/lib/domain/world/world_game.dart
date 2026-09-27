@@ -241,7 +241,7 @@ class WorldGame implements World {
   double get cheapestActionEnergy {
     double best = double.infinity;
     for (final WorldLeisure l in config.leisure) {
-      if (l.id == 'pet_play' && !_state.hasAnyPet) continue;
+      if (l.needsPet && !_state.hasAnyPet) continue;
       best = math.min(best, _leisureEnergy(l));
     }
     for (final JobOffer o in jobBoard) {
@@ -404,12 +404,11 @@ class WorldGame implements World {
     for (final WorldEventSpec e in _eventOrder) {
       if (!weekOpening && !allowRing && !e.conditions.reactive) continue;
       if (!_eligible(e)) continue;
-      _write(WorldLedgerKind.eventShown, 'event.shown',
-          args: <String, Object?>{
-            'eventId': e.id,
-            'topic': e.topic,
-            'building': e.buildingId,
-          });
+      _write(WorldLedgerKind.eventShown, 'event.shown', args: <String, Object?>{
+        'eventId': e.id,
+        'topic': e.topic,
+        'building': e.buildingId,
+      });
       return;
     }
   }
@@ -422,8 +421,13 @@ class WorldGame implements World {
   int _eventGoalPrice(EventEffects f, String item) =>
       (_priceOf(item) * (1 - f.goalDiscountShare)).round();
 
-  int _leisureGain(WorldLeisure l, String kind) {
-    final int raw = l.happiness + (kind == 'pet_play' ? _petCount - 1 : 0);
+  /// 😊 досуга до недельного потолка: база + `per_extra_pet` за каждого
+  /// питомца сверх первого.
+  int _leisureRaw(WorldLeisure l) =>
+      l.happiness + l.perExtraPet * math.max(0, _petCount - 1);
+
+  int _leisureGain(WorldLeisure l) {
+    final int raw = _leisureRaw(l);
     return math.max(
         0,
         math.min(
@@ -445,7 +449,7 @@ class WorldGame implements World {
       if (l == null) {
         return BlockReason('leisure.unknown', 'Такого отдыха нет: $kind.');
       }
-      if (kind == 'pet_play' && _petCount == 0) {
+      if (l.needsPet && _petCount == 0) {
         return const BlockReason('leisure.no_pet', 'Сначала нужен питомец.');
       }
       final double cost = _leisureEnergy(l);
@@ -549,7 +553,7 @@ class WorldGame implements World {
         coins -= l.price;
       }
       energy -= _leisureEnergy(l);
-      happiness += _leisureGain(l, kind!);
+      happiness += _leisureGain(l);
     }
     final String? item = f.buy;
     final WorldItem? thing =
@@ -657,7 +661,7 @@ class WorldGame implements World {
     final String? kind = f.leisure;
     final WorldLeisure? l = kind == null ? null : config.leisureKind(kind);
     final double leisureCost = l == null ? 0 : _leisureEnergy(l);
-    final int leisureGain = l == null ? 0 : _leisureGain(l, kind!);
+    final int leisureGain = l == null ? 0 : _leisureGain(l);
     final String? jobId = f.shift;
     final JobOffer? shift =
         jobId == null ? null : _offerFor(config.job(jobId, null)!);
@@ -682,9 +686,8 @@ class WorldGame implements World {
     // 2. Последствия — каждое своей записью с причиной `event.*`.
     bool spentEnergy = de < 0;
     if (l != null) {
-      final ({int want, int free}) pay = f.payFromSavings
-          ? (want: 0, free: 0)
-          : _fromWantThenFree(l.price)!;
+      final ({int want, int free}) pay =
+          f.payFromSavings ? (want: 0, free: 0) : _fromWantThenFree(l.price)!;
       _write(WorldLedgerKind.leisure, 'event.leisure',
           want: -pay.want,
           free: -pay.free,
@@ -1009,7 +1012,7 @@ class WorldGame implements World {
     if (l == null) {
       return BlockReason('leisure.unknown', 'Такого отдыха нет: $kind.');
     }
-    if (kind == 'pet_play' && _petCount == 0) {
+    if (l.needsPet && _petCount == 0) {
       return const BlockReason('leisure.no_pet', 'Сначала нужен питомец.');
     }
     final double cost = _leisureEnergy(l);
@@ -1341,14 +1344,10 @@ class WorldGame implements World {
     final BlockReason? block = canDo(WorldAction.leisure, id: kind);
     if (block != null) return block.refusal;
     final WorldLeisure l = config.leisureKind(kind)!;
-    final int pets = _petCount;
     final double cost = _leisureEnergy(l);
     final ({int want, int free}) pay = _fromWantThenFree(l.price)!;
-    final int raw = l.happiness + (kind == 'pet_play' ? pets - 1 : 0);
-    final int capped = math.max(
-        0,
-        math.min(
-            raw, config.leisureWeeklyCap - _state.leisureHappinessThisWeek));
+    final int raw = _leisureRaw(l);
+    final int capped = _leisureGain(l);
     final int dh = _happinessDelta(capped);
     _write(WorldLedgerKind.leisure, 'leisure.done',
         want: -pay.want,
@@ -1487,11 +1486,13 @@ class WorldGame implements World {
         deposits >= _state.incomeThisWeek * config.savedRegularlyMinShare) {
       why.add('saved_regularly');
     }
+    final int points = why.fold<int>(
+        0, (int a, String w) => a + (config.growthPointsPerReason[w] ?? 0));
     final WorldStage stageBefore = _state.stage;
     _write(LedgerKind.periodClosed, 'week.closed',
         happiness: _happinessDelta(weekly),
         args: <String, Object?>{
-          'points': why.length,
+          'points': points,
           'why': why,
           'due': bills.total,
           'fromPockets': bills.fromPockets,
@@ -1506,10 +1507,11 @@ class WorldGame implements World {
           args: <String, Object?>{'stage': _state.stage.name});
     }
 
-    const Map<String, String> whyText = <String, String>{
+    final Map<String, String> whyText = <String, String>{
       'required_covered': 'обязательное закрыто своими деньгами',
       'plan_kept': 'без нехватки',
-      'saved_regularly': 'отложено не меньше 10 % дохода',
+      'saved_regularly': 'отложено не меньше '
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода',
     };
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';
@@ -1517,7 +1519,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
-          'Очки роста: +${why.length}'
+          'Очки роста: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '${grew ? ' Финни переезжает дальше!' : ''}',
       nextStep: 'Новая неделя',

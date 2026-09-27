@@ -97,7 +97,12 @@ class WorldLeisure {
     required this.price,
     required this.energy,
     required this.happiness,
+    this.perExtraPet = 0,
+    this.requires,
   });
+
+  /// `leisure.options[].requires: any_pet` — нужен хотя бы один питомец.
+  static const String anyPet = 'any_pet';
 
   final String id;
   final String title;
@@ -106,6 +111,14 @@ class WorldLeisure {
   /// Базовая ⚡ без «на жизнь».
   final double energy;
   final int happiness;
+
+  /// `per_extra_pet`: +😊 за каждого питомца сверх первого.
+  final int perExtraPet;
+
+  /// `requires`: условие доступа ([anyPet]) или null.
+  final String? requires;
+
+  bool get needsPet => requires == anyPet;
 }
 
 /// Работа или её уровень (`jobs.json`). 🔴 [energy] — базовая цена, «на жизнь»
@@ -170,6 +183,11 @@ class WorldConfig {
     this.goodShiftHappiness = -1,
     this.efficiencyShare = 0.2,
     this.savedRegularlyMinShare = 0.1,
+    this.growthPointsPerReason = const <String, int>{
+      'required_covered': 1,
+      'plan_kept': 1,
+      'saved_regularly': 1,
+    },
     this.stageMinPoints = const <int>[0, 4, 9],
     this.stageSteps = const <double>[1, 1.25, 1.5],
     this.snackId = 'snack',
@@ -266,6 +284,10 @@ class WorldConfig {
 
   // ── рост ──
   final double savedRegularlyMinShare;
+
+  /// Очки роста за причину недели (`growth.points`): `required_covered`,
+  /// `plan_kept`, `saved_regularly`.
+  final Map<String, int> growthPointsPerReason;
 
   /// Пороги очков по стадиям в порядке `WorldStage.values`.
   final List<int> stageMinPoints;
@@ -513,7 +535,9 @@ class WorldConfig {
         title: 'Игра с питомцем',
         price: 0,
         energy: 1,
-        happiness: 4),
+        happiness: 4,
+        perExtraPet: 1,
+        requires: WorldLeisure.anyPet),
   ];
 
   static const List<WorldJob> _jobs = <WorldJob>[

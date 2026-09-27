@@ -598,7 +598,7 @@ class FakeWorld implements World {
       if (_weekNo < e.minWeek) continue;
       if (e.needsPet && _petCount == 0) continue;
       final int? last = _eventShownWeek[e.id];
-      if (last != null && _weekNo - last < 4) continue;
+      if (last != null && _weekNo - last < config.eventRepeatWeeks) continue;
       _weekEventId = e.id;
       _eventShownWeek[e.id] = _weekNo;
       _write(WorldLedgerKind.eventShown, 'Событие: ${e.title}');
@@ -773,6 +773,9 @@ class FakeWorld implements World {
     final int saved = _pocketShare(c.savingsX);
     _goal += saved;
     _depositsThisWeek += saved;
+    // Подарок в копилку — новые деньги: доход недели, как в свёртке домена
+    // (`income`), иначе очко «откладывал» даётся легче, чем в настоящей игре.
+    if (saved > 0) _incomeThisWeek += saved;
     _extraBill += _pocketShare(c.billX);
     _happiness = (_happiness + c.happiness).clamp(0, 100);
     if (c.energy != 0) {
@@ -1443,18 +1446,20 @@ class FakeWorld implements World {
     final WorldStage stageBefore = _stage;
     int points = 0;
     final List<String> why = <String>[];
+    int pointsFor(String reason) => config.growthPointsPerReason[reason] ?? 0;
     if (!familyHelped) {
-      points++;
+      points += pointsFor('required_covered');
       why.add('обязательное закрыто своими деньгами');
     }
     if (steps.isEmpty) {
-      points++;
+      points += pointsFor('plan_kept');
       why.add('без нехватки');
     }
     if (_depositsThisWeek > 0 &&
         _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare) {
-      points++;
-      why.add('отложено не меньше 10 % дохода');
+      points += pointsFor('saved_regularly');
+      why.add('отложено не меньше '
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода');
     }
     _growthPoints += points;
     final bool grew = _stage != stageBefore;

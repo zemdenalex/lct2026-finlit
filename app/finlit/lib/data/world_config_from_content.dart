@@ -1,4 +1,5 @@
 import '../domain/world/world_config.dart';
+import '../domain/world/world_events.dart';
 import 'world_content.dart';
 
 /// Числа из `content/economy.json` → [WorldConfig] для `WorldGame`.
@@ -15,7 +16,9 @@ import 'world_content.dart';
 /// - декор: id из файла как есть (`poster_city`…), 😊 — `happiness_once`
 ///   один раз при покупке;
 /// - в игру идут только питомцы `tier: demo`, резерв — после 29.09;
-/// - название уровня работы — «Работа · уровень» из `tiers[].name`.
+/// - название уровня работы — «Работа · уровень» из `tiers[].name`;
+/// - события — `events.json → events[]` целиком ([parseWorldEvents]);
+///   ошибка разбора события — тоже [WorldContentError] с путём.
 ///
 /// Перк, который домен исполнить не умеет, у питомца `demo` — ошибка с
 /// путём до поля, а не тихая потеря.
@@ -144,6 +147,11 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     goodShiftHappiness: e.goodShiftHappiness,
     efficiencyShare: e.efficiencyBonusMaxShare,
     savedRegularlyMinShare: e.savedRegularlyMinShare,
+    growthPointsPerReason: <String, int>{
+      'required_covered': e.pointsRequiredCovered,
+      'plan_kept': e.pointsPlanKept,
+      'saved_regularly': e.pointsSavedRegularly,
+    },
     stageMinPoints: e.stages.map((StageRule s) => s.minPoints).toList(),
     stageSteps: e.stages.map((StageRule s) => s.payStep).toList(),
     snackId: e.snackId,
@@ -209,6 +217,8 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           price: l.price,
           energy: l.energy,
           happiness: l.happiness,
+          perExtraPet: l.perExtraPet ?? 0,
+          requires: _leisureRequires(l),
         ),
     ],
     jobs: jobs,
@@ -216,5 +226,31 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     sleepCarryPerks: sleepCarryPerks,
     decayPerks: decayPerks,
     payPerks: payPerks,
+    events: _events(content.events),
   );
+}
+
+/// `leisure.options[].requires`: домен умеет только [WorldLeisure.anyPet];
+/// другое условие — ошибка с путём, а не досуг без условия.
+String? _leisureRequires(LeisureOption l) {
+  final String? r = l.requires;
+  if (r == null || r == WorldLeisure.anyPet) return r;
+  throw WorldContentError('economy.json', 'leisure.options[${l.id}].requires',
+      '«$r» — домен такое условие не исполняет');
+}
+
+/// События недели: эффекты разбирает домен ([parseWorldEvents]), его
+/// [FormatException] («путь: что не так») становится [WorldContentError].
+List<WorldEventSpec> _events(List<WorldEvent> events) {
+  try {
+    return parseWorldEvents(events.map((WorldEvent e) => e.data));
+  } on FormatException catch (e) {
+    const String prefix = 'events.json → ';
+    String message = e.message;
+    if (message.startsWith(prefix)) message = message.substring(prefix.length);
+    final int colon = message.indexOf(': ');
+    if (colon < 0) throw WorldContentError('events.json', '', message);
+    throw WorldContentError('events.json', message.substring(0, colon),
+        message.substring(colon + 2));
+  }
 }
