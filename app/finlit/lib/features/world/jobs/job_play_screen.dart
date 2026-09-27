@@ -8,6 +8,7 @@ import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import 'board/job_offer_card.dart';
 import 'mini_games.dart';
 
 /// Смена (S7) и её итог (S7r): карточка → мини-игра → оплата и ползунок
@@ -34,6 +35,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// Карточка, показанная перед игрой: ставка с неё и на итоге.
   JobOffer? _shownOffer;
   WorldResult? _result;
+
+  /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
+  double _score = 0;
   WorldResult? _deposit;
   double _toGoal = 0;
   int _round = 0;
@@ -87,10 +91,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   void _finish(JobPlayArgs args, double score) {
     final WorldState ws = context.read<WorldState>();
-    final WorldResult r = ws.act((World w) => w.completeJob(args.jobId,
-        variant: args.variant, score: score.clamp(0.0, 1.0)));
+    final double s = score.clamp(0.0, 1.0);
+    final WorldResult r = ws.act((World w) =>
+        w.completeJob(args.jobId, variant: args.variant, score: s));
     setState(() {
       _result = r;
+      _score = s;
       _toGoal = 0;
       _stage = _Stage.result;
     });
@@ -215,17 +221,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             : 'Такой работы нет.',
       );
     }
-    String? why;
-    if (offer.locked) {
-      why = offer.lockedReason;
-    } else if (ws.phase != WeekPhase.living) {
-      why = 'Сначала план недели: разложи карманные по конвертам.';
-    } else if (offer.shiftsLeft <= 0) {
-      why = 'На этой неделе смен здесь больше нет.';
-    } else if (ws.snapshot.energy + 1e-9 < offer.energyCost) {
-      why = 'Нужно ⚡ ${WorldHud.energyText(offer.energyCost)}, есть '
-          '${WorldHud.energyText(ws.snapshot.energy)}.';
-    }
+    // Те же правила, что у completeJob, — из карточки мира (A13).
+    final BlockReason? block = offer.blockReason;
+    final String? why = block == null ? null : blockText(block);
     final bool land = WorldLayout.isLandscape(context);
     return _split(
       context,
@@ -259,8 +257,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         Text(
           'Ставка ${offer.basePay}'
           '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
-          '${offer.stageStep > 1 ? ', ×${offer.stageStep} за город' : ''}. '
-          'Ошибки оплату не уменьшают.',
+          '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
+          'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
+          key: const ValueKey<String>('job:offer:terms'),
           style: land ? gameText(context) : text.bodyLarge,
         ),
         if (why != null) ...<Widget>[
@@ -283,8 +282,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   Widget _resultCard(BuildContext context, WorldState ws) {
     final TextTheme text = Theme.of(context).textTheme;
     final WorldResult r = _result!;
-    final int pay = _shownOffer?.pay ?? r.coins;
-    final int bonus = r.coins - pay;
+    final JobOffer? shown = _shownOffer;
+    final int pay = shown?.pay ?? r.coins;
+    final int bonus = shown?.bonusFor(_score) ?? 0;
+    final bool good = shown?.isGoodScore(_score) ?? false;
     final int earned = r.coins;
     final int maxGoal = earned < ws.snapshot.free ? earned : ws.snapshot.free;
     final bool deposited = _deposit?.ok ?? false;
@@ -328,7 +329,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       context,
       const ValueKey<String>('job:result'),
       <Widget>[
-        Text('Смена сделана!', style: text.titleLarge),
+        Text(good ? 'Смена сделана хорошо!' : 'Смена сделана!',
+            key: const ValueKey<String>('job:result:title'),
+            style: text.titleLarge),
         const SizedBox(height: Gap.sm),
         _Row(
             icon: '💰',
@@ -338,12 +341,27 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         _Row(
             icon: '⭐',
             label: 'За эффективность',
-            value: '+${bonus < 0 ? 0 : bonus}',
+            value: '+$bonus',
             valueKey: 'job:result:bonus'),
         _Row(
             icon: '⚡',
-            label: 'Энергии потрачено',
-            value: WorldHud.energyText(-r.energy)),
+            label: good
+                ? 'Энергии потрачено (с хорошей сменой)'
+                : 'Энергии потрачено',
+            value: WorldHud.energyText(-r.energy),
+            valueKey: 'job:result:energy'),
+        if (r.happiness != 0)
+          _Row(
+              icon: '😊',
+              label: 'Настроение',
+              value: r.happiness > 0 ? '+${r.happiness}' : '−${-r.happiness}',
+              valueKey: 'job:result:happiness'),
+        if (good)
+          const _Row(
+              icon: '📈',
+              label: 'Опыт',
+              value: '+1',
+              valueKey: 'job:result:exp'),
         const SizedBox(height: Gap.sm),
         _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
       ],

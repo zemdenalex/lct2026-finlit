@@ -1,19 +1,31 @@
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
+import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 /// Ловит: здание на карте или кнопка запасного списка ведёт не туда, «!»
-/// стоит не над тем зданием, экран не влезает в 360 × 640 при шрифте 1,3.
+/// стоит не над тем зданием или не следует за `world.eventBuildingId`,
+/// экран не влезает в 360 × 640 при шрифте 1,3.
 ///
 /// Маршруты — заглушки с записью имени: проверяется сам переход, а не
 /// чужие экраны, которые ещё в работе.
 void main() {
   late List<RouteSettings> pushed;
 
+  /// Неделя 1 после плана: событие «автомат» ждёт в парке.
+  World eventWorld() {
+    final World w = FakeWorld()..startWeek();
+    w.plan(needs: 400, wants: 0, goal: 0);
+    return w;
+  }
+
   Future<void> pumpCity(WidgetTester tester,
-      {String? eventBuildingId,
+      {WorldState? state,
       double textScale = 1,
       Size size = const Size(360, 640)}) async {
     pushed = <RouteSettings>[];
@@ -21,22 +33,25 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(
-        key: UniqueKey(),
-        theme: buildAppTheme(),
-        builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+      await tester.pumpWidget(ChangeNotifierProvider<WorldState>.value(
+        value: state ?? WorldState(),
+        child: MaterialApp(
+          key: UniqueKey(),
+          theme: buildAppTheme(),
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: const CityScreen(),
+          onGenerateRoute: (RouteSettings s) {
+            pushed.add(s);
+            return MaterialPageRoute<void>(
+              settings: s,
+              builder: (_) => Scaffold(body: Text('route ${s.name}')),
+            );
+          },
         ),
-        home: CityScreen(eventBuildingId: eventBuildingId),
-        onGenerateRoute: (RouteSettings s) {
-          pushed.add(s);
-          return MaterialPageRoute<void>(
-            settings: s,
-            builder: (_) => Scaffold(body: Text('route ${s.name}')),
-          );
-        },
       ));
       // Реестр, картинки и альфа спрайтов читаются из бандла.
       for (int i = 0; i < 20; i++) {
@@ -85,36 +100,53 @@ void main() {
     });
   }
 
-  testWidgets('«!» только над зданием с событием и ведёт в событие',
+  testWidgets('«!» — над зданием из world.eventBuildingId и ведёт в событие',
       (WidgetTester tester) async {
     await pumpCity(tester);
-    expect(find.byWidgetPredicate(_eventKey), findsNothing);
+    expect(find.byWidgetPredicate(_eventKey), findsNothing,
+        reason: 'до плана недели событий нет');
 
-    await pumpCity(tester, eventBuildingId: 'pet-shop');
+    final WorldState ws = WorldState(eventWorld());
+    final String id = ws.world.eventBuildingId!;
+    await pumpCity(tester, state: ws);
     expect(find.byWidgetPredicate(_eventKey), findsNWidgets(2));
-    expect(find.byKey(const ValueKey<String>('city:event:pet-shop')),
-        findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('city:button-event:pet-shop')),
-        findsOneWidget);
+    expect(find.byKey(ValueKey<String>('city:event:$id')), findsOneWidget);
+    expect(
+        find.byKey(ValueKey<String>('city:button-event:$id')), findsOneWidget);
 
-    final Rect marker = tester
-        .getRect(find.byKey(const ValueKey<String>('city:event:pet-shop')));
-    final Rect shop = tester
-        .getRect(find.byKey(const ValueKey<String>('city:building:pet-shop')));
+    final Rect marker =
+        tester.getRect(find.byKey(ValueKey<String>('city:event:$id')));
+    final Rect house =
+        tester.getRect(find.byKey(ValueKey<String>('city:building:$id')));
     expect(marker.size, const Size(48, 48));
-    expect(marker.center.dx, closeTo(shop.center.dx, 1));
-    expect(marker.bottom, lessThanOrEqualTo(shop.top + 8));
+    expect(marker.center.dx, closeTo(house.center.dx, 1));
+    expect(marker.bottom, lessThanOrEqualTo(house.top + 8));
 
-    await tester.tap(find.byKey(const ValueKey<String>('city:event:pet-shop')));
+    await tester.tap(find.byKey(ValueKey<String>('city:event:$id')));
     await tester.pumpAndSettle();
     expect(pushed.single.name, WorldRoutes.event);
-    expect(pushed.single.arguments, 'pet-shop');
+    expect(pushed.single.arguments, id);
+  });
+
+  // Ловит: «!» живёт своей жизнью, а не мира — не пропадает после выбора.
+  testWidgets('выбор в событии снимает «!» в городе',
+      (WidgetTester tester) async {
+    final WorldState ws = WorldState(eventWorld());
+    await pumpCity(tester, state: ws);
+    expect(find.byWidgetPredicate(_eventKey), findsNWidgets(2));
+    final PendingEvent e = ws.world.pendingEvent!;
+    final PendingEventChoice free =
+        e.choices.firstWhere((PendingEventChoice c) => c.available);
+    ws.act((World w) => w.resolveEvent(free.id));
+    await tester.pump();
+    expect(ws.world.eventBuildingId, isNull);
+    expect(find.byWidgetPredicate(_eventKey), findsNothing);
   });
 
   testWidgets('360 × 640, шрифт 1,3: без переполнений, цели ≥ 48 dp',
       (WidgetTester tester) async {
     final SemanticsHandle sem = tester.ensureSemantics();
-    await pumpCity(tester, eventBuildingId: 'park', textScale: 1.3);
+    await pumpCity(tester, state: WorldState(eventWorld()), textScale: 1.3);
     expect(tester.takeException(), isNull);
     final Rect map =
         tester.getRect(find.byKey(const ValueKey<String>('city:map')));
@@ -130,7 +162,7 @@ void main() {
     testWidgets('640 × 360, шрифт $scale: карта во всю высоту, список справа',
         (WidgetTester tester) async {
       await pumpCity(tester,
-          eventBuildingId: 'park',
+          state: WorldState(eventWorld()),
           textScale: scale,
           size: const Size(640, 360));
       expect(tester.takeException(), isNull);

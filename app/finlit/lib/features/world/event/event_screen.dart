@@ -2,40 +2,37 @@ import 'package:flutter/material.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/theme.dart';
+import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
-import 'week_events.dart';
 
 /// S10 · Событие недели (`docs/game/events.md`): ситуация, 2–3 варианта,
-/// после выбора — объяснение Финни и что изменится.
+/// после выбора — объяснение Финни и что изменилось.
 ///
-/// 🔴 ЖДЁТ A7: в контракте нет событий. Событие берётся из UI-модели
-/// [weekEvents] по зданию (аргумент маршрута из города или
-/// [WorldState.eventBuildingId]); выбор **ничего не меняет в мире** —
-/// последствия показаны текстом, а маркер «!» снимается
-/// (`setEventBuilding(null)`). Когда A7 даст события в `World`, выбор
-/// пойдёт через `ws.act(...)`, и на экране будут числа из `WorldResult`.
+/// Событие — `World.pendingEvent` (A10). У каждого варианта **до выбора**
+/// видно, что изменится (`preview.text`); недоступный вариант показан, но
+/// погашен и подписан причиной. Выбор — `resolveEvent` через
+/// [WorldState.act]; на итоге — фраза Финни и настоящие изменения из
+/// [WorldResult]. События нет — спокойная заглушка и дорога назад.
 class EventScreen extends StatefulWidget {
-  const EventScreen({super.key, this.buildingId});
-
-  /// Здание с событием; null — аргумент маршрута или [WorldState].
-  final String? buildingId;
+  const EventScreen({super.key});
 
   @override
   State<EventScreen> createState() => _EventScreenState();
 }
 
 class _EventScreenState extends State<EventScreen> {
-  WeekEventChoice? _chosen;
+  /// Событие, в котором сделан выбор: после [World.resolveEvent] мир его
+  /// уже не отдаёт, а экран показывает итог на его фоне.
+  PendingEvent? _resolved;
 
-  String? get _building {
-    if (widget.buildingId != null) return widget.buildingId;
-    final Object? a = ModalRoute.of(context)?.settings.arguments;
-    if (a is String) return a;
-    return maybeWorldState(context, listen: false)?.eventBuildingId;
-  }
+  /// Сделанный выбор и итог мира по нему.
+  ({PendingEventChoice choice, WorldResult result})? _outcome;
+
+  /// Мир отказал (вариант погас между показом и нажатием).
+  WorldResult? _refusal;
 
   void _back() {
     final NavigatorState nav = Navigator.of(context);
@@ -65,23 +62,40 @@ class _EventScreenState extends State<EventScreen> {
     );
   }
 
-  void _choose(WeekEventChoice c) {
-    // 🔴 A7: здесь будет ws.act((w) => w.chooseEvent(event.id, c.id)).
-    maybeWorldState(context, listen: false)?.setEventBuilding(null);
-    setState(() => _chosen = c);
+  void _choose(PendingEvent ev, PendingEventChoice c) {
+    final WorldState? ws = maybeWorldState(context, listen: false);
+    if (ws == null) return;
+    final WorldResult r = ws.act((World w) => w.resolveEvent(c.id));
+    setState(() {
+      if (r.ok) {
+        _resolved = ev;
+        _outcome = (choice: c, result: r);
+        _refusal = null;
+      } else {
+        _refusal = r;
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final WorldState? ws = maybeWorldState(context);
-    final WeekEvent ev = weekEventFor(_building);
+    final PendingEvent? ev = _resolved ?? ws?.world.pendingEvent;
     final String finni = ws?.profile.finniName ?? 'Финни';
-    final WeekEventChoice? chosen = _chosen;
+    final ({PendingEventChoice choice, WorldResult result})? outcome = _outcome;
+    final WorldResult? refusal = _refusal;
     final bool land = WorldLayout.isLandscape(context);
 
     /// Варианты выбора или, после выбора, что из этого вышло.
-    List<Widget> side({required bool compact}) => chosen != null
-        ? <Widget>[_Outcome(choice: chosen, finni: finni, onDone: _back)]
+    List<Widget> side(PendingEvent ev, {required bool compact}) => outcome !=
+            null
+        ? <Widget>[
+            _Outcome(
+                choice: outcome.choice,
+                result: outcome.result,
+                finni: finni,
+                onDone: _back)
+          ]
         : <Widget>[
             if (compact)
               const Padding(
@@ -90,29 +104,23 @@ class _EventScreenState extends State<EventScreen> {
                     style:
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
-            for (final WeekEventChoice c in ev.choices)
+            if (refusal != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.sm),
-                child: OutlinedButton(
-                  key: ValueKey<String>('event:choice:${c.id}'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(TapSize.min),
-                    alignment: Alignment.centerLeft,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: compact ? Gap.sm : Gap.md,
-                        vertical: Gap.sm),
-                  ),
-                  onPressed: () => _choose(c),
-                  child: Row(
-                    children: <Widget>[
-                      const Icon(Icons.chevron_right_rounded),
-                      const SizedBox(width: Gap.xs),
-                      Expanded(
-                        child:
-                            Text(c.label, style: const TextStyle(fontSize: 16)),
-                      ),
-                    ],
-                  ),
+                child: Text(
+                    refusal.nextStep == null
+                        ? refusal.reason
+                        : '${refusal.reason} ${refusal.nextStep}',
+                    key: const ValueKey<String>('event:refusal'),
+                    style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+              ),
+            for (final PendingEventChoice c in ev.choices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.sm),
+                child: _ChoiceButton(
+                  choice: c,
+                  compact: compact,
+                  onPressed: () => _choose(ev, c),
                 ),
               ),
           ];
@@ -147,47 +155,50 @@ class _EventScreenState extends State<EventScreen> {
           children: <Widget>[
             if (ws != null) WorldHud(snapshot: ws.snapshot),
             Expanded(
-              child: land
-                  // Альбомная: ситуация с картинкой здания слева, выбор
-                  // (а после него — последствия) справа.
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                          flex: 11,
-                          child: SingleChildScrollView(
-                            key: const ValueKey<String>('event:situation'),
-                            padding: const EdgeInsets.fromLTRB(
-                                Gap.md, Gap.sm, Gap.sm, Gap.md),
-                            child: _Situation(event: ev, art: true),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 9,
-                          child: SingleChildScrollView(
-                            key: const ValueKey<String>('event:side'),
-                            padding: const EdgeInsets.fromLTRB(
-                                Gap.sm, Gap.sm, Gap.md, Gap.md),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: side(compact: true),
+              child: ev == null
+                  ? _Empty(onBack: _back)
+                  : land
+                      // Альбомная: ситуация с картинкой здания слева, выбор
+                      // (а после него — последствия) справа.
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Expanded(
+                              flex: 11,
+                              child: SingleChildScrollView(
+                                key: const ValueKey<String>('event:situation'),
+                                padding: const EdgeInsets.fromLTRB(
+                                    Gap.md, Gap.sm, Gap.sm, Gap.md),
+                                child: _Situation(event: ev, art: true),
+                              ),
                             ),
+                            Expanded(
+                              flex: 9,
+                              child: SingleChildScrollView(
+                                key: const ValueKey<String>('event:side'),
+                                padding: const EdgeInsets.fromLTRB(
+                                    Gap.sm, Gap.sm, Gap.md, Gap.md),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: side(ev, compact: true),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.md, Gap.sm, Gap.md, Gap.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              _Situation(event: ev, art: false),
+                              const SizedBox(height: Gap.md),
+                              ...side(ev, compact: false),
+                            ],
                           ),
                         ),
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
-                          Gap.md, Gap.sm, Gap.md, Gap.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          _Situation(event: ev, art: false),
-                          const SizedBox(height: Gap.md),
-                          ...side(compact: false),
-                        ],
-                      ),
-                    ),
             ),
           ],
         ),
@@ -200,7 +211,7 @@ class _EventScreenState extends State<EventScreen> {
 class _Situation extends StatelessWidget {
   const _Situation({required this.event, required this.art});
 
-  final WeekEvent event;
+  final PendingEvent event;
   final bool art;
 
   @override
@@ -232,7 +243,9 @@ class _Situation extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Gap.sm),
-        Text(event.situation, style: const TextStyle(fontSize: 18)),
+        Text(event.text,
+            key: const ValueKey<String>('event:text'),
+            style: const TextStyle(fontSize: 18)),
       ],
     );
   }
@@ -285,13 +298,125 @@ class _BuildingArt extends StatelessWidget {
   }
 }
 
-class _Outcome extends StatelessWidget {
-  const _Outcome(
-      {required this.choice, required this.finni, required this.onDone});
+/// Вариант выбора: подпись и **до выбора** — что изменится. Недоступный
+/// вариант виден, но погашен, и под ним — почему.
+class _ChoiceButton extends StatelessWidget {
+  const _ChoiceButton(
+      {required this.choice, required this.compact, required this.onPressed});
 
-  final WeekEventChoice choice;
+  final PendingEventChoice choice;
+  final bool compact;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final PendingEventChoice c = choice;
+    final BlockReason? block = c.blockReason;
+    return OutlinedButton(
+      key: ValueKey<String>('event:choice:${c.id}'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(TapSize.min),
+        alignment: Alignment.centerLeft,
+        padding: EdgeInsets.symmetric(
+            horizontal: compact ? Gap.sm : Gap.md, vertical: Gap.sm),
+      ),
+      onPressed: block == null ? onPressed : null,
+      child: Row(
+        children: <Widget>[
+          Icon(block == null
+              ? Icons.chevron_right_rounded
+              : Icons.lock_outline_rounded),
+          const SizedBox(width: Gap.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(c.label, style: const TextStyle(fontSize: 16)),
+                Text(c.preview.text,
+                    key: ValueKey<String>('event:preview:${c.id}'),
+                    style: const TextStyle(
+                        fontSize: 14, color: AppColors.inkSoft)),
+                if (block != null)
+                  Text(
+                      block.nextStep == null
+                          ? block.text
+                          : '${block.text} ${block.nextStep}',
+                      key: ValueKey<String>('event:blocked:${c.id}'),
+                      style:
+                          const TextStyle(fontSize: 14, color: AppColors.ink)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Событий сейчас нет: неделя ещё не идёт или выбор этой недели уже
+/// сделан.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          key: const ValueKey<String>('event:empty'),
+          padding: const EdgeInsets.all(Gap.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text('Сейчас ничего не случилось',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: Gap.sm),
+              const Text(
+                  'События приходят, когда неделя идёт. Загляни в город: '
+                  'где «!» — там что-то ждёт.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16)),
+              const SizedBox(height: Gap.md),
+              FilledButton(
+                key: const ValueKey<String>('event:empty:back'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min)),
+                onPressed: onBack,
+                child: const Text('Назад'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _Outcome extends StatelessWidget {
+  const _Outcome({
+    required this.choice,
+    required this.result,
+    required this.finni,
+    required this.onDone,
+  });
+
+  final PendingEventChoice choice;
+  final WorldResult result;
   final String finni;
   final VoidCallback onDone;
+
+  /// Что изменилось — числа итога мира. Добавки к счёту недели в итоге
+  /// нет, она берётся из превью выбранного варианта.
+  String get _changes {
+    final EffectPreview real = EffectPreview(
+      coins: result.coins,
+      goal: result.goal,
+      energy: result.energy,
+      happiness: result.happiness,
+      weeklyBill: choice.preview.weeklyBill,
+    );
+    return real.isEmpty ? 'числа не изменились.' : real.text;
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -321,17 +446,18 @@ class _Outcome extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Gap.sm),
-                Text('$finni: «${choice.finni}»',
+                Text('$finni: «${result.reason}»',
                     key: const ValueKey<String>('event:finni'),
                     style: const TextStyle(fontSize: 16)),
                 const SizedBox(height: Gap.sm),
-                Text('Последствия: ${choice.consequence}',
-                    key: const ValueKey<String>('event:consequence'),
+                Text('Что изменилось: $_changes',
+                    key: const ValueKey<String>('event:changes'),
                     style: const TextStyle(
                         fontSize: 16, color: AppColors.inkSoft)),
-                if (choice.nextStep != null) ...<Widget>[
+                if (result.nextStep != null) ...<Widget>[
                   const SizedBox(height: Gap.sm),
-                  Text('Что дальше: ${choice.nextStep}',
+                  Text('Что дальше: ${result.nextStep}',
+                      key: const ValueKey<String>('event:next'),
                       style: const TextStyle(fontSize: 16)),
                 ],
               ],

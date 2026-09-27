@@ -6,6 +6,7 @@ import 'package:finlit/features/world/jobs/games/consultant_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
+import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -176,6 +177,42 @@ void main() {
                 find.byKey(const ValueKey<String>('job:result:bonus')))
             .data,
         '+0');
+    expect(tester.takeException(), isNull);
+  });
+
+  // Ловит: бонус на итоге считается «монеты − ставка» на экране, а не
+  // offer.bonusFor(score); хорошая смена не отличается от обычной.
+  testWidgets('хорошая смена: бонус = bonusFor(оценка), ⚡ и 😊 — из итога',
+      (WidgetTester tester) async {
+    final FakeWorld world = _living();
+    final JobOffer offer = world.offer('cashier')!;
+    expect(offer.isGoodScore(1), isTrue);
+    final WorldState ws = await pumpWorldScreen(
+        tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+        world: world);
+    await _tap(tester, 'job:start');
+    await _coins(tester, <int>[2, 1]);
+    await _tap(tester, 'cashier:give');
+    await _tap(tester, 'cashier:next');
+    await _coins(tester, <int>[10, 10, 10, 5, 2, 1]);
+    await _tap(tester, 'cashier:give');
+    await _tap(tester, 'cashier:next');
+
+    final WorldResult r = ws.lastResult!;
+    expect(r.ok, isTrue, reason: r.reason);
+    String text(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+    expect(text('job:result:bonus'), '+${offer.bonusFor(1)}');
+    expect(offer.bonusFor(1), greaterThan(0));
+    expect(text('job:result:title'), 'Смена сделана хорошо!');
+    expect(
+        find.byKey(const ValueKey<String>('job:result:exp')), findsOneWidget);
+    expect(world.snapshot.experience, 1);
+    expect(r.happiness, lessThan(0), reason: 'хорошая смена стоит 😊');
+    expect(text('job:result:happiness'), '−${-r.happiness}');
+    expect(text('job:result:energy'), WorldHud.energyText(-r.energy));
+    expect(-r.energy, greaterThan(offer.energyCost),
+        reason: 'сверх карточки — goodEnergyExtra');
     expect(tester.takeException(), isNull);
   });
 
