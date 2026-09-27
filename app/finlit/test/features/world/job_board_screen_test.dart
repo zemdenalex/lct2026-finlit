@@ -12,9 +12,10 @@ import 'package:provider/provider.dart';
 import '../../support/world_harness.dart';
 
 /// Ловит: экран показывает не те числа, что в `world.jobBoard` (оплата
-/// пересчитана на экране), закрытую смену можно начать, «Взяться» уводит
-/// не в ту смену, до плана недели смена стартует, доска не влезает в
-/// 360 × 640 при шрифте 1,3.
+/// пересчитана на экране, ступень «×1.25» с точкой), закрытую смену можно
+/// начать, причина отказа не та, что у мира (`offer.blockReason`),
+/// «Взяться» уводит не в ту смену, до плана недели смена стартует, доска
+/// не влезает в 360 × 640 при шрифте 1,3.
 ///
 /// Маршрут смены — зонд, который запоминает аргументы: сама мини-игра в
 /// работе у другого агента.
@@ -85,9 +86,12 @@ void main() {
           reason: k);
       expect(textOf(tester, 'jobs:exp:$k'), '📈 опыт +${o.experiencePercent} %',
           reason: k);
-      expect(textOf(tester, 'jobs:bonus:$k'),
-          '⭐ + до ${o.efficiencyBonusMax} за эффективность',
+      final String good = textOf(tester, 'jobs:bonus:$k');
+      expect(good, contains('до +${o.efficiencyBonusMax}'), reason: k);
+      expect(good, contains('⚡ ${energyCostText(o.goodEnergyExtra)}'),
           reason: k);
+      expect(find.byKey(ValueKey<String>('jobs:step:$k')), findsNothing,
+          reason: 'ступень ×1 не показывается');
       expect(
           textOf(tester, 'jobs:left:$k'), '📅 смен на неделе: ${o.shiftsLeft}',
           reason: k);
@@ -106,7 +110,10 @@ void main() {
     expect(find.byKey(const ValueKey<String>('jobs:take:$k')), findsNothing);
     final Finder blocked =
         find.byKey(const ValueKey<String>('jobs:blocked:$k'));
-    expect(textOf(tester, 'jobs:blocked:$k'), courier.lockedReason);
+    expect(
+        textOf(tester, 'jobs:blocked:$k'),
+        allOf(startsWith(courier.blockReason!.text),
+            contains(courier.lockedReason)));
     await tester.ensureVisible(blocked);
     await tester.tap(blocked);
     await tester.pumpAndSettle();
@@ -147,17 +154,27 @@ void main() {
       final Key? key = x.key;
       return key is ValueKey<String> && key.value.startsWith('jobs:take:');
     }), findsNothing);
-    expect(textOf(tester, 'jobs:blocked:consultant'), contains('план недели'));
+    expect(textOf(tester, 'jobs:blocked:consultant'),
+        startsWith(w.offer('consultant')!.blockReason!.text));
   });
 
-  testWidgets('мало ⚡ — причина вместо кнопки', (WidgetTester tester) async {
-    final FakeWorld w = livingWorld();
-    final JobOffer o = w.offer('programmer', variant: 'hard')!;
+  // Ловит: доска держит свою копию правил и расходится с миром — пишет
+  // свою причину или гасит не ту карточку.
+  testWidgets('причина и ступень — из карточки мира: «×1,25», blockReason',
+      (WidgetTester tester) async {
+    final _BoardWorld w = _BoardWorld(livingWorld());
+    await pump(tester, w);
+    expect(textOf(tester, 'jobs:step:cashier'), '🏙 ставка ×1,25');
+    expect(textOf(tester, 'jobs:blocked:cashier'),
+        'Не хватает ⚡: нужно 3, есть 1. Отдохни или перекуси.');
     expect(
-        JobBoardScreen.blockedReason(o, WeekPhase.living, o.energyCost - 0.5),
-        contains('Не хватает ⚡'));
-    expect(JobBoardScreen.blockedReason(o, WeekPhase.living, o.energyCost),
-        isNull);
+        find.byKey(const ValueKey<String>('jobs:take:cashier')), findsNothing);
+    // Мир карточку не гасит — доска тоже, даже если ⚡ на вид мало.
+    expect(find.byKey(const ValueKey<String>('jobs:take:consultant')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('jobs:step:consultant')),
+        findsNothing);
+    expect(stageStepText(1.5), '×1,5');
   });
 
   testWidgets('влезает в 360 × 640 при шрифте 1,3',
@@ -210,4 +227,37 @@ void main() {
     await tester.scrollUntilVisible(take, -200, scrollable: scroll);
     expect(tester.getSize(take).height, greaterThanOrEqualTo(48));
   });
+}
+
+/// Мир с подменённой доской: ступень ×1,25 и отказ «мало ⚡» у кассира —
+/// числа и причины придумывает мир, а не экран.
+class _BoardWorld extends FakeWorld {
+  _BoardWorld(this.base);
+
+  final FakeWorld base;
+
+  @override
+  List<JobOffer> get jobBoard => <JobOffer>[
+        for (final JobOffer o in base.jobBoard)
+          if (o.jobId == 'cashier' || o.jobId == 'consultant')
+            JobOffer(
+              jobId: o.jobId,
+              title: o.title,
+              basePay: o.basePay,
+              experiencePercent: o.experiencePercent,
+              stageStep: o.jobId == 'cashier' ? 1.25 : 1,
+              pay: o.pay,
+              efficiencyBonusMax: o.efficiencyBonusMax,
+              energyCost: 99,
+              shiftsLeft: o.shiftsLeft,
+              goodScoreMin: o.goodScoreMin,
+              goodEnergyExtra: o.goodEnergyExtra,
+              goodHappiness: o.goodHappiness,
+              blockReason: o.jobId == 'cashier'
+                  ? const BlockReason(
+                      'job.energy', 'Не хватает ⚡: нужно 3, есть 1.',
+                      nextStep: 'Отдохни или перекуси.')
+                  : null,
+            ),
+      ];
 }

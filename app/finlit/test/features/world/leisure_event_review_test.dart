@@ -16,7 +16,8 @@ import '../../support/world_harness.dart';
 /// Ловит (B8): досуг показывает не те числа, что вернул мир, или HUD не
 /// обновился; отказ досуга что-то списал или молчит о причине; итоги недели
 /// не доводят до новой недели, уводят баланс в минус или не влезают в
-/// 360 × 640 при шрифте 1,3; выбор в событии не снимает маркер «!».
+/// 360 × 640 при шрифте 1,3; выбор в событии меняет мир не так, как
+/// обещало превью, не снимает «!» или погашенный вариант выбирается.
 void main() {
   /// Неделя идёт: 400 карманных, 250 в НУЖНО, ХОЧУ пусто, 150 в заработке.
   FakeWorld livingWorld() {
@@ -274,29 +275,97 @@ void main() {
   });
 
   group('S10 событие', () {
-    testWidgets('выбор показывает последствие и снимает маркер «!»',
+    String own(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+
+    /// Неделя 4: рюкзак сломался, в копилке только подарок — вариант «из
+    /// копилки» погашен (как в contract_c2_test).
+    FakeWorld backpackWorld() {
+      final FakeWorld w = FakeWorld()..startWeek();
+      w.plan(needs: 400, wants: 0, goal: 0);
+      void nextWeek() {
+        if (w.phase == WeekPhase.living) w.sleep();
+        w.payBills();
+        w.startWeek();
+        w.plan(needs: 450.clamp(0, w.snapshot.unallocated), wants: 0, goal: 0);
+      }
+
+      nextWeek();
+      w.resolveEvent('treat');
+      nextWeek();
+      nextWeek();
+      return w;
+    }
+
+    // Ловит: число на кнопке и то, что случилось, расходятся; выбор не
+    // идёт в мир; «!» не снимается.
+    testWidgets('превью видно до выбора, выбор меняет мир как обещано',
         (WidgetTester tester) async {
-      final WorldState ws = WorldState(livingWorld())..setEventBuilding('park');
+      final WorldState ws = WorldState(livingWorld());
+      final PendingEvent e = ws.world.pendingEvent!;
+      final PendingEventChoice park = e.choices
+          .firstWhere((PendingEventChoice c) => c.id == 'just_play_park');
+      expect(park.preview.isEmpty, isFalse);
       final ResourceSnapshot before = ws.snapshot;
       await pumpWorldScreen(tester, const EventScreen(),
           state: ws, textScale: 1.3);
-      expect(find.byKey(const ValueKey<String>('event:title')), findsOneWidget);
+      expect(find.text(e.title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      for (final PendingEventChoice c in e.choices) {
+        expect(own(tester, 'event:preview:${c.id}'), c.preview.text);
+      }
 
-      await tap(tester, 'event:choice:simulate');
+      await tap(tester, 'event:choice:just_play_park');
 
+      final ResourceSnapshot after = ws.snapshot;
+      expect(ws.lastResult!.ok, isTrue);
+      expect(after.available - before.available, park.preview.coins);
+      expect(after.energy - before.energy, closeTo(park.preview.energy, 1e-9));
+      expect(after.happiness - before.happiness, park.preview.happiness);
+      expect(ws.world.pendingEvent, isNull);
       expect(ws.eventBuildingId, isNull);
       expect(find.byKey(const ValueKey<String>('event:finni')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('event:consequence')),
+      expect(own(tester, 'event:finni'), contains(ws.lastResult!.reason));
+      expect(own(tester, 'event:changes'), contains(park.preview.text));
+    });
+
+    testWidgets('недоступный вариант погашен, подписан и не выбирается',
+        (WidgetTester tester) async {
+      final FakeWorld w = backpackWorld();
+      final PendingEventChoice good = w.pendingEvent!.choices
+          .firstWhere((PendingEventChoice c) => c.id == 'good_from_savings');
+      expect(good.available, isFalse);
+      final ResourceSnapshot before = w.snapshot;
+      await pumpWorldScreen(tester, const EventScreen(), world: w);
+
+      final Finder btn =
+          find.byKey(const ValueKey<String>('event:choice:good_from_savings'));
+      expect(tester.widget<OutlinedButton>(btn).onPressed, isNull);
+      expect(own(tester, 'event:blocked:good_from_savings'),
+          contains(good.blockReason!.text));
+      await tester.ensureVisible(btn);
+      await tester.tap(btn, warnIfMissed: false);
+      await tester.pump();
+
+      expect(w.pendingEvent, isNotNull);
+      expect(w.snapshot.goal, before.goal);
+      expect(find.byKey(const ValueKey<String>('event:outcome')), findsNothing);
+    });
+
+    testWidgets('события нет — спокойная заглушка и дорога назад',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const EventScreen(), world: FakeWorld());
+      expect(find.byKey(const ValueKey<String>('event:empty')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('event:title')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('event:empty:back')),
           findsOneWidget);
-      // Событий в контракте нет (A7): мир не тронут.
-      expect(ws.snapshot.available, before.available);
     });
 
     // Ловит: в альбомной выбор уезжает под текст ситуации, а последствие —
     // под сгиб экрана.
     testWidgets('альбомная 640 × 360, шрифт 1,3: ситуация слева, выбор справа',
         (WidgetTester tester) async {
-      final WorldState ws = WorldState(livingWorld())..setEventBuilding('park');
+      final WorldState ws = WorldState(livingWorld());
       await pumpWorldScreen(tester, const EventScreen(),
           state: ws, size: landscape, textScale: 1.3);
       expect(tester.takeException(), isNull);

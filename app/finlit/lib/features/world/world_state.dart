@@ -56,14 +56,8 @@ class WorldState extends ChangeNotifier {
   /// Последний итог действия — для карточки «почему» на экране.
   WorldResult? lastResult;
 
-  /// Здание с событием недели («!» в городе, S2). 🟡 Заглушка на стороне
-  /// экранов: в контракте пока нет событий (A7) — появятся, берём оттуда.
-  String? eventBuildingId;
-
-  void setEventBuilding(String? id) {
-    eventBuildingId = id;
-    notifyListeners();
-  }
+  /// Здание с событием недели («!» в городе, S2) — из мира (A10).
+  String? get eventBuildingId => _world.eventBuildingId;
 
   /// Выполнить действие мира и перерисовать всех слушателей.
   WorldResult act(WorldResult Function(World w) action) {
@@ -107,7 +101,6 @@ class WorldState extends ChangeNotifier {
   Future<void> reset([World? world]) async {
     _world = world ?? _freshWorld?.call() ?? FakeWorld();
     lastResult = null;
-    eventBuildingId = null;
     notifyListeners();
     final Future<void> Function()? hook = _onReset;
     if (hook != null) await hook();

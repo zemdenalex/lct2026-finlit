@@ -18,9 +18,12 @@ import 'world_checklist.dart';
 /// (только действия [World], [WorldAutopilot]), «Закончить неделю», переход
 /// на любой экран нового мира и чек-лист Приложения А.
 ///
+/// Событие недели — из мира (`World.pendingEvent`, A10): кнопка ведёт в S10,
+/// когда событие ждёт выбора.
+///
 /// 🟡 Чего нет в контракте — кнопки видны, но выключены с объяснением:
-/// «Полная ⚡», «Открыть все профессии», «Показать все события», записи
-/// `demo.*` в журнале, отдельный тестовый профиль рядом с профилем ребёнка.
+/// «Полная ⚡», «Открыть все профессии», записи `demo.*` в журнале,
+/// отдельный тестовый профиль рядом с профилем ребёнка.
 class WorldDemoScreen extends StatefulWidget {
   const WorldDemoScreen({super.key});
 
@@ -154,6 +157,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final WorldState st = context.watch<WorldState>();
     final ResourceSnapshot s = st.snapshot;
     final World w = st.world;
+    final PendingEvent? event = w.pendingEvent;
     final Set<String>? kinds = w is FakeWorld
         ? w.log.map((({String kind, String reason}) e) => e.kind).toSet()
         : null;
@@ -240,11 +244,17 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
             title: 'Открыть все профессии',
             text: 'Пока нет: курьер без транспорта — только в домене.',
           ),
-          const _Action(
+          _Action(
             id: 'events',
             icon: Icons.priority_high_rounded,
-            title: 'Показать все события',
-            text: 'Пока нет: событий в контракте ещё нет (A7).',
+            title: event == null
+                ? 'Событие недели'
+                : 'Событие недели: ${event.title}',
+            text: event == null
+                ? 'Сейчас нет: событие приходит после плана недели, одно '
+                    'на неделю, и уходит после выбора.'
+                : 'Ждёт выбора — в городе над зданием «!».',
+            onPressed: event == null ? null : () => _go(WorldRoutes.event),
           ),
         ],
       ),

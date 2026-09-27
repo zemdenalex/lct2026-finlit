@@ -59,13 +59,9 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
 /// «!» — над зданием, где ждёт событие. Под картой — те же здания кнопками
 /// (доступность и слабые устройства).
 ///
-/// ⚠ В контракте мира событий пока нет, поэтому здание с событием приходит
-/// параметром [eventBuildingId]; из таблицы маршрутов — `null`.
+/// Здание с «!» — `World.eventBuildingId` (A10): событие недели ждёт выбора.
 class CityScreen extends StatefulWidget {
-  const CityScreen({super.key, this.eventBuildingId});
-
-  /// id здания, над которым стоит «!». `null` — событий нет.
-  final String? eventBuildingId;
+  const CityScreen({super.key});
 
   @override
   State<CityScreen> createState() => _CityScreenState();
@@ -108,9 +104,8 @@ class _CityScreenState extends State<CityScreen> {
     }
   }
 
-  /// Параметр — для тестов; из таблицы маршрутов берётся из [WorldState].
-  String? get _eventId =>
-      widget.eventBuildingId ?? maybeWorldState(context)?.eventBuildingId;
+  /// Здание, где ждёт событие недели, — из мира; без [WorldState] — нет.
+  String? get _eventId => maybeWorldState(context)?.world.eventBuildingId;
 
   CityBuilding? get _eventBuilding {
     final String? id = _eventId;

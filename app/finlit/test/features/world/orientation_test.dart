@@ -35,7 +35,7 @@ final Map<String, (Widget, World Function())> _screens =
     <String, (Widget, World Function())>{
   'S0 онбординг': (const WorldOnboardingScreen(), FakeWorld.new),
   'S1 комната': (const RoomScreen(), _living),
-  'S2 город': (const CityScreen(eventBuildingId: 'pet-shop'), _living),
+  'S2 город': (const CityScreen(), _living),
   'S4 магазин': (const WorldShopScreen(), _living),
   'S5 зоомагазин': (const PetShopScreen(), _living),
   'S6 доска': (const JobBoardScreen(), _living),
@@ -45,7 +45,8 @@ final Map<String, (Widget, World Function())> _screens =
   ),
   'S8 досуг': (const LeisureScreen(place: 'cinema'), _living),
   'S9 копилка': (const PiggyScreen(), _living),
-  'S10 событие': (const EventScreen(buildingId: 'grocery'), _living),
+  'S10 событие': (const EventScreen(), _living),
+  'S10 событие · нет события': (const EventScreen(), FakeWorld.new),
   'S11 итоги': (const WeekReviewScreen(), _review),
   'S14 взрослым': (const WorldAdultScreen(), _living),
   'S16 проверка': (const WorldDemoScreen(), _living),

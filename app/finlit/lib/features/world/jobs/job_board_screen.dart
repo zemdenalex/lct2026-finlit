@@ -15,37 +15,13 @@ import 'board/job_offer_card.dart';
 /// 🔴 Оплата, ⚡, опыт, ступень, бонус и остаток смен — поля [JobOffer] из
 /// `world.jobBoard` как есть; экран ничего не пересчитывает (P4).
 ///
-/// Смену нельзя взять — карточка не гаснет молча, а говорит почему:
-/// закрыта, нет плана недели, неделя кончилась, лимит смен или мало ⚡.
+/// Смену нельзя взять — карточка не гаснет молча, а говорит почему
+/// ([JobOffer.blockReason] мира: своей копии правил у доски нет).
 class JobBoardScreen extends StatelessWidget {
   const JobBoardScreen({super.key});
 
-  static const double _eps = 1e-9;
-
   /// Карточка смены не уже этого: в альбомной 640 dp — две колонки.
   static const double _minCard = 260;
-
-  /// Почему смену сейчас не взять, или null — можно.
-  static String? blockedReason(JobOffer o, WeekPhase phase, double energy) {
-    if (o.locked) return o.lockedReason;
-    switch (phase) {
-      case WeekPhase.onboarding:
-        return 'Сначала начнём первую неделю — это дома.';
-      case WeekPhase.weekStart:
-      case WeekPhase.planning:
-        return 'Сначала план недели: разложи карманные по конвертам дома.';
-      case WeekPhase.review:
-        return 'Неделя кончилась — новые смены будут на следующей.';
-      case WeekPhase.living:
-        break;
-    }
-    if (o.shiftsLeft <= 0) return 'На этой неделе смен здесь больше нет.';
-    if (energy + _eps < o.energyCost) {
-      return 'Не хватает ⚡: нужно ${energyCostText(o.energyCost)}, '
-          'есть ${energyCostText(energy)}. Отдохни или перекуси.';
-    }
-    return null;
-  }
 
   /// Подпись над доской, если сейчас не работается совсем.
   static String? _phaseBanner(WeekPhase phase) => switch (phase) {
@@ -119,7 +95,6 @@ class JobBoardScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: Gap.sm),
           child: JobOfferCard(
             offer: o,
-            blockedReason: blockedReason(o, phase, snap.energy),
             onTake: () => Navigator.of(context).pushNamed(WorldRoutes.job,
                 arguments: JobPlayArgs(o.jobId, variant: o.variant)),
           ),

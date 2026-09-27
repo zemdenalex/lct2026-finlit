@@ -19,22 +19,42 @@ String energyCostText(double e) {
   return s.replaceAll('.', ',');
 }
 
+/// Ступень ставки стадии с десятичной запятой: «×1,25», «×1,5», «×2».
+String stageStepText(double step) => '×${energyCostText(step)}';
+
+/// Ступень показывается, только если она что-то меняет (больше ×1).
+bool showStageStep(double step) => step > 1 + 1e-9;
+
+/// Условия хорошей смены — числа только из карточки: «Хорошо сделаешь —
+/// +1 опыт, до +N бонус, ещё ⚡ X, −Y 😊».
+String goodShiftText(JobOffer o) {
+  final List<String> parts = <String>[
+    '+1 опыт',
+    if (o.efficiencyBonusMax > 0) 'до +${o.efficiencyBonusMax} бонус',
+    if (o.goodEnergyExtra > 1e-9) 'ещё ⚡ ${energyCostText(o.goodEnergyExtra)}',
+    if (o.goodHappiness != 0)
+      '${o.goodHappiness > 0 ? '+' : '−'}${o.goodHappiness.abs()} 😊',
+  ];
+  return 'Хорошо сделаешь — ${parts.join(', ')}';
+}
+
+/// Причина, по которой смену не взять, со следующим шагом.
+String blockText(BlockReason b) =>
+    b.nextStep == null ? b.text : '${b.text} ${b.nextStep}';
+
 /// Карточка одной смены на доске S6.
 ///
 /// 🔴 Все числа — поля [JobOffer] как есть: экран оплату не пересчитывает.
-/// Если взять нельзя — вместо кнопки причина словами ([blockedReason]).
+/// Если взять нельзя — вместо кнопки причина словами
+/// ([JobOffer.blockReason]: те же правила, что у completeJob).
 class JobOfferCard extends StatelessWidget {
   const JobOfferCard({
     super.key,
     required this.offer,
-    required this.blockedReason,
     required this.onTake,
   });
 
   final JobOffer offer;
-
-  /// Почему смену сейчас не взять, или null — можно.
-  final String? blockedReason;
   final VoidCallback onTake;
 
   @override
@@ -43,6 +63,7 @@ class JobOfferCard extends StatelessWidget {
     final String k = offerKey(o);
     final bool locked = o.locked;
     final String energy = energyCostText(o.energyCost);
+    final BlockReason? block = o.blockReason;
     return Panel(
       key: ValueKey<String>('jobs:card:$k'),
       color: locked ? AppColors.grid : AppColors.surface,
@@ -102,16 +123,16 @@ class JobOfferCard extends StatelessWidget {
                       text: '📈 опыт +${o.experiencePercent} %',
                       semantic:
                           'Прибавка за опыт: ${o.experiencePercent} процентов'),
-                  if (o.stageStep > 1)
+                  if (showStageStep(o.stageStep))
                     _Fact(
                         key: ValueKey<String>('jobs:step:$k'),
-                        text: '🏙 ставка ×${o.stageStep}',
-                        semantic: 'Ставка на этой стадии: ×${o.stageStep}'),
+                        text: '🏙 ставка ${stageStepText(o.stageStep)}',
+                        semantic: 'Ставка на этой стадии: '
+                            '${stageStepText(o.stageStep)}'),
                   _Fact(
                       key: ValueKey<String>('jobs:bonus:$k'),
-                      text: '⭐ + до ${o.efficiencyBonusMax} за эффективность',
-                      semantic: 'Сверху до ${o.efficiencyBonusMax} монет, '
-                          'если сделать хорошо'),
+                      text: '⭐ ${goodShiftText(o)}',
+                      semantic: goodShiftText(o)),
                   _Fact(
                       key: ValueKey<String>('jobs:left:$k'),
                       text: '📅 смен на неделе: ${o.shiftsLeft}',
@@ -122,7 +143,7 @@ class JobOfferCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.sm),
-          if (blockedReason == null)
+          if (block == null)
             SizedBox(
               // Альбомная: высота дороже — кнопка 48 dp (минимум ТЗ).
               height: WorldLayout.isLandscape(context) ? 48 : TapSize.min,
@@ -137,7 +158,7 @@ class JobOfferCard extends StatelessWidget {
             )
           else
             Semantics(
-              label: 'Сейчас не взять: $blockedReason',
+              label: 'Сейчас не взять: ${blockText(block)}',
               excludeSemantics: true,
               child: Container(
                 key: ValueKey<String>('jobs:blocked:$k'),
@@ -158,7 +179,7 @@ class JobOfferCard extends StatelessWidget {
                         color: AppColors.inkSoft),
                     const SizedBox(width: Gap.sm),
                     Expanded(
-                      child: Text(blockedReason!,
+                      child: Text(blockText(block),
                           style: const TextStyle(
                               fontSize: 16, color: AppColors.ink)),
                     ),
