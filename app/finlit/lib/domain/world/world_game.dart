@@ -9,6 +9,7 @@ import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_events.dart';
 import 'world_fold.dart';
+import 'world_mood.dart';
 
 /// Мир Финни на журнале (карточки A2–A4).
 ///
@@ -25,6 +26,13 @@ import 'world_fold.dart';
 /// Работа (P1, пересмотр 27.09): ставка известна до игры; хорошая смена
 /// (оценка ≥ `goodScoreMin`) — бонус до 20 % (P6), +1 опыт, сверх карточки
 /// +0,5 ⚡ и −1 😊; обычная — ровно ставка без опыта. Числа — `WorldConfig`.
+///
+/// Радость (P7, Денис 28.09): каждый игровой день тратит немного 😊, как ⚡
+/// «на жизнь» ([_dayPassed]); в итогах недели — проверка роста к прошлой
+/// неделе: рост радует, застой огорчает, и тем сильнее, чем дольше длится
+/// ([_growthCheck]). Цены недели — ⚡ действий и множитель оплаты — считаются
+/// от 😊 на **начало** недели: день за днём радость тает, а карточки стоят
+/// одинаково, и скрытые сотые ⚡ не закрывают неделю неожиданно.
 class WorldGame implements World {
   WorldGame({
     this.config = const WorldConfig(),
@@ -122,6 +130,17 @@ class WorldGame implements World {
       (_state.happiness + raw).clamp(config.happinessMin, config.happinessMax) -
       _state.happiness;
 
+  /// P7: игровой день прошёл — −😊, как −1 ⚡ «на жизнь». Пишется **перед**
+  /// записью самого действия: если действие само меняет 😊 (досуг, хорошая
+  /// смена), причиной настроения станет оно, а не день. Один раз на действие
+  /// ребёнка, даже если событие пишет несколько записей. На нуле 😊 — ничего.
+  void _dayPassed() {
+    final int dh = _happinessDelta(-config.happinessDayDrain);
+    if (dh == 0) return;
+    _write(WorldLedgerKind.dayPassed, 'day.passed',
+        happiness: dh, args: <String, Object?>{'day': _state.day + 1});
+  }
+
   // ─────────────────────────────── чтение ───────────────────────────────
 
   @override
@@ -130,16 +149,19 @@ class WorldGame implements World {
   @override
   WeekPhase get phase => _state.phase;
 
+  /// Множитель цены в ⚡ — по 😊 на начало недели (P7).
   double get _energyMult {
     final double m = 1 -
         config.energyCostMultPerPoint *
-            (_state.happiness - config.happinessNeutral);
+            (_state.happinessAtWeekStart - config.happinessNeutral);
     return m.clamp(config.energyCostMultMin, config.energyCostMultMax);
   }
 
+  /// Множитель оплаты — по 😊 на начало недели (P7).
   double get _payMult {
     final double m = 1 +
-        config.payMultPerPoint * (_state.happiness - config.happinessNeutral);
+        config.payMultPerPoint *
+            (_state.happinessAtWeekStart - config.happinessNeutral);
     return m.clamp(config.payMultMin, config.payMultMax);
   }
 
@@ -573,6 +595,10 @@ class WorldGame implements World {
       goal -= _eventGoalPrice(f, _eventGoalItem(goalRef));
       happiness += config.goalReachedBonus;
     }
+    // P7: выбор, который тратит ⚡, — игровой день (как в [resolveEvent]).
+    if (f.energy < 0 || l != null || job != null) {
+      happiness -= config.happinessDayDrain;
+    }
     return EffectPreview(
       coins: coins,
       goal: goal,
@@ -665,6 +691,8 @@ class WorldGame implements World {
     final String? jobId = f.shift;
     final JobOffer? shift =
         jobId == null ? null : _offerFor(config.job(jobId, null)!);
+    // P7: выбор, который тратит ⚡, — игровой день; один раз на выбор.
+    if (de < 0 || l != null || shift != null) _dayPassed();
     _write(WorldLedgerKind.eventChoice, 'event.choice',
         want: want,
         free: free,
@@ -1178,6 +1206,8 @@ class WorldGame implements World {
         canDo(WorldAction.job, id: jobId, variant: variant);
     if (block != null) return block.refusal;
     final JobOffer o = _offerFor(config.job(jobId, variant)!);
+    final int happinessBefore = _state.happiness;
+    _dayPassed();
     // P1: хорошая смена — бонус (P6), +1 опыт и чуть дороже: сверх карточки
     // ⚡ и 😊. ⚡ сверху — не больше, чем осталось: игра уже сыграна, смену
     // не отменяем и в минус не уходим. Обычная — ровно ставка.
@@ -1222,7 +1252,7 @@ class WorldGame implements World {
           : 'Сколько отложить на цель?',
       coins: pay,
       energy: -spent,
-      happiness: dh,
+      happiness: _state.happiness - happinessBefore,
     );
   }
 
@@ -1348,6 +1378,8 @@ class WorldGame implements World {
     final ({int want, int free}) pay = _fromWantThenFree(l.price)!;
     final int raw = _leisureRaw(l);
     final int capped = _leisureGain(l);
+    final int happinessBefore = _state.happiness;
+    _dayPassed();
     final int dh = _happinessDelta(capped);
     _write(WorldLedgerKind.leisure, 'leisure.done',
         want: -pay.want,
@@ -1365,7 +1397,7 @@ class WorldGame implements World {
           : '${l.title} — Финни отдохнул.$tail',
       coins: -l.price,
       energy: -cost,
-      happiness: dh,
+      happiness: _state.happiness - happinessBefore,
     );
   }
 
@@ -1474,26 +1506,36 @@ class WorldGame implements World {
       steps.add('семья помогла с $family');
     }
 
-    // Недельное 😊: еда, питомцы, дом, одежда − остывание.
-    final int weekly = _weeklyHappiness(bills.eatenFood);
-
     // Очки роста (T1).
     final List<String> why = <String>[];
     if (!bills.familyHelped) why.add('required_covered');
     if (!bills.hadShortfall) why.add('plan_kept');
     final int deposits = _state.depositsThisWeek;
-    if (deposits > 0 &&
-        deposits >= _state.incomeThisWeek * config.savedRegularlyMinShare) {
-      why.add('saved_regularly');
-    }
+    final bool savedRegularly = deposits > 0 &&
+        deposits >= _state.incomeThisWeek * config.savedRegularlyMinShare;
+    if (savedRegularly) why.add('saved_regularly');
     final int points = why.fold<int>(
         0, (int a, String w) => a + (config.growthPointsPerReason[w] ?? 0));
     final WorldStage stageBefore = _state.stage;
+
+    // Рост недели к прошлой (P7) и недельное 😊: еда, питомцы, дом, одежда,
+    // рост или застой − остывание.
+    final _WeekGrowth g = _growthCheck(
+      savedRegularly: savedRegularly,
+      stageUp: _state.stageAt(_state.growthPoints + points) != stageBefore,
+    );
+    final int weekly = _weeklyHappiness(bills.eatenFood) + g.delta;
     _write(LedgerKind.periodClosed, 'week.closed',
         happiness: _happinessDelta(weekly),
         args: <String, Object?>{
           'points': points,
           'why': why,
+          if (g.verdict != null) 'growth': g.verdict,
+          if (g.verdict != null) 'growthWhy': g.why,
+          if (g.verdict != null) 'growthDelta': g.delta,
+          'earned': _state.earnedThisWeek,
+          if (_state.earnedLastWeek != null)
+            'earnedBefore': _state.earnedLastWeek,
           'due': bills.total,
           'fromPockets': bills.fromPockets,
           'fromGoal': withdrawn,
@@ -1515,12 +1557,27 @@ class WorldGame implements World {
     };
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';
+    const Map<String, String> growthText = <String, String>{
+      'income': 'заработано больше',
+      'saved': 'отложено на цель',
+      'goal': 'цель достигнута',
+      'stage': 'переезд',
+    };
+    final String growthLine = switch (g.verdict) {
+      weekGrowthUp => ' Неделя роста '
+          '(${g.why.map((String w) => growthText[w]).join(', ')}): '
+          '+${g.delta} 😊.',
+      weekGrowthFlat => ' Неделя без роста: ${g.delta} 😊. Заработай '
+          'больше, чем на прошлой неделе, или отложи на цель.',
+      _ => '',
+    };
     return WorldResult(
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
           'Очки роста: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
+          '$growthLine'
           '${grew ? ' Финни переезжает дальше!' : ''}',
       nextStep: 'Новая неделя',
       coins: -bills.fromPockets,
@@ -1529,8 +1586,41 @@ class WorldGame implements World {
     );
   }
 
+  /// P7: выросла ли неделя по сравнению с прошлой. Неделя 1 — сравнивать не с
+  /// чем: ни бонуса, ни штрафа. Рост — хотя бы одно из:
+  /// - `income`: заработок недели (смены и деньги событий, без стипендии)
+  ///   больше нуля и не меньше прошлонедельного × (1 + `income_min_share`);
+  /// - `saved`: отложено ≥ 10 % дохода недели (то же условие, что у очка
+  ///   `saved_regularly`);
+  /// - `goal`: на этой неделе куплена цель;
+  /// - `stage`: очки этой недели переводят Финни на новую стадию.
+  ///
+  /// Рост: +`growth_bonus`. Без роста: −`stagnation_step` × недель без роста
+  /// подряд (с этой), но не больше `stagnation_max`.
+  _WeekGrowth _growthCheck(
+      {required bool savedRegularly, required bool stageUp}) {
+    final int? before = _state.earnedLastWeek;
+    if (before == null) return const _WeekGrowth(null, <String>[], 0);
+    final int earned = _state.earnedThisWeek;
+    final List<String> why = <String>[
+      if (earned > 0 &&
+          earned >= before * (1 + config.weekGrowthIncomeMinShare) - _eps)
+        'income',
+      if (savedRegularly) 'saved',
+      if (_state.goalsBoughtThisWeek > 0) 'goal',
+      if (stageUp) 'stage',
+    ];
+    if (why.isNotEmpty) {
+      return _WeekGrowth(weekGrowthUp, why, config.weekGrowthBonus);
+    }
+    final int penalty = math.min(
+        config.stagnationMax, config.stagnationStep * (_state.flatWeeks + 1));
+    return _WeekGrowth(weekGrowthFlat, why, -penalty);
+  }
+
   /// Недельное изменение 😊 в итогах. Остывание — от 😊 на **начало** недели:
-  /// так сходится пример Насти «неделя 1 → 😊 64» (v13, слайд 17).
+  /// так сходится пример Насти «неделя 1 → 😊 64» (v13, слайд 17; с P7 — 61:
+  /// три игровых дня по −1).
   int _weeklyHappiness(WorldFood? eaten) {
     int weekly = eaten?.happiness ?? 0;
     final List<WorldPet> feeding = _state.feedingPets.toList();
@@ -1572,4 +1662,14 @@ class WorldGame implements World {
       goal: -amount,
     );
   }
+}
+
+/// Итог проверки роста недели (P7): [verdict] — `up`, `flat` или null
+/// (неделя 1), [why] — что выросло, [delta] — изменение 😊.
+class _WeekGrowth {
+  const _WeekGrowth(this.verdict, this.why, this.delta);
+
+  final String? verdict;
+  final List<String> why;
+  final int delta;
 }

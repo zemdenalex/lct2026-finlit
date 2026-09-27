@@ -61,6 +61,9 @@ class Economy:
         self.growth = raw["growth"]
         self.pay_growth = raw.get("jobs_pay_growth", {})
         self.decor = raw.get("decor", {"items": []})
+        # P7 (Denis 28.09): every game day drains 😊 like ⚡; the week-end growth check.
+        self.day_drain = self.hap.get("day_drain", 0)
+        self.week_growth = self.hap.get("week_growth", {})
 
     def pay_step(self, stage_id: str) -> float:
         """P1: small stage pay step after moving (growth.stages[].pay_step)."""
@@ -180,6 +183,21 @@ STYLES = {
         "snacks": 2,
         "scores": [1.0],
     },
+    "stagnant": {
+        "label": "На месте",
+        "food": "food_regular",
+        "max_shifts": 2,
+        "leisure": [["park"]],
+        "pet_play": False,
+        "sleep_early": True,
+        "reserve_required": True,
+        "save_share": 0.0,
+        "keep_buffer": 0,
+        "goals": [],
+        "clothes_every": 0,
+        "snacks": 0,
+        "scores": [0.5],
+    },
     "balanced": {
         "label": "Баланс",
         "food": "food_regular",
@@ -217,6 +235,8 @@ class State:
     goal_idx: int = 0
     experience: int = 0  # P1: well-done shifts over the whole game
     shifts_total: int = 0  # every shift, drives the style's score cycle
+    earned_last: int | None = None  # P7: last week's earnings (None before the first closed week)
+    flat_weeks: int = 0  # P7: weeks without growth in a row
 
 
 @dataclass
@@ -239,6 +259,8 @@ class WeekLog:
     stage: str
     experience: int
     good_shifts: int
+    growth: str  # P7 verdict: "up" / "flat" / "" (week 1 has nothing to compare with)
+    growth_why: list
 
 
 def perks(st: State, eco: Economy, ptype: str):
@@ -253,6 +275,36 @@ def required_cost(st: State, eco: Economy, week: int, food_id: str) -> tuple[int
     home = eco.ix(eco.homes[st.home]["weekly_cost"], week)
     pets = sum(eco.ix(eco.pets[p]["food_per_week"], week) for p in st.pets)
     return food, home, pets
+
+
+def growth_verdict(eco: Economy, earned: int, earned_last: int | None, saved_regularly: bool,
+                   goal_bought: bool, stage_up: bool) -> tuple[str, list]:
+    """P7 (Denis 28.09): growth this week vs the last one — same rule as WorldGame.payBills.
+
+    Week 1 has nothing to compare with: no verdict. Otherwise the week grew when at least one holds:
+    earned (shifts + event money, no stipend) ≥ last week × (1 + income_min_share) and > 0; saved
+    ≥ saved_regularly_min_share of the week's income; a goal was bought; Finni moved to a new stage.
+    """
+    if earned_last is None:
+        return "", []
+    why = []
+    share = eco.week_growth.get("income_min_share", 0.0)
+    if earned > 0 and earned >= earned_last * (1 + share) - 1e-9:
+        why.append("income")
+    if saved_regularly:
+        why.append("saved")
+    if goal_bought:
+        why.append("goal")
+    if stage_up:
+        why.append("stage")
+    return ("up" if why else "flat"), why
+
+
+def stagnation_penalty(eco: Economy, flat_weeks: int) -> int:
+    """P7: a week without growth costs stagnation_step × weeks without growth in a row, up to stagnation_max."""
+    wg = eco.week_growth
+    step = wg.get("stagnation_step", 0)
+    return min(wg.get("stagnation_max", step), step * flat_weeks)
 
 
 def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool = False):
@@ -287,14 +339,20 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         bought: list[str] = []
         per_job: dict[str, int] = {}
         leisure_h = 0.0
+        # P7: prices of the week (⚡ and pay multipliers) come from 😊 at the week start, like the domain.
+        h0 = st.happiness
+        pets_at_start = list(st.pets)
+        home_at_start = st.home
+        stage_at_start = st.stage
+        goals_bought = 0
 
         def reserve() -> int:
             return sum(required_cost(st, eco, week, food_id)) if style["reserve_required"] else 0
 
         def action_cost(base_energy: float, is_shift: bool) -> float:
             if is_shift:
-                return eco.shift_energy(base_energy, st.happiness + hap_week, st.transport, drain)
-            return base_energy * eco.energy_mult(st.happiness + hap_week) + drain
+                return eco.shift_energy(base_energy, h0, st.transport, drain)
+            return base_energy * eco.energy_mult(h0) + drain
 
         def best_shift():
             best = None
@@ -308,7 +366,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 cost = action_cost(en, True)
                 if cost > energy + 1e-9:
                     continue
-                mult = eco.pay_mult(st.happiness + hap_week)
+                mult = eco.pay_mult(h0)
                 for perk in perks(st, eco, "pay_mult"):
                     if perk["job"] == jid:
                         mult *= 1 + perk["value"]  # same as the domain: a share, multiplied
@@ -329,6 +387,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             st.shifts_total += 1
             pay = rate + eco.efficiency_bonus(rate, score)
             energy -= cost
+            hap_week -= eco.day_drain  # P7: a shift is a game day
             if eco.is_good(score):
                 extra = eco.pay_growth.get("good_shift_energy_extra", 0.0)
                 energy -= min(extra, max(0.0, energy))  # never below zero; the shift is not undone
@@ -371,7 +430,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         for lid in todo:
             l = eco.leisure[lid]
             price = eco.ix(l["price"], week)
-            cost = l["energy"] * eco.energy_mult(st.happiness + hap_week) + drain
+            cost = l["energy"] * eco.energy_mult(h0) + drain
             if cost > energy + 1e-9:
                 continue
             if price and st.cash - price < reserve():
@@ -389,7 +448,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             room = eco.hap["leisure_weekly_cap"] - leisure_h
             h = max(0, min(h, room))
             leisure_h += h
-            hap_week += h
+            hap_week += h - eco.day_drain  # P7: leisure is a game day too; the drain is outside the leisure cap
             bought.append(lid)
 
         # --- clothes (optional, not indexed)
@@ -451,20 +510,6 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         assert st.cash >= -1e-9, "negative balance"
         required_total = f_cost + h_cost + p_cost
 
-        # --- weekly happiness
-        hap_week += eco.food[food_id]["happiness"]
-        hap_week += eco.homes[st.home]["happiness_per_week"]
-        pet_h = sum(eco.pets[p]["happiness_per_week"] for p in st.pets)
-        hap_week += min(pet_h, eco.raw["pets"]["happiness_total_cap"])
-        for wb, fade in st.clothes:
-            age = week - wb
-            if 0 <= age < len(fade):
-                hap_week += fade[age]
-        d = eco.hap["weekly_decay"]
-        decay = d["base"] + d["k"] * (st.happiness - eco.hap["neutral"])
-        decay += sum(p["value"] for p in perks(st, eco, "happiness_decay_delta"))
-        st.happiness = max(eco.hap["min"], min(eco.hap["max"], st.happiness + hap_week - decay))
-
         # --- deposit to the goal (slider after shifts; sim does it once at week end)
         deposit = 0
         if style["save_share"] > 0:
@@ -473,7 +518,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             st.cash -= deposit
             st.savings += deposit
 
-        # --- buy goals when savings reach the price
+        # --- buy goals when savings reach the price (in the game this happens during the week)
         while st.goal_idx < len(goals):
             goal = goals[st.goal_idx]
             price = eco.goal_price(goal)
@@ -481,8 +526,9 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 break
             st.savings -= price
             st.goal_idx += 1
+            goals_bought += 1
             bought.append("GOAL:" + goal)
-            st.happiness = min(eco.hap["max"], st.happiness + eco.hap["goal_reached_bonus"])
+            hap_week += eco.hap["goal_reached_bonus"]
             if goal in eco.pets:
                 st.pets.append(goal)
                 first_pet_week = first_pet_week or week
@@ -501,7 +547,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if shortfall == 0:
             st.growth_points += g["points"]["plan_kept"]
         net_saved = deposit - withdrawn  # like the domain: money taken from the goal is subtracted
-        if income and net_saved > 0 and net_saved >= g["saved_regularly_min_share"] * income:
+        saved_regularly = bool(income and net_saved > 0 and net_saved >= g["saved_regularly_min_share"] * income)
+        if saved_regularly:
             st.growth_points += g["points"]["saved_regularly"]
         for s in g["stages"]:
             if st.growth_points >= s["min_points"]:
@@ -509,15 +556,42 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                     stage_weeks[s["id"]] = week
                 st.stage = s["id"]
 
+        # --- P7 growth check: did Finni grow this week compared with the last one?
+        growth, why = growth_verdict(eco, earned, st.earned_last, saved_regularly, goals_bought > 0,
+                                     st.stage != stage_at_start)
+        wg = eco.week_growth
+        if growth == "up":
+            st.flat_weeks = 0
+            hap_week += wg.get("growth_bonus", 0)
+        elif growth == "flat":
+            st.flat_weeks += 1
+            hap_week -= stagnation_penalty(eco, st.flat_weeks)
+        st.earned_last = earned
+
+        # --- weekly happiness: food, home and pets of the week start, clothes, decay from 😊 at the week start
+        hap_week += eco.food[food_id]["happiness"]
+        hap_week += eco.homes[home_at_start]["happiness_per_week"]
+        pet_h = sum(eco.pets[p]["happiness_per_week"] for p in pets_at_start)
+        hap_week += min(pet_h, eco.raw["pets"]["happiness_total_cap"])
+        for wb, fade in st.clothes:
+            age = week - wb
+            if 0 <= age < len(fade):
+                hap_week += fade[age]
+        d = eco.hap["weekly_decay"]
+        decay = d["base"] + d["k"] * (h0 - eco.hap["neutral"])
+        decay += sum(eco.pets[p].get("perk", {}).get("value", 0) for p in pets_at_start
+                     if eco.pets[p].get("perk", {}).get("type") == "happiness_decay_delta")
+        st.happiness = max(eco.hap["min"], min(eco.hap["max"], st.happiness + hap_week - dround(decay)))
+
         st.prev_food = food_id
         logs.append(WeekLog(week, pocket, earned, shifts, required_total, shortfall, int(family), withdrawn,
                             deposit, int(st.cash), int(st.savings), round(st.happiness, 1), round(energy_start, 1),
-                            ended_by, bought, st.stage, st.experience, good_shifts))
+                            ended_by, bought, st.stage, st.experience, good_shifts, growth, why))
         if verbose:
             print(f"  [{style_id}] w{week}: pocket {pocket} earned {earned} ({shifts} sh, {good_shifts} good, "
                   f"exp {st.experience}) req {required_total} "
                   f"short {shortfall} fam {int(family)} cash {int(st.cash)} sav {int(st.savings)} "
-                  f"😊 {st.happiness:.0f} ⚡0 {energy_start:.1f} {ended_by} {bought}")
+                  f"😊 {st.happiness:.0f} ⚡0 {energy_start:.1f} {ended_by} {bought} рост {growth or '—'} {why}")
 
     return {
         "style": style_id,
@@ -567,6 +641,23 @@ def result_checks(results: dict, eco: Economy, demo_weeks: int = 5) -> list[str]
             problems.append(f"{sid}: 😊 застряло у нуля")
         if len(logs) >= 3 and logs[-1].savings + logs[-1].cash > 3 * sum(l.pocket for l in logs):
             problems.append(f"{sid}: денег к концу больше трёх сумм карманных — рост без предела")
+    # P7: standing still makes Finni sadder slowly; growing keeps him up.
+    stay = results.get("stagnant")
+    if stay:
+        hs = [l.happiness for l in stay["logs"]]
+        if len(hs) >= 5 and hs[-1] > max(hs) - 10:
+            problems.append(f"stagnant: 😊 не падает, хотя Финни стоит на месте (макс {max(hs):.0f}, конец {hs[-1]:.0f})")
+        if len(hs) >= 5 and not any(l.growth == "flat" for l in stay["logs"]):
+            problems.append("stagnant: ни одной недели без роста — проверка роста ничего не ловит")
+    for sid in ("saver", "balanced"):
+        r = results.get(sid)
+        if r and len(r["logs"]) >= 5:
+            end = r["logs"][-1].happiness
+            flat = sum(1 for l in r["logs"] if l.growth == "flat")
+            if end < 60:
+                problems.append(f"{sid}: 😊 {end:.0f} к концу, хотя Финни растёт (ожидали ≥ 60)")
+            if flat:
+                problems.append(f"{sid}: {flat} недель «без роста», хотя стиль откладывает и покупает цели")
     b = results.get("balanced")
     if b:
         fp = b["first_pet_week"]
@@ -769,13 +860,24 @@ def main():
                     help="рост оплаты P1 для сравнения: full — опыт и ступень стадии (как в файле), "
                          "experience — только опыт, off — без роста")
     ap.add_argument("--decay", type=float, default=None,
-                    help="переопределить happiness.weekly_decay.base для сравнения (P7 открыт: 6 / 9 / 12); "
-                         "файл не меняется")
+                    help="переопределить happiness.weekly_decay.base для сравнения; файл не меняется")
+    ap.add_argument("--set", action="append", default=[], metavar="ПУТЬ=ЧИСЛО",
+                    help="переопределить любое число economy.json для сравнения, например "
+                         "--set happiness.day_drain=2 --set week.max_shifts_per_week=3; файл не меняется")
     args = ap.parse_args()
 
     raw = load("economy.json")
     if args.decay is not None:
         raw["happiness"]["weekly_decay"]["base"] = args.decay
+    for item in args.set:
+        path, _, value = item.partition("=")
+        node = raw
+        keys = path.split(".")
+        for k in keys[:-1]:
+            node = node[k]
+        if keys[-1] not in node:
+            ap.error(f"--set {item}: в economy.json нет ключа {path}")
+        node[keys[-1]] = float(value) if "." in value else int(value)
     if args.pay_growth != "full":
         for s in raw["growth"]["stages"]:
             s["pay_step"] = 1
@@ -786,11 +888,15 @@ def main():
     events = load("events.json")
 
     pg = eco.pay_growth
-    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed} · рост оплаты: {args.pay_growth} · "
-          f"остывание 😊 {eco.hap['weekly_decay']['base']:g}")
+    print(f"Экономика v{eco.raw['version']} · {args.weeks} недель · seed {args.seed} · рост оплаты: {args.pay_growth}")
     print(f"P1: ступени {[s.get('pay_step', 1) for s in eco.growth['stages']]} · опыт ×{pg.get('experience_mult_per_shift', 1)} "
           f"за хорошую смену (оценка ≥ {pg.get('good_score_min', 0)}) · хорошая смена +{pg.get('good_shift_energy_extra', 0)}⚡ "
           f"{pg.get('good_shift_happiness', 0)}😊 · бонус до {pg.get('efficiency_bonus_max_share', 0):.0%}")
+    d, wg = eco.hap["weekly_decay"], eco.week_growth
+    print(f"P7: −{eco.day_drain}😊 за игровой день · остывание {d['base']:g} + {d['k']:g} × (😊₀ − 50) · "
+          f"рост недели +{wg.get('growth_bonus', 0)}😊 (доход ≥ +{wg.get('income_min_share', 0):.0%}, "
+          f"отложено, цель, стадия) · без роста −{wg.get('stagnation_step', 0)}😊 × недель подряд, "
+          f"до −{wg.get('stagnation_max', 0)} · лимит смен {eco.raw['week']['max_shifts_per_week']} в неделю")
     print("Карманные по неделям:", [eco.pocket(w) for w in range(1, args.weeks + 1)])
     print()
 
@@ -815,6 +921,11 @@ def main():
         goals = [f"н{l.week}:{b[5:]}" for l in r["logs"] for b in l.bought if b.startswith("GOAL:")]
         shifts = [l.shifts for l in r["logs"]]
         print(f"  {STYLES[sid]['label']:<9} {', '.join(goals) or '—'} · смен/нед {shifts}")
+    print()
+    print("😊 на конец недели и рост недели (↑ рост · = без роста · пусто — неделя 1):")
+    for sid, r in results.items():
+        marks = {"up": "↑", "flat": "=", "": ""}
+        print(f"  {STYLES[sid]['label']:<9} " + " ".join(f"{l.happiness:.0f}{marks[l.growth]}" for l in r["logs"]))
     print()
     print("Заработок по неделям (без карманных) и опыт к концу:")
     for sid, r in results.items():

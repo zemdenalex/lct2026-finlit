@@ -15,14 +15,15 @@ import 'world_mood.dart';
 /// Когда A1 перенесёт v13 в JSON, а A2–A8 реализуют [World] на журнале,
 /// фейк заменяется одной строкой и удаляется.
 ///
-/// Рост оплаты (P1, пересмотр 27.09), бонус за эффективность (P6), перк
-/// котёнка и скидка транспорта читаются из [config] — тех же значений по
-/// умолчанию, что у `WorldGame()`; тест загрузчика сверяет их с
-/// `content/economy.json`. Остальные числа фейка — константы ниже.
+/// Рост оплаты (P1, пересмотр 27.09; P8), бонус за эффективность (P6), перк
+/// котёнка, скидка транспорта, лимиты смен и вся модель радости (P7:
+/// множители 😊, игровой день, остывание, проверка роста) читаются из
+/// [config] — тех же значений по умолчанию, что у `WorldGame()`; тест
+/// загрузчика сверяет их с `content/economy.json`. Остальные числа фейка —
+/// константы ниже.
 ///
 /// Упрощения фейка — не решения для домена:
-/// - остывание 😊 считается от 😊 на начало недели (так сходится пример
-///   Насти «неделя 1 → 😊 64»); правило для домена — A2;
+/// - остывание 😊 считается от 😊 на начало недели, как в домене;
 /// - опыт — число хорошо сделанных смен всех работ (P1);
 /// - оплата фиксируется в момент [completeJob] (между карточкой и концом игры
 ///   ничего не меняется); в домене — запись `jobStarted`;
@@ -52,7 +53,6 @@ class FakeWorld implements World {
   static const double _energyMax = 14;
   static const double _livingDrain = 1;
   static const int _happinessStart = 50;
-  static const int _happinessNeutral = 50;
   static const int _sleepHappiness = 3;
   static const double _sleepMinLeft = 1;
   static const double _sleepCarry = 1;
@@ -61,9 +61,6 @@ class FakeWorld implements World {
   /// −2». В файле пока −2 (open-questions Р1).
   static const int _exhaustedHappiness = 0;
 
-  /// v13, слайд 16: остывание 6 при 😊 50, сильнее при высокой.
-  static const double _decayBase = 6;
-  static const double _decayK = 0.5;
   static const int _leisureWeeklyCap = 16;
   static const int _goalReachedBonus = 10;
   static const int _familyHelpHappiness = -6;
@@ -71,8 +68,6 @@ class FakeWorld implements World {
   static const int _petTapHappiness = 1;
   static const int _decorHappiness = 3;
   static const int _snackMaxPerWeek = 2;
-  static const int _maxShiftsPerWeek = 5;
-  static const int _maxShiftsPerJobPerWeek = 2;
 
   static const Map<String, _Food> _foods = <String, _Food>{
     'food_simple': _Food('Простая еда', 200, 1, 0),
@@ -182,6 +177,12 @@ class FakeWorld implements World {
   int _snacksThisWeek = 0;
   int _incomeThisWeek = 0;
   int _depositsThisWeek = 0;
+
+  // Проверка роста недели (P7), как в свёртке домена.
+  int _earnedThisWeek = 0;
+  int? _earnedLastWeek;
+  int _goalsBoughtThisWeek = 0;
+  int _flatWeeks = 0;
   int _day = 0;
   int _lastTapDay = -1;
 
@@ -228,11 +229,13 @@ class FakeWorld implements World {
   @override
   WeekPhase get phase => _phase;
 
-  WorldStage get _stage {
+  WorldStage get _stage => _stageAt(_growthPoints);
+
+  WorldStage _stageAt(int points) {
     WorldStage stage = WorldStage.village;
     for (final WorldStage s in WorldStage.values) {
       if (s.index < config.stageMinPoints.length &&
-          _growthPoints >= config.stageMinPoints[s.index]) {
+          points >= config.stageMinPoints[s.index]) {
         stage = s;
       }
     }
@@ -285,13 +288,30 @@ class FakeWorld implements World {
         ),
       );
 
-  double get _energyMult => (1 - 0.005 * (_happiness - _happinessNeutral))
-      .clamp(0.85, 1.15)
+  /// Множители — по 😊 на начало недели (P7), как в домене.
+  double get _energyMult => (1 -
+          config.energyCostMultPerPoint *
+              (_happinessAtWeekStart - config.happinessNeutral))
+      .clamp(config.energyCostMultMin, config.energyCostMultMax)
       .toDouble();
 
-  double get _payMult => (1 + 0.004 * (_happiness - _happinessNeutral))
-      .clamp(0.9, 1.15)
+  double get _payMult => (1 +
+          config.payMultPerPoint *
+              (_happinessAtWeekStart - config.happinessNeutral))
+      .clamp(config.payMultMin, config.payMultMax)
       .toDouble();
+
+  /// P7: игровой день прошёл — −😊, как −1 ⚡ «на жизнь». Зовётся до
+  /// изменения 😊 самим действием, чтобы причиной стало действие.
+  void _dayPassed() {
+    final int before = _happiness;
+    _happiness = (_happiness - config.happinessDayDrain).clamp(0, 100);
+    _moodCause('day.passed', _happiness - before);
+    if (_happiness != before) {
+      _write(
+          WorldLedgerKind.dayPassed, 'День прошёл: ${_happiness - before} 😊');
+    }
+  }
 
   /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
   static double _r(double v) => (v * 100).round() / 100;
@@ -321,8 +341,8 @@ class FakeWorld implements World {
     final int pay = (job.pay * growth * step * _payMult * perk).round();
     final int left = math.max(
         0,
-        math.min(_maxShiftsPerWeek - _shiftsThisWeek,
-            _maxShiftsPerJobPerWeek - (_shiftsByJob[job.id] ?? 0)));
+        math.min(config.maxShiftsPerWeek - _shiftsThisWeek,
+            config.maxShiftsPerJobPerWeek - (_shiftsByJob[job.id] ?? 0)));
     String? locked;
     if (job.needs == 'transport' && !_hasTransport) {
       locked = 'Нужен транспорт: велосипед, самокат или скейт';
@@ -358,7 +378,7 @@ class FakeWorld implements World {
     if (left == 0) {
       return BlockReason(
           'job.limit',
-          _shiftsThisWeek >= _maxShiftsPerWeek
+          _shiftsThisWeek >= config.maxShiftsPerWeek
               ? 'На этой неделе смен больше нет — хватит работать.'
               : 'На этой неделе смен здесь больше нет.',
           nextStep: 'Попробуй другую работу или отдохни');
@@ -683,6 +703,8 @@ class FakeWorld implements World {
       coins -= price;
       happiness += _clothes[buy]?.fade.first ?? _decorHappiness;
     }
+    // P7: выбор, который тратит ⚡, — игровой день.
+    if (kind != null || c.energy < 0) happiness -= config.happinessDayDrain;
     return EffectPreview(
       coins: coins,
       goal: goal,
@@ -745,6 +767,9 @@ class FakeWorld implements World {
 
     final int price = _choicePrice(c);
     final String? kind = c.leisure;
+    // P7: выбор тратит ⚡ — сначала проходит игровой день, один раз.
+    if (kind != null || c.energy < 0) _dayPassed();
+    final int afterDay = _happiness;
     if (kind != null) {
       if (c.payFromGoal) {
         _goal -= price;
@@ -767,6 +792,7 @@ class FakeWorld implements World {
     if (money > 0) {
       _free += money;
       _incomeThisWeek += money;
+      _earnedThisWeek += money;
     } else if (money < 0) {
       _payFromWantThenFree(-money);
     }
@@ -775,7 +801,10 @@ class FakeWorld implements World {
     _depositsThisWeek += saved;
     // Подарок в копилку — новые деньги: доход недели, как в свёртке домена
     // (`income`), иначе очко «откладывал» даётся легче, чем в настоящей игре.
-    if (saved > 0) _incomeThisWeek += saved;
+    if (saved > 0) {
+      _incomeThisWeek += saved;
+      _earnedThisWeek += saved;
+    }
     _extraBill += _pocketShare(c.billX);
     _happiness = (_happiness + c.happiness).clamp(0, 100);
     if (c.energy != 0) {
@@ -786,7 +815,7 @@ class FakeWorld implements World {
     if (flag != null) _flags.add(flag);
     _eventResolved = true;
     _write(WorldLedgerKind.eventChoice, '${e.id}: ${c.id}');
-    _moodCause('event.choice', _happiness - happinessBefore);
+    _moodCause('event.choice', _happiness - afterDay);
 
     // Действие потратило ⚡ — неделя могла кончиться (как у досуга).
     final String tail = spentEnergy ? _afterEnergySpent() : '';
@@ -987,6 +1016,9 @@ class FakeWorld implements World {
     if (block != null) return block.refusal;
     final bool first = _phase == WeekPhase.onboarding;
     _phase = WeekPhase.weekStart;
+    _earnedLastWeek = first ? null : _earnedThisWeek;
+    _earnedThisWeek = 0;
+    _goalsBoughtThisWeek = 0;
     _weekNo++;
     _rentHomeId = _homeId;
     _energy = _r(math.min(
@@ -1129,6 +1161,8 @@ class FakeWorld implements World {
         ? math.max(0.0, math.min(o.goodEnergyExtra, _energy - o.energyCost))
         : 0.0;
     final double spent = _r(o.energyCost + extra);
+    final int start = _happiness;
+    _dayPassed();
     final int before = _happiness;
     if (good) {
       _happiness = (_happiness + o.goodHappiness).clamp(0, 100);
@@ -1136,6 +1170,7 @@ class FakeWorld implements World {
     }
     _free += pay;
     _incomeThisWeek += pay;
+    _earnedThisWeek += pay;
     _energy = _r(_energy - spent);
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
@@ -1157,7 +1192,7 @@ class FakeWorld implements World {
           : 'Сколько отложить на цель?',
       coins: pay,
       energy: -spent,
-      happiness: _happiness - before,
+      happiness: _happiness - start,
     );
   }
 
@@ -1219,6 +1254,7 @@ class FakeWorld implements World {
     if (_isGoalItem(itemId)) {
       _goal -= price;
       _owned[itemId] = _weekNo;
+      _goalsBoughtThisWeek++;
       final int before = _happiness;
       _happiness = (_happiness + _goalReachedBonus).clamp(0, 100);
       _moodCause('buy.goal', _happiness - before);
@@ -1283,6 +1319,7 @@ class FakeWorld implements World {
     final double cost = _leisureEnergy(l);
     _payFromWantThenFree(l.price);
     final int before = _happiness;
+    _dayPassed();
     final ({int raw, int gain}) h = _spendLeisure(kind, l);
     final int raw = h.raw;
     final int gain = h.gain;
@@ -1413,36 +1450,7 @@ class FakeWorld implements World {
     _write(WorldLedgerKind.billPaid,
         'Счета: корм $petFood, еда ${_foods[eatenFood]!.price}, жильё $rent');
 
-    // Недельное 😊: еда, питомцы, дом, одежда, остывание, помощь семьи.
-    int weekly = _foods[eatenFood]!.happiness;
-    weekly += math.min(
-        _petsHappinessCap,
-        _feedingPets.fold<int>(
-            0, (int a, String id) => a + _pets[id]!.happiness));
-    weekly += _homes[_rentHomeId]!.happiness;
-    for (final MapEntry<String, _Cloth> c in _clothes.entries) {
-      final int? bought = _owned[c.key];
-      if (bought == null) continue;
-      final int age = _weekNo - bought;
-      if (age >= 1 && age < c.value.fade.length) weekly += c.value.fade[age];
-    }
-    final double decay = _decayBase +
-        _decayK * (_happinessAtWeekStart - _happinessNeutral) +
-        (_feedingPets.contains('pet_fish') ? -1 : 0);
-    weekly -= decay.round();
-    if (familyHelped) weekly += _familyHelpHappiness;
-    _happiness = (_happiness + weekly).clamp(0, 100);
-    _moodCause(
-        weekClosedMoodCause(
-          fromFamily: missing,
-          fromGoal: withdrawn,
-          downgraded: eatenFood != _foodId,
-          endedBy: _endedBy,
-        ),
-        _happiness - before,
-        always: true);
-
-    // Очки роста (T1).
+    // Очки роста (T1) — до 😊: от них зависит «переезд» в проверке роста.
     final WorldStage stageBefore = _stage;
     int points = 0;
     final List<String> why = <String>[];
@@ -1455,12 +1463,69 @@ class FakeWorld implements World {
       points += pointsFor('plan_kept');
       why.add('без нехватки');
     }
-    if (_depositsThisWeek > 0 &&
-        _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare) {
+    final bool savedRegularly = _depositsThisWeek > 0 &&
+        _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare;
+    if (savedRegularly) {
       points += pointsFor('saved_regularly');
       why.add('отложено не меньше '
           '${(config.savedRegularlyMinShare * 100).round()} % дохода');
     }
+
+    // Рост недели к прошлой (P7) — то же правило, что у домена.
+    String? growth;
+    int growthDelta = 0;
+    final int? earnedBefore = _earnedLastWeek;
+    if (earnedBefore != null) {
+      final bool up = (_earnedThisWeek > 0 &&
+              _earnedThisWeek >=
+                  earnedBefore * (1 + config.weekGrowthIncomeMinShare) -
+                      _eps) ||
+          savedRegularly ||
+          _goalsBoughtThisWeek > 0 ||
+          _stageAt(_growthPoints + points) != stageBefore;
+      if (up) {
+        growth = weekGrowthUp;
+        growthDelta = config.weekGrowthBonus;
+        _flatWeeks = 0;
+      } else {
+        growth = weekGrowthFlat;
+        _flatWeeks++;
+        growthDelta =
+            -math.min(config.stagnationMax, config.stagnationStep * _flatWeeks);
+      }
+    }
+
+    // Недельное 😊: еда, питомцы, дом, одежда, рост, остывание, помощь семьи.
+    int weekly = _foods[eatenFood]!.happiness + growthDelta;
+    weekly += math.min(
+        _petsHappinessCap,
+        _feedingPets.fold<int>(
+            0, (int a, String id) => a + _pets[id]!.happiness));
+    weekly += _homes[_rentHomeId]!.happiness;
+    for (final MapEntry<String, _Cloth> c in _clothes.entries) {
+      final int? bought = _owned[c.key];
+      if (bought == null) continue;
+      final int age = _weekNo - bought;
+      if (age >= 1 && age < c.value.fade.length) weekly += c.value.fade[age];
+    }
+    final double decay = config.weeklyDecayBase +
+        config.weeklyDecayK *
+            (_happinessAtWeekStart - config.happinessNeutral) +
+        (_feedingPets.contains('pet_fish') ? -1 : 0);
+    weekly -= decay.round();
+    if (familyHelped) weekly += _familyHelpHappiness;
+    _happiness = (_happiness + weekly).clamp(0, 100);
+    _moodCause(
+        weekClosedMoodCause(
+          fromFamily: missing,
+          fromGoal: withdrawn,
+          downgraded: eatenFood != _foodId,
+          endedBy: _endedBy,
+          growth: growth,
+        ),
+        _happiness - before,
+        always: true);
+
     _growthPoints += points;
     final bool grew = _stage != stageBefore;
     if (grew) {
@@ -1477,6 +1542,8 @@ class FakeWorld implements World {
       reasonCode: familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — $due.$shortfall Очки роста: +$points'
           '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
+          '${growth == weekGrowthUp ? ' Неделя роста: +$growthDelta 😊.' : ''}'
+          '${growth == weekGrowthFlat ? ' Неделя без роста: $growthDelta 😊.' : ''}'
           '${grew ? ' Финни переезжает дальше!' : ''}',
       nextStep: 'Новая неделя',
       coins: -fromPockets,

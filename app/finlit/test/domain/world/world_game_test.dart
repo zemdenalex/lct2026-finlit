@@ -7,14 +7,18 @@ import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'week_growth_scenario.dart';
 import 'week_one_scenario.dart';
 
 void main() {
-  group('WorldGame', () => weekOneEnergyScenario(WorldGame.new));
+  group('WorldGame', () {
+    weekOneEnergyScenario(WorldGame.new);
+    weekGrowthScenario((WorldConfig c) => WorldGame(config: c));
+  });
 
   test(
       'пример Насти (v13, слайд 17): две смены консультанта, 500 в ЦЕЛЬ на '
-      'рыбку, счёт 450 → ⚡ 2, остаток 50, 😊 64', () {
+      'рыбку, счёт 450 → ⚡ 2, остаток 50, 😊 61', () {
     // Слайд 17 написан до решений 27.09: рыбка 500 (теперь 400) и без
     // стартового подарка 200. Переопределяем ровно эти числа — заодно видно,
     // что они приходят из конфига, а не из кода. Смены обычные (оценка ниже
@@ -51,8 +55,10 @@ void main() {
     final ResourceSnapshot s = w.snapshot;
     expect(s.available, 50, reason: 'после всех трат остаётся 50');
     expect(s.goal, 0);
-    expect(s.happiness, 64,
-        reason: '50 + 6 парк + 10 цель + 3 сон + 1 простая еда − 6 остывание');
+    expect(s.happiness, 61,
+        reason: '50 + 6 парк + 10 цель + 3 сон + 1 простая еда − 6 остывание '
+            '− 3 игровых дня (две смены и парк, P7); неделя 1 — без проверки '
+            'роста');
     expect(s.owned, contains('pet_fish'));
 
     expect(w.startWeek().ok, isTrue);
@@ -100,33 +106,44 @@ void main() {
     expect(w.snapshot.free, 300, reason: 'ровно ставка, без бонуса');
     expect(w.snapshot.experience, 0);
     expect(w.snapshot.energy, closeTo(7, 1e-9), reason: 'ровно цена карточки');
-    expect(w.snapshot.happiness, 50);
+    expect(w.snapshot.happiness, 49, reason: 'только игровой день, P7');
     expect(w.offer('consultant')!.pay, 300,
         reason: 'без опыта ставка не растёт');
 
-    // Оценка 1 — хорошая: 300 + 60, ⚡ 3 + 0,5, 😊 −1.
+    // Оценка 1 — хорошая: 300 + 60, ⚡ 3 + 0,5, 😊 −1 за старание и −1 день.
     final WorldResult good = w.completeJob('consultant', score: 1);
     expect(good.ok, isTrue, reason: good.reason);
     expect(w.snapshot.free, 660);
     expect(w.snapshot.experience, 1);
     expect(w.snapshot.energy, closeTo(3.5, 1e-9));
-    expect(w.snapshot.happiness, 49);
+    expect(w.snapshot.happiness, 47);
     expect(good.energy, closeTo(-3.5, 1e-9));
-    expect(good.happiness, -1);
+    expect(good.happiness, -2);
     final JobOffer grown = w.offer('consultant')!;
-    expect(grown.experiencePercent, 3);
-    expect(grown.pay, 308, reason: '300 × 1,03 × 0,996 (😊 49) = 307,8');
+    expect(grown.experiencePercent, 2);
+    expect(grown.pay, 306,
+        reason: '300 × 1,02 (P8); настроение — по 😊 на начало недели (50)');
 
-    // Ровно 0,75 — ещё хорошая. Кассир: 260 × 1,03 × 0,996 = 267, бонус
-    // 53 × 0,75 = 40; ⚡ 3,01 + 0,5 сверху, но осталось только 0,49.
+    // Ровно 0,75 — ещё хорошая. Кассир: 260 × 1,02 = 265, бонус
+    // 53 × 0,75 = 40; ⚡ 3 + 0,5 — ровно всё, что осталось.
     final WorldResult edge = w.completeJob('cashier', score: 0.75);
     expect(edge.ok, isTrue, reason: edge.reason);
-    expect(w.snapshot.free, 660 + 267 + 40);
+    expect(w.snapshot.free, 660 + 265 + 40);
     expect(w.snapshot.experience, 2);
-    expect(w.snapshot.energy, closeTo(0, 1e-9),
-        reason: 'надбавка ⚡ — сколько осталось, в минус не уходим');
-    expect(w.snapshot.happiness, 48);
+    expect(w.snapshot.energy, closeTo(0, 1e-9));
+    expect(w.snapshot.happiness, 45);
     expect(w.phase, WeekPhase.review, reason: '⚡ кончилась — неделя закрыта');
+
+    // Надбавка ⚡ — сколько осталось: хорошая смена ровно на остаток ⚡ не
+    // уводит в минус (10 − 3 − 3 − 2 = 2, садовник стоит 2 + 0,5).
+    final WorldGame low = WorldGame()..startWeek();
+    low.plan(needs: 400, wants: 0, goal: 0);
+    low.completeJob('consultant', score: 0);
+    low.completeJob('cashier', score: 0);
+    low.completeJob('gardener', score: 0);
+    expect(low.completeJob('gardener', score: 1).ok, isTrue);
+    expect(low.snapshot.energy, closeTo(0, 1e-9),
+        reason: 'надбавка ⚡ — сколько осталось, в минус не уходим');
   });
 
   group('правило нехватки', () {

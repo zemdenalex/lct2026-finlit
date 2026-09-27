@@ -300,6 +300,22 @@ class StageRule {
   final double payStep;
 }
 
+/// `happiness.week_growth` (P7): рост недели к прошлой — бонус, неделя без
+/// роста — штраф, растущий с каждой такой неделей подряд.
+class WeekGrowthRule {
+  const WeekGrowthRule({
+    required this.incomeMinShare,
+    required this.growthBonus,
+    required this.stagnationStep,
+    required this.stagnationMax,
+  });
+
+  final double incomeMinShare;
+  final int growthBonus;
+  final int stagnationStep;
+  final int stagnationMax;
+}
+
 class Clamp {
   const Clamp({required this.perPoint, required this.min, required this.max});
 
@@ -336,6 +352,8 @@ class EconomyContent {
     required this.energyCostMult,
     required this.decayBase,
     required this.decayK,
+    required this.dayDrain,
+    required this.weekGrowth,
     required this.leisureWeeklyCap,
     required this.goalReachedBonus,
     required this.food,
@@ -400,6 +418,12 @@ class EconomyContent {
   final Clamp energyCostMult;
   final double decayBase;
   final double decayK;
+
+  /// −😊 за игровой день (`happiness.day_drain`, P7).
+  final int dayDrain;
+
+  /// Проверка роста недели (`happiness.week_growth`, P7).
+  final WeekGrowthRule weekGrowth;
   final int leisureWeeklyCap;
   final int goalReachedBonus;
 
@@ -532,6 +556,7 @@ EconomyContent _parseEconomy(_Node r) {
   final _Node snack = en['snack'];
   final _Node hap = r['happiness'];
   final _Node decay = hap['weekly_decay'];
+  final _Node weekGrowth = hap['week_growth'];
   final _Node pets = r['pets'];
   final _Node tr = r['transport'];
   final _Node decor = r['decor'];
@@ -765,6 +790,13 @@ EconomyContent _parseEconomy(_Node r) {
     energyCostMult: clamp(hap['energy_cost_mult']),
     decayBase: decay['base'].number,
     decayK: decay['k'].number,
+    dayDrain: hap['day_drain'].integer,
+    weekGrowth: WeekGrowthRule(
+      incomeMinShare: weekGrowth['income_min_share'].number,
+      growthBonus: weekGrowth['growth_bonus'].integer,
+      stagnationStep: weekGrowth['stagnation_step'].integer,
+      stagnationMax: weekGrowth['stagnation_max'].integer,
+    ),
     leisureWeeklyCap: hap['leisure_weekly_cap'].integer,
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,

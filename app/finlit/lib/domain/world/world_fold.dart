@@ -75,6 +75,19 @@ class WorldState {
   int snacksThisWeek = 0;
   int incomeThisWeek = 0;
 
+  /// Заработок недели для проверки роста (P7): оплата смен и деньги событий,
+  /// без стипендии.
+  int earnedThisWeek = 0;
+
+  /// Заработок прошлой недели; null — прошлой недели ещё не было.
+  int? earnedLastWeek;
+
+  /// Сколько целей куплено на этой неделе (питомец, транспорт, жильё).
+  int goalsBoughtThisWeek = 0;
+
+  /// Недель без роста подряд (P7): от него растёт штраф застоя.
+  int flatWeeks = 0;
+
   /// Чистое отложенное за неделю: взносы в ЦЕЛЬ минус снятое из неё.
   int depositsThisWeek = 0;
 
@@ -121,11 +134,14 @@ class WorldState {
   /// Сколько монет в карманах, из которых платятся счета (без ЦЕЛИ).
   int get pockets => need + want + free;
 
-  WorldStage get stage {
+  WorldStage get stage => stageAt(growthPoints);
+
+  /// Стадия при [points] очках роста — и для «станет ли переезд» в итогах.
+  WorldStage stageAt(int points) {
     WorldStage s = WorldStage.values.first;
     for (int i = 0; i < WorldStage.values.length; i++) {
       if (i < config.stageMinPoints.length &&
-          growthPoints >= config.stageMinPoints[i]) {
+          points >= config.stageMinPoints[i]) {
         s = WorldStage.values[i];
       }
     }
@@ -210,6 +226,7 @@ class WorldState {
         fromGoal: a['fromGoal'] as int? ?? 0,
         downgraded: a['downgraded'] as bool? ?? false,
         endedBy: endedBy,
+        growth: a['growth'] as String?,
       );
       moodCauseDelta = e.happiness;
     } else if (e.happiness != 0 || k == WorldLedgerKind.energyOut) {
@@ -217,6 +234,10 @@ class WorldState {
       moodCauseDelta = e.happiness;
     }
     if (k == WorldLedgerKind.weekStarted) {
+      // Прошлая неделя для проверки роста — только если она была.
+      earnedLastWeek = weekNo == 0 ? null : earnedThisWeek;
+      earnedThisWeek = 0;
+      goalsBoughtThisWeek = 0;
       weekNo = e.weekNo;
       phase = WeekPhase.planning;
       rentHomeId = homeId;
@@ -246,6 +267,7 @@ class WorldState {
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
       incomeThisWeek += e.free;
+      earnedThisWeek += e.free;
       day++;
     } else if (k == WorldLedgerKind.leisure) {
       leisureHappinessThisWeek += e.happiness;
@@ -260,6 +282,7 @@ class WorldState {
       eventsShownThisWeek++;
     } else if (k == WorldLedgerKind.eventChoice) {
       incomeThisWeek += a['income'] as int? ?? 0;
+      earnedThisWeek += a['income'] as int? ?? 0;
       depositsThisWeek += e.goal;
       // Повтор эффекта в начале недели — не выбор: событие не закрывает.
       if (e.reasonCode != 'event.recurring') {
@@ -296,6 +319,7 @@ class WorldState {
         k == WorldLedgerKind.itemOwned) {
       final String id = a['itemId']! as String;
       owned[id] = e.weekNo;
+      if (k != WorldLedgerKind.itemOwned) goalsBoughtThisWeek++;
       if (k == WorldLedgerKind.petBought) activePetId ??= id;
       if (k == WorldLedgerKind.homeBought) homeId = id;
       if (activeGoalId == id) activeGoalId = null;
@@ -315,6 +339,9 @@ class WorldState {
     } else if (k == LedgerKind.periodClosed) {
       billsPaid = true;
       growthPoints += a['points'] as int? ?? 0;
+      final Object? growth = a['growth'];
+      if (growth == weekGrowthFlat) flatWeeks++;
+      if (growth == weekGrowthUp) flatWeeks = 0;
       carryNextWeek += (a['foodEnergyNext'] as num? ?? 0).toDouble();
     }
   }

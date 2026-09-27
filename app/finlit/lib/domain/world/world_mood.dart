@@ -13,10 +13,15 @@ import 'contract.dart';
 /// - `week.energy_out` — силы кончились → `mood.tired`;
 /// - итоги недели по старшинству: `bills.family_help` → `bills.from_goal`
 ///   (нехватку закрыли из копилки) → `bills.downgraded` (на еду не хватило,
-///   взяли простую) → `week.tired` (неделя кончилась по ⚡).
+///   взяли простую) → `week.stagnation` (неделя без роста, P7) →
+///   `week.tired` (неделя кончилась по ⚡) → `week.growth` (неделя роста, P7).
 ///
 /// Обычные итоги недели (`week.closed`) без изменения 😊 причиной не
 /// считаются: тогда фраза по уровню 😊, прошлая неделя не тянется.
+///
+/// `day.passed` (P7: игровой день тратит 😊) пишется перед самим действием,
+/// поэтому причиной становится, только если действие 😊 не изменило —
+/// например, обычная смена.
 MoodReason moodReasonFor({
   required int happiness,
   required WeekPhase phase,
@@ -38,6 +43,12 @@ MoodReason moodReasonFor({
           'mood.shortfall_food', 'На счета не хватило — Финни ел простую еду.'),
       'week.tired' => const MoodReason('mood.tired_week',
           'Силы кончились раньше сна — Финни не отдохнул как следует.'),
+      'week.stagnation' => const MoodReason(
+          'mood.stagnation',
+          'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
+              'больше, отложить на цель или купить мечту — и станет веселее.'),
+      'week.growth' => const MoodReason('mood.growth',
+          'Финни растёт: эта неделя лучше прошлой — и это радует!'),
       // Остальные — только если 😊 изменилось.
       _ when !changed => null,
       // Последствия выбора в событии (`event.*`) — те же причины, что у
@@ -53,6 +64,10 @@ MoodReason moodReasonFor({
         const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>
         const MoodReason('mood.pet', 'Питомец рядом — Финни веселее.'),
+      'day.passed' => const MoodReason(
+          'mood.days',
+          'Дни идут — радость понемногу тратится, как силы. Отдых, питомец '
+              'или обновка её вернут.'),
       'sleep.bonus' =>
         const MoodReason('mood.slept', 'Финни выспался — настроение лучше.'),
       'job.payout' => up
@@ -91,15 +106,25 @@ MoodReason moodReasonFor({
 
 /// Код причины настроения для итогов недели — одно правило старшинства для
 /// свёртки журнала и `FakeWorld`.
+///
+/// [growth] — итог проверки роста (P7): `up`, `flat` или null (неделя 1 —
+/// сравнивать не с чем).
 String weekClosedMoodCause({
   required int fromFamily,
   required int fromGoal,
   required bool downgraded,
   required WeekEnd? endedBy,
+  String? growth,
 }) {
   if (fromFamily > 0) return 'bills.family_help';
   if (fromGoal > 0) return 'bills.from_goal';
   if (downgraded) return 'bills.downgraded';
+  if (growth == weekGrowthFlat) return 'week.stagnation';
   if (endedBy == WeekEnd.energyOut) return 'week.tired';
+  if (growth == weekGrowthUp) return 'week.growth';
   return 'week.closed';
 }
+
+/// Итог проверки роста в `periodClosed.args.growth` (P7).
+const String weekGrowthUp = 'up';
+const String weekGrowthFlat = 'flat';

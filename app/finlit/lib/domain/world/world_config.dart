@@ -3,7 +3,7 @@
 /// 🔴 Домен не читает файлы (`layering_test`). Конфиг из файла строит
 /// `lib/data/world_config_from_content.dart` и передаёт в `WorldGame`.
 /// Значения по умолчанию = `content/economy.json` v0.3 (Настя v13 + решения
-/// 27.09, `docs/game/open-questions.md` P1–P7): их читают `WorldGame()` без
+/// 27–28.09, `docs/game/open-questions.md` P1–P8): их читают `WorldGame()` без
 /// конфига и `FakeWorld`, а тест загрузчика сверяет их с файлом.
 ///
 /// Имена полей повторяют ключи `economy.json`, чтобы загрузчик был прямым
@@ -166,7 +166,12 @@ class WorldConfig {
     this.energyCostMultMin = 0.85,
     this.energyCostMultMax = 1.15,
     this.weeklyDecayBase = 6,
-    this.weeklyDecayK = 0.5,
+    this.weeklyDecayK = 0.7,
+    this.happinessDayDrain = 1,
+    this.weekGrowthIncomeMinShare = 0.1,
+    this.weekGrowthBonus = 2,
+    this.stagnationStep = 3,
+    this.stagnationMax = 9,
     this.leisureWeeklyCap = 16,
     this.goalReachedBonus = 10,
     this.petsHappinessCap = 14,
@@ -175,9 +180,9 @@ class WorldConfig {
     this.simpleFoodId = 'food_simple',
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
-    this.maxShiftsPerWeek = 5,
+    this.maxShiftsPerWeek = 4,
     this.maxShiftsPerJobPerWeek = 2,
-    this.experienceGrowth = 1.03,
+    this.experienceGrowth = 1.02,
     this.goodScoreMin = 0.75,
     this.goodShiftEnergyExtra = 0.5,
     this.goodShiftHappiness = -1,
@@ -244,9 +249,28 @@ class WorldConfig {
   final double energyCostMultMax;
 
   /// Остывание в конце недели: base + k × (😊 на начало недели − нейтраль).
-  /// v13: 6 при 😊 50 (в старом файле 12).
+  /// v13: 6 при 😊 50 (в старом файле 12); k 0,7 — A15 (P7), выше 50
+  /// остывает сильнее, чем при 0,5, и 😊 не сидит на 100.
   final double weeklyDecayBase;
   final double weeklyDecayK;
+
+  /// P7 (Денис 28.09): каждый игровой день — действие, которое тратит ⚡
+  /// (смена, досуг, событие с тратой ⚡), — ещё и −это 😊, как −1 ⚡ «на
+  /// жизнь» (`happiness.day_drain`).
+  final int happinessDayDrain;
+
+  /// P7, проверка роста в итогах недели (`happiness.week_growth`): заработок
+  /// недели (смены и деньги событий, без стипендии) вырос хотя бы на эту долю
+  /// к прошлой неделе — это рост.
+  final double weekGrowthIncomeMinShare;
+
+  /// 😊 за неделю роста (`growth_bonus`).
+  final int weekGrowthBonus;
+
+  /// Неделя без роста: −[stagnationStep] × недель без роста подряд, но не
+  /// больше [stagnationMax] (`stagnation_step`, `stagnation_max`).
+  final int stagnationStep;
+  final int stagnationMax;
   final int leisureWeeklyCap;
   final int goalReachedBonus;
   final int petsHappinessCap;
@@ -262,10 +286,11 @@ class WorldConfig {
   final String startHomeId;
 
   // ── работа ──
+  /// Не больше стольких смен за неделю всего (P8: 4).
   final int maxShiftsPerWeek;
   final int maxShiftsPerJobPerWeek;
 
-  /// Оплата × это^опыт; опыт — хорошо сделанные смены (P1).
+  /// Оплата × это^опыт; опыт — хорошо сделанные смены (P1; P8: 1,02).
   final double experienceGrowth;
 
   /// Порог «хорошо сделано» для оценки мини-игры 0..1
