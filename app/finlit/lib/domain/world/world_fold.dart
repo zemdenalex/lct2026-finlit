@@ -4,6 +4,17 @@ import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_mood.dart';
 
+/// Эффект события, который повторяется в начале недель [fromWeek]..[toWeek]
+/// (`effects.recurring`). [effect] — сам эффект в форме `events.json`: он
+/// записан в журнал при выборе, поэтому правка файла не меняет прошлое.
+typedef ActiveRecurring = ({
+  String eventId,
+  String choiceId,
+  int fromWeek,
+  int toWeek,
+  Map<String, Object?> effect,
+});
+
 /// Округление ⚡ до сотых — чтобы 10 − 3 − 3 − 2 давало ровно 2, а не 1,9999.
 double roundEnergy(double v) => (v * 100).round() / 100;
 
@@ -74,8 +85,30 @@ class WorldState {
   int day = 0;
   int lastTapDay = -1;
 
-  /// Последнее, что изменило 😊: `reasonCode` записи и на сколько — для
-  /// причины настроения (A12).
+  // ── события недели (A10) ──
+
+  /// Событие, которое ждёт выбора (показано и ещё не решено).
+  String? pendingEventId;
+  int eventsShownThisWeek = 0;
+
+  /// id события → неделя последнего показа.
+  final Map<String, int> eventLastShown = <String, int>{};
+
+  /// id события → неделя показа **перед** последним (−1 — не было): от неё
+  /// считается свежесть метки для вариантов показанного события.
+  final Map<String, int> eventPrevShown = <String, int>{};
+
+  /// Метка события → неделя, когда поставлена в последний раз.
+  final Map<String, int> flagsSetWeek = <String, int>{};
+
+  /// Повторяющиеся эффекты выборов (челлендж «Копилка»).
+  final List<ActiveRecurring> recurring = <ActiveRecurring>[];
+
+  /// Добавка событий к обязательному счёту этой недели (рюкзак).
+  int extraBill = 0;
+
+  /// Последнее, что изменило 😊 или закрыло неделю: код причины и на
+  /// сколько — для причины настроения (A12, `moodReasonFor`).
   String? moodCauseCode;
   int moodCauseDelta = 0;
 
@@ -120,7 +153,7 @@ class WorldState {
 
   int get rentBill => config.home(rentHomeId)?.weeklyCost ?? 0;
 
-  int get weeklyBill => petFoodBill + foodBill + rentBill;
+  int get weeklyBill => petFoodBill + foodBill + rentBill + extraBill;
 
   ResourceSnapshot get snapshot => ResourceSnapshot(
         weekNo: weekNo,
@@ -169,12 +202,18 @@ class WorldState {
 
     final Enum k = e.kind;
     final Map<String, Object?> a = e.args;
-    if (e.happiness != 0) {
-      // Итоги недели с помощью семьи объясняются помощью, а не остыванием.
-      moodCauseCode =
-          e.reasonCode == 'week.closed' && (a['fromFamily'] as int? ?? 0) > 0
-              ? 'bills.family_help'
-              : e.reasonCode;
+    // Причина настроения (A12): итоги недели и конец сил называются всегда,
+    // остальное — если 😊 изменилось. `endedBy` здесь ещё той же недели.
+    if (k == LedgerKind.periodClosed) {
+      moodCauseCode = weekClosedMoodCause(
+        fromFamily: a['fromFamily'] as int? ?? 0,
+        fromGoal: a['fromGoal'] as int? ?? 0,
+        downgraded: a['downgraded'] as bool? ?? false,
+        endedBy: endedBy,
+      );
+      moodCauseDelta = e.happiness;
+    } else if (e.happiness != 0 || k == WorldLedgerKind.energyOut) {
+      moodCauseCode = e.reasonCode;
       moodCauseDelta = e.happiness;
     }
     if (k == WorldLedgerKind.weekStarted) {
@@ -191,6 +230,9 @@ class WorldState {
       depositsThisWeek = 0;
       incomeThisWeek = 0;
       carryNextWeek = 0;
+      pendingEventId = null;
+      eventsShownThisWeek = 0;
+      extraBill = 0;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
     } else if (k == LedgerKind.planConfirmed) {
@@ -207,7 +249,37 @@ class WorldState {
       day++;
     } else if (k == WorldLedgerKind.leisure) {
       leisureHappinessThisWeek += e.happiness;
+      // Досуг события из копилки (`pay_from: savings`) — снятое из ЦЕЛИ.
+      depositsThisWeek += e.goal;
       day++;
+    } else if (k == WorldLedgerKind.eventShown) {
+      final String id = a['eventId']! as String;
+      eventPrevShown[id] = eventLastShown[id] ?? -1;
+      eventLastShown[id] = e.weekNo;
+      pendingEventId = id;
+      eventsShownThisWeek++;
+    } else if (k == WorldLedgerKind.eventChoice) {
+      incomeThisWeek += a['income'] as int? ?? 0;
+      depositsThisWeek += e.goal;
+      // Повтор эффекта в начале недели — не выбор: событие не закрывает.
+      if (e.reasonCode != 'event.recurring') {
+        pendingEventId = null;
+        final Object? flag = a['flag'];
+        if (flag is String) flagsSetWeek[flag] = e.weekNo;
+        extraBill += a['extraBill'] as int? ?? 0;
+        carryNextWeek += (a['energyNextWeek'] as num? ?? 0).toDouble();
+        if (e.energy < 0) day++;
+        final Object? rec = a['recurring'];
+        if (rec is Map) {
+          recurring.add((
+            eventId: a['eventId']! as String,
+            choiceId: a['choiceId']! as String,
+            fromWeek: e.weekNo + 1,
+            toWeek: e.weekNo + (a['recurringWeeks'] as int? ?? 0),
+            effect: rec.cast<String, Object?>(),
+          ));
+        }
+      }
     } else if (k == WorldLedgerKind.goalSliderDeposit) {
       depositsThisWeek += e.goal;
     } else if (k == LedgerKind.savingsWithdraw) {

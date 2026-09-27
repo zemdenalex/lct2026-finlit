@@ -193,7 +193,8 @@ class ResourceSnapshot {
   final int shiftsThisWeek;
 
   /// Сумма обязательных счетов, которые спишутся в конце этой недели:
-  /// еда + корм питомцам + жильё. Питомец, купленный на этой неделе, ест
+  /// еда + корм питомцам + жильё + добавка события (рюкзак,
+  /// `required_extra_pocket_x`). Питомец, купленный на этой неделе, ест
   /// со следующей.
   final int weeklyBill;
 
@@ -666,7 +667,7 @@ class PendingEvent {
 
   /// Здание города с «!» (`city_screen.dart → cityBuildings`: `home`,
   /// `grocery`, `job-centre`, `pet-shop`, `park`, `cinema`, `piggy-bank`).
-  /// 🔴 В `events.json` поля нет (open-questions Р4) — пока задаёт мир.
+  /// Из `events.json → events[].building` (добавлено 27.09, закрывает Р4).
   final String buildingId;
 
   final List<PendingEventChoice> choices;

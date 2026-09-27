@@ -133,6 +133,44 @@ void _contractC2(NewWorld newWorld) {
     expect(w.snapshot.moodReason.code, 'mood.family_help');
   });
 
+  // Защищает: нехватка на счета называется, даже если помощь семьи не
+  // понадобилась и 😊 за это не штрафуется. Уронит: причина берётся только
+  // из записей, изменивших 😊, — тогда итоги говорят «радость остыла».
+  test('A12: нехватку закрыли копилкой — причина называет копилку', () {
+    final World w = newWorld()..startWeek();
+    w.plan(needs: 0, wants: 0, goal: 0); // 400 против счёта 450
+    w.sleep();
+    final WorldResult r = w.payBills(takeFromGoal: true);
+    expect(r.goal, lessThan(0), reason: 'взяли из копилки');
+    expect(w.snapshot.moodReason.code, 'mood.shortfall_goal');
+  });
+
+  test('A12: на выбранную еду не хватило — причина называет простую еду', () {
+    final World w = newWorld()..startWeek();
+    w.plan(needs: 0, wants: 0, goal: 0);
+    w.withdrawFromGoal(100); // в карманах 500
+    w.chooseFood('food_regular'); // счёт 550 → с простой едой 450
+    expect(w.snapshot.weeklyBill, greaterThan(w.snapshot.available));
+    w.sleep();
+    expect(w.payBills().goal, 0, reason: 'копилку не трогали');
+    expect(w.snapshot.moodReason.code, 'mood.shortfall_food');
+  });
+
+  // Защищает: «силы кончились» объясняет настроение, хотя в файле штраф 😊
+  // за это 0. Уронит: причина — только записи с изменением 😊.
+  test('A12: силы кончились — Финни устал, и в итогах недели тоже', () {
+    final World w = newWorld()..startWeek();
+    w.withdrawFromGoal(100); // + 400 в НУЖНО = 500 против счёта 450
+    expect(w.plan(needs: 400, wants: 0, goal: 0).ok, isTrue);
+    while (w.phase == WeekPhase.living) {
+      expect(w.leisure('park').ok, isTrue);
+    }
+    expect(w.snapshot.endedBy, WeekEnd.energyOut);
+    expect(w.snapshot.moodReason.code, 'mood.tired');
+    w.payBills();
+    expect(w.snapshot.moodReason.code, 'mood.tired_week');
+  });
+
   // Карточка A14, «готово когда»: перезапуск посреди онбординга продолжает с
   // того же шага. Уронит: выбор не сохранили сразу на шаге.
   test('A14: ник, облик и имя сохраняются сразу — новый мир продолжает', () {

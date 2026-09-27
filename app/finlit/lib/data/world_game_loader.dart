@@ -1,0 +1,35 @@
+import '../domain/world/world_config.dart';
+import '../domain/world/world_game.dart';
+import 'content_loader.dart' show ReadAsset;
+import 'onboarding_store.dart';
+import 'storage.dart';
+import 'world_config_from_content.dart';
+import 'world_content.dart';
+
+/// Настоящий мир из файлов: `assets/content/world/*.json` → [WorldConfig] →
+/// [WorldGame] (карточки A11, A14).
+///
+/// Цены каталога, работы, еда и перки берутся из контента, а не из значений
+/// по умолчанию в коде. Прогресс онбординга читается из [Storage] и
+/// сохраняется туда же на каждом шаге. Журнал мира здесь не сохраняется —
+/// это отдельная карточка.
+///
+/// ```dart
+/// final WorldGame world = await openWorldGame(
+///   read: rootBundle.loadString,
+///   storage: await FileStorage.open(),
+/// );
+/// ```
+Future<WorldConfig> loadWorldConfig(ReadAsset read) async =>
+    worldConfigFromContent(await WorldContentLoader(read).load());
+
+/// [WorldGame] на числах из контента и с онбордингом из [storage].
+Future<WorldGame> openWorldGame({
+  required ReadAsset read,
+  required Storage storage,
+}) async =>
+    WorldGame(
+      config: await loadWorldConfig(read),
+      onboarding: await loadOnboarding(storage),
+      saveOnboarding: saveOnboardingTo(storage),
+    );

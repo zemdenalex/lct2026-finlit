@@ -92,8 +92,8 @@ List<WorldCatalogItem> catalogFromConfig(
         price: l.price,
         happiness: l.happiness,
         energy: -leisureEnergy(l),
-        requires: l.id == 'pet_play' ? 'any_pet' : null,
-        requiresText: l.id == 'pet_play' ? 'Нужен питомец' : null,
+        requires: l.requires,
+        requiresText: l.needsPet ? 'Нужен питомец' : null,
       ),
   ];
 }

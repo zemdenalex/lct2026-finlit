@@ -197,12 +197,13 @@ class FakeWorld implements World {
   final Map<String, int> _eventShownWeek = <String, int>{};
   final Set<String> _flags = <String>{};
 
-  // Причина настроения (A12): последнее, что изменило 😊.
+  // Причина настроения (A12): последнее, что изменило 😊 или закрыло
+  // неделю ([always] — называть и без изменения 😊, как в свёртке домена).
   String? _moodCode;
   int _moodDelta = 0;
 
-  void _moodCause(String code, int delta) {
-    if (delta == 0) return;
+  void _moodCause(String code, int delta, {bool always = false}) {
+    if (delta == 0 && !always) return;
     _moodCode = code;
     _moodDelta = delta;
   }
@@ -597,7 +598,7 @@ class FakeWorld implements World {
       if (_weekNo < e.minWeek) continue;
       if (e.needsPet && _petCount == 0) continue;
       final int? last = _eventShownWeek[e.id];
-      if (last != null && _weekNo - last < 4) continue;
+      if (last != null && _weekNo - last < config.eventRepeatWeeks) continue;
       _weekEventId = e.id;
       _eventShownWeek[e.id] = _weekNo;
       _write(WorldLedgerKind.eventShown, 'Событие: ${e.title}');
@@ -772,6 +773,9 @@ class FakeWorld implements World {
     final int saved = _pocketShare(c.savingsX);
     _goal += saved;
     _depositsThisWeek += saved;
+    // Подарок в копилку — новые деньги: доход недели, как в свёртке домена
+    // (`income`), иначе очко «откладывал» даётся легче, чем в настоящей игре.
+    if (saved > 0) _incomeThisWeek += saved;
     _extraBill += _pocketShare(c.billX);
     _happiness = (_happiness + c.happiness).clamp(0, 100);
     if (c.energy != 0) {
@@ -1099,7 +1103,9 @@ class FakeWorld implements World {
     if (_energy + _eps < _cheapestAction) {
       _phase = WeekPhase.review;
       _endedBy = WeekEnd.energyOut;
+      final int before = _happiness;
       _happiness = (_happiness + _exhaustedHappiness).clamp(0, 100);
+      _moodCause('week.energy_out', _happiness - before, always: true);
       _write(WorldLedgerKind.energyOut, 'Силы кончились — Финни лёг спать');
       return ' Силы кончились — Финни устал и лёг спать.';
     }
@@ -1426,25 +1432,34 @@ class FakeWorld implements World {
     weekly -= decay.round();
     if (familyHelped) weekly += _familyHelpHappiness;
     _happiness = (_happiness + weekly).clamp(0, 100);
-    _moodCause(familyHelped ? 'bills.family_help' : 'week.closed',
-        _happiness - before);
+    _moodCause(
+        weekClosedMoodCause(
+          fromFamily: missing,
+          fromGoal: withdrawn,
+          downgraded: eatenFood != _foodId,
+          endedBy: _endedBy,
+        ),
+        _happiness - before,
+        always: true);
 
     // Очки роста (T1).
     final WorldStage stageBefore = _stage;
     int points = 0;
     final List<String> why = <String>[];
+    int pointsFor(String reason) => config.growthPointsPerReason[reason] ?? 0;
     if (!familyHelped) {
-      points++;
+      points += pointsFor('required_covered');
       why.add('обязательное закрыто своими деньгами');
     }
     if (steps.isEmpty) {
-      points++;
+      points += pointsFor('plan_kept');
       why.add('без нехватки');
     }
     if (_depositsThisWeek > 0 &&
         _depositsThisWeek >= _incomeThisWeek * config.savedRegularlyMinShare) {
-      points++;
-      why.add('отложено не меньше 10 % дохода');
+      points += pointsFor('saved_regularly');
+      why.add('отложено не меньше '
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода');
     }
     _growthPoints += points;
     final bool grew = _stage != stageBefore;

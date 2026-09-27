@@ -253,6 +253,52 @@ void main() {
         reason: 'взнос 40 − снято 40 = отложено 0');
   });
 
+  // Защищает: 😊 досуга с питомцами и очки роста считаются по конфигу
+  // (`per_extra_pet`, `growth.points`), а не константами в коде. Уронит:
+  // вернули «+1 за питомца» или «одно очко за причину» — при числах файла
+  // (все по 1) этого не видно, поэтому здесь числа другие.
+  test('per_extra_pet и очки за причину недели — из конфига', () {
+    const WorldConfig base = WorldConfig();
+    final WorldGame w = WorldGame(
+      config: WorldConfig(
+        startGift: 2000,
+        leisure: <WorldLeisure>[
+          for (final WorldLeisure l in base.leisure)
+            l.id == 'pet_play'
+                ? WorldLeisure(
+                    id: l.id,
+                    title: l.title,
+                    price: l.price,
+                    energy: l.energy,
+                    happiness: l.happiness,
+                    perExtraPet: 3,
+                    requires: l.requires)
+                : l,
+        ],
+        growthPointsPerReason: const <String, int>{
+          'required_covered': 2,
+          'plan_kept': 0,
+          'saved_regularly': 5,
+        },
+      ),
+    )..startWeek();
+    expect(w.plan(needs: 300, wants: 0, goal: 100).ok, isTrue);
+    expect(w.completeJob('consultant', score: 0).ok, isTrue); // +300
+    expect(w.buy('pet_fish').ok, isTrue);
+    expect(w.buy('pet_hamster').ok, isTrue);
+    expect(w.leisure('pet_play').ok, isTrue);
+    expect(_last(w, WorldLedgerKind.leisure).happiness, 4 + 3,
+        reason: 'база 4 + 3 за второго питомца');
+
+    w.sleep();
+    expect(w.payBills().ok, isTrue);
+    final WorldEntry closed = _last(w, LedgerKind.periodClosed);
+    expect(closed.args['why'],
+        <String>['required_covered', 'plan_kept', 'saved_regularly']);
+    expect(closed.args['points'], 2 + 0 + 5);
+    expect(w.snapshot.growthPoints, 7);
+  });
+
   test('состояние — свёртка журнала: перезапуск из JSON даёт тот же мир', () {
     final WorldGame w = _weekTwoWithFish()
       ..chooseFood('food_regular')
