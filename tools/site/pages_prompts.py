@@ -41,8 +41,17 @@ button.copy,button.up{border:1px solid var(--accent);background:var(--accent);co
 """
 
 
+# Rounds, newest first: (json, txt, heading). Picks: code -> mark shown next to the prompt.
+ROUNDS = [("obrazcy-stilya-2", "Раунд 2: Финни-существо (мальчик + девочка) и здания Москвы"),
+          ("obrazcy-stilya", "Раунд 1: 5 категорий × 5 стилей")]
+PICKS = {"F-S1": "✅ выбран", "C-S2": "✅ выбран", "L-S5": "✅ выбран", "R-S3": "✅ выбран", "L-S4": "❌ худший"}
+
+
+def all_codes(repo: Path) -> list[str]:
+    return [d["code"] for name, _ in ROUNDS for d in json.loads((repo / f"docs/prompts/{name}.json").read_text(encoding="utf-8"))]
+
+
 def build_prompts(repo: Path, out: Path, page) -> None:
-    data = json.loads((repo / "docs/prompts/obrazcy-stilya.json").read_text(encoding="utf-8"))
     refs_src = repo / "docs/prompts/refs"
     refs_dst = out / "prompts" / "refs"
     refs_dst.mkdir(parents=True)
@@ -51,22 +60,28 @@ def build_prompts(repo: Path, out: Path, page) -> None:
     with zipfile.ZipFile(out / "prompts" / "refs.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(refs_src.iterdir()):
             z.write(f, f.name)
-    shutil.copy2(repo / "docs/prompts/obrazcy-stilya.txt", out / "prompts" / "obrazcy-stilya.txt")
+    for name, _ in ROUNDS:
+        shutil.copy2(repo / f"docs/prompts/{name}.txt", out / "prompts" / f"{name}.txt")
 
-    body = ('<h1>Промпты: пробный раунд стилей</h1><p class="lead">5 категорий × одни и те же 5 стилей (S1–S5). '
+    body = ('<h1>Промпты: пробные раунды стилей</h1><p class="lead">5 категорий × одни и те же 5 стилей (S1–S5). '
             'Для каждого промпта: приложить указанные картинки, вставить текст целиком в ChatGPT. Выбираем по стилю на категорию, '
             'дальше все варианты — в нём. Результат — в <a href="upload.html">Загрузки</a> с кодом промпта.</p>'
             '<p><a class="dl" href="prompts/refs.zip" download>Все референсы одним zip</a> '
-            '<a class="dl" href="prompts/obrazcy-stilya.txt" download>Все промпты .txt</a> '
-            '<a class="dl" href="prompts/refs/SOURCES.md" download>Откуда фото и лицензии</a></p>')
-    cat = None
-    for i, d in enumerate(data):
+            + " ".join(f'<a class="dl" href="prompts/{n}.txt" download>{n}.txt</a>' for n, _ in ROUNDS)
+            + ' <a class="dl" href="prompts/refs/SOURCES.md" download>Откуда фото и лицензии</a></p>')
+    i = 0
+    for name, heading in ROUNDS:
+      data = json.loads((repo / f"docs/prompts/{name}.json").read_text(encoding="utf-8"))
+      body += f'<h2 style="border-top:1px solid var(--line);padding-top:16px">{html.escape(heading)}</h2>'
+      cat = None
+      for d in data:
+        i += 1
         if d["cat"] != cat:
             cat = d["cat"]
-            body += f'<h2>{html.escape(d["title"])}</h2>'
+            body += f'<h3>{html.escape(d["title"])}</h3>'
         refs = "".join(f'<a href="prompts/refs/{r}" download><img src="prompts/refs/{r}" alt="{r}" loading="lazy">{r}</a>'
                        for r in d["refs"])
-        body += (f'<div class="pr" id="{d["code"]}"><div class="head"><b>{d["code"]} · {html.escape(d["style"])}</b>'
+        body += (f'<div class="pr" id="{d["code"]}"><div class="head"><b>{d["code"]} · {html.escape(d["style"])} {PICKS.get(d["code"], "")}</b>'
                  f'<button class="copy" data-for="p{i}">Копировать</button></div>'
                  f'<div class="refs"><span style="font-size:13px">Приложить:</span>{refs}</div>'
                  f'<pre id="p{i}">{html.escape(d["prompt"])}</pre></div>')

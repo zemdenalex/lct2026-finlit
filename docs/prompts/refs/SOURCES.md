@@ -11,3 +11,10 @@
 | `moodboard.png` | свой: Финни из ChatGPT-партии 26.09-2, питомцы, здания d072 | команда | свой |
 | `ref-finni-enot.png` | свой: `assets/finni/gpt/finni-a2-1.png` ×6 | команда | свой |
 | `ref-nash-magazin.png` | свой: `assets/city/d072/grocery.png` ×6 | команда | свой |
+| `ref-moskva-siti-foto.jpg` | [File:View from Imperia Tower Moscow 04-2014 img12.jpg](https://commons.wikimedia.org/wiki/File:View_from_Imperia_Tower_Moscow_04-2014_img12.jpg) | A.Savin | CC BY-SA 3.0 |
+| `ref-pyatietazhka-foto.jpg` | [File:Moscow Malaya Yushunskaya street 12 k2 2023-04 1680975413.JPG](https://commons.wikimedia.org/wiki/File:Moscow_Malaya_Yushunskaya_street_12_k2_2023-04_1680975413.JPG) | Artyom Svetlov | CC BY-SA 4.0 |
+| `ref-stalinka-foto.jpg` | [File:Tverskaya street buildings by Arkady Mordvinov.JPG](https://commons.wikimedia.org/wiki/File:Tverskaya_street_buildings_by_Arkady_Mordvinov.JPG) | NVO | CC BY-SA 2.5 |
+| `ref-sushchestvo-list.png` | свой: `assets/finni/gpt/finni-a1-1.png` ×6 | команда | свой |
+| `ref-sushchestvo-kristall.png` | свой: `assets/finni/gpt/finni-a1-2.png` ×6 | команда | свой |
+| `ref-sushchestvo-koral.png` | свой: `assets/finni/gpt/finni-a1-3.png` ×6 | команда | свой |
+| `ref-sushchestvo-pushok.png` | свой: `assets/finni/gpt/finni-a1-4.png` ×6 | команда | свой |

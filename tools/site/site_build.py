@@ -17,7 +17,7 @@ import markdown
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pages_prompts import CSS_EXTRA, build_prompts, build_upload  # noqa: E402
+from pages_prompts import CSS_EXTRA, all_codes, build_prompts, build_upload  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "site-build"
@@ -182,7 +182,7 @@ def build():
                                      encoding="utf-8")
     build_art()
     build_prompts(REPO, OUT, page)
-    codes = [d["code"] for d in json.loads((REPO / "docs/prompts/obrazcy-stilya.json").read_text(encoding="utf-8"))]
+    codes = all_codes(REPO)
     build_upload(OUT, page, codes)
 
     groups = ""
