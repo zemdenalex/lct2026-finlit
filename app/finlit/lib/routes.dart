@@ -13,6 +13,7 @@ import 'features/savings/savings_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shop/shop_screen.dart';
 import 'features/tasks/tasks_screen.dart';
+import 'features/world/world_routes.dart';
 
 /// Именованные маршруты на обычном `Navigator`, без go_router.
 ///
@@ -49,4 +50,5 @@ final Map<String, WidgetBuilder> appRoutes = <String, WidgetBuilder>{
   AppRoutes.adult: (_) => const AdultScreen(),
   AppRoutes.settings: (_) => const SettingsScreen(),
   AppRoutes.demo: (_) => const DemoScreen(),
+  ...worldRoutes,
 };

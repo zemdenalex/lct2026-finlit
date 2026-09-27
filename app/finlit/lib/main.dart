@@ -9,14 +9,19 @@ import 'app.dart';
 import 'app_state.dart';
 import 'core/speaker.dart';
 import 'data/storage.dart';
+import 'features/world/world_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicenses);
   final Storage storage = await FileStorage.open();
   runApp(
-    ChangeNotifierProvider<AppState>(
-      create: (_) => AppState(storage),
+    MultiProvider(
+      providers: <ChangeNotifierProvider<ChangeNotifier>>[
+        ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
+        // Новый мир (поток B): пока FakeWorld, подмена — в WorldState.
+        ChangeNotifierProvider<WorldState>(create: (_) => WorldState()),
+      ],
       child: const FinniApp(),
     ),
   );

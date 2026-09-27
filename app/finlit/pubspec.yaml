@@ -40,6 +40,14 @@ flutter:
   assets:
     - assets/content/
     - assets/content/tasks/
+    # Арт нового мира: копия assets/ по реестру (tools/sync_app_art.py).
+    - assets/art/
+    - assets/art/city/d045/
+    - assets/art/city/d072/
+    - assets/art/finni/
+    - assets/art/finni/gpt/
+    - assets/art/pets/
+    - assets/art/room/
     # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
     # распространять её вместе со шрифтом. Показываются на экране лицензий.
     - assets/fonts/OFL-Onest.txt

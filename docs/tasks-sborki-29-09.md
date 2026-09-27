@@ -9,7 +9,7 @@
 - [ ] Неделя: state machine, конец по ⚡ = 0 или «Спать»
 - [ ] `Game.act` / `completeJob` / `buy` / `leisure` / `sleep` / счета + страховка
 - [ ] Рост 0/4/9, стадии деревня → пригород → Москва
-- [ ] `AssetRegistry` + `SpriteAnim`
+- [x] `AssetRegistry` + `SpriteAnim` (B0: тест-экран `/w/dev/sprites`, `test/core/asset_registry_test.dart`)
 - [ ] `WebStorage` + `flutter build web` зелёный
 - [ ] Открытые вопросы: пакет решений по умолчанию → Денис подтвердил
 
