@@ -1,0 +1,122 @@
+[
+ {
+  "code": "F2-V1",
+  "cat": "F2",
+  "title": "Финни-существо: мальчик и девочка (стиль S1)",
+  "style": "Листик-подросток",
+  "refs": [
+   "moodboard.png",
+   "ref-sushchestvo-list.png"
+  ],
+  "prompt": "Generate image: Main character for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow. The same species as the attached creature sprite: an original leaf creature with green leaf-shaped ears and a leafy tail tuft, not any real animal; feels like a teenager of about 14: head about one quarter of the height, longer legs and arms, relaxed confident posture. Two versions of this species, a boy and a girl, shown as 4 animation frames in one image as a 2x2 grid, each on its own square tile with the same flat light background #EFE9DF, same scale and same ground line in every tile: tile 1 the boy standing idle in three-quarter view, tile 2 the boy walking mid-step in the same view (one leg forward, opposite arm forward), tile 3 the girl standing idle in the same view, tile 4 the girl walking mid-step. Same species, fur and colours for both; the boy wears a blue hoodie with drawstrings, dark trousers and white sneakers; the girl wears a mint-green hoodie, a short dark skirt over leggings, white sneakers and a small clip on one ear; both carry a small backpack and hold a gold coin in one hand. Outfits are separate from the body so they can be swapped. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Soft dark oval shadow under the feet. Avoid: changing the species or colours between the boy and the girl, human children, existing game or cartoon characters, anime or chibi style, big glossy eyes, blush stickers, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "F2-V2",
+  "cat": "F2",
+  "title": "Финни-существо: мальчик и девочка (стиль S1)",
+  "style": "Листик — без возраста",
+  "refs": [
+   "moodboard.png",
+   "ref-sushchestvo-list.png"
+  ],
+  "prompt": "Generate image: Main character for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow. The same species as the attached creature sprite: an original leaf creature with green leaf-shaped ears and a leafy tail tuft, not any real animal; age-neutral with no clear age, like the friendly animal villagers of a cozy life-simulation game: big round head about half of the height, small rounded body, short arms and legs, small simple dot eyes, a tiny mouth. Two versions of this species, a boy and a girl, shown as 4 animation frames in one image as a 2x2 grid, each on its own square tile with the same flat light background #EFE9DF, same scale and same ground line in every tile: tile 1 the boy standing idle in three-quarter view, tile 2 the boy walking mid-step in the same view (one leg forward, opposite arm forward), tile 3 the girl standing idle in the same view, tile 4 the girl walking mid-step. Same species, fur and colours for both; the boy wears a blue hoodie with drawstrings, dark trousers and white sneakers; the girl wears a mint-green hoodie, a short dark skirt over leggings, white sneakers and a small clip on one ear; both carry a small backpack and hold a gold coin in one hand. Outfits are separate from the body so they can be swapped. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Soft dark oval shadow under the feet. Avoid: changing the species or colours between the boy and the girl, human children, existing game or cartoon characters, anime or chibi style, big glossy eyes, blush stickers, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "F2-V3",
+  "cat": "F2",
+  "title": "Финни-существо: мальчик и девочка (стиль S1)",
+  "style": "Коралл — без возраста",
+  "refs": [
+   "moodboard.png",
+   "ref-sushchestvo-koral.png"
+  ],
+  "prompt": "Generate image: Main character for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow. The same species as the attached creature sprite: an original coral creature with soft orange-red coral branches for ears and a coral tail with round tips, not any real animal; age-neutral with no clear age, like the friendly animal villagers of a cozy life-simulation game: big round head about half of the height, small rounded body, short arms and legs, small simple dot eyes, a tiny mouth. Two versions of this species, a boy and a girl, shown as 4 animation frames in one image as a 2x2 grid, each on its own square tile with the same flat light background #EFE9DF, same scale and same ground line in every tile: tile 1 the boy standing idle in three-quarter view, tile 2 the boy walking mid-step in the same view (one leg forward, opposite arm forward), tile 3 the girl standing idle in the same view, tile 4 the girl walking mid-step. Same species, fur and colours for both; the boy wears a blue hoodie with drawstrings, dark trousers and white sneakers; the girl wears a mint-green hoodie, a short dark skirt over leggings, white sneakers and a small clip on one ear; both carry a small backpack and hold a gold coin in one hand. Outfits are separate from the body so they can be swapped. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Soft dark oval shadow under the feet. Avoid: changing the species or colours between the boy and the girl, human children, existing game or cartoon characters, anime or chibi style, big glossy eyes, blush stickers, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "F2-V4",
+  "cat": "F2",
+  "title": "Финни-существо: мальчик и девочка (стиль S1)",
+  "style": "Кристалл-подросток",
+  "refs": [
+   "moodboard.png",
+   "ref-sushchestvo-kristall.png"
+  ],
+  "prompt": "Generate image: Main character for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow. The same species as the attached creature sprite: an original crystal creature with pale blue-grey crystal ears and small floating crystal bits by the tail, not any real animal; feels like a teenager of about 14: head about one quarter of the height, longer legs and arms, relaxed confident posture. Two versions of this species, a boy and a girl, shown as 4 animation frames in one image as a 2x2 grid, each on its own square tile with the same flat light background #EFE9DF, same scale and same ground line in every tile: tile 1 the boy standing idle in three-quarter view, tile 2 the boy walking mid-step in the same view (one leg forward, opposite arm forward), tile 3 the girl standing idle in the same view, tile 4 the girl walking mid-step. Same species, fur and colours for both; the boy wears a blue hoodie with drawstrings, dark trousers and white sneakers; the girl wears a mint-green hoodie, a short dark skirt over leggings, white sneakers and a small clip on one ear; both carry a small backpack and hold a gold coin in one hand. Outfits are separate from the body so they can be swapped. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Soft dark oval shadow under the feet. Avoid: changing the species or colours between the boy and the girl, human children, existing game or cartoon characters, anime or chibi style, big glossy eyes, blush stickers, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "F2-V5",
+  "cat": "F2",
+  "title": "Финни-существо: мальчик и девочка (стиль S1)",
+  "style": "Пушок — между",
+  "refs": [
+   "moodboard.png",
+   "ref-sushchestvo-pushok.png"
+  ],
+  "prompt": "Generate image: Main character for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow. The same species as the attached creature sprite: an original fluffy creature with long soft white feathery ears and a feathery tail, not any real animal; age is hard to tell, somewhere between a kid and a teenager: head about one third of the height, slim body. Two versions of this species, a boy and a girl, shown as 4 animation frames in one image as a 2x2 grid, each on its own square tile with the same flat light background #EFE9DF, same scale and same ground line in every tile: tile 1 the boy standing idle in three-quarter view, tile 2 the boy walking mid-step in the same view (one leg forward, opposite arm forward), tile 3 the girl standing idle in the same view, tile 4 the girl walking mid-step. Same species, fur and colours for both; the boy wears a blue hoodie with drawstrings, dark trousers and white sneakers; the girl wears a mint-green hoodie, a short dark skirt over leggings, white sneakers and a small clip on one ear; both carry a small backpack and hold a gold coin in one hand. Outfits are separate from the body so they can be swapped. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Soft dark oval shadow under the feet. Avoid: changing the species or colours between the boy and the girl, human children, existing game or cartoon characters, anime or chibi style, big glossy eyes, blush stickers, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "B2-S1",
+  "cat": "B2",
+  "title": "Здания Москвы: сталинка, пятиэтажка, Москва-Сити",
+  "style": "Как сейчас: чёткий 16-бит",
+  "refs": [
+   "moodboard.png",
+   "ref-stalinka-foto.jpg",
+   "ref-pyatietazhka-foto.jpg",
+   "ref-moskva-siti-foto.jpg"
+  ],
+  "prompt": "Generate image: City buildings for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow; this set is the Moscow stage and must read as 'ordinary Moscow streets and the Moscow City towers' at first glance. Two kinds of building, each in 2 variants, at a true 2:1 pixel-art isometric angle, each standing alone on a diamond-shaped pavement tile, in one image as a 2x2 grid on the same flat light background #EFE9DF, same scale in every tile: tile 1 a typical Stalin-era Moscow apartment building as in the attached Tverskaya street photo - cream facade, tall windows, cornice, shops on the ground floor; tile 2 a typical Moscow five-storey panel apartment building as in the attached photo - light panels, rows of small windows, a few balconies; tile 3 a tall glass skyscraper of the Moscow City business district as in the attached photo, copper-orange glass; tile 4 a twisting blue glass skyscraper of the same district. Keep real silhouettes, colours and proportions, simplified into cute but recognisable game sprites. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: crisp 16-bit era sprite art, like a hand-made SNES sprite scaled up with nearest neighbour; limited 16-colour palette; flat shading with 3 tones per colour, light from the upper left; colour ramps shift toward cool purple in shadows and warm yellow in highlights; outline in a darker shade of each part's own colour, lighter on the lit side. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Avoid: photorealism, clutter, people, cars, signs with words, Minecraft or Roblox look, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "B2-S2",
+  "cat": "B2",
+  "title": "Здания Москвы: сталинка, пятиэтажка, Москва-Сити",
+  "style": "Лофай-уют: мягкий объём и тёплый свет",
+  "refs": [
+   "moodboard.png",
+   "ref-stalinka-foto.jpg",
+   "ref-pyatietazhka-foto.jpg",
+   "ref-moskva-siti-foto.jpg"
+  ],
+  "prompt": "Generate image: City buildings for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow; this set is the Moscow stage and must read as 'ordinary Moscow streets and the Moscow City towers' at first glance. Two kinds of building, each in 2 variants, at a true 2:1 pixel-art isometric angle, each standing alone on a diamond-shaped pavement tile, in one image as a 2x2 grid on the same flat light background #EFE9DF, same scale in every tile: tile 1 a typical Stalin-era Moscow apartment building as in the attached Tverskaya street photo - cream facade, tall windows, cornice, shops on the ground floor; tile 2 a typical Moscow five-storey panel apartment building as in the attached photo - light panels, rows of small windows, a few balconies; tile 3 a tall glass skyscraper of the Moscow City business district as in the attached photo, copper-orange glass; tile 4 a twisting blue glass skyscraper of the same district. Keep real silhouettes, colours and proportions, simplified into cute but recognisable game sprites. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: cozy lo-fi pixel art with soft volume: 4-5 tones per colour with small bright highlights, warm evening light with a gentle rim light on the edges, 24-32 colour palette, outline in a darker shade of each part's own colour, calm and warm mood. Pixel scale is fixed: every pixel is a hard-edged square block about 4x4 px in the output image, the same in every tile. Avoid: photorealism, clutter, people, cars, signs with words, Minecraft or Roblox look, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "B2-S3",
+  "cat": "B2",
+  "title": "Здания Москвы: сталинка, пятиэтажка, Москва-Сити",
+  "style": "Крупный пиксель: мало цветов, смелые формы",
+  "refs": [
+   "moodboard.png",
+   "ref-stalinka-foto.jpg",
+   "ref-pyatietazhka-foto.jpg",
+   "ref-moskva-siti-foto.jpg"
+  ],
+  "prompt": "Generate image: City buildings for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow; this set is the Moscow stage and must read as 'ordinary Moscow streets and the Moscow City towers' at first glance. Two kinds of building, each in 2 variants, at a true 2:1 pixel-art isometric angle, each standing alone on a diamond-shaped pavement tile, in one image as a 2x2 grid on the same flat light background #EFE9DF, same scale in every tile: tile 1 a typical Stalin-era Moscow apartment building as in the attached Tverskaya street photo - cream facade, tall windows, cornice, shops on the ground floor; tile 2 a typical Moscow five-storey panel apartment building as in the attached photo - light panels, rows of small windows, a few balconies; tile 3 a tall glass skyscraper of the Moscow City business district as in the attached photo, copper-orange glass; tile 4 a twisting blue glass skyscraper of the same district. Keep real silhouettes, colours and proportions, simplified into cute but recognisable game sprites. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: chunky low-resolution pixel art with big pixels: very few, bold, readable shapes, 12-16 colour palette, flat 2-tone shading, thick outline in a darker shade of each part's own colour, reads clearly even at small size on a phone. Pixel scale is fixed: every pixel is a hard-edged square block about 8x8 px in the output image, the same in every tile. Avoid: photorealism, clutter, people, cars, signs with words, Minecraft or Roblox look, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "B2-S4",
+  "cat": "B2",
+  "title": "Здания Москвы: сталинка, пятиэтажка, Москва-Сити",
+  "style": "Детальный: фактуры и мелкие детали",
+  "refs": [
+   "moodboard.png",
+   "ref-stalinka-foto.jpg",
+   "ref-pyatietazhka-foto.jpg",
+   "ref-moskva-siti-foto.jpg"
+  ],
+  "prompt": "Generate image: City buildings for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow; this set is the Moscow stage and must read as 'ordinary Moscow streets and the Moscow City towers' at first glance. Two kinds of building, each in 2 variants, at a true 2:1 pixel-art isometric angle, each standing alone on a diamond-shaped pavement tile, in one image as a 2x2 grid on the same flat light background #EFE9DF, same scale in every tile: tile 1 a typical Stalin-era Moscow apartment building as in the attached Tverskaya street photo - cream facade, tall windows, cornice, shops on the ground floor; tile 2 a typical Moscow five-storey panel apartment building as in the attached photo - light panels, rows of small windows, a few balconies; tile 3 a tall glass skyscraper of the Moscow City business district as in the attached photo, copper-orange glass; tile 4 a twisting blue glass skyscraper of the same district. Keep real silhouettes, colours and proportions, simplified into cute but recognisable game sprites. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: detailed hi-bit pixel art with small pixels: visible textures (bricks, window frames, glass reflections), 32-colour palette, 3-4 tones per colour, many small but clean details, outline in a darker shade of each part's own colour. Pixel scale is fixed: every pixel is a hard-edged square block about 3x3 px in the output image, the same in every tile. Avoid: photorealism, clutter, people, cars, signs with words, Minecraft or Roblox look, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ },
+ {
+  "code": "B2-S5",
+  "cat": "B2",
+  "title": "Здания Москвы: сталинка, пятиэтажка, Москва-Сити",
+  "style": "Пастель: светлый и воздушный",
+  "refs": [
+   "moodboard.png",
+   "ref-stalinka-foto.jpg",
+   "ref-pyatietazhka-foto.jpg",
+   "ref-moskva-siti-foto.jpg"
+  ],
+  "prompt": "Generate image: City buildings for 'Finni', a portrait mobile game where kids aged 7-11 learn to plan pocket money, work small jobs and save for goals; a friendly creature lives on its own, grows up and moves from a village to a small town and finally to Moscow; this set is the Moscow stage and must read as 'ordinary Moscow streets and the Moscow City towers' at first glance. Two kinds of building, each in 2 variants, at a true 2:1 pixel-art isometric angle, each standing alone on a diamond-shaped pavement tile, in one image as a 2x2 grid on the same flat light background #EFE9DF, same scale in every tile: tile 1 a typical Stalin-era Moscow apartment building as in the attached Tverskaya street photo - cream facade, tall windows, cornice, shops on the ground floor; tile 2 a typical Moscow five-storey panel apartment building as in the attached photo - light panels, rows of small windows, a few balconies; tile 3 a tall glass skyscraper of the Moscow City business district as in the attached photo, copper-orange glass; tile 4 a twisting blue glass skyscraper of the same district. Keep real silhouettes, colours and proportions, simplified into cute but recognisable game sprites. Use the attached moodboard for the overall look and warmth of the game; within that look apply exactly this rendering style: soft pastel pixel art: light pastel palette of about 20 colours, flat 2-tone shading, bright daylight, thin outline in a slightly darker shade of each part's own colour, airy and gentle mood, no dark areas. Pixel scale is fixed: every pixel is a hard-edged square block about 5x5 px in the output image, the same in every tile. Avoid: photorealism, clutter, people, cars, signs with words, Minecraft or Roblox look, background scenery, mixed pixel sizes, anti-aliasing, blur, gradients, noise, painterly rendering, 3D render, glossy plastic, neon colours, pure black outlines, text, letters, logos, watermark."
+ }
+]

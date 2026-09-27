@@ -1,0 +1,28 @@
+{
+  "size": [
+    180,
+    112
+  ],
+  "slots": {
+    "finni": {
+      "x": 91,
+      "y": 102,
+      "note": "stands on the rug"
+    },
+    "pet_bed": {
+      "x": 150,
+      "y": 60,
+      "note": "sleeping pet on the blanket"
+    },
+    "pet_floor": {
+      "x": 56,
+      "y": 104,
+      "note": "pet by the desk when awake"
+    },
+    "item_sill": {
+      "x": 90,
+      "y": 61,
+      "note": "small purchased item on the window sill"
+    }
+  }
+}

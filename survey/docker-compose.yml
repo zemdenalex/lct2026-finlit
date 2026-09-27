@@ -1,0 +1,15 @@
+services:
+  opros:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      METRIKA_ID: ${METRIKA_ID:-}
+      ITOGI_KEY: ${ITOGI_KEY:-}
+    volumes:
+      # Named volume: inherits /data ownership from the image (the app runs as a non-root user).
+      - opros-data:/data
+
+volumes:
+  opros-data:
