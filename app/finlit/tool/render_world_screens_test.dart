@@ -1,0 +1,102 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/event/event_screen.dart';
+import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/jobs/job_play_screen.dart';
+import 'package:finlit/features/world/leisure/leisure_screen.dart';
+import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
+import 'package:finlit/features/world/piggy/piggy_screen.dart';
+import 'package:finlit/features/world/review/week_review_screen.dart';
+import 'package:finlit/features/world/shop/pet_shop_screen.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:finlit/features/world/world_routes.dart';
+import 'package:finlit/features/world/world_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'test_fonts.dart';
+
+/// Стенд экранов нового мира в обеих ориентациях:
+///
+///     flutter test tool/render_world_screens_test.dart  →  build/world/*.png
+///
+/// `*-land.png` — 640×360 (основная), `*-port.png` — 360×640. На CI не гоняется.
+World _living() {
+  final World w = FakeWorld()..startWeek();
+  w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+  w.chooseGoal('pet_fish');
+  w.completeJob('consultant', score: 1);
+  return w;
+}
+
+World _review() => _living()..sleep();
+
+final Map<String, (Widget, World Function())> _screens =
+    <String, (Widget, World Function())>{
+  's00-onboarding': (const WorldOnboardingScreen(), FakeWorld.new),
+  's01-room': (const RoomScreen(), _living),
+  's02-city': (const CityScreen(eventBuildingId: 'pet-shop'), _living),
+  's04-shop': (const WorldShopScreen(), _living),
+  's05-petshop': (const PetShopScreen(), _living),
+  's06-jobs': (const JobBoardScreen(), _living),
+  's07-job': (const JobPlayScreen(args: JobPlayArgs('cashier')), _living),
+  's08-leisure': (const LeisureScreen(place: 'cinema'), _living),
+  's09-piggy': (const PiggyScreen(), _living),
+  's10-event': (const EventScreen(buildingId: 'grocery'), _living),
+  's11-review': (const WeekReviewScreen(), _review),
+};
+
+void main() {
+  setUpAll(loadAppFonts);
+  final String only = Platform.environment['ONLY'] ?? '';
+  for (final MapEntry<String, (Widget, World Function())> s
+      in _screens.entries) {
+    if (only.isNotEmpty && !s.key.contains(only)) continue;
+    for (final (String tag, Size size) in <(String, Size)>[
+      ('land', const Size(640, 360)),
+      ('port', const Size(360, 640)),
+    ]) {
+      testWidgets('${s.key}-$tag', (WidgetTester tester) async {
+        tester.view.physicalSize = size * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        final GlobalKey key = GlobalKey();
+        await tester.runAsync(() async {
+          await tester.pumpWidget(RepaintBoundary(
+            key: key,
+            child: ChangeNotifierProvider<WorldState>.value(
+              value: WorldState(s.value.$2()),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                routes: worldRoutes,
+                home: s.value.$1,
+              ),
+            ),
+          ));
+          for (int i = 0; i < 8; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await tester.pump();
+          }
+          final RenderRepaintBoundary b =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final ui.Image img = await b.toImage(pixelRatio: 2);
+          final ByteData? png =
+              await img.toByteData(format: ui.ImageByteFormat.png);
+          final File out = File('build/world/${s.key}-$tag.png');
+          await out.create(recursive: true);
+          await out.writeAsBytes(png!.buffer.asUint8List());
+        });
+      });
+    }
+  }
+}

@@ -7,6 +7,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 
 /// Общее для S4 магазина, S5 зоомагазина и S9 копилки: каркас экрана,
@@ -290,44 +291,71 @@ class WorldPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.paper,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          leading: IconButton(
-            key: ValueKey<String>('$id:back'),
-            icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Назад',
-            onPressed: () => _back(context),
-          ),
-          title: Text(title),
-          actions: <Widget>[
-            IconButton(
-              key: ValueKey<String>('$id:help'),
-              tooltip: 'Что здесь?',
-              onPressed: () => showHelp(context, helpTitle, help),
-              icon: const Text('?',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget? resultCard = result == null ? null : ResultCard(result!);
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        // Альбомная — основная: низкая шапка, высота нужна списку.
+        toolbarHeight: land ? 48 : null,
+        leading: IconButton(
+          key: ValueKey<String>('$id:back'),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Назад',
+          onPressed: () => _back(context),
         ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              WorldHud(snapshot: snapshot),
-              if (header != null) header!,
-              if (result != null)
+        title: Text(title),
+        actions: <Widget>[
+          IconButton(
+            key: ValueKey<String>('$id:help'),
+            tooltip: 'Что здесь?',
+            onPressed: () => showHelp(context, helpTitle, help),
+            icon: const Text('?',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            WorldHud(snapshot: snapshot),
+            if (header != null) header!,
+            if (land)
+              // Итог — справа от списка, а не над ним: в альбомной высота
+              // дороже ширины.
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: body),
+                    if (resultCard != null)
+                      SizedBox(
+                        width: 240,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(Gap.sm),
+                          child: resultCard,
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            else ...<Widget>[
+              if (resultCard != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
-                  child: ResultCard(result!),
+                  child: resultCard,
                 ),
               Expanded(child: body),
             ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Итог последнего действия: получилось или почему нет и что делать.

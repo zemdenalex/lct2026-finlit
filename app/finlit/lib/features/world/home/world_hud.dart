@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../world_layout.dart';
 
 /// Верхняя строка ресурсов нового мира: 💰 доступно · 🐷 накоплено ·
 /// ⚡ полоса + число · 😊 полоса + число + лицо.
@@ -57,85 +58,95 @@ class WorldHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
     final String energy = energyText(s.energy);
+    final Widget coins = _Cell(
+      key: const ValueKey<String>('hud:coins'),
+      icon: '💰',
+      value: '${s.available}',
+      caption: 'есть',
+      semantic: 'Монет доступно: ${s.available}',
+      onTap: () => _hint(
+          context,
+          '💰 Монеты',
+          'Сколько можно тратить сейчас: НУЖНО, ХОЧУ, заработок '
+              'и неразложенные карманные. Копилка сюда не входит.'),
+    );
+    final Widget saved = _Cell(
+      key: const ValueKey<String>('hud:saved'),
+      icon: '🐷',
+      value: '${s.saved}',
+      caption: 'в копилке',
+      semantic: 'Накоплено на цель: ${s.saved}',
+      onTap: () => _hint(
+          context,
+          '🐷 Копилка',
+          'Сколько накоплено на цель. Эти монеты не тратятся '
+              'на покупки — только на цель.'),
+    );
+    final Widget energyMeter = _Meter(
+      key: const ValueKey<String>('hud:energy'),
+      icon: '⚡',
+      fill: (s.energy / energyMax).clamp(0.0, 1.0),
+      color: AppColors.coinDeep,
+      value: energy,
+      semantic: 'Энергия: $energy из 14',
+      onTap: () => _hint(
+          context,
+          '⚡ Энергия',
+          'Силы на неделю. Работа и отдых тратят энергию. '
+              'Кончилась — неделя закончилась. Лечь спать '
+              'пораньше — бонус к настроению.'),
+    );
+    final Widget happinessMeter = _Meter(
+      key: const ValueKey<String>('hud:happiness'),
+      icon: '😊',
+      fill: (s.happiness / 100).clamp(0.0, 1.0),
+      color: AppColors.needs,
+      value: '${s.happiness} ${faceOf(s.happiness)}',
+      semantic: 'Настроение: ${s.happiness} из 100',
+      onTap: () => _hint(
+          context,
+          '😊 Настроение',
+          'Как чувствует себя Финни, от 0 до 100. Отдых, '
+              'питомцы, вкусная еда и новые вещи радуют. '
+              'С хорошим настроением работа даётся легче.'),
+    );
+    // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
+    // осталась высота. Портрет — две строки, как раньше.
+    final Widget content = WorldLayout.isLandscape(context)
+        ? Row(
+            children: <Widget>[
+              Expanded(flex: 3, child: coins),
+              Expanded(flex: 3, child: saved),
+              Expanded(flex: 4, child: energyMeter),
+              const SizedBox(width: Gap.sm),
+              Expanded(flex: 4, child: happinessMeter),
+              if (trailing != null) trailing!,
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(child: coins),
+                  Expanded(child: saved),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+              Row(
+                children: <Widget>[
+                  Expanded(child: energyMeter),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(child: happinessMeter),
+                ],
+              ),
+            ],
+          );
     return Material(
       color: AppColors.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _Cell(
-                    key: const ValueKey<String>('hud:coins'),
-                    icon: '💰',
-                    value: '${s.available}',
-                    caption: 'есть',
-                    semantic: 'Монет доступно: ${s.available}',
-                    onTap: () => _hint(
-                        context,
-                        '💰 Монеты',
-                        'Сколько можно тратить сейчас: НУЖНО, ХОЧУ, заработок '
-                            'и неразложенные карманные. Копилка сюда не входит.'),
-                  ),
-                ),
-                Expanded(
-                  child: _Cell(
-                    key: const ValueKey<String>('hud:saved'),
-                    icon: '🐷',
-                    value: '${s.saved}',
-                    caption: 'в копилке',
-                    semantic: 'Накоплено на цель: ${s.saved}',
-                    onTap: () => _hint(
-                        context,
-                        '🐷 Копилка',
-                        'Сколько накоплено на цель. Эти монеты не тратятся '
-                            'на покупки — только на цель.'),
-                  ),
-                ),
-                if (trailing != null) trailing!,
-              ],
-            ),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _Meter(
-                    key: const ValueKey<String>('hud:energy'),
-                    icon: '⚡',
-                    fill: (s.energy / energyMax).clamp(0.0, 1.0),
-                    color: AppColors.coinDeep,
-                    value: energy,
-                    semantic: 'Энергия: $energy из 14',
-                    onTap: () => _hint(
-                        context,
-                        '⚡ Энергия',
-                        'Силы на неделю. Работа и отдых тратят энергию. '
-                            'Кончилась — неделя закончилась. Лечь спать '
-                            'пораньше — бонус к настроению.'),
-                  ),
-                ),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: _Meter(
-                    key: const ValueKey<String>('hud:happiness'),
-                    icon: '😊',
-                    fill: (s.happiness / 100).clamp(0.0, 1.0),
-                    color: AppColors.needs,
-                    value: '${s.happiness} ${faceOf(s.happiness)}',
-                    semantic: 'Настроение: ${s.happiness} из 100',
-                    onTap: () => _hint(
-                        context,
-                        '😊 Настроение',
-                        'Как чувствует себя Финни, от 0 до 100. Отдых, '
-                            'питомцы, вкусная еда и новые вещи радуют. '
-                            'С хорошим настроением работа даётся легче.'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -166,7 +177,7 @@ class _Cell extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(Radii.chip),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Align(
               alignment: Alignment.centerLeft,
               child: FittedBox(
@@ -220,7 +231,7 @@ class _Meter extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(Radii.chip),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Row(
               children: <Widget>[
                 Text(icon, style: const TextStyle(fontSize: 16)),

@@ -6,6 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+/// Размеры, на которых проверяются экраны нового мира: альбомная —
+/// основная, портрет от 360 dp обязан работать (`world_layout.dart`).
+const Size landscape = Size(640, 360);
+const Size portrait = Size(360, 640);
+const Map<String, Size> bothOrientations = <String, Size>{
+  'альбомная 640×360': landscape,
+  'портрет 360×640': portrait,
+};
+
 /// Экран нового мира с [WorldState] над ним — без AppState и диска.
 ///
 /// [world] по умолчанию — FakeWorld. Маршруты нового мира подключены,
