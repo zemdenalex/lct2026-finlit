@@ -5,6 +5,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_routes.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
@@ -198,96 +199,157 @@ class _RoomScreenState extends State<RoomScreen> {
       WeekPhase.review => ('Итоги', () => _go(WorldRoutes.review)),
     };
 
+    final Widget hud = WorldHud(
+      snapshot: snap,
+      trailing: IconButton(
+        key: const ValueKey<String>('room:help'),
+        tooltip: 'Что здесь?',
+        onPressed: _help,
+        icon: const Text('?',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      ),
+    );
+    final Widget scene = FutureBuilder<RoomArt>(
+      future: _art,
+      builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
+        art: a.data,
+        stage: snap.stage,
+        species: s.profile.species,
+        idleTag: s.profile.idleTag,
+        finniName: s.profile.finniName,
+        happiness: snap.happiness,
+        petId: snap.activePetId,
+        petAwake: _petAwake,
+        decorId: decor,
+        onFinniTap: () => _tapFinni(s),
+        onPetTap:
+            snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
+      ),
+    );
+    // Карточка цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
+    final String? goalId = snap.activeGoalId;
+    final int price = goalId == null ? 0 : (catalogEntry(goalId)?.price ?? 0);
+    final String goalText = goalId == null
+        ? 'не выбрана · 🐷 ${snap.saved}'
+        : price <= 0
+            ? '${catalogTitle(goalId)} · накоплено ${snap.saved}'
+            : '${catalogTitle(goalId)} · ${snap.saved} из $price'
+                '${snap.saved >= price ? ' — хватает!' : ', осталось ${price - snap.saved}'}';
+    Widget goalCard({bool bar = false}) => _InfoCard(
+          key: const ValueKey<String>('room:goal'),
+          label: 'Цель',
+          text: goalText,
+          progress: bar && price > 0
+              ? (snap.saved / price).clamp(0.0, 1.0).toDouble()
+              : null,
+          onTap: () => _go(WorldRoutes.piggy),
+        );
+    final Widget nowCard = _InfoCard(
+      key: const ValueKey<String>('room:now'),
+      label: 'Сейчас',
+      text: next.text,
+      onTap: next.onTap,
+    );
+    final Widget buttons = Row(
+      children: <Widget>[
+        Expanded(
+          child: OutlinedButton(
+            key: const ValueKey<String>('room:city'),
+            onPressed: () => _go(WorldRoutes.city),
+            child: const _OneLine('🏙 В город'),
+          ),
+        ),
+        const SizedBox(width: Gap.sm),
+        Expanded(
+          child: FilledButton(
+            key: const ValueKey<String>('room:main'),
+            style:
+                FilledButton.styleFrom(minimumSize: const Size(0, TapSize.min)),
+            onPressed: main.$2,
+            child: _OneLine(main.$1 == 'Спать' ? '🌙 Спать' : main.$1),
+          ),
+        ),
+      ],
+    );
+    Widget bottomBar({required bool compact}) => _BottomBar(
+          compact: compact,
+          onPlan: _plan,
+          onJobs: () => _go(WorldRoutes.jobs),
+          onShop: () => _go(WorldRoutes.shop),
+          onPiggy: () => _go(WorldRoutes.piggy),
+        );
+
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            WorldHud(
-              snapshot: snap,
-              trailing: IconButton(
-                key: const ValueKey<String>('room:help'),
-                tooltip: 'Что здесь?',
-                onPressed: _help,
-                icon: const Text('?',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              ),
-            ),
+            hud,
             Expanded(
-              child: FutureBuilder<RoomArt>(
-                future: _art,
-                builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
-                    RoomScene(
-                  art: a.data,
-                  stage: snap.stage,
-                  species: s.profile.species,
-                  idleTag: s.profile.idleTag,
-                  finniName: s.profile.finniName,
-                  happiness: snap.happiness,
-                  petId: snap.activePetId,
-                  petAwake: _petAwake,
-                  decorId: decor,
-                  onFinniTap: () => _tapFinni(s),
-                  onPetTap: snap.activePetId == null
-                      ? null
-                      : () => _tapPet(snap.activePetId!),
+              child: OrientationSplit(
+                // Альбомная — основная: комната слева во всю высоту (целый
+                // масштаб ×2 на 640×360), под ней компактная панель; справа
+                // столбец с карточками и кнопками.
+                landscape: (BuildContext context) => LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints box) {
+                    final double side =
+                        (box.maxWidth * 0.44).clamp(260.0, 380.0).toDouble();
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Expanded(child: scene),
+                              bottomBar(compact: true),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: side,
+                          child: Padding(
+                            padding: const EdgeInsets.all(Gap.sm),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                goalCard(bar: true),
+                                const SizedBox(height: Gap.sm),
+                                nowCard,
+                                const Spacer(),
+                                const SizedBox(height: Gap.sm),
+                                buttons,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                portrait: (BuildContext context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: scene),
+                    Padding(
+                      padding:
+                          const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          goalCard(),
+                          const SizedBox(height: Gap.xs),
+                          nowCard,
+                          const SizedBox(height: Gap.sm),
+                          buttons,
+                        ],
+                      ),
+                    ),
+                    bottomBar(compact: false),
+                  ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _InfoCard(
-                    key: const ValueKey<String>('room:goal'),
-                    label: 'Цель',
-                    text: snap.activeGoalId == null
-                        ? 'не выбрана · 🐷 ${snap.saved}'
-                        : '${catalogTitle(snap.activeGoalId!)} · '
-                            'накоплено ${snap.saved}',
-                    onTap: () => _go(WorldRoutes.piggy),
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  _InfoCard(
-                    key: const ValueKey<String>('room:now'),
-                    label: 'Сейчас',
-                    text: next.text,
-                    onTap: next.onTap,
-                  ),
-                  const SizedBox(height: Gap.sm),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: OutlinedButton(
-                          key: const ValueKey<String>('room:city'),
-                          onPressed: () => _go(WorldRoutes.city),
-                          child: const _OneLine('🏙 В город'),
-                        ),
-                      ),
-                      const SizedBox(width: Gap.sm),
-                      Expanded(
-                        child: FilledButton(
-                          key: const ValueKey<String>('room:main'),
-                          style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, TapSize.min)),
-                          onPressed: main.$2,
-                          child: _OneLine(
-                              main.$1 == 'Спать' ? '🌙 Спать' : main.$1),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            _BottomBar(
-              onPlan: _plan,
-              onJobs: () => _go(WorldRoutes.jobs),
-              onShop: () => _go(WorldRoutes.shop),
-              onPiggy: () => _go(WorldRoutes.piggy),
             ),
           ],
         ),
@@ -313,11 +375,15 @@ class _InfoCard extends StatelessWidget {
     required this.label,
     required this.text,
     required this.onTap,
+    this.progress,
   });
 
   final String label;
   final String text;
   final VoidCallback onTap;
+
+  /// Полоса накопления под текстом (карточка цели в альбомной).
+  final double? progress;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -338,17 +404,39 @@ class _InfoCard extends StatelessWidget {
                   horizontal: Gap.sm + 4, vertical: Gap.xs + 2),
               child: Row(
                 children: <Widget>[
-                  Text('$label: ',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: AppColors.primary)),
                   Expanded(
-                    child: Text(text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 15, color: AppColors.ink)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text.rich(
+                          TextSpan(children: <InlineSpan>[
+                            TextSpan(
+                                text: '$label: ',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary)),
+                            TextSpan(text: text),
+                          ]),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, height: 1.25, color: AppColors.ink),
+                        ),
+                        if (progress != null) ...<Widget>[
+                          const SizedBox(height: Gap.xs + 2),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 8,
+                              color: AppColors.savings,
+                              backgroundColor: AppColors.grid,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const Icon(Icons.chevron_right,
                       size: 20, color: AppColors.inkSoft),
@@ -364,21 +452,53 @@ class _InfoCard extends StatelessWidget {
 ///
 /// 🟡 «Прогресс» и «Взрослым» из спеки не показаны: в маршрутах нового
 /// мира таких экранов нет.
+///
+/// [compact] — альбомная: значок и подпись в строку, высота ровно 48 dp,
+/// чтобы комнате над панелью хватило высоты на масштаб ×2.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
+    required this.compact,
     required this.onPlan,
     required this.onJobs,
     required this.onShop,
     required this.onPiggy,
   });
 
+  final bool compact;
   final VoidCallback onPlan;
   final VoidCallback onJobs;
   final VoidCallback onShop;
   final VoidCallback onPiggy;
 
+  /// Высота компактной панели.
+  static const double compactHeight = 48;
+
   @override
   Widget build(BuildContext context) {
+    Widget inline(String icon, String label) => SizedBox(
+          height: compactHeight,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(icon, style: const TextStyle(fontSize: 18)),
+                    const SizedBox(width: Gap.xs),
+                    Text(label,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
     Widget item(String key, String icon, String label, VoidCallback onTap) =>
         Expanded(
           child: Semantics(
@@ -388,25 +508,27 @@ class _BottomBar extends StatelessWidget {
             child: InkWell(
               key: ValueKey<String>('room:nav:$key'),
               onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: TapSize.min),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(icon, style: const TextStyle(fontSize: 18)),
-                        Text(label,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ink)),
-                      ],
+              child: compact
+                  ? inline(icon, label)
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: TapSize.min),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(icon, style: const TextStyle(fontSize: 18)),
+                              Text(label,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.ink)),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         );

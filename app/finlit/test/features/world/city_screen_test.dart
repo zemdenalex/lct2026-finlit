@@ -13,9 +13,11 @@ void main() {
   late List<RouteSettings> pushed;
 
   Future<void> pumpCity(WidgetTester tester,
-      {String? eventBuildingId, double textScale = 1}) async {
+      {String? eventBuildingId,
+      double textScale = 1,
+      Size size = const Size(360, 640)}) async {
     pushed = <RouteSettings>[];
-    tester.view.physicalSize = const Size(360, 640);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
@@ -45,41 +47,43 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('тап по каждому зданию на карте ведёт в его экран',
-      (WidgetTester tester) async {
-    await pumpCity(tester);
-    // Спрайт прочитан: зона касания — размер картинки, а не коробка-заглушка.
-    expect(
-        tester
-            .getSize(find.byKey(const ValueKey<String>('city:building:park'))),
-        const Size(106, 62));
-    for (final CityBuilding b in cityBuildings) {
-      await pumpCity(tester);
-      final Rect r =
-          tester.getRect(find.byKey(ValueKey<String>('city:building:${b.id}')));
-      // Тело здания, а не угол коробки: там силуэт непрозрачен.
-      await tester.tapAt(Offset(r.center.dx, r.top + r.height * 0.6));
-      await tester.pumpAndSettle();
-      expect(pushed.map((RouteSettings s) => s.name), <String>[b.route],
-          reason: b.id);
-      if (b.id != 'home') expect(pushed.single.arguments, b.id);
-    }
-  });
+  for (final Size size in <Size>[const Size(360, 640), const Size(640, 360)]) {
+    testWidgets('тап по каждому зданию на карте ведёт в его экран · $size',
+        (WidgetTester tester) async {
+      await pumpCity(tester, size: size);
+      // Спрайт прочитан: зона касания — размер картинки, а не коробка-заглушка.
+      expect(
+          tester.getSize(
+              find.byKey(const ValueKey<String>('city:building:park'))),
+          const Size(106, 62));
+      for (final CityBuilding b in cityBuildings) {
+        await pumpCity(tester, size: size);
+        final Rect r = tester
+            .getRect(find.byKey(ValueKey<String>('city:building:${b.id}')));
+        // Тело здания, а не угол коробки: там силуэт непрозрачен.
+        await tester.tapAt(Offset(r.center.dx, r.top + r.height * 0.6));
+        await tester.pumpAndSettle();
+        expect(pushed.map((RouteSettings s) => s.name), <String>[b.route],
+            reason: b.id);
+        if (b.id != 'home') expect(pushed.single.arguments, b.id);
+      }
+    });
 
-  testWidgets('каждая кнопка запасного списка ведёт в экран здания',
-      (WidgetTester tester) async {
-    for (final CityBuilding b in cityBuildings) {
-      await pumpCity(tester);
-      final Finder btn = find.byKey(ValueKey<String>('city:button:${b.id}'));
-      await tester.ensureVisible(btn);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(btn).height, greaterThanOrEqualTo(48));
-      await tester.tap(btn);
-      await tester.pumpAndSettle();
-      expect(pushed.map((RouteSettings s) => s.name), <String>[b.route],
-          reason: b.id);
-    }
-  });
+    testWidgets('каждая кнопка запасного списка ведёт в экран здания · $size',
+        (WidgetTester tester) async {
+      for (final CityBuilding b in cityBuildings) {
+        await pumpCity(tester, size: size);
+        final Finder btn = find.byKey(ValueKey<String>('city:button:${b.id}'));
+        await tester.ensureVisible(btn);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(btn).height, greaterThanOrEqualTo(48));
+        await tester.tap(btn);
+        await tester.pumpAndSettle();
+        expect(pushed.map((RouteSettings s) => s.name), <String>[b.route],
+            reason: b.id);
+      }
+    });
+  }
 
   testWidgets('«!» только над зданием с событием и ведёт в событие',
       (WidgetTester tester) async {
@@ -119,6 +123,34 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     sem.dispose();
   });
+
+  // Ловит: в альбомной карта снова уезжает под прокрутку (масштаб по
+  // ширине, а не по высоте) или список мест оказывается под картой.
+  for (final double scale in <double>[1, 1.3]) {
+    testWidgets('640 × 360, шрифт $scale: карта во всю высоту, список справа',
+        (WidgetTester tester) async {
+      await pumpCity(tester,
+          eventBuildingId: 'park',
+          textScale: scale,
+          size: const Size(640, 360));
+      expect(tester.takeException(), isNull);
+      final Rect map =
+          tester.getRect(find.byKey(const ValueKey<String>('city:map')));
+      expect(map.top, greaterThanOrEqualTo(0));
+      expect(map.bottom, lessThanOrEqualTo(360));
+      expect(map.left, greaterThanOrEqualTo(0));
+      // Целый масштаб: карта 258 × 266 при 1×.
+      expect(map.width % 258, 0);
+      final Rect list =
+          tester.getRect(find.byKey(const ValueKey<String>('city:list')));
+      expect(list.left, greaterThanOrEqualTo(map.right));
+      expect(list.right, lessThanOrEqualTo(640));
+      final Rect back =
+          tester.getRect(find.byKey(const ValueKey<String>('city:back')));
+      expect(back.topLeft, const Offset(0, 0));
+      expect(find.byKey(const ValueKey<String>('city:help')), findsOneWidget);
+    });
+  }
 }
 
 bool _eventKey(Widget w) {

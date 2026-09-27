@@ -1,5 +1,6 @@
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
@@ -69,37 +70,75 @@ void main() {
     expectHud();
   });
 
-  // Ловит: на маленьком телефоне с крупным шрифтом HUD, карточки или кнопки
-  // вылезают за экран (ТЗ 2.5.3.1: всё без прокрутки на 360 dp).
-  for (final double scale in <double>[1, 1.3]) {
-    testWidgets('помещается на 360×640 при шрифте $scale',
-        (WidgetTester tester) async {
-      final FakeWorld world = _livingWorld();
-      await tester.runAsync(() async {
-        await pumpWorldScreen(tester, const RoomScreen(),
-            world: world, textScale: scale);
+  // Ловит: на маленьком телефоне с крупным шрифтом HUD, Финни, карточки или
+  // кнопки вылезают за экран (ТЗ 2.5.3.1: всё без прокрутки на 360 dp) —
+  // в альбомной (основной) и в портрете.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    for (final double scale in <double>[1, 1.3]) {
+      testWidgets('помещается без прокрутки · ${o.key} · шрифт $scale',
+          (WidgetTester tester) async {
+        final FakeWorld world = _livingWorld();
+        await tester.runAsync(() async {
+          await pumpWorldScreen(tester, const RoomScreen(),
+              world: world, size: o.value, textScale: scale);
+        });
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        final Rect view = Offset.zero & o.value;
+        for (final String key in <String>[
+          'hud:coins',
+          'hud:saved',
+          'hud:energy',
+          'hud:happiness',
+          'room:finni',
+          'room:goal',
+          'room:now',
+          'room:city',
+          'room:main',
+          'room:nav:plan',
+          'room:nav:jobs',
+          'room:nav:shop',
+          'room:nav:piggy',
+        ]) {
+          final Rect r = tester.getRect(find.byKey(ValueKey<String>(key)));
+          expect(
+              view.contains(r.topLeft) &&
+                  view.contains(r.bottomRight - const Offset(0.01, 0.01)),
+              isTrue,
+              reason: '$key $r вне $view');
+        }
+        // Кнопки — не меньше 48 dp.
+        for (final String key in <String>['room:city', 'room:main']) {
+          expect(tester.getSize(find.byKey(ValueKey<String>(key))).height,
+              greaterThanOrEqualTo(48),
+              reason: key);
+        }
+        expect(find.byType(Scrollable), findsNothing);
       });
-      await _settle(tester);
-      expect(tester.takeException(), isNull);
-      for (final String key in <String>[
-        'hud:coins',
-        'hud:saved',
-        'hud:energy',
-        'hud:happiness',
-        'room:finni',
-        'room:goal',
-        'room:now',
-        'room:city',
-        'room:main',
-        'room:nav:piggy',
-      ]) {
-        final Rect r = tester.getRect(find.byKey(ValueKey<String>(key)));
-        expect(r.bottom, lessThanOrEqualTo(640), reason: key);
-        expect(r.right, lessThanOrEqualTo(360), reason: key);
-      }
-      expect(find.byType(Scrollable), findsNothing);
-    });
+    }
   }
+
+  // Ловит: в альбомной комната осталась полоской в масштабе ×1 — сцене
+  // не хватило высоты под HUD и панелью.
+  testWidgets('альбомная: комната слева, карточки справа, масштаб ×2',
+      (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const RoomScreen(),
+          world: _livingWorld(), size: landscape);
+    });
+    await _settle(tester);
+    final Rect scene = tester.getRect(find.byType(RoomScene));
+    final Rect now =
+        tester.getRect(find.byKey(const ValueKey<String>('room:now')));
+    expect(scene.right, lessThanOrEqualTo(now.left));
+    // Фон 272×168 при ×2 — 336 в высоту: сцена показывает ≥ ¾ этого.
+    expect(scene.height, greaterThanOrEqualTo(168 * 2 * 0.75));
+    // Финни целиком в кадре комнаты, а не срезан потолком или краем.
+    final Rect finni =
+        tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
+    expect(scene.inflate(0.5).contains(finni.topLeft), isTrue);
+    expect(scene.inflate(0.5).contains(finni.bottomRight), isTrue);
+  });
 
   // Ловит: «Спать» не закрывает неделю или не ведёт к итогам.
   testWidgets('«Спать» заканчивает неделю и открывает итоги',

@@ -22,10 +22,11 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// Проходит все шесть шагов; возвращает состояние мира.
-Future<WorldState> _walk(WidgetTester tester, {double textScale = 1}) async {
+Future<WorldState> _walk(WidgetTester tester,
+    {double textScale = 1, Size size = portrait}) async {
   final WorldState ws = await pumpWorldScreen(
       tester, const WorldOnboardingScreen(),
-      textScale: textScale);
+      textScale: textScale, size: size);
   await _tapNext(tester); // 1 → 2
   await _tapNext(tester); // 2 → 3
   expect(tester.widget<FilledButton>(_next).onPressed, isNull,
@@ -94,11 +95,41 @@ void main() {
     expect(ws.snapshot.unallocated, 400);
   });
 
-  testWidgets('все шаги помещаются на 360×640 при шрифте 130 %',
+  // Переполнение Flex бросает исключение, и тест упадёт на нём.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    for (final double scale in <double>[1, 1.3]) {
+      testWidgets('все шаги проходятся · ${o.key} · шрифт $scale',
+          (WidgetTester tester) async {
+        final WorldState ws =
+            await _walk(tester, textScale: scale, size: o.value);
+        expect(ws.phase, WeekPhase.living);
+        expect(ws.profile.look, 3);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни
+  // и управление шага должны стоять рядом, «Дальше» — в правой панели.
+  testWidgets('альбомная: Финни слева, шаг и «Дальше» справа',
       (WidgetTester tester) async {
-    // Переполнение Flex бросает исключение, и тест упадёт на нём.
-    final WorldState ws = await _walk(tester, textScale: 1.3);
-    expect(ws.phase, WeekPhase.living);
-    expect(tester.takeException(), isNull);
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          size: landscape);
+      for (int i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await tester.pump();
+      }
+    });
+    await _settle(tester);
+    final Rect stage =
+        tester.getRect(find.byKey(const ValueKey<String>('onboarding:stage')));
+    final Rect next = tester.getRect(_next);
+    expect(stage.right, lessThanOrEqualTo(next.left));
+    expect(stage.height, greaterThan(landscape.height * 0.6));
+    expect(next.bottom, lessThanOrEqualTo(landscape.height));
+    expect(next.height, greaterThanOrEqualTo(48));
+    expect(find.byTooltip('Подсказка'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing, reason: 'шапка — одна строка');
   });
 }
