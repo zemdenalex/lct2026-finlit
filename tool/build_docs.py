@@ -45,9 +45,14 @@ AUTHOR = "Команда lct2026-finlit"
 # Документ не помечается инструментом, которым его собрали: ни в тексте,
 # ни в свойствах файла. Список ниже — страховка, а не украшение: сборка
 # падает, если что-то из этого просочилось в .docx.
+#
+# 🔴 ChatGPT, OpenAI, «нейросеть» и «сгенерировано ИИ» здесь нарочно НЕТ:
+# ответ Q&A №11 требует назвать сервис и модель, которыми сделана графика
+# (docs/sdacha/12-storonnie-komponenty.md §3.2). Это раскрытие, а не метка
+# инструмента сборки.
 FORBIDDEN = (
-    "claude", "anthropic", "openai", "chatgpt", "gpt-4", "copilot",
-    "generated with", "ai-generated", "сгенерировано ии", "нейросет",
+    "claude", "anthropic", "gpt-4", "copilot",
+    "generated with", "ai-generated",
 )
 SECRET_PATTERNS = (
     re.compile(r"(?i)\b(storePassword|keyPassword)\s*=\s*(?![<«\n])\S"),
