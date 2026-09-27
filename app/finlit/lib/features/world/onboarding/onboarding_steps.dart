@@ -8,6 +8,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_state.dart';
 
 /// Шаги S0 «Финни переезжает». Состояние держит `WorldOnboardingScreen`,
@@ -55,17 +56,23 @@ final List<CatalogEntry> _goals = <CatalogEntry>[
 
 /// Полоса прогресса из шести отрезков.
 class StepBar extends StatelessWidget {
-  const StepBar({super.key, required this.step, required this.total});
+  const StepBar({
+    super.key,
+    required this.step,
+    required this.total,
+    this.padding = const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.sm),
+  });
 
   final int step;
   final int total;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'Шаг ${step + 1} из $total',
         excludeSemantics: true,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.sm),
+          padding: padding,
           child: Row(
             children: <Widget>[
               for (int i = 0; i < total; i++)
@@ -95,22 +102,27 @@ class _Page extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Semantics(
-                header: true, child: Text(title, style: AppType.title(24))),
-            if (text != null) ...<Widget>[
-              const SizedBox(height: Gap.sm),
-              Text(text!, style: _text),
-            ],
-            const SizedBox(height: Gap.md),
-            ...children,
+  Widget build(BuildContext context) {
+    // Альбомная: высоты мало — заголовок мельче, отступы короче.
+    final bool land = WorldLayout.isLandscape(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(Gap.md, land ? 0 : Gap.sm, Gap.md, Gap.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+              header: true,
+              child: Text(title, style: AppType.title(land ? 21 : 24))),
+          if (text != null) ...<Widget>[
+            SizedBox(height: land ? Gap.xs : Gap.sm),
+            Text(text!, style: _text),
           ],
-        ),
-      );
+          SizedBox(height: land ? Gap.sm : Gap.md),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
 /// Финни выбранного вида и облика. Нет арта — пустое место той же высоты.
@@ -137,10 +149,18 @@ class _Finni extends StatelessWidget {
 // ───────────────────────────── 1 ─────────────────────────────
 
 class IntroStep extends StatelessWidget {
-  const IntroStep({super.key, required this.registry, required this.profile});
+  const IntroStep({
+    super.key,
+    required this.registry,
+    required this.profile,
+    this.showArt = true,
+  });
 
   final AssetRegistry? registry;
   final WorldProfile profile;
+
+  /// Комната с Финни внутри страницы. В альбомной её рисует левая панель.
+  final bool showArt;
 
   @override
   Widget build(BuildContext context) => _Page(
@@ -148,42 +168,44 @@ class IntroStep extends StatelessWidget {
         text: 'Финни снял первую комнату. Помоги ему жить на свои монеты '
             'и накопить на мечту.',
         children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Radii.envelope),
-            child: ColoredBox(
-              color: SceneColors.wall,
-              child: SizedBox(
-                height: 168,
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: OverflowBox(
-                        maxWidth: double.infinity,
-                        maxHeight: double.infinity,
-                        child: PixelImage(registry?.room()),
+          if (showArt) ...<Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Radii.envelope),
+              child: ColoredBox(
+                color: SceneColors.wall,
+                child: SizedBox(
+                  height: 168,
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: <Widget>[
+                      Positioned.fill(
+                        child: OverflowBox(
+                          maxWidth: double.infinity,
+                          maxHeight: double.infinity,
+                          child: PixelImage(registry?.room()),
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: Gap.xs),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          _Finni(registry: registry, profile: profile),
-                          const SizedBox(width: Gap.sm),
-                          const Text('🧳',
-                              style: TextStyle(fontSize: 40),
-                              semanticsLabel: 'чемодан'),
-                        ],
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Gap.xs),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: <Widget>[
+                            _Finni(registry: registry, profile: profile),
+                            const SizedBox(width: Gap.sm),
+                            const Text('🧳',
+                                style: TextStyle(fontSize: 40),
+                                semanticsLabel: 'чемодан'),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: Gap.md),
+            const SizedBox(height: Gap.md),
+          ],
           const Text(
               'Работай, плати за жильё, копи на питомца '
               'или велосипед. Всё решаешь ты.',
@@ -290,6 +312,7 @@ class LookStep extends StatelessWidget {
     required this.profile,
     required this.name,
     required this.onPick,
+    this.showArt = true,
   });
 
   final AssetRegistry? registry;
@@ -297,14 +320,19 @@ class LookStep extends StatelessWidget {
   final TextEditingController name;
   final void Function(String species, int look) onPick;
 
+  /// Крупный Финни над плитками. В альбомной он стоит в левой панели.
+  final bool showArt;
+
   @override
   Widget build(BuildContext context) {
     final List<String> species = registry?.ids('finni') ?? _speciesFallback;
     return _Page(
       title: 'Какой он, Финни?',
       children: <Widget>[
-        Center(child: _Finni(registry: registry, profile: profile)),
-        const SizedBox(height: Gap.sm),
+        if (showArt) ...<Widget>[
+          Center(child: _Finni(registry: registry, profile: profile)),
+          const SizedBox(height: Gap.sm),
+        ],
         for (final String s in species) ...<Widget>[
           Text(_speciesTitles[s] ?? s, style: _soft),
           const SizedBox(height: Gap.xs),
@@ -571,8 +599,14 @@ class _Stepper extends StatelessWidget {
               ),
               SizedBox(
                 width: 64,
-                child: Text('$value',
-                    textAlign: TextAlign.center, style: AppType.number(18)),
+                // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$value',
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: AppType.number(18)),
+                ),
               ),
               _RoundButton(
                 key: ValueKey<String>('plus:$id'),

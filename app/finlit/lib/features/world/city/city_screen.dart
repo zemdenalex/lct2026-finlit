@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 
@@ -119,20 +120,149 @@ class _CityScreenState extends State<CityScreen> {
     return null;
   }
 
+  void _help() {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('Что здесь?'),
+        content: const SingleChildScrollView(
+          child: Text('Это город. Нажми на здание — и Финни пойдёт туда.\n\n'
+              'Дом работы — смены и монеты. Магазин и Зоомагазин — покупки. '
+              'Парк и Кино — отдых для 😊. Копилка — цель.\n\n'
+              '«!» над зданием — там что-то ждёт. Здания есть и кнопками '
+              'в списке мест.'),
+        ),
+        actions: <Widget>[
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(),
+              child: const Text('Понятно')),
+        ],
+      ),
+    );
+  }
+
+  Widget _helpButton() => IconButton(
+        key: const ValueKey<String>('city:help'),
+        tooltip: 'Что здесь?',
+        onPressed: _help,
+        icon: const Text('?',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      );
+
+  Widget _backButton() => IconButton(
+        key: const ValueKey<String>('city:back'),
+        icon: const Icon(Icons.arrow_back_rounded),
+        tooltip: 'Назад',
+        onPressed: _back,
+      );
+
+  String _hint(CityBuilding? ev) => ev == null
+      ? 'Куда пойдём? Нажми на здание.'
+      : 'Куда пойдём? В месте «${ev.name}» что-то ждёт — там «!».';
+
+  Widget _map(CityBuilding? ev) => _CityMap(
+        registry: _reg,
+        eventBuildingId: ev?.id,
+        onOpen: _open,
+        onEvent: _openEvent,
+      );
+
+  Widget _button(CityBuilding b, CityBuilding? ev) => _BuildingButton(
+        building: b,
+        hasEvent: b.id == ev?.id,
+        onTap: () => _open(b),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
     final CityBuilding? ev = _eventBuilding;
+    return OrientationSplit(
+      landscape: (BuildContext context) => _landscape(context, ev),
+      portrait: (BuildContext context) => _portrait(context, ev),
+    );
+  }
+
+  /// Альбомная — основная: карта во всю высоту слева (целый масштаб по
+  /// высоте), справа подсказка и здания кнопками (столбец прокручивается).
+  Widget _landscape(BuildContext context, CityBuilding? ev) {
+    final TextTheme text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _backButton(),
+                    Text('Город', style: AppType.title(20)),
+                  ],
+                ),
+                Expanded(
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(Gap.sm, 0, Gap.sm, Gap.xs),
+                    child: Center(child: _map(ev)),
+                  ),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: Paper.edge),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.md, Gap.sm + 4, 0, Gap.xs),
+                          child: Text(_hint(ev), style: text.bodyLarge),
+                        ),
+                      ),
+                      _helpButton(),
+                    ],
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      key: const ValueKey<String>('city:list'),
+                      padding: const EdgeInsets.fromLTRB(
+                          Gap.md, Gap.xs, Gap.md, Gap.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final CityBuilding b in cityBuildings)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: Gap.sm),
+                              child: _button(b, ev),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Портрет: карта, под ней «Все места» столбиком — всё прокручивается.
+  Widget _portrait(BuildContext context, CityBuilding? ev) {
+    final TextTheme text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          key: const ValueKey<String>('city:back'),
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Назад',
-          onPressed: _back,
-        ),
+        leading: _backButton(),
         automaticallyImplyLeading: false,
         title: const Text('Город'),
+        actions: <Widget>[_helpButton()],
       ),
       body: SafeArea(
         top: false,
@@ -141,32 +271,16 @@ class _CityScreenState extends State<CityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(
-                ev == null
-                    ? 'Куда пойдём? Нажми на здание.'
-                    : 'Куда пойдём? В месте «${ev.name}» что-то ждёт — там «!».',
-                style: text.bodyLarge,
-              ),
+              Text(_hint(ev), style: text.bodyLarge),
               const SizedBox(height: Gap.sm),
-              Center(
-                child: _CityMap(
-                  registry: _reg,
-                  eventBuildingId: ev?.id,
-                  onOpen: _open,
-                  onEvent: _openEvent,
-                ),
-              ),
+              Center(child: _map(ev)),
               const SizedBox(height: Gap.md),
               Text('Все места', style: text.titleMedium),
               const SizedBox(height: Gap.sm),
               for (final CityBuilding b in cityBuildings)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Gap.sm),
-                  child: _BuildingButton(
-                    building: b,
-                    hasEvent: b.id == ev?.id,
-                    onTap: () => _open(b),
-                  ),
+                  child: _button(b, ev),
                 ),
             ],
           ),
@@ -241,10 +355,14 @@ class _CityMapState extends State<_CityMap> {
     }
   }
 
-  int _scale(double maxWidth) {
-    final double w = _CityMap.tileW + _CityMap.box.width;
-    if (!maxWidth.isFinite) return 1;
-    final int k = (maxWidth / w).floor();
+  /// Целый масштаб, при котором карта влезает по ширине и — если высота
+  /// ограничена (альбомная) — по высоте. 1×…3×, дробного зума нет.
+  int _scale(BoxConstraints c, Size base) {
+    int k = c.maxWidth.isFinite ? (c.maxWidth / base.width).floor() : 3;
+    if (c.maxHeight.isFinite) {
+      final int kh = (c.maxHeight / base.height).floor();
+      if (kh < k) k = kh;
+    }
     return k < 1 ? 1 : (k > 3 ? 3 : k);
   }
 
@@ -291,11 +409,11 @@ class _CityMapState extends State<_CityMap> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints c) {
-          final int k = _scale(c.maxWidth);
           final Size base = Size(
             _CityMap.tileW + _CityMap.box.width,
             _CityMap.topPad + _CityMap.box.height + 2 * _CityMap.tileH + 8,
           );
+          final int k = _scale(c, base);
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
             Positioned.fill(

@@ -5,6 +5,8 @@ import '../../../core/art/asset_registry.dart';
 import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../home/room_scene.dart';
+import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'onboarding_steps.dart';
@@ -172,13 +174,15 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     );
   }
 
-  Widget _body(AssetRegistry? reg, WorldState ws) => switch (_step) {
-        0 => IntroStep(registry: reg, profile: _profile),
+  Widget _body(AssetRegistry? reg, WorldState ws, {bool showArt = true}) =>
+      switch (_step) {
+        0 => IntroStep(registry: reg, profile: _profile, showArt: showArt),
         1 => const DecisionsStep(),
         2 => NickStep(controller: _nick, onChanged: () => setState(() {})),
         3 => LookStep(
             registry: reg,
             profile: _profile,
+            showArt: showArt,
             name: _name,
             onPick: (String species, int look) => setState(() =>
                 _profile = _profile.copyWith(species: species, look: look)),
@@ -205,68 +209,206 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           ),
       };
 
-  @override
-  Widget build(BuildContext context) {
-    final WorldState ws = context.watch<WorldState>();
-    final bool last = _step == _total - 1;
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: _step == 0
-            ? null
-            : IconButton(
-                tooltip: 'Назад',
-                iconSize: 28,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _back,
-              ),
-        title: Text('Шаг ${_step + 1} из $_total'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Подсказка',
-            iconSize: 28,
-            icon: const Icon(Icons.help_outline),
-            onPressed: _help,
+  Widget _backButton() => IconButton(
+        tooltip: 'Назад',
+        iconSize: 28,
+        icon: const Icon(Icons.arrow_back),
+        onPressed: _back,
+      );
+
+  Widget _helpButton() => IconButton(
+        tooltip: 'Подсказка',
+        iconSize: 28,
+        icon: const Icon(Icons.help_outline),
+        onPressed: _help,
+      );
+
+  Widget _steps(WorldState ws, {bool showArt = true}) =>
+      FutureBuilder<AssetRegistry?>(
+        future: _registry,
+        builder: (BuildContext c, AsyncSnapshot<AssetRegistry?> s) =>
+            AnimatedSwitcher(
+          duration: context.motion(Motion.state),
+          child: KeyedSubtree(
+            key: ValueKey<int>(_step),
+            child: _body(s.data, ws, showArt: showArt),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            StepBar(step: _step, total: _total),
-            Expanded(
-              child: FutureBuilder<AssetRegistry?>(
-                future: _registry,
-                builder: (BuildContext c, AsyncSnapshot<AssetRegistry?> s) =>
-                    AnimatedSwitcher(
-                  duration: context.motion(Motion.state),
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_step),
-                    child: _body(s.data, ws),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const ValueKey<String>('onboarding-next'),
-                  onPressed: _canGoOn ? _next : null,
-                  child: Text(switch (_step) {
-                    0 => 'Начать',
-                    _stepMoney => 'Готово',
-                    _ when last => 'Поехали',
-                    _ => 'Дальше',
-                  }),
-                ),
-              ),
-            ),
-          ],
         ),
+      );
+
+  /// [compact] — альбомная: кнопка 56 dp вместо 64, чтобы шагу осталась
+  /// высота.
+  Widget _nextButton({bool compact = false}) {
+    final bool last = _step == _total - 1;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        key: const ValueKey<String>('onboarding-next'),
+        style: compact
+            ? FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(TapSize.min))
+            : null,
+        onPressed: _canGoOn ? _next : null,
+        child: Text(switch (_step) {
+          0 => 'Начать',
+          _stepMoney => 'Готово',
+          _ when last => 'Поехали',
+          _ => 'Дальше',
+        }),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final WorldState ws = context.watch<WorldState>();
+    return OrientationSplit(
+      landscape: (BuildContext context) => _landscape(ws),
+      portrait: (BuildContext context) => _portrait(ws),
+    );
+  }
+
+  /// Альбомная — основная: слева комната с Финни (выбранный облик виден
+  /// сразу), справа шаг и кнопка «Дальше»; шапка — одна строка.
+  Widget _landscape(WorldState ws) => Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(
+                height: 52,
+                child: Row(
+                  children: <Widget>[
+                    if (_step == 0)
+                      const SizedBox(width: Gap.md)
+                    else
+                      _backButton(),
+                    Text('Шаг ${_step + 1} из $_total',
+                        style: AppType.title(18)),
+                    Expanded(
+                      child: StepBar(
+                        step: _step,
+                        total: _total,
+                        padding: const EdgeInsets.symmetric(horizontal: Gap.md),
+                      ),
+                    ),
+                    _helpButton(),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints box) {
+                    final double side =
+                        (box.maxWidth * 0.36).clamp(200.0, 420.0).toDouble();
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SizedBox(
+                          width: side,
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(Gap.md, 0, 0, Gap.md),
+                            child: ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(Radii.envelope),
+                              child: _Stage(
+                                  profile: _profile,
+                                  snapshot: ws.snapshot,
+                                  suitcase: _step == 0),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Expanded(child: _steps(ws, showArt: false)),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                    Gap.md, Gap.xs, Gap.md, Gap.md),
+                                child: _nextButton(compact: true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _portrait(WorldState ws) => Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: _step == 0 ? null : _backButton(),
+          title: Text('Шаг ${_step + 1} из $_total'),
+          actions: <Widget>[_helpButton()],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: <Widget>[
+              StepBar(step: _step, total: _total),
+              Expanded(child: _steps(ws)),
+              Padding(
+                padding:
+                    const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
+                child: _nextButton(),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Левая панель альбомной: комната из S1 с Финни выбранного вида и облика
+/// в целом масштабе. На первом шаге рядом стоит чемодан.
+class _Stage extends StatefulWidget {
+  const _Stage({
+    required this.profile,
+    required this.snapshot,
+    required this.suitcase,
+  });
+
+  final WorldProfile profile;
+  final ResourceSnapshot snapshot;
+  final bool suitcase;
+
+  @override
+  State<_Stage> createState() => _StageState();
+}
+
+class _StageState extends State<_Stage> {
+  late final Future<RoomArt> _art = RoomArt.load();
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          FutureBuilder<RoomArt>(
+            future: _art,
+            builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
+                RoomScene(
+              key: const ValueKey<String>('onboarding:stage'),
+              art: a.data,
+              stage: widget.snapshot.stage,
+              species: widget.profile.species,
+              idleTag: widget.profile.idleTag,
+              finniName: widget.profile.finniName,
+              happiness: widget.snapshot.happiness,
+            ),
+          ),
+          if (widget.suitcase)
+            const Positioned(
+              right: Gap.sm,
+              bottom: Gap.xs,
+              child: Text('🧳',
+                  style: TextStyle(fontSize: 40), semanticsLabel: 'чемодан'),
+            ),
+        ],
+      );
 }
