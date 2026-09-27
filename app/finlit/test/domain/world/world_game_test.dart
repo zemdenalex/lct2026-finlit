@@ -197,6 +197,19 @@ void main() {
     });
   });
 
+  test(
+      'очко «откладывал» — за чистое отложенное: положил 10 % и снял обратно '
+      'в ту же неделю — очка нет', () {
+    final WorldGame w = WorldGame()..startWeek();
+    w.plan(needs: 360, wants: 0, goal: 40); // ровно 10 % от дохода 400
+    expect(w.withdrawFromGoal(40).ok, isTrue);
+    w.sleep();
+    expect(w.payBills().ok, isTrue);
+    expect(_last(w, LedgerKind.periodClosed).args['why'],
+        isNot(contains('saved_regularly')),
+        reason: 'взнос 40 − снято 40 = отложено 0');
+  });
+
   test('состояние — свёртка журнала: перезапуск из JSON даёт тот же мир', () {
     final WorldGame w = _weekTwoWithFish()
       ..chooseFood('food_regular')

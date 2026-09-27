@@ -62,6 +62,8 @@ class WorldState {
   int leisureHappinessThisWeek = 0;
   int snacksThisWeek = 0;
   int incomeThisWeek = 0;
+
+  /// Чистое отложенное за неделю: взносы в ЦЕЛЬ минус снятое из неё.
   int depositsThisWeek = 0;
 
   /// ⚡, которые закрытая неделя передаёт следующей: сон + еда.
@@ -185,6 +187,10 @@ class WorldState {
       leisureHappinessThisWeek += e.happiness;
       day++;
     } else if (k == WorldLedgerKind.goalSliderDeposit) {
+      depositsThisWeek += e.goal;
+    } else if (k == LedgerKind.savingsWithdraw) {
+      // T1 «отложено ≥ 10 % дохода» — чистое отложенное: снятое из копилки
+      // (вручную или на счета) вычитается, иначе «положил и снял» даёт очко.
       depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.petTapHappiness) {
       lastTapDay = day;
