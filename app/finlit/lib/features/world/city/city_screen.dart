@@ -1,12 +1,554 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../world_stub.dart';
+import '../../../core/art/asset_registry.dart';
+import '../../../core/art/sprite_anim.dart';
+import '../../../core/theme.dart';
+import '../world_routes.dart';
 
-/// Город. Заглушка — карточка B3.
-class CityScreen extends StatelessWidget {
-  const CityScreen({super.key});
+/// Куда ведёт здание города: id из `assets/art/registry.json → buildings`
+/// → маршрут нового мира (`docs/game/screen-city-iso.md`, «Правила»).
+///
+/// `home` — возврат в комнату: экран города снимается со стека, если под
+/// ним есть что-то, иначе заменяется комнатой.
+const Map<String, String> cityBuildingRoutes = <String, String>{
+  'home': WorldRoutes.room, // S1
+  'grocery': WorldRoutes.shop, // S4
+  'job-centre': WorldRoutes.jobs, // S6
+  'pet-shop': WorldRoutes.petShop, // S5
+  'park': WorldRoutes.leisure, // S8
+  'cinema': WorldRoutes.leisure, // S8
+  'piggy-bank': WorldRoutes.piggy, // S9
+};
+
+/// Здание на карте: подпись, значок запасной кнопки и клетка изометрии.
+@immutable
+class CityBuilding {
+  const CityBuilding(this.id, this.name, this.icon, this.col, this.row);
+
+  final String id;
+  final String name;
+  final IconData icon;
+
+  /// Клетка на сетке 3 × 3 (без левого и правого углов).
+  final int col;
+  final int row;
+
+  /// Глубина для painter's algorithm: больше — ближе к зрителю.
+  int get depth => col + row;
+
+  String get route => cityBuildingRoutes[id]!;
+}
+
+/// Семь зданий в порядке запасного списка.
+const List<CityBuilding> cityBuildings = <CityBuilding>[
+  CityBuilding('home', 'Дом', Icons.home_rounded, 1, 1),
+  CityBuilding('grocery', 'Магазин', Icons.shopping_basket_rounded, 1, 2),
+  CityBuilding('job-centre', 'Дом работы', Icons.work_rounded, 0, 1),
+  CityBuilding('pet-shop', 'Зоомагазин', Icons.pets_rounded, 2, 1),
+  CityBuilding('park', 'Парк', Icons.park_rounded, 0, 0),
+  CityBuilding('cinema', 'Кино и кафе', Icons.local_movies_rounded, 1, 0),
+  CityBuilding('piggy-bank', 'Копилка', Icons.savings_rounded, 2, 2),
+];
+
+/// S2 · Город: 7 зданий в изометрии, тап по силуэту ведёт в экран здания,
+/// «!» — над зданием, где ждёт событие. Под картой — те же здания кнопками
+/// (доступность и слабые устройства).
+///
+/// ⚠ В контракте мира событий пока нет, поэтому здание с событием приходит
+/// параметром [eventBuildingId]; из таблицы маршрутов — `null`.
+class CityScreen extends StatefulWidget {
+  const CityScreen({super.key, this.eventBuildingId});
+
+  /// id здания, над которым стоит «!». `null` — событий нет.
+  final String? eventBuildingId;
 
   @override
-  Widget build(BuildContext context) =>
-      const WorldStubScreen(title: 'Город', card: 'B3');
+  State<CityScreen> createState() => _CityScreenState();
+}
+
+class _CityScreenState extends State<CityScreen> {
+  AssetRegistry? _reg;
+
+  @override
+  void initState() {
+    super.initState();
+    AssetRegistry.load().then((AssetRegistry r) {
+      if (mounted) setState(() => _reg = r);
+    }, onError: (Object _) {});
+  }
+
+  void _open(CityBuilding b) {
+    final NavigatorState nav = Navigator.of(context);
+    if (b.id == 'home') {
+      if (nav.canPop()) {
+        nav.pop();
+      } else {
+        nav.pushReplacementNamed(WorldRoutes.room);
+      }
+      return;
+    }
+    // Парк и кино ведут в один экран досуга — он узнаёт место по аргументу.
+    nav.pushNamed(b.route, arguments: b.id);
+  }
+
+  void _openEvent(CityBuilding b) =>
+      Navigator.of(context).pushNamed(WorldRoutes.event, arguments: b.id);
+
+  void _back() {
+    final NavigatorState nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      nav.pushReplacementNamed(WorldRoutes.room);
+    }
+  }
+
+  CityBuilding? get _eventBuilding {
+    for (final CityBuilding b in cityBuildings) {
+      if (b.id == widget.eventBuildingId) return b;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final CityBuilding? ev = _eventBuilding;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          key: const ValueKey<String>('city:back'),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Назад',
+          onPressed: _back,
+        ),
+        automaticallyImplyLeading: false,
+        title: const Text('Город'),
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                ev == null
+                    ? 'Куда пойдём? Нажми на здание.'
+                    : 'Куда пойдём? В месте «${ev.name}» что-то ждёт — там «!».',
+                style: text.bodyLarge,
+              ),
+              const SizedBox(height: Gap.sm),
+              Center(
+                child: _CityMap(
+                  registry: _reg,
+                  eventBuildingId: ev?.id,
+                  onOpen: _open,
+                  onEvent: _openEvent,
+                ),
+              ),
+              const SizedBox(height: Gap.md),
+              Text('Все места', style: text.titleMedium),
+              const SizedBox(height: Gap.sm),
+              for (final CityBuilding b in cityBuildings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Gap.sm),
+                  child: _BuildingButton(
+                    building: b,
+                    hasEvent: b.id == ev?.id,
+                    onTap: () => _open(b),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Карта: неподвижная картинка из спрайтов с зонами касания по силуэту.
+class _CityMap extends StatefulWidget {
+  const _CityMap({
+    required this.registry,
+    required this.eventBuildingId,
+    required this.onOpen,
+    required this.onEvent,
+  });
+
+  final AssetRegistry? registry;
+  final String? eventBuildingId;
+  final ValueChanged<CityBuilding> onOpen;
+  final ValueChanged<CityBuilding> onEvent;
+
+  // Шаг сетки 2:1 чуть шире спрайтов (≈ 106–122 px): между зданиями улицы.
+  static const double tileW = 136;
+  static const double tileH = 68;
+
+  /// Коробка под спрайт, пока арт не пришёл (и для нарезки зон касания).
+  static const Size box = Size(122, 82);
+
+  /// Место над картой для «!».
+  static const double topPad = 40;
+
+  @override
+  State<_CityMap> createState() => _CityMapState();
+}
+
+class _CityMapState extends State<_CityMap> {
+  /// Реальные размеры спрайтов и их альфа — для попадания в силуэт.
+  final Map<String, _Alpha> _alpha = <String, _Alpha>{};
+  AssetRegistry? _loadedFor;
+
+  /// Дальние первыми: так они и рисуются (painter's algorithm).
+  static final List<CityBuilding> _backToFront =
+      List<CityBuilding>.of(cityBuildings)
+        ..sort((CityBuilding a, CityBuilding b) => a.depth != b.depth
+            ? a.depth.compareTo(b.depth)
+            : a.col.compareTo(b.col));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadAlpha();
+  }
+
+  @override
+  void didUpdateWidget(_CityMap old) {
+    super.didUpdateWidget(old);
+    _loadAlpha();
+  }
+
+  void _loadAlpha() {
+    final AssetRegistry? reg = widget.registry;
+    if (reg == null || identical(reg, _loadedFor)) return;
+    _loadedFor = reg;
+    for (final CityBuilding b in cityBuildings) {
+      final String? path = reg.building(b.id);
+      if (path == null) continue;
+      _Alpha.load(path).then((_Alpha a) {
+        if (mounted) setState(() => _alpha[b.id] = a);
+      }, onError: (Object _) {});
+    }
+  }
+
+  int _scale(double maxWidth) {
+    final double w = _CityMap.tileW + _CityMap.box.width;
+    if (!maxWidth.isFinite) return 1;
+    final int k = (maxWidth / w).floor();
+    return k < 1 ? 1 : (k > 3 ? 3 : k);
+  }
+
+  /// Нижний центр клетки (якорь спрайта) в пикселях карты при 1×.
+  Offset _anchor(CityBuilding b) => Offset(
+        _CityMap.box.width / 2 +
+            _CityMap.tileW / 2 +
+            (b.col - b.row) * _CityMap.tileW / 2,
+        _CityMap.topPad +
+            _CityMap.box.height +
+            (b.col + b.row) * _CityMap.tileH / 2,
+      );
+
+  Size _spriteSize(CityBuilding b) {
+    final _Alpha? a = _alpha[b.id];
+    return a == null
+        ? _CityMap.box
+        : Size(a.width.toDouble(), a.height.toDouble());
+  }
+
+  /// Прямоугольник спрайта при 1×: якорь — низ-центр.
+  Rect _rect(CityBuilding b) {
+    final Offset a = _anchor(b);
+    final Size s = _spriteSize(b);
+    return Rect.fromLTWH(
+        a.dx - s.width / 2, a.dy - s.height, s.width, s.height);
+  }
+
+  /// От ближнего к дальнему: сперва попадание в непрозрачный пиксель, затем —
+  /// в прямоугольник спрайта (альфа ещё не прочитана или тап мимо силуэта).
+  CityBuilding? _hit(Offset p) {
+    final List<CityBuilding> front = _backToFront.reversed.toList();
+    for (final CityBuilding b in front) {
+      final _Alpha? a = _alpha[b.id];
+      final Rect r = _rect(b);
+      if (a != null && r.contains(p) && a.opaqueAt(p - r.topLeft)) return b;
+    }
+    for (final CityBuilding b in front) {
+      if (_rect(b).contains(p)) return b;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints c) {
+          final int k = _scale(c.maxWidth);
+          final Size base = Size(
+            _CityMap.tileW + _CityMap.box.width,
+            _CityMap.topPad + _CityMap.box.height + 2 * _CityMap.tileH + 8,
+          );
+          final AssetRegistry? reg = widget.registry;
+          final List<Widget> layers = <Widget>[
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _GroundPainter(
+                  k: k.toDouble(),
+                  anchors: <Offset>[
+                    for (final CityBuilding b in cityBuildings) _anchor(b),
+                  ],
+                ),
+              ),
+            ),
+          ];
+          for (final CityBuilding b in _backToFront) {
+            final Rect r = _rect(b);
+            layers.add(Positioned(
+              left: r.left * k,
+              top: r.top * k,
+              width: r.width * k,
+              height: r.height * k,
+              child: Semantics(
+                button: true,
+                label: b.name,
+                onTap: () => widget.onOpen(b),
+                excludeSemantics: true,
+                child: KeyedSubtree(
+                  key: ValueKey<String>('city:building:${b.id}'),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: PixelImage(
+                      reg?.building(b.id),
+                      scale: k,
+                      fallback: _NoArt(b),
+                    ),
+                  ),
+                ),
+              ),
+            ));
+          }
+          final String? evId = widget.eventBuildingId;
+          for (final CityBuilding b in cityBuildings) {
+            if (b.id != evId) continue;
+            final Rect r = _rect(b);
+            const double side = 48;
+            layers.add(Positioned(
+              left: r.center.dx * k - side / 2,
+              top: r.top * k - side + 6,
+              width: side,
+              height: side,
+              child: _EventMarker(
+                key: ValueKey<String>('city:event:${b.id}'),
+                label: 'Событие: ${b.name}',
+                onTap: () => widget.onEvent(b),
+              ),
+            ));
+          }
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (TapUpDetails d) {
+              final CityBuilding? b = _hit(d.localPosition / k.toDouble());
+              if (b != null) widget.onOpen(b);
+            },
+            child: SizedBox(
+              key: const ValueKey<String>('city:map'),
+              width: base.width * k,
+              height: base.height * k,
+              child: Stack(clipBehavior: Clip.none, children: layers),
+            ),
+          );
+        },
+      );
+}
+
+/// Земля под зданиями: клетки-ромбы и тропинки между ними.
+class _GroundPainter extends CustomPainter {
+  _GroundPainter({required this.k, required this.anchors});
+
+  final double k;
+  final List<Offset> anchors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint grass = Paint()
+      ..color = SceneColors.leaf.withValues(alpha: 0.35)
+      ..isAntiAlias = false;
+    final Paint path = Paint()
+      ..color = SceneColors.wallLine
+      ..isAntiAlias = false;
+    const double w = _CityMap.tileW, h = _CityMap.tileH;
+    Path diamond(Offset bottom, double shrink) {
+      final Offset c = bottom.translate(0, -h / 2);
+      final double hw = w / 2 - shrink, hh = h / 2 - shrink / 2;
+      return Path()
+        ..moveTo(c.dx * k, (c.dy - hh) * k)
+        ..lineTo((c.dx + hw) * k, c.dy * k)
+        ..lineTo(c.dx * k, (c.dy + hh) * k)
+        ..lineTo((c.dx - hw) * k, c.dy * k)
+        ..close();
+    }
+
+    for (final Offset a in anchors) {
+      canvas.drawPath(diamond(a, 0), path);
+    }
+    for (final Offset a in anchors) {
+      canvas.drawPath(diamond(a, 10), grass);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GroundPainter old) => old.k != k;
+}
+
+/// «!» над зданием с событием: отдельная цель касания 48 × 48.
+class _EventMarker extends StatelessWidget {
+  const _EventMarker({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkResponse(
+            onTap: onTap,
+            radius: 24,
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.action,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.actionEdge, width: 2),
+                ),
+                child: const Text(
+                  '!',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    color: AppColors.onAction,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Заглушка, пока арт не загружен или его нет в реестре.
+class _NoArt extends StatelessWidget {
+  const _NoArt(this.building);
+
+  final CityBuilding building;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(Radii.chip),
+        ),
+        child: Center(child: Icon(building.icon, color: AppColors.primary)),
+      );
+}
+
+/// Запасной вход: здание кнопкой со значком и подписью.
+class _BuildingButton extends StatelessWidget {
+  const _BuildingButton({
+    required this.building,
+    required this.hasEvent,
+    required this.onTap,
+  });
+
+  final CityBuilding building;
+  final bool hasEvent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        key: ValueKey<String>('city:button:${building.id}'),
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(TapSize.min),
+          alignment: Alignment.centerLeft,
+          padding:
+              const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(building.icon),
+            const SizedBox(width: Gap.sm),
+            Expanded(child: Text(building.name)),
+            if (hasEvent)
+              Semantics(
+                label: 'есть событие',
+                child: Container(
+                  key: ValueKey<String>('city:button-event:${building.id}'),
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.action,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const ExcludeSemantics(
+                    child: Text(
+                      '!',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: AppColors.onAction,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+/// Альфа-канал спрайта здания: попадание тапа в силуэт, а не в коробку.
+class _Alpha {
+  _Alpha(this.width, this.height, this._rgba);
+
+  final int width;
+  final int height;
+  final Uint8List _rgba;
+
+  static final Map<String, Future<_Alpha>> _cache = <String, Future<_Alpha>>{};
+
+  static Future<_Alpha> load(String path) => _cache[path] ??= () async {
+        final ByteData data = await rootBundle.load(path);
+        final ui.Codec codec =
+            await ui.instantiateImageCodec(data.buffer.asUint8List());
+        final ui.Image img = (await codec.getNextFrame()).image;
+        final ByteData? px =
+            await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final _Alpha a = _Alpha(
+          img.width,
+          img.height,
+          px?.buffer.asUint8List() ?? Uint8List(0),
+        );
+        img.dispose();
+        return a;
+      }();
+
+  /// Непрозрачен ли пиксель в точке [p] (в пикселях спрайта).
+  bool opaqueAt(Offset p) {
+    final int x = p.dx.floor(), y = p.dy.floor();
+    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    final int i = (y * width + x) * 4 + 3;
+    return i < _rgba.length && _rgba[i] > 16;
+  }
 }
