@@ -1,12 +1,426 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../world_stub.dart';
+import '../../../core/theme.dart';
+import '../../../domain/world/contract.dart';
+import '../world_routes.dart';
+import '../world_state.dart';
+import 'goal_titles.dart';
+import 'plan_sheet.dart';
+import 'room_scene.dart';
+import 'world_hud.dart';
 
-/// Комната. Заглушка — карточка B2.
-class RoomScreen extends StatelessWidget {
+/// S1 — комната Финни сбоку, HUD, карточки «Цель» и «Сейчас»
+/// (`docs/game/screen-home-room.md`).
+///
+/// 🔴 Всё на 360 × 640 без прокрутки и при шрифте 1,3 без обрезки
+/// (ТЗ 2.5.3.1): комната берёт остаток высоты и масштабируется целым шагом.
+class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const WorldStubScreen(title: 'Комната', card: 'B2');
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+/// Ближайший шаг для карточки «Сейчас» (ТЗ 3.6.2).
+class _NextStep {
+  const _NextStep(this.text, this.action, this.onTap);
+
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  late final Future<RoomArt> _art = RoomArt.load();
+  bool _petAwake = false;
+
+  WorldState get _state => context.read<WorldState>();
+
+  void _say(String text) {
+    final ScaffoldMessengerState m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _sayResult(WorldResult r) =>
+      _say(r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}');
+
+  Future<void> _go(String route) => Navigator.of(context).pushNamed(route);
+
+  // ───────────────────────────── действия ─────────────────────────────
+
+  Future<void> _plan() async {
+    final WorldState s = _state;
+    if (s.phase == WeekPhase.weekStart) {
+      final WorldResult r = s.act((World w) => w.startWeek());
+      if (!r.ok) return _sayResult(r);
+    }
+    if (s.phase != WeekPhase.planning) {
+      final ResourceSnapshot snap = s.snapshot;
+      return _say('План на эту неделю уже есть: нужно ${snap.need}, '
+          'хочу ${snap.want}, в копилке ${snap.goal}.');
+    }
+    final WorldResult? r = await showPlanSheet(context, s);
+    if (r != null && mounted) _sayResult(r);
+  }
+
+  Future<void> _startWeek() async {
+    final WorldResult r = _state.act((World w) => w.startWeek());
+    _sayResult(r);
+    if (r.ok && _state.phase == WeekPhase.planning) await _plan();
+  }
+
+  Future<void> _sleep() async {
+    final WorldState s = _state;
+    final ResourceSnapshot snap = s.snapshot;
+    final int short = snap.weeklyBill - (snap.need + snap.want + snap.free);
+    final bool? yes = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('Лечь спать?'),
+        content: Text(<String>[
+          'Неделя закончится сейчас. '
+              '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
+          if (short > 0)
+            '${s.profile.finniName}: «На счета не хватает $short. '
+                'Может, сначала возьмём смену?»',
+        ].join('\n\n')),
+        actions: <Widget>[
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Ещё нет')),
+          TextButton(
+              key: const ValueKey<String>('sleep:confirm'),
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Спать')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final WorldResult r = s.act((World w) => w.sleep());
+    if (!r.ok) return _sayResult(r);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('Спокойной ночи'),
+        content: Text(
+            r.nextStep == null ? r.reason : '${r.reason}\n\n${r.nextStep}'),
+        actions: <Widget>[
+          TextButton(
+              key: const ValueKey<String>('sleep:next'),
+              onPressed: () => Navigator.of(c).pop(),
+              child: const Text('К итогам')),
+        ],
+      ),
+    );
+    if (mounted) await _go(WorldRoutes.review);
+  }
+
+  void _tapPet(String petId) {
+    setState(() => _petAwake = true);
+    _sayResult(_state.act((World w) => w.petTap(petId)));
+  }
+
+  /// 🟡 Контракт не отдаёт `moodReason` — фраза по уровню 😊.
+  void _tapFinni(WorldState s) {
+    final int h = s.snapshot.happiness;
+    final String name = s.profile.finniName;
+    _say(h < 35
+        ? '$name грустит ($h 😊): давно не отдыхал. Сходи в парк или поиграй с питомцем.'
+        : h < 65
+            ? '$name спокоен ($h 😊). Отдых и новые вещи поднимут настроение.'
+            : '$name доволен ($h 😊)! С хорошим настроением работа идёт легче.');
+  }
+
+  void _help() {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('Что здесь?'),
+        content: const SingleChildScrollView(
+          child: Text('Это дом Финни.\n\n'
+              '💰 — монеты, которые можно тратить. 🐷 — копилка на цель.\n'
+              '⚡ — силы на неделю, 😊 — настроение.\n\n'
+              '«Сейчас» подсказывает следующий шаг. «В город» — работа, '
+              'покупки и отдых. «Спать» — закончить неделю пораньше и '
+              'получить бонус.\n\n'
+              'Нажми на Финни — он скажет, как себя чувствует.'),
+        ),
+        actions: <Widget>[
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(),
+              child: const Text('Понятно')),
+        ],
+      ),
+    );
+  }
+
+  _NextStep _nextStep(WorldState s) {
+    final ResourceSnapshot snap = s.snapshot;
+    final int money = snap.need + snap.want + snap.free;
+    return switch (s.phase) {
+      WeekPhase.onboarding => _NextStep('Познакомься с Финни и выбери цель',
+          'Начать', () => _go(WorldRoutes.onboarding)),
+      WeekPhase.weekStart =>
+        _NextStep('Новая неделя! Получи карманные', 'Начать', _startWeek),
+      WeekPhase.planning => _NextStep(
+          'Составь план недели: разложи ${snap.unallocated}', 'План', _plan),
+      WeekPhase.review => _NextStep('Неделя кончилась — посмотри итоги',
+          'Итоги', () => _go(WorldRoutes.review)),
+      WeekPhase.living when money < snap.weeklyBill => _NextStep(
+          'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
+          'Задания',
+          () => _go(WorldRoutes.jobs)),
+      WeekPhase.living when snap.energy < 1 =>
+        _NextStep('⚡ почти не осталось — пора спать', 'Спать', _sleep),
+      WeekPhase.living => _NextStep('Сходи в город: работа, покупки, отдых',
+          'В город', () => _go(WorldRoutes.city)),
+    };
+  }
+
+  // ─────────────────────────────── вид ───────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final WorldState s = context.watch<WorldState>();
+    final ResourceSnapshot snap = s.snapshot;
+    final WeekPhase phase = s.phase;
+    final _NextStep next = _nextStep(s);
+    final String? decor = snap.owned.where(isDecorId).firstOrNull;
+
+    // Правая кнопка — главное действие фазы: план, спать, итоги.
+    final (String, VoidCallback) main = switch (phase) {
+      WeekPhase.onboarding => ('Начать', () => _go(WorldRoutes.onboarding)),
+      WeekPhase.weekStart => ('Неделя', _startWeek),
+      WeekPhase.planning => ('План', _plan),
+      WeekPhase.living => ('Спать', _sleep),
+      WeekPhase.review => ('Итоги', () => _go(WorldRoutes.review)),
+    };
+
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            WorldHud(
+              snapshot: snap,
+              trailing: IconButton(
+                key: const ValueKey<String>('room:help'),
+                tooltip: 'Что здесь?',
+                onPressed: _help,
+                icon: const Text('?',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            Expanded(
+              child: FutureBuilder<RoomArt>(
+                future: _art,
+                builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
+                    RoomScene(
+                  art: a.data,
+                  stage: snap.stage,
+                  species: s.profile.species,
+                  idleTag: s.profile.idleTag,
+                  finniName: s.profile.finniName,
+                  happiness: snap.happiness,
+                  petId: snap.activePetId,
+                  petAwake: _petAwake,
+                  decorId: decor,
+                  onFinniTap: () => _tapFinni(s),
+                  onPetTap: snap.activePetId == null
+                      ? null
+                      : () => _tapPet(snap.activePetId!),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _InfoCard(
+                    key: const ValueKey<String>('room:goal'),
+                    label: 'Цель',
+                    text: snap.activeGoalId == null
+                        ? 'не выбрана · 🐷 ${snap.saved}'
+                        : '${goalTitle(snap.activeGoalId!)} · '
+                            'накоплено ${snap.saved}',
+                    onTap: () => _go(WorldRoutes.piggy),
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  _InfoCard(
+                    key: const ValueKey<String>('room:now'),
+                    label: 'Сейчас',
+                    text: next.text,
+                    onTap: next.onTap,
+                  ),
+                  const SizedBox(height: Gap.sm),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const ValueKey<String>('room:city'),
+                          onPressed: () => _go(WorldRoutes.city),
+                          child: const _OneLine('🏙 В город'),
+                        ),
+                      ),
+                      const SizedBox(width: Gap.sm),
+                      Expanded(
+                        child: FilledButton(
+                          key: const ValueKey<String>('room:main'),
+                          style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, TapSize.min)),
+                          onPressed: main.$2,
+                          child: _OneLine(
+                              main.$1 == 'Спать' ? '🌙 Спать' : main.$1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            _BottomBar(
+              onPlan: _plan,
+              onJobs: () => _go(WorldRoutes.jobs),
+              onShop: () => _go(WorldRoutes.shop),
+              onPiggy: () => _go(WorldRoutes.piggy),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Одна строка, которая при крупном шрифте ужимается, а не режется.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+      fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false));
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({
+    super.key,
+    required this.label,
+    required this.text,
+    required this.onTap,
+  });
+
+  final String label;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$label: $text',
+        excludeSemantics: true,
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.chip),
+            side: const BorderSide(color: Paper.edge, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Gap.sm + 4, vertical: Gap.xs + 2),
+              child: Row(
+                children: <Widget>[
+                  Text('$label: ',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppColors.primary)),
+                  Expanded(
+                    child: Text(text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 15, color: AppColors.ink)),
+                  ),
+                  const Icon(Icons.chevron_right,
+                      size: 20, color: AppColors.inkSoft),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Нижняя панель: один тап до плана, заданий, покупок и копилки (ТЗ 2.5.3.2).
+///
+/// 🟡 «Прогресс» и «Взрослым» из спеки не показаны: в маршрутах нового
+/// мира таких экранов нет.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.onPlan,
+    required this.onJobs,
+    required this.onShop,
+    required this.onPiggy,
+  });
+
+  final VoidCallback onPlan;
+  final VoidCallback onJobs;
+  final VoidCallback onShop;
+  final VoidCallback onPiggy;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(String key, String icon, String label, VoidCallback onTap) =>
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: label,
+            excludeSemantics: true,
+            child: InkWell(
+              key: ValueKey<String>('room:nav:$key'),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: TapSize.min),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(icon, style: const TextStyle(fontSize: 18)),
+                        Text(label,
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Material(
+      color: AppColors.surface,
+      child: Row(
+        children: <Widget>[
+          item('plan', '📝', 'План', onPlan),
+          item('jobs', '📋', 'Задания', onJobs),
+          item('shop', '🛍', 'Покупки', onShop),
+          item('piggy', '🐷', 'Копилка', onPiggy),
+        ],
+      ),
+    );
+  }
 }
