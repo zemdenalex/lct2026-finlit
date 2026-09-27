@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/feel.dart';
+import '../../../../core/theme.dart';
+import '../mini_games.dart';
+
+/// Кассир: собрать сдачу монетами (`docs/game/job-cashier.md`).
+///
+/// 🟡 Покупки и тексты — копия `content/jobs.json → jobs.cashier`, пока
+/// контент работ не приходит в приложение через домен. Поле `change` из
+/// файла не берём: сдачу считает код (`paid − price`).
+const List<int> cashierCoins = <int>[1, 2, 5, 10];
+
+@immutable
+class CashierPurchase {
+  const CashierPurchase(this.id, this.item, this.price, this.paidWith);
+
+  final String id;
+  final String item;
+  final int price;
+  final int paidWith;
+
+  /// Сдача считается кодом, а не берётся из файла.
+  int get change => paidWith - price;
+}
+
+const List<CashierPurchase> cashierPurchases = <CashierPurchase>[
+  CashierPurchase('c1', 'Булочка', 7, 10),
+  CashierPurchase('c2', 'Ручка', 12, 50),
+  CashierPurchase('c3', 'Сок', 25, 50),
+  CashierPurchase('c4', 'Тетрадь и ластик', 18, 50),
+  CashierPurchase('c5', 'Мяч', 64, 100),
+  CashierPurchase('c6', 'Набор наклеек', 9, 10),
+  CashierPurchase('c7', 'Корм для хомяка', 43, 50),
+];
+
+const String _fbRight = 'Сдача верная — покупатель доволен!';
+const String _fbTooLittle =
+    'Не хватает {diff}. Посчитай ещё раз от цены до купюры.';
+const String _fbTooMuch =
+    'Тут лишнее: {diff}. Магазин отдал бы больше, чем нужно.';
+
+const String cashierHelp = 'Покупатель платит купюрой. Посчитай сдачу: '
+    'из того, что дали, вычти цену. Нажимай на монеты — они попадут в '
+    'сдачу, сумма видна числом. Лишнюю монету можно убрать. Подходит '
+    'любой набор монет с нужной суммой. Таймера нет — ошибка не уменьшает '
+    'оплату.';
+
+/// Покупателей за смену.
+const int cashierCustomersPerShift = 2;
+
+/// Покупки смены [round]: по кругу по списку.
+List<CashierPurchase> cashierPurchasesFor(int round) => <CashierPurchase>[
+      for (int i = 0; i < cashierCustomersPerShift; i++)
+        cashierPurchases[
+            (round * cashierCustomersPerShift + i) % cashierPurchases.length],
+    ];
+
+Widget buildCashierGame(BuildContext context, MiniGameArgs args) =>
+    CashierGame(round: args.round, onDone: args.onDone);
+
+class CashierGame extends StatefulWidget {
+  const CashierGame({super.key, this.round = 0, required this.onDone});
+
+  final int round;
+  final MiniGameDone onDone;
+
+  @override
+  State<CashierGame> createState() => _CashierGameState();
+}
+
+enum _Verdict { right, tooLittle, tooMuch }
+
+class _CashierGameState extends State<CashierGame> {
+  late final List<CashierPurchase> _queue = cashierPurchasesFor(widget.round);
+  int _index = 0;
+  final List<int> _given = <int>[];
+  _Verdict? _verdict;
+  int _diff = 0;
+  bool _missedThis = false;
+  int _firstTry = 0;
+
+  CashierPurchase get _p => _queue[_index];
+  int get _sum => _given.fold(0, (int a, int b) => a + b);
+  bool get _solved => _verdict == _Verdict.right;
+  bool get _last => _index == _queue.length - 1;
+
+  void _add(int coin) => setState(() {
+        _given.add(coin);
+        _verdict = null;
+      });
+
+  void _undo() => setState(() {
+        if (_given.isNotEmpty) _given.removeLast();
+        _verdict = null;
+      });
+
+  void _give() {
+    final int change = _p.change;
+    setState(() {
+      if (_sum == change) {
+        _verdict = _Verdict.right;
+        if (!_missedThis) _firstTry++;
+      } else {
+        _missedThis = true;
+        _verdict = _sum < change ? _Verdict.tooLittle : _Verdict.tooMuch;
+        _diff = (_sum - change).abs();
+      }
+    });
+    if (_sum == change) context.cue(Cue.done);
+  }
+
+  void _next() {
+    if (_last) {
+      widget.onDone(_firstTry / _queue.length);
+      return;
+    }
+    setState(() {
+      _index++;
+      _given.clear();
+      _verdict = null;
+      _missedThis = false;
+    });
+  }
+
+  String get _feedback => switch (_verdict!) {
+        _Verdict.right => _fbRight,
+        _Verdict.tooLittle => _fbTooLittle.replaceAll('{diff}', '$_diff'),
+        _Verdict.tooMuch => _fbTooMuch.replaceAll('{diff}', '$_diff'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final CashierPurchase p = _p;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text('Покупатель ${_index + 1} из ${_queue.length}',
+            style: text.bodyMedium),
+        const SizedBox(height: Gap.xs),
+        _Box(
+          child: Row(
+            children: <Widget>[
+              const Text('🧑', style: TextStyle(fontSize: 36)),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  key: const ValueKey<String>('cashier:purchase'),
+                  '${p.item} стоит ${p.price}. Покупатель даёт ${p.paidWith}.',
+                  style: text.titleMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Gap.md),
+        Text('Лоток с монетами', style: text.titleSmall),
+        const SizedBox(height: Gap.xs),
+        Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.sm,
+          children: <Widget>[
+            for (final int c in cashierCoins)
+              _CoinButton(
+                key: ValueKey<String>('cashier:coin:$c'),
+                value: c,
+                onTap: _solved ? null : () => _add(c),
+              ),
+          ],
+        ),
+        const SizedBox(height: Gap.md),
+        _Box(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                key: const ValueKey<String>('cashier:sum'),
+                'Сдача: $_sum',
+                style: AppType.number(22),
+              ),
+              const SizedBox(height: Gap.xs),
+              Text(
+                _given.isEmpty ? 'Пока пусто' : _given.join(' + '),
+                style: text.bodyLarge,
+              ),
+            ],
+          ),
+        ),
+        if (_verdict != null) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          _Box(
+            key: const ValueKey<String>('cashier:feedback'),
+            color: _solved ? AppColors.needsBg : AppColors.wantsBg,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
+                    color: _solved ? AppColors.needs : AppColors.wants),
+                const SizedBox(width: Gap.sm),
+                Expanded(
+                  child: Text(
+                    '$_feedback\n'
+                    '${p.paidWith} − ${p.price} = ${p.change}'
+                    '${_solved ? '' : ', а в сдаче $_sum.'}',
+                    style: text.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: Gap.md),
+        if (_solved)
+          FilledButton.icon(
+            key: const ValueKey<String>('cashier:next'),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(TapSize.primary)),
+            onPressed: _next,
+            icon:
+                Icon(_last ? Icons.flag_rounded : Icons.arrow_forward_rounded),
+            label: Text(_last ? 'Закончить смену' : 'Следующий покупатель'),
+          )
+        else
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey<String>('cashier:undo'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  onPressed: _given.isEmpty ? null : _undo,
+                  icon: const Icon(Icons.undo_rounded),
+                  label: const Text('Убрать'),
+                ),
+              ),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey<String>('cashier:give'),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  onPressed: _give,
+                  icon: const Icon(Icons.payments_rounded),
+                  label: const Text('Отдать сдачу'),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _CoinButton extends StatelessWidget {
+  const _CoinButton({super.key, required this.value, required this.onTap});
+
+  final int value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Монета $value',
+        excludeSemantics: true,
+        child: Material(
+          color: onTap == null ? AppColors.grid : AppColors.coin,
+          shape: const CircleBorder(
+              side: BorderSide(color: AppColors.coinDeep, width: 2)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: TapSize.min + 8,
+              child: Center(
+                child: FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Gap.xs),
+                    child: Text('$value', style: AppType.number(22)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Плашка-сведения (не кнопка).
+class _Box extends StatelessWidget {
+  const _Box({super.key, required this.child, this.color = AppColors.surface});
+
+  final Widget child;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(Radii.chip),
+          border: Border.all(color: AppColors.line, width: 1.5),
+        ),
+        child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
+      );
+}
