@@ -25,7 +25,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/world-v2, feat/world-v2-domain, feat/world-v2-ui]
   pull_request:
   workflow_dispatch:
     inputs:
