@@ -76,3 +76,43 @@ List<CatalogEntry> catalogSection(CatalogSection s) => <CatalogEntry>[
       for (final CatalogEntry e in worldCatalog)
         if (e.section == s) e
     ];
+
+// ─────────── B8 · досуг (S8): отдельный блок, правит карточка B8 ───────────
+
+/// Вариант досуга для превью «до выбора» (S8, `docs/game/leisure.md`).
+///
+/// 🟡 Обход дыры в контракте: `World.leisure` не отдаёт цену до действия.
+/// Числа — как в `FakeWorld` (v13). ⚡ — **база без +1 «на жизнь»** и без
+/// множителя от 😊, 😊 — без недельного колпака: на экране они примерные
+/// («≈»), точные показывает итог действия (`WorldResult`).
+class LeisureEntry {
+  const LeisureEntry(
+      this.kind, this.title, this.price, this.baseEnergy, this.happiness);
+
+  /// `park`, `cafe`, `cinema`, `pet_play` — аргумент `World.leisure`.
+  final String kind;
+  final String title;
+  final int price;
+  final double baseEnergy;
+  final int happiness;
+}
+
+/// «На жизнь»: сверху любой цены ⚡ досуга (`energy.living_drain_per_action`).
+const double leisureLivingDrain = 1;
+
+const List<LeisureEntry> leisureCatalog = <LeisureEntry>[
+  LeisureEntry('park', 'Парк', 0, 1, 6),
+  LeisureEntry('cafe', 'Кафе с друзьями', 200, 1, 9),
+  LeisureEntry('cinema', 'Кино с друзьями', 300, 2, 12),
+  LeisureEntry('pet_play', 'Игра с питомцем', 0, 1, 4),
+];
+
+/// Досуг по виду или null.
+LeisureEntry? leisureEntry(String kind) {
+  for (final LeisureEntry e in leisureCatalog) {
+    if (e.kind == kind) return e;
+  }
+  return null;
+}
+
+// ─────────── конец блока B8 ───────────
