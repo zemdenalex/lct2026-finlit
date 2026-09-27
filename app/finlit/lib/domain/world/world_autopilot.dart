@@ -79,7 +79,8 @@ class WorldAutopilot {
 
   final WorldGame world;
 
-  /// Сколько смен за неделю берёт автопилот сам (смена из события — сверх).
+  /// Сколько смен за неделю берёт автопилот сам. Смена из события
+  /// засчитывается туда же: мир считает все смены недели вместе.
   final int maxShifts;
 
   /// Сколько действий за неделю максимум: зависший цикл в демонстрации
@@ -115,7 +116,10 @@ class WorldAutopilot {
 
   AutopilotMove _livingMove(ResourceSnapshot s) {
     final PendingEvent? event = world.pendingEvent;
-    if (event != null) {
+    // Все варианты погашены (так быть не должно: бесплатный есть всегда) —
+    // событие ждёт, неделя идёт дальше, а не упирается в отказ.
+    if (event != null &&
+        event.choices.any((PendingEventChoice c) => c.available)) {
       return AutopilotMove(
         AutopilotAction.resolveEvent,
         id: _pickChoice(event),
@@ -309,7 +313,7 @@ class WorldAutopilot {
   /// Вариант события: не берёт из копилки, не добавляет к счёту, не тратит
   /// монеты мимо копилки и оставляет ⚡ на досуг и сон. Из подходящих —
   /// сначала те, что откладывают в ЦЕЛЬ, затем по порядку в файле. Ничего
-  /// не подходит — первый доступный (бесплатный вариант есть всегда).
+  /// не подходит — первый доступный. Зовётся, только если доступный есть.
   String _pickChoice(PendingEvent e) {
     final double reserve = _reserve(world.snapshot);
     final double energy = world.snapshot.energy;
@@ -328,6 +332,6 @@ class WorldAutopilot {
       if (p.goal > 0) saving ??= c.id;
       calm ??= c.id;
     }
-    return saving ?? calm ?? any ?? e.choices.first.id;
+    return saving ?? calm ?? any!;
   }
 }
