@@ -4,19 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
-
-/// Уровень еды, выбранный в этом мире.
-///
-/// 🟡 Обход дыры в контракте: [ResourceSnapshot] не отдаёт текущую еду, а
-/// превью счёта при смене еды без неё не посчитать. Помним выбор экрана,
-/// привязанный к объекту мира: сброс мира — снова простая еда.
-final Expando<String> _foodOf = Expando<String>('food');
-
-String chosenFood(World w) => _foodOf[w] ?? defaultFoodId;
 
 /// S4 — магазин: еда недели (НУЖНО), «Хочу» (перекус, вещи для комнаты),
 /// одежда (`docs/game/shop-purchases.md`).
@@ -35,12 +25,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
 
   WorldState get _state => context.read<WorldState>();
 
-  Future<void> _chooseFood(CatalogEntry food) async {
+  Future<void> _chooseFood(WorldCatalogItem food) async {
     final WorldState st = _state;
     final ResourceSnapshot s = st.snapshot;
-    final CatalogEntry? cur = catalogEntry(chosenFood(st.world));
+    final WorldCatalogItem? cur = chosenFood(st.world);
     final int now = s.weeklyBill;
-    final int after = now - (cur?.price ?? 0) + food.price;
+    final int after = now - (cur?.weeklyCost ?? 0) + food.weeklyCost;
     final bool yes = await confirmAction(
       context,
       title: '${food.title} на неделю?',
@@ -53,13 +43,13 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     );
     if (!yes || !mounted) return;
     final WorldResult r = st.act((World w) => w.chooseFood(food.id));
-    if (r.ok) _foodOf[st.world] = food.id;
+    if (r.ok) rememberFood(st.world, food.id);
     setState(() => _last = r);
   }
 
-  Future<void> _buy(CatalogEntry e) async {
+  Future<void> _buy(WorldCatalogItem e) async {
     final WorldState st = _state;
-    if (!await confirmBuy(context, st.snapshot, e) || !mounted) return;
+    if (!await confirmBuy(context, st.world, e) || !mounted) return;
     final WorldResult r = st.act((World w) => w.buy(e.id));
     setState(() => _last = r);
   }
@@ -84,61 +74,97 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ),
       );
 
-  Widget _foodTab(WorldState st) {
-    final ResourceSnapshot s = st.snapshot;
-    final String cur = chosenFood(st.world);
+  /// Отказ этапа недели — один раз над карточками.
+  Widget? _phaseNote(BlockReason? b) => isPhaseBlock(b)
+      ? Padding(
+          key: const ValueKey<String>('shop:phase'),
+          padding: const EdgeInsets.only(bottom: Gap.sm),
+          child: BlockNote(b!),
+        )
+      : null;
+
+  Widget _foodTab(World w) {
+    final ResourceSnapshot s = w.snapshot;
+    final String? cur = chosenFood(w)?.id;
+    final List<WorldCatalogItem> foods =
+        catalogOf(w, WorldCatalogCategory.food);
+    final Widget? phase = foods.isEmpty
+        ? null
+        : _phaseNote(w.canDo(WorldAction.chooseFood, id: foods.first.id));
     return _list(<Widget>[
       _intro(PayFrom.need, 'обязательная трата',
           'Еда — часть счёта недели. Сейчас счёт недели: ${s.weeklyBill}.'),
+      if (phase != null) phase,
       CardGrid(children: <Widget>[
-        for (final CatalogEntry f in catalogSection(CatalogSection.food))
-          _Card(
-            key: ValueKey<String>('card:${f.id}'),
-            entry: f,
-            priceSuffix: 'в неделю',
-            mark: f.id == cur
-                ? const MarkLine(Icons.check_circle_rounded, 'Выбрано')
-                : null,
-            action: f.id == cur
-                ? null
-                : OutlinedButton(
-                    key: ValueKey<String>('food:${f.id}'),
-                    style: OutlinedButton.styleFrom(minimumSize: kitButton),
-                    onPressed: () => _chooseFood(f),
-                    child: const Text('Выбрать'),
-                  ),
-          ),
+        for (final WorldCatalogItem f in foods)
+          _foodCard(w, f, selected: f.id == cur),
       ]),
     ]);
   }
 
-  Widget _itemsTab(
-          ResourceSnapshot s, List<CatalogEntry> items, String intro) =>
-      _list(<Widget>[
-        _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
-        CardGrid(children: <Widget>[
-          for (final CatalogEntry e in items)
-            _Card(
-              key: ValueKey<String>('card:${e.id}'),
-              entry: e,
-              mark: s.owned.contains(e.id)
-                  ? const MarkLine(Icons.home_rounded, 'Уже есть у Финни')
-                  : null,
-              action: s.owned.contains(e.id)
-                  ? null
-                  : FilledButton(
-                      key: ValueKey<String>('buy:${e.id}'),
-                      style: FilledButton.styleFrom(minimumSize: kitButton),
-                      onPressed: () => _buy(e),
-                      child: const Text('Купить'),
-                    ),
+  Widget _foodCard(World w, WorldCatalogItem f, {required bool selected}) {
+    final BlockReason? block =
+        selected ? null : w.canDo(WorldAction.chooseFood, id: f.id);
+    return _Card(
+      key: ValueKey<String>('card:${f.id}'),
+      entry: f,
+      priceSuffix: 'в неделю',
+      block: isPhaseBlock(block) ? null : block,
+      mark: selected
+          ? const MarkLine(Icons.check_circle_rounded, 'Выбрано')
+          : null,
+      action: selected
+          ? null
+          : OutlinedButton(
+              key: ValueKey<String>('food:${f.id}'),
+              style: OutlinedButton.styleFrom(minimumSize: kitButton),
+              onPressed: block == null ? () => _chooseFood(f) : null,
+              child: const Text('Выбрать'),
             ),
-        ]),
-      ]);
+    );
+  }
+
+  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {
+    final ResourceSnapshot s = w.snapshot;
+    final Widget? phase = items.isEmpty
+        ? null
+        : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
+    return _list(<Widget>[
+      _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+      if (phase != null) phase,
+      CardGrid(children: <Widget>[
+        for (final WorldCatalogItem e in items) _itemCard(w, e),
+      ]),
+    ]);
+  }
+
+  Widget _itemCard(World w, WorldCatalogItem e) {
+    final bool owned = w.snapshot.owned.contains(e.id);
+    final BlockReason? block =
+        owned ? null : w.canDo(WorldAction.buy, id: e.id);
+    return _Card(
+      key: ValueKey<String>('card:${e.id}'),
+      entry: e,
+      block: isPhaseBlock(block) ? null : block,
+      locked: requirementMet(w, e) ? null : e.requiresText,
+      mark:
+          owned ? const MarkLine(Icons.home_rounded, 'Уже есть у Финни') : null,
+      action: owned
+          ? null
+          : FilledButton(
+              key: ValueKey<String>('buy:${e.id}'),
+              style: FilledButton.styleFrom(minimumSize: kitButton),
+              onPressed: block == null ? () => _buy(e) : null,
+              child: const Text('Купить'),
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final WorldState st = context.watch<WorldState>();
+    // Каталог и запреты читаются заново при каждой перерисовке: мир живой.
+    final World w = st.world;
     final ResourceSnapshot s = st.snapshot;
     return DefaultTabController(
       length: 3,
@@ -184,17 +210,17 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ),
         body: TabBarView(
           children: <Widget>[
-            _foodTab(st),
+            _foodTab(w),
             _itemsTab(
-              s,
-              <CatalogEntry>[
-                ...catalogSection(CatalogSection.snack),
-                ...catalogSection(CatalogSection.decor),
+              w,
+              <WorldCatalogItem>[
+                ...catalogOf(w, WorldCatalogCategory.snack),
+                ...catalogOf(w, WorldCatalogCategory.decor),
               ],
               'необязательно: перекус и вещи для комнаты',
             ),
-            _itemsTab(s, catalogSection(CatalogSection.clothes),
-                'необязательно: радость от обновки угасает за 3 недели'),
+            _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
+                'необязательно: радость от обновки со временем угасает'),
           ],
         ),
       ),
@@ -208,12 +234,20 @@ class _Card extends StatelessWidget {
     super.key,
     required this.entry,
     this.priceSuffix,
+    this.block,
+    this.locked,
     this.mark,
     this.action,
   });
 
-  final CatalogEntry entry;
+  final WorldCatalogItem entry;
   final String? priceSuffix;
+
+  /// Почему кнопка погашена — текст мира ([World.canDo]).
+  final BlockReason? block;
+
+  /// Чего не хватает, чтобы открылось ([WorldCatalogItem.requiresText]).
+  final String? locked;
   final Widget? mark;
   final Widget? action;
 
@@ -244,6 +278,18 @@ class _Card extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.xs),
                       child: Text(fx, style: kitBody(context)),
+                    ),
+                  if (locked != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Gap.xs),
+                      child: MarkLine(Icons.lock_rounded, locked!,
+                          color: AppColors.inkSoft),
+                    ),
+                  if (block != null)
+                    Padding(
+                      key: ValueKey<String>('block:${entry.id}'),
+                      padding: const EdgeInsets.only(top: Gap.xs),
+                      child: BlockNote(block!),
                     ),
                 ],
               ),

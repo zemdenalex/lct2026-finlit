@@ -10,7 +10,6 @@ import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
 import '../shop/shop_kit.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -312,6 +311,8 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final WorldState st = context.watch<WorldState>();
     final ResourceSnapshot s = st.snapshot;
+    // Названия — из каталога мира; неизвестный id — как есть.
+    String title(String id) => st.world.catalogItem(id)?.title ?? id;
     // Порядок блоков: 0 чему учит, 1 прогресс, 2 разговор, 3 бонус,
     // 4 управление.
     final List<Widget> blocks = <Widget>[
@@ -344,18 +345,18 @@ class _Content extends StatelessWidget {
           _Line('Смен на работе: ${s.experience}'),
           _Line(s.activeGoalId == null
               ? 'Цель сейчас не выбрана'
-              : 'Цель: ${catalogTitle(s.activeGoalId!)}, накоплено ${s.saved}'),
+              : 'Цель: ${title(s.activeGoalId!)}, накоплено ${s.saved}'),
           _Line(s.owned.isEmpty
               ? 'Покупок-целей пока нет'
               : 'У Финни есть: '
-                  '${s.owned.map(catalogTitle).join(', ')}'),
+                  '${s.owned.map(title).join(', ')}'),
         ],
       ),
       _Block(
         icon: Icons.forum_rounded,
         title: 'О чём поговорить дома',
         children: <Widget>[
-          for (final String q in _questions(s))
+          for (final String q in _questions(st.world))
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.xs),
               child: Text('• $q', style: kitText),
@@ -443,19 +444,24 @@ class _Content extends StatelessWidget {
   }
 
   /// 2–3 открытых вопроса по тому, что видно в снимке.
-  static List<String> _questions(ResourceSnapshot s) => <String>[
-        if (s.weekNo == 0)
-          'Спросите, на что ребёнок хотел бы копить в игре и почему.',
-        if (s.activeGoalId != null)
-          'Спросите, почему выбрана цель «${catalogTitle(s.activeGoalId!)}» '
-              'и сколько ещё осталось отложить.',
-        if (s.experience > 0)
-          'Спросите, какая работа понравилась и почему за одну платят '
-              'больше, чем за другую.',
-        if (s.owned.any((String id) => id.startsWith('pet_')))
-          'Спросите, почему корм питомцу — обязательный счёт каждую неделю.',
-        'Спросите, какое решение на этой неделе было самым трудным.',
-      ].take(3).toList();
+  static List<String> _questions(World w) {
+    final ResourceSnapshot s = w.snapshot;
+    String title(String id) => w.catalogItem(id)?.title ?? id;
+    return <String>[
+      if (s.weekNo == 0)
+        'Спросите, на что ребёнок хотел бы копить в игре и почему.',
+      if (s.activeGoalId != null)
+        'Спросите, почему выбрана цель «${title(s.activeGoalId!)}» '
+            'и сколько ещё осталось отложить.',
+      if (s.experience > 0)
+        'Спросите, какая работа понравилась и почему за одну платят '
+            'больше, чем за другую.',
+      if (s.owned.any((String id) =>
+          w.catalogItem(id)?.category == WorldCatalogCategory.pet))
+        'Спросите, почему корм питомцу — обязательный счёт каждую неделю.',
+      'Спросите, какое решение на этой неделе было самым трудным.',
+    ].take(3).toList();
+  }
 
   Future<void> _reset(BuildContext context) async {
     final bool yes = await showDialog<bool>(

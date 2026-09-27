@@ -67,24 +67,67 @@ void main() {
           textIn(tester, 'hud:happiness'), startsWith('${after.happiness} '));
     });
 
-    testWidgets('кино без денег: причина мира на экране, ничего не списано',
+    testWidgets('кино без денег: кнопка погашена, причина мира на карточке',
         (WidgetTester tester) async {
       final FakeWorld w = livingWorld();
       final ResourceSnapshot before = w.snapshot;
       await pumpWorldScreen(tester, const LeisureScreen(place: 'cinema'),
           world: w, textScale: 1.3);
 
-      await tap(tester, 'leisure:go:cinema');
+      final BlockReason block = w.canDo(WorldAction.leisure, id: 'cinema')!;
+      expect(block.text, contains('Не хватает'));
+      final Finder go = find.byKey(const ValueKey<String>('leisure:go:cinema'));
+      expect(tester.widget<FilledButton>(go).onPressed, isNull);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey<String>('leisure:block:cinema')),
+              matching: find.text(block.text)),
+          findsOneWidget);
+
+      await tester.ensureVisible(go);
+      await tester.tap(go, warnIfMissed: false);
+      await tester.pump();
 
       final ResourceSnapshot after = w.snapshot;
       expect(after.available, before.available);
       expect(after.energy, before.energy);
       expect(after.happiness, before.happiness);
-      final String reason = tester
-          .widget<Text>(find.byKey(const ValueKey<String>('leisure:reason')))
-          .data!;
-      expect(reason, contains('Не хватает'));
       expect(find.byKey(const ValueKey<String>('leisure:delta')), findsNothing);
+    });
+
+    // Ловит: цена ⚡ на карточке примерная или не та, что спишет мир, и не
+    // обновляется, когда 😊 изменилось (каталог живой).
+    testWidgets('⚡ и 😊 на карточке — из каталога мира, после действия заново',
+        (WidgetTester tester) async {
+      final FakeWorld w = livingWorld();
+      await pumpWorldScreen(tester, const LeisureScreen(place: 'park'),
+          world: w);
+      expect(find.textContaining('≈'), findsNothing);
+
+      void expectCard(String id) {
+        final WorldCatalogItem i = w.catalogItem(id)!;
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(ValueKey<String>('leisure:energy:$id')))
+                .data,
+            '⚡ ${WorldHud.energyText(-i.energy)}');
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(ValueKey<String>('leisure:happiness:$id')))
+                .data,
+            '😊 +${i.happiness}');
+      }
+
+      expectCard('park');
+      final double parkCost = -w.catalogItem('park')!.energy;
+      final double before = w.snapshot.energy;
+      await tap(tester, 'leisure:go:park');
+      // Спишется ровно то, что было на карточке.
+      expect(before - w.snapshot.energy, closeTo(parkCost, 1e-9));
+      expectCard('park');
+      expectCard('cafe');
     });
 
     // Ловит: в альбомной (основной) варианты не видны разом, итог прячется

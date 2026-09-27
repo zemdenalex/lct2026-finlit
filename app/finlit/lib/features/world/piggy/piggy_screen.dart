@@ -7,7 +7,6 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../shop/shop_kit.dart';
-import '../world_catalog.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 
@@ -40,7 +39,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
         _withdraw = 0;
       });
 
-  void _choose(CatalogEntry e) =>
+  void _choose(WorldCatalogItem e) =>
       _show(_state.act((World w) => w.chooseGoal(e.id)));
 
   void _depositNow(int amount) =>
@@ -49,8 +48,8 @@ class _PiggyScreenState extends State<PiggyScreen> {
   Future<void> _withdrawNow(int amount) async {
     final WorldState st = _state;
     final ResourceSnapshot s = st.snapshot;
-    final CatalogEntry? goal =
-        s.activeGoalId == null ? null : catalogEntry(s.activeGoalId!);
+    final WorldCatalogItem? goal =
+        s.activeGoalId == null ? null : st.world.catalogItem(s.activeGoalId!);
     final bool yes = await confirmAction(
       context,
       title: 'Снять $amount из копилки?',
@@ -68,23 +67,30 @@ class _PiggyScreenState extends State<PiggyScreen> {
     _show(st.act((World w) => w.withdrawFromGoal(amount)));
   }
 
-  Future<void> _buy(CatalogEntry e) async {
+  Future<void> _buy(WorldCatalogItem e) async {
     final WorldState st = _state;
-    if (!await confirmBuy(context, st.snapshot, e) || !mounted) return;
+    if (!await confirmBuy(context, st.world, e) || !mounted) return;
     _show(st.act((World w) => w.buy(e.id)));
   }
 
   @override
   Widget build(BuildContext context) {
     final WorldState st = context.watch<WorldState>();
+    // Каталог и запреты читаются заново при каждой перерисовке: мир живой.
+    final World w = st.world;
     final ResourceSnapshot s = st.snapshot;
     final int deposit = math.min(_deposit, s.free);
     final int withdraw = math.min(_withdraw, s.goal);
-    final CatalogEntry? goal =
-        s.activeGoalId == null ? null : catalogEntry(s.activeGoalId!);
+    final WorldCatalogItem? goal =
+        s.activeGoalId == null ? null : w.catalogItem(s.activeGoalId!);
 
     final bool land = WorldLayout.isLandscape(context);
-    final Widget goalPanel = _GoalPanel(goal: goal, snapshot: s, onBuy: _buy);
+    final Widget goalPanel = _GoalPanel(
+      goal: goal,
+      snapshot: s,
+      buyBlock: goal == null ? null : w.canDo(WorldAction.buy, id: goal.id),
+      onBuy: _buy,
+    );
     final Widget depositPanel = _MovePanel(
       key: const ValueKey<String>('piggy:deposit'),
       icon: Icons.south_rounded,
@@ -117,11 +123,11 @@ class _PiggyScreenState extends State<PiggyScreen> {
       const SizedBox(height: Gap.xs),
       const Text('Накопленное остаётся в копилке, если сменить цель.',
           style: kitSoft),
-      for (final (CatalogSection sec, String name)
-          in const <(CatalogSection, String)>[
-        (CatalogSection.pet, 'Питомцы'),
-        (CatalogSection.transport, 'Транспорт'),
-        (CatalogSection.home, 'Жильё'),
+      for (final (WorldCatalogCategory sec, String name)
+          in const <(WorldCatalogCategory, String)>[
+        (WorldCatalogCategory.pet, 'Питомцы'),
+        (WorldCatalogCategory.transport, 'Транспорт'),
+        (WorldCatalogCategory.home, 'Жильё'),
       ]) ...<Widget>[
         const SizedBox(height: Gap.sm),
         Text(name,
@@ -129,11 +135,12 @@ class _PiggyScreenState extends State<PiggyScreen> {
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppColors.inkSoft)),
-        for (final CatalogEntry e in catalogSection(sec))
+        for (final WorldCatalogItem e in catalogOf(w, sec))
           _GoalRow(
             key: ValueKey<String>('row:${e.id}'),
             entry: e,
             snapshot: s,
+            block: w.canDo(WorldAction.chooseGoal, id: e.id),
             onChoose: () => _choose(e),
           ),
       ],
@@ -221,17 +228,24 @@ class _PiggyScreenState extends State<PiggyScreen> {
 }
 
 class _GoalPanel extends StatelessWidget {
-  const _GoalPanel(
-      {required this.goal, required this.snapshot, required this.onBuy});
+  const _GoalPanel({
+    required this.goal,
+    required this.snapshot,
+    required this.buyBlock,
+    required this.onBuy,
+  });
 
-  final CatalogEntry? goal;
+  final WorldCatalogItem? goal;
   final ResourceSnapshot snapshot;
-  final ValueChanged<CatalogEntry> onBuy;
+
+  /// Почему цель сейчас не купить — ответ мира ([World.canDo]).
+  final BlockReason? buyBlock;
+  final ValueChanged<WorldCatalogItem> onBuy;
 
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
-    final CatalogEntry? g = goal;
+    final WorldCatalogItem? g = goal;
     if (g == null) {
       return Panel(
         key: const ValueKey<String>('piggy:goal'),
@@ -286,19 +300,16 @@ class _GoalPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Gap.xs),
-          if (left == 0)
+          if (buyBlock case final BlockReason b)
+            BlockNote(b, key: const ValueKey<String>('piggy:block'))
+          else
             FilledButton.icon(
               key: const ValueKey<String>('piggy:buy'),
               style: FilledButton.styleFrom(minimumSize: kitButton),
               onPressed: () => onBuy(g),
               icon: const Icon(Icons.shopping_bag_rounded),
               label: Text('Купить: ${g.title}'),
-            )
-          else
-            const Text(
-                'Каждый взнос приближает цель: отложи с заработка '
-                'или при плане недели.',
-                style: kitSoft),
+            ),
         ],
       ),
     );
@@ -405,23 +416,28 @@ class _GoalRow extends StatelessWidget {
     super.key,
     required this.entry,
     required this.snapshot,
+    required this.block,
     required this.onChoose,
   });
 
-  final CatalogEntry entry;
+  final WorldCatalogItem entry;
   final ResourceSnapshot snapshot;
+
+  /// Почему эту цель сейчас не выбрать — ответ мира ([World.canDo]).
+  final BlockReason? block;
   final VoidCallback onChoose;
 
   @override
   Widget build(BuildContext context) {
-    final CatalogEntry e = entry;
+    final WorldCatalogItem e = entry;
     final bool owned = snapshot.owned.contains(e.id);
     final bool active = snapshot.activeGoalId == e.id;
-    final String weekly = switch (e.section) {
-      CatalogSection.pet => 'корм ${e.weeklyCost} в неделю',
-      CatalogSection.home => 'плата ${e.weeklyCost} в неделю',
-      _ => 'без платы в неделю',
-    };
+    final String weekly = e.weeklyCost == 0
+        ? 'без платы в неделю'
+        : switch (e.category) {
+            WorldCatalogCategory.pet => 'корм ${e.weeklyCost} в неделю',
+            _ => 'плата ${e.weeklyCost} в неделю',
+          };
     return Padding(
       padding: const EdgeInsets.only(top: Gap.xs),
       child: Panel(
@@ -450,14 +466,17 @@ class _GoalRow extends StatelessWidget {
             else if (active)
               const MarkLine(Icons.star_rounded, 'Копим',
                   color: AppColors.savings)
-            else
+            else ...<Widget>[
               OutlinedButton.icon(
                 key: ValueKey<String>('goal:${e.id}'),
                 style: OutlinedButton.styleFrom(minimumSize: kitButton),
-                onPressed: onChoose,
+                onPressed: block == null ? onChoose : null,
                 icon: const Icon(Icons.star_outline_rounded),
                 label: const Text('Копить'),
               ),
+              if (block case final BlockReason b)
+                BlockNote(b, key: ValueKey<String>('block:${e.id}')),
+            ],
           ],
         ),
       ),
