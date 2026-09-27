@@ -7,6 +7,7 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
+import '../world_catalog.dart';
 import '../world_state.dart';
 
 /// Шаги S0 «Финни переезжает». Состояние держит `WorldOnboardingScreen`,
@@ -44,15 +45,12 @@ const List<String> _speciesFallback = <String>[
   'finni-a3'
 ];
 
-/// Цели шага 6. 🔴 В контракте мира нет каталога целей — id и названия
-/// здесь; цену называет сам мир в ответе `chooseGoal`.
-const List<(String, String)> _goals = <(String, String)>[
-  ('pet_fish', 'Рыбка'),
-  ('pet_hamster', 'Хомяк'),
-  ('pet_kitten', 'Котёнок'),
-  ('transport_bike', 'Велосипед'),
-  ('pet_dog', 'Собака'),
-  ('home_flat', 'Квартира'),
+/// Цели шага 6: все питомцы, транспорт и жильё по одному — из каталога
+/// экранов (`world_catalog.dart`); цену называет сам мир в ответе `chooseGoal`.
+final List<CatalogEntry> _goals = <CatalogEntry>[
+  ...catalogSection(CatalogSection.pet),
+  catalogSection(CatalogSection.transport).first,
+  catalogSection(CatalogSection.home).first,
 ];
 
 /// Полоса прогресса из шести отрезков.
@@ -641,15 +639,15 @@ class GoalStep extends StatelessWidget {
             spacing: Gap.sm,
             runSpacing: Gap.sm,
             children: <Widget>[
-              for (final (String id, String title) in _goals)
+              for (final CatalogEntry g in _goals)
                 ChoiceChip(
-                  key: ValueKey<String>('goal:$id'),
-                  label: Text(title, style: const TextStyle(fontSize: 18)),
-                  selected: chosen == id,
+                  key: ValueKey<String>('goal:${g.id}'),
+                  label: Text(g.title, style: const TextStyle(fontSize: 18)),
+                  selected: chosen == g.id,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   padding: const EdgeInsets.symmetric(
                       horizontal: Gap.sm, vertical: Gap.sm),
-                  onSelected: (_) => onChoose(id),
+                  onSelected: (_) => onChoose(g.id),
                 ),
             ],
           ),

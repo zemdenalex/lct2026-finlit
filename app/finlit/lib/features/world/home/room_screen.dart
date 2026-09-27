@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_routes.dart';
+import '../world_catalog.dart';
 import '../world_state.dart';
-import 'goal_titles.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
 import 'world_hud.dart';
@@ -246,7 +246,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     label: 'Цель',
                     text: snap.activeGoalId == null
                         ? 'не выбрана · 🐷 ${snap.saved}'
-                        : '${goalTitle(snap.activeGoalId!)} · '
+                        : '${catalogTitle(snap.activeGoalId!)} · '
                             'накоплено ${snap.saved}',
                     onTap: () => _go(WorldRoutes.piggy),
                   ),

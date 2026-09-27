@@ -1,12 +1,405 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../world_stub.dart';
+import '../../../core/theme.dart';
+import '../../../core/widgets.dart';
+import '../../../domain/world/contract.dart';
+import '../shop/shop_kit.dart';
+import '../world_catalog.dart';
+import '../world_state.dart';
 
-/// Копилка. Заглушка — карточка B4.
-class PiggyScreen extends StatelessWidget {
+/// S9 — копилка: активная цель, накоплено / цена / осталось, выбор цели,
+/// «отложить из кошелька», «снять» с превью «было / станет» и отдельным
+/// подтверждением, покупка цели (`docs/game/goals-savings.md`).
+///
+/// 🟡 Срока до цели нет: контракт не отдаёт историю взносов для
+/// `SavingsRules.forecast` — вместо срока подсказка.
+class PiggyScreen extends StatefulWidget {
   const PiggyScreen({super.key});
 
+  /// Шаг выбора суммы.
+  static const int step = 10;
+
   @override
-  Widget build(BuildContext context) =>
-      const WorldStubScreen(title: 'Копилка', card: 'B4');
+  State<PiggyScreen> createState() => _PiggyScreenState();
+}
+
+class _PiggyScreenState extends State<PiggyScreen> {
+  WorldResult? _last;
+  int _deposit = 0;
+  int _withdraw = 0;
+
+  WorldState get _state => context.read<WorldState>();
+
+  void _show(WorldResult r) => setState(() {
+        _last = r;
+        _deposit = 0;
+        _withdraw = 0;
+      });
+
+  void _choose(CatalogEntry e) =>
+      _show(_state.act((World w) => w.chooseGoal(e.id)));
+
+  void _depositNow(int amount) =>
+      _show(_state.act((World w) => w.depositToGoal(amount)));
+
+  Future<void> _withdrawNow(int amount) async {
+    final WorldState st = _state;
+    final ResourceSnapshot s = st.snapshot;
+    final CatalogEntry? goal =
+        s.activeGoalId == null ? null : catalogEntry(s.activeGoalId!);
+    final bool yes = await confirmAction(
+      context,
+      title: 'Снять $amount из копилки?',
+      lines: <String>[
+        'В копилке: было ${s.goal} → станет ${s.goal - amount}.',
+        'В кошельке: было ${s.free} → станет ${s.free + amount}.',
+        if (goal != null)
+          'До цели «${goal.title}»: было ${math.max(0, goal.price - s.goal)} '
+              '→ станет ${math.max(0, goal.price - s.goal + amount)}.',
+      ],
+      yes: 'Снять',
+      no: 'Оставить',
+    );
+    if (!yes || !mounted) return;
+    _show(st.act((World w) => w.withdrawFromGoal(amount)));
+  }
+
+  Future<void> _buy(CatalogEntry e) async {
+    final WorldState st = _state;
+    if (!await confirmBuy(context, st.snapshot, e) || !mounted) return;
+    _show(st.act((World w) => w.buy(e.id)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final WorldState st = context.watch<WorldState>();
+    final ResourceSnapshot s = st.snapshot;
+    final int deposit = math.min(_deposit, s.free);
+    final int withdraw = math.min(_withdraw, s.goal);
+    final CatalogEntry? goal =
+        s.activeGoalId == null ? null : catalogEntry(s.activeGoalId!);
+
+    return WorldPage(
+      id: 'piggy',
+      title: 'Копилка',
+      snapshot: s,
+      helpTitle: 'Копилка',
+      result: _last,
+      help: 'Копилка — конверт ЦЕЛЬ. Монеты здесь не тратятся на покупки, '
+          'только на цель.\n\n'
+          '«Отложить» переносит монеты из кошелька заработка в копилку. '
+          '«Снять» возвращает их в кошелёк — сначала покажем, что было и '
+          'что станет.\n\n'
+          'Цель можно сменить: накопленное останется в копилке. Когда '
+          'накоплено хватает — цель можно купить.',
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+        children: <Widget>[
+          _GoalPanel(goal: goal, snapshot: s, onBuy: _buy),
+          const SizedBox(height: Gap.md),
+          _MovePanel(
+            key: const ValueKey<String>('piggy:deposit'),
+            icon: Icons.south_rounded,
+            title: 'Отложить из кошелька',
+            text: 'В кошельке заработка ${s.free}.',
+            empty: 'В кошельке пусто — отложить нечего. Заработать можно '
+                'сменой на работе.',
+            id: 'deposit',
+            value: deposit,
+            max: s.free,
+            onChanged: (int v) => setState(() => _deposit = v),
+            action: 'Отложить',
+            onGo: () => _depositNow(deposit),
+          ),
+          const SizedBox(height: Gap.md),
+          _MovePanel(
+            key: const ValueKey<String>('piggy:withdraw'),
+            icon: Icons.north_rounded,
+            title: 'Снять из копилки',
+            text: 'В копилке ${s.goal}. Снятое уйдёт в кошелёк.',
+            empty: 'В копилке пусто — снимать нечего.',
+            id: 'withdraw',
+            value: withdraw,
+            max: s.goal,
+            onChanged: (int v) => setState(() => _withdraw = v),
+            action: 'Снять',
+            onGo: () => _withdrawNow(withdraw),
+          ),
+          const SizedBox(height: Gap.md),
+          const Text('На что копить', style: kitTitle),
+          const SizedBox(height: Gap.xs),
+          const Text('Накопленное остаётся в копилке, если сменить цель.',
+              style: kitSoft),
+          for (final (CatalogSection sec, String name)
+              in const <(CatalogSection, String)>[
+            (CatalogSection.pet, 'Питомцы'),
+            (CatalogSection.transport, 'Транспорт'),
+            (CatalogSection.home, 'Жильё'),
+          ]) ...<Widget>[
+            const SizedBox(height: Gap.sm),
+            Text(name,
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkSoft)),
+            for (final CatalogEntry e in catalogSection(sec))
+              _GoalRow(
+                key: ValueKey<String>('row:${e.id}'),
+                entry: e,
+                snapshot: s,
+                onChoose: () => _choose(e),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalPanel extends StatelessWidget {
+  const _GoalPanel(
+      {required this.goal, required this.snapshot, required this.onBuy});
+
+  final CatalogEntry? goal;
+  final ResourceSnapshot snapshot;
+  final ValueChanged<CatalogEntry> onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final ResourceSnapshot s = snapshot;
+    final CatalogEntry? g = goal;
+    if (g == null) {
+      return Panel(
+        key: const ValueKey<String>('piggy:goal'),
+        color: AppColors.savingsBg,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const MarkLine(Icons.star_outline_rounded, 'Цель не выбрана',
+                color: AppColors.savings),
+            const SizedBox(height: Gap.xs),
+            Text(
+                'В копилке ${s.goal}. Выбери цель ниже — накопленное '
+                'пойдёт на неё.',
+                style: kitText),
+          ],
+        ),
+      );
+    }
+    final int left = math.max(0, g.price - s.goal);
+    final double fill = (s.goal / g.price).clamp(0.0, 1.0);
+    return Panel(
+      key: const ValueKey<String>('piggy:goal'),
+      color: AppColors.savingsBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const MarkLine(Icons.star_rounded, 'Цель', color: AppColors.savings),
+          Text(g.title, style: kitTitle),
+          const SizedBox(height: Gap.xs),
+          Text('Цена ${g.price} · накоплено ${s.goal} · осталось $left',
+              key: const ValueKey<String>('piggy:numbers'), style: kitText),
+          const SizedBox(height: Gap.xs),
+          Semantics(
+            label: 'Накоплено ${(fill * 100).round()} процентов',
+            excludeSemantics: true,
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: fill,
+                      minHeight: 12,
+                      color: AppColors.savings,
+                      backgroundColor: AppColors.surface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Gap.sm),
+                Text('${(fill * 100).round()} %', style: kitText),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.xs),
+          if (left == 0)
+            FilledButton.icon(
+              key: const ValueKey<String>('piggy:buy'),
+              style: FilledButton.styleFrom(minimumSize: kitButton),
+              onPressed: () => onBuy(g),
+              icon: const Icon(Icons.shopping_bag_rounded),
+              label: Text('Купить: ${g.title}'),
+            )
+          else
+            const Text(
+                'Каждый взнос приближает цель: отложи с заработка '
+                'или при плане недели.',
+                style: kitSoft),
+        ],
+      ),
+    );
+  }
+}
+
+/// Перенос монет: сумма ползунком и кнопками −/+, затем действие.
+class _MovePanel extends StatelessWidget {
+  const _MovePanel({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.empty,
+    required this.id,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+    required this.action,
+    required this.onGo,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final String empty;
+
+  /// Префикс ключей: `deposit`, `withdraw`.
+  final String id;
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+  final String action;
+  final VoidCallback onGo;
+
+  @override
+  Widget build(BuildContext context) {
+    const int step = PiggyScreen.step;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(children: <Widget>[
+            Icon(icon, color: AppColors.savings),
+            const SizedBox(width: Gap.xs),
+            Expanded(child: Text(title, style: kitTitle)),
+          ]),
+          const SizedBox(height: Gap.xs),
+          Text(max == 0 ? empty : text, style: kitText),
+          if (max > 0) ...<Widget>[
+            Row(
+              children: <Widget>[
+                IconButton(
+                  key: ValueKey<String>('$id:minus'),
+                  tooltip: '$title: меньше на $step',
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: value > 0
+                      ? () => onChanged(math.max(0, value - step))
+                      : null,
+                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                ),
+                Expanded(
+                  child: Slider(
+                    key: ValueKey<String>('$id:slider'),
+                    value: value.toDouble(),
+                    max: max.toDouble(),
+                    divisions: math.max(1, max ~/ step),
+                    label: '$value',
+                    onChanged: (double v) =>
+                        onChanged(v >= max ? max : ((v / step).round() * step)),
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey<String>('$id:plus'),
+                  tooltip: '$title: больше на $step',
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: value < max
+                      ? () => onChanged(math.min(max, value + step))
+                      : null,
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                key: ValueKey<String>('$id:go'),
+                style: FilledButton.styleFrom(minimumSize: kitButton),
+                onPressed: value > 0 ? onGo : null,
+                child: Text('$action $value'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalRow extends StatelessWidget {
+  const _GoalRow({
+    super.key,
+    required this.entry,
+    required this.snapshot,
+    required this.onChoose,
+  });
+
+  final CatalogEntry entry;
+  final ResourceSnapshot snapshot;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final CatalogEntry e = entry;
+    final bool owned = snapshot.owned.contains(e.id);
+    final bool active = snapshot.activeGoalId == e.id;
+    final String weekly = switch (e.section) {
+      CatalogSection.pet => 'корм ${e.weeklyCost} в неделю',
+      CatalogSection.home => 'плата ${e.weeklyCost} в неделю',
+      _ => 'без платы в неделю',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: Gap.xs),
+      child: Panel(
+        padding: const EdgeInsets.all(Gap.sm),
+        child: Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.xs,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(e.title,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink)),
+                PriceLine(e.price),
+                Text(weekly, style: kitSoft),
+              ],
+            ),
+            if (owned)
+              const MarkLine(Icons.home_rounded, 'Уже есть')
+            else if (active)
+              const MarkLine(Icons.star_rounded, 'Копим',
+                  color: AppColors.savings)
+            else
+              OutlinedButton.icon(
+                key: ValueKey<String>('goal:${e.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                onPressed: onChoose,
+                icon: const Icon(Icons.star_outline_rounded),
+                label: const Text('Копить'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
