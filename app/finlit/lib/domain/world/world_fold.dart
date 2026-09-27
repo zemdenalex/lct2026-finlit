@@ -74,8 +74,8 @@ class WorldState {
   int day = 0;
   int lastTapDay = -1;
 
-  /// Последнее, что изменило 😊: `reasonCode` записи и на сколько — для
-  /// причины настроения (A12).
+  /// Последнее, что изменило 😊 или закрыло неделю: код причины и на
+  /// сколько — для причины настроения (A12, `moodReasonFor`).
   String? moodCauseCode;
   int moodCauseDelta = 0;
 
@@ -169,12 +169,18 @@ class WorldState {
 
     final Enum k = e.kind;
     final Map<String, Object?> a = e.args;
-    if (e.happiness != 0) {
-      // Итоги недели с помощью семьи объясняются помощью, а не остыванием.
-      moodCauseCode =
-          e.reasonCode == 'week.closed' && (a['fromFamily'] as int? ?? 0) > 0
-              ? 'bills.family_help'
-              : e.reasonCode;
+    // Причина настроения (A12): итоги недели и конец сил называются всегда,
+    // остальное — если 😊 изменилось. `endedBy` здесь ещё той же недели.
+    if (k == LedgerKind.periodClosed) {
+      moodCauseCode = weekClosedMoodCause(
+        fromFamily: a['fromFamily'] as int? ?? 0,
+        fromGoal: a['fromGoal'] as int? ?? 0,
+        downgraded: a['downgraded'] as bool? ?? false,
+        endedBy: endedBy,
+      );
+      moodCauseDelta = e.happiness;
+    } else if (e.happiness != 0 || k == WorldLedgerKind.energyOut) {
+      moodCauseCode = e.reasonCode;
       moodCauseDelta = e.happiness;
     }
     if (k == WorldLedgerKind.weekStarted) {

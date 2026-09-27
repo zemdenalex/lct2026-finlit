@@ -197,12 +197,13 @@ class FakeWorld implements World {
   final Map<String, int> _eventShownWeek = <String, int>{};
   final Set<String> _flags = <String>{};
 
-  // Причина настроения (A12): последнее, что изменило 😊.
+  // Причина настроения (A12): последнее, что изменило 😊 или закрыло
+  // неделю ([always] — называть и без изменения 😊, как в свёртке домена).
   String? _moodCode;
   int _moodDelta = 0;
 
-  void _moodCause(String code, int delta) {
-    if (delta == 0) return;
+  void _moodCause(String code, int delta, {bool always = false}) {
+    if (delta == 0 && !always) return;
     _moodCode = code;
     _moodDelta = delta;
   }
@@ -1099,7 +1100,9 @@ class FakeWorld implements World {
     if (_energy + _eps < _cheapestAction) {
       _phase = WeekPhase.review;
       _endedBy = WeekEnd.energyOut;
+      final int before = _happiness;
       _happiness = (_happiness + _exhaustedHappiness).clamp(0, 100);
+      _moodCause('week.energy_out', _happiness - before, always: true);
       _write(WorldLedgerKind.energyOut, 'Силы кончились — Финни лёг спать');
       return ' Силы кончились — Финни устал и лёг спать.';
     }
@@ -1426,8 +1429,15 @@ class FakeWorld implements World {
     weekly -= decay.round();
     if (familyHelped) weekly += _familyHelpHappiness;
     _happiness = (_happiness + weekly).clamp(0, 100);
-    _moodCause(familyHelped ? 'bills.family_help' : 'week.closed',
-        _happiness - before);
+    _moodCause(
+        weekClosedMoodCause(
+          fromFamily: missing,
+          fromGoal: withdrawn,
+          downgraded: eatenFood != _foodId,
+          endedBy: _endedBy,
+        ),
+        _happiness - before,
+        always: true);
 
     // Очки роста (T1).
     final WorldStage stageBefore = _stage;
