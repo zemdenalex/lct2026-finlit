@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
 import '../../../../domain/world/contract.dart';
+import '../../world_layout.dart';
 
 /// Ключ карточки смены: `jobId` или `jobId/variant`.
 String offerKey(JobOffer o) =>
@@ -46,76 +47,85 @@ class JobOfferCard extends StatelessWidget {
       key: ValueKey<String>('jobs:card:$k'),
       color: locked ? AppColors.grid : AppColors.surface,
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+      // В сетке альбомной карточки ряда одной высоты: сведения сверху,
+      // «Взяться» или причина — по низу.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Icon(locked ? Icons.lock_rounded : Icons.work_rounded,
-                  size: 22,
-                  color: locked ? AppColors.inkSoft : AppColors.primary),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: Text(o.title,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink)),
+              Row(
+                children: <Widget>[
+                  Icon(locked ? Icons.lock_rounded : Icons.work_rounded,
+                      size: 22,
+                      color: locked ? AppColors.inkSoft : AppColors.primary),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(o.title,
+                        style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink)),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: Gap.sm),
-          Semantics(
-            label: 'Заплатят ${o.pay} монет',
-            excludeSemantics: true,
-            child: Row(
-              children: <Widget>[
-                const CoinDot(size: 20),
-                const SizedBox(width: Gap.sm),
-                Flexible(
-                  child: Text('Заплатят ${o.pay}',
-                      key: ValueKey<String>('jobs:pay:$k'),
-                      style: AppType.number(20)
-                          .copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: Gap.sm),
+              Semantics(
+                label: 'Заплатят ${o.pay} монет',
+                excludeSemantics: true,
+                child: Row(
+                  children: <Widget>[
+                    const CoinDot(size: 20),
+                    const SizedBox(width: Gap.sm),
+                    Flexible(
+                      child: Text('Заплатят ${o.pay}',
+                          key: ValueKey<String>('jobs:pay:$k'),
+                          style: AppType.number(20)
+                              .copyWith(fontWeight: FontWeight.w800)),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Gap.xs),
-          Wrap(
-            spacing: Gap.sm,
-            runSpacing: Gap.xs,
-            children: <Widget>[
-              _Fact(
-                  key: ValueKey<String>('jobs:energy:$k'),
-                  text: '⚡ $energy',
-                  semantic: 'Потратит энергии: $energy'),
-              _Fact(
-                  key: ValueKey<String>('jobs:exp:$k'),
-                  text: '📈 опыт +${o.experiencePercent} %',
-                  semantic:
-                      'Прибавка за опыт: ${o.experiencePercent} процентов'),
-              if (o.stageStep > 1)
-                _Fact(
-                    key: ValueKey<String>('jobs:step:$k'),
-                    text: '🏙 ставка ×${o.stageStep}',
-                    semantic: 'Ставка на этой стадии: ×${o.stageStep}'),
-              _Fact(
-                  key: ValueKey<String>('jobs:bonus:$k'),
-                  text: '⭐ + до ${o.efficiencyBonusMax} за эффективность',
-                  semantic: 'Сверху до ${o.efficiencyBonusMax} монет, '
-                      'если сделать хорошо'),
-              _Fact(
-                  key: ValueKey<String>('jobs:left:$k'),
-                  text: '📅 смен на неделе: ${o.shiftsLeft}',
-                  semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
-                      'на этой неделе'),
+              ),
+              const SizedBox(height: Gap.xs),
+              Wrap(
+                spacing: Gap.sm,
+                runSpacing: Gap.xs,
+                children: <Widget>[
+                  _Fact(
+                      key: ValueKey<String>('jobs:energy:$k'),
+                      text: '⚡ $energy',
+                      semantic: 'Потратит энергии: $energy'),
+                  _Fact(
+                      key: ValueKey<String>('jobs:exp:$k'),
+                      text: '📈 опыт +${o.experiencePercent} %',
+                      semantic:
+                          'Прибавка за опыт: ${o.experiencePercent} процентов'),
+                  if (o.stageStep > 1)
+                    _Fact(
+                        key: ValueKey<String>('jobs:step:$k'),
+                        text: '🏙 ставка ×${o.stageStep}',
+                        semantic: 'Ставка на этой стадии: ×${o.stageStep}'),
+                  _Fact(
+                      key: ValueKey<String>('jobs:bonus:$k'),
+                      text: '⭐ + до ${o.efficiencyBonusMax} за эффективность',
+                      semantic: 'Сверху до ${o.efficiencyBonusMax} монет, '
+                          'если сделать хорошо'),
+                  _Fact(
+                      key: ValueKey<String>('jobs:left:$k'),
+                      text: '📅 смен на неделе: ${o.shiftsLeft}',
+                      semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
+                          'на этой неделе'),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: Gap.sm),
           if (blockedReason == null)
             SizedBox(
-              height: TapSize.min,
+              // Альбомная: высота дороже — кнопка 48 dp (минимум ТЗ).
+              height: WorldLayout.isLandscape(context) ? 48 : TapSize.min,
               child: FilledButton.icon(
                 key: ValueKey<String>('jobs:take:$k'),
                 onPressed: onTake,

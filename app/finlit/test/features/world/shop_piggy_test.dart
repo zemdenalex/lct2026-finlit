@@ -20,9 +20,10 @@ FakeWorld _savedWorld() {
 /// кешируется на весь запуск, и загрузка, начатая в фейковом времени,
 /// не завершится и в следующих тестах.
 Future<void> _pump(WidgetTester tester, Widget screen, World w,
-    {double textScale = 1}) async {
+    {double textScale = 1, Size size = portrait}) async {
   await tester.runAsync(() async {
-    await pumpWorldScreen(tester, screen, world: w, textScale: textScale);
+    await pumpWorldScreen(tester, screen,
+        world: w, textScale: textScale, size: size);
     for (int i = 0; i < 10; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await tester.pump();
@@ -164,4 +165,99 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('альбомная 640×360', () {
+    // Ловит: в основной ориентации список — растянутый портретный столбик,
+    // и на экране высотой 360 dp видна одна карточка.
+    testWidgets('магазин: еда тремя карточками в ряд, вкладки в шапке',
+        (WidgetTester tester) async {
+      await _pump(tester, const WorldShopScreen(), _savedWorld(),
+          size: landscape);
+      final Rect a = tester
+          .getRect(find.byKey(const ValueKey<String>('card:food_simple')));
+      final Rect b = tester
+          .getRect(find.byKey(const ValueKey<String>('card:food_regular')));
+      expect(a.top, b.top);
+      expect(a.right, lessThan(b.left));
+      // Вкладки — в строке заголовка, над HUD.
+      expect(
+          tester.getRect(find.byKey(const ValueKey<String>('tab:want'))).bottom,
+          lessThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('зоомагазин: питомцы по два в ряд, покупка работает',
+        (WidgetTester tester) async {
+      final FakeWorld w = _savedWorld();
+      await _pump(tester, const PetShopScreen(), w, size: landscape);
+      final Rect fish =
+          tester.getRect(find.byKey(const ValueKey<String>('card:pet_fish')));
+      final Rect hamster = tester
+          .getRect(find.byKey(const ValueKey<String>('card:pet_hamster')));
+      expect(fish.top, hamster.top);
+      await _tap(tester, 'buy:pet_fish');
+      await _tap(tester, 'confirm:yes');
+      expect(w.snapshot.owned, contains('pet_fish'));
+      // Итог справа от сетки, не над ней.
+      expect(
+          tester
+              .getRect(find.byKey(const ValueKey<String>('result:card')))
+              .left,
+          greaterThan(320));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('копилка: цель слева, перенос справа; снятие с подтверждением',
+        (WidgetTester tester) async {
+      final FakeWorld w = _savedWorld();
+      w.chooseGoal('pet_fish');
+      await _pump(tester, const PiggyScreen(), w, size: landscape);
+      final Rect goal =
+          tester.getRect(find.byKey(const ValueKey<String>('piggy:goal')));
+      final Rect deposit =
+          tester.getRect(find.byKey(const ValueKey<String>('piggy:deposit')));
+      expect(goal.right, lessThan(deposit.left));
+      expect(goal.top, deposit.top);
+      for (int i = 0; i < 5; i++) {
+        await _tap(tester, 'withdraw:plus');
+      }
+      await _tap(tester, 'withdraw:go');
+      await _tap(tester, 'confirm:yes');
+      expect(w.snapshot.goal, 550);
+      // Итог — в правой панели над переносом.
+      expect(
+          tester
+              .getRect(find.byKey(const ValueKey<String>('result:card')))
+              .left,
+          greaterThanOrEqualTo(deposit.left));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (String name, Widget screen) in <(String, Widget)>[
+      ('магазин', const WorldShopScreen()),
+      ('зоомагазин', const PetShopScreen()),
+      ('копилка', const PiggyScreen()),
+    ]) {
+      testWidgets('$name влезает при шрифте 1,3', (WidgetTester tester) async {
+        final FakeWorld w = _savedWorld();
+        w.chooseGoal('pet_fish');
+        await _pump(tester, screen, w, textScale: 1.3, size: landscape);
+        expect(tester.takeException(), isNull);
+        if (screen is WorldShopScreen) {
+          for (final String tab in <String>['Хочу', 'Одежда']) {
+            await tester.tap(find.text(tab));
+            await _step(tester);
+            expect(tester.takeException(), isNull);
+          }
+        }
+        for (final Element e in _list.evaluate().toList()) {
+          await tester.drag(
+              find.byWidget(e.widget).first, const Offset(0, -2000),
+              warnIfMissed: false);
+          await _step(tester);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

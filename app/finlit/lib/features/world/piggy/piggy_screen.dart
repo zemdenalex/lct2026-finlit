@@ -8,6 +8,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../shop/shop_kit.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_state.dart';
 
 /// S9 — копилка: активная цель, накоплено / цена / осталось, выбор цели,
@@ -82,12 +83,69 @@ class _PiggyScreenState extends State<PiggyScreen> {
     final CatalogEntry? goal =
         s.activeGoalId == null ? null : catalogEntry(s.activeGoalId!);
 
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget goalPanel = _GoalPanel(goal: goal, snapshot: s, onBuy: _buy);
+    final Widget depositPanel = _MovePanel(
+      key: const ValueKey<String>('piggy:deposit'),
+      icon: Icons.south_rounded,
+      title: 'Отложить из кошелька',
+      text: 'В кошельке заработка ${s.free}.',
+      empty: 'В кошельке пусто — отложить нечего. Заработать можно '
+          'сменой на работе.',
+      id: 'deposit',
+      value: deposit,
+      max: s.free,
+      onChanged: (int v) => setState(() => _deposit = v),
+      action: 'Отложить',
+      onGo: () => _depositNow(deposit),
+    );
+    final Widget withdrawPanel = _MovePanel(
+      key: const ValueKey<String>('piggy:withdraw'),
+      icon: Icons.north_rounded,
+      title: 'Снять из копилки',
+      text: 'В копилке ${s.goal}. Снятое уйдёт в кошелёк.',
+      empty: 'В копилке пусто — снимать нечего.',
+      id: 'withdraw',
+      value: withdraw,
+      max: s.goal,
+      onChanged: (int v) => setState(() => _withdraw = v),
+      action: 'Снять',
+      onGo: () => _withdrawNow(withdraw),
+    );
+    final List<Widget> goals = <Widget>[
+      const Text('На что копить', style: kitTitle),
+      const SizedBox(height: Gap.xs),
+      const Text('Накопленное остаётся в копилке, если сменить цель.',
+          style: kitSoft),
+      for (final (CatalogSection sec, String name)
+          in const <(CatalogSection, String)>[
+        (CatalogSection.pet, 'Питомцы'),
+        (CatalogSection.transport, 'Транспорт'),
+        (CatalogSection.home, 'Жильё'),
+      ]) ...<Widget>[
+        const SizedBox(height: Gap.sm),
+        Text(name,
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.inkSoft)),
+        for (final CatalogEntry e in catalogSection(sec))
+          _GoalRow(
+            key: ValueKey<String>('row:${e.id}'),
+            entry: e,
+            snapshot: s,
+            onChoose: () => _choose(e),
+          ),
+      ],
+    ];
+
     return WorldPage(
       id: 'piggy',
       title: 'Копилка',
       snapshot: s,
       helpTitle: 'Копилка',
-      result: _last,
+      // В альбомной итог — над переносом монет справа, а не третьей колонкой.
+      result: land ? null : _last,
       help: 'Копилка — конверт ЦЕЛЬ. Монеты здесь не тратятся на покупки, '
           'только на цель.\n\n'
           '«Отложить» переносит монеты из кошелька заработка в копилку. '
@@ -95,66 +153,69 @@ class _PiggyScreenState extends State<PiggyScreen> {
           'что станет.\n\n'
           'Цель можно сменить: накопленное останется в копилке. Когда '
           'накоплено хватает — цель можно купить.',
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-        children: <Widget>[
-          _GoalPanel(goal: goal, snapshot: s, onBuy: _buy),
-          const SizedBox(height: Gap.md),
-          _MovePanel(
-            key: const ValueKey<String>('piggy:deposit'),
-            icon: Icons.south_rounded,
-            title: 'Отложить из кошелька',
-            text: 'В кошельке заработка ${s.free}.',
-            empty: 'В кошельке пусто — отложить нечего. Заработать можно '
-                'сменой на работе.',
-            id: 'deposit',
-            value: deposit,
-            max: s.free,
-            onChanged: (int v) => setState(() => _deposit = v),
-            action: 'Отложить',
-            onGo: () => _depositNow(deposit),
-          ),
-          const SizedBox(height: Gap.md),
-          _MovePanel(
-            key: const ValueKey<String>('piggy:withdraw'),
-            icon: Icons.north_rounded,
-            title: 'Снять из копилки',
-            text: 'В копилке ${s.goal}. Снятое уйдёт в кошелёк.',
-            empty: 'В копилке пусто — снимать нечего.',
-            id: 'withdraw',
-            value: withdraw,
-            max: s.goal,
-            onChanged: (int v) => setState(() => _withdraw = v),
-            action: 'Снять',
-            onGo: () => _withdrawNow(withdraw),
-          ),
-          const SizedBox(height: Gap.md),
-          const Text('На что копить', style: kitTitle),
-          const SizedBox(height: Gap.xs),
-          const Text('Накопленное остаётся в копилке, если сменить цель.',
-              style: kitSoft),
-          for (final (CatalogSection sec, String name)
-              in const <(CatalogSection, String)>[
-            (CatalogSection.pet, 'Питомцы'),
-            (CatalogSection.transport, 'Транспорт'),
-            (CatalogSection.home, 'Жильё'),
-          ]) ...<Widget>[
-            const SizedBox(height: Gap.sm),
-            Text(name,
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.inkSoft)),
-            for (final CatalogEntry e in catalogSection(sec))
-              _GoalRow(
-                key: ValueKey<String>('row:${e.id}'),
-                entry: e,
-                snapshot: s,
-                onChoose: () => _choose(e),
-              ),
-          ],
-        ],
-      ),
+      body: land
+          // Альбомная: цель и выбор цели слева, перенос монет справа.
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: ListView(
+                    key: const ValueKey<String>('piggy:goals'),
+                    padding: const EdgeInsets.fromLTRB(
+                        Gap.md, Gap.sm, Gap.xs, Gap.lg),
+                    children: <Widget>[
+                      goalPanel,
+                      const SizedBox(height: Gap.md),
+                      ...goals,
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // Итог закреплён над прокруткой: после «Снять» внизу
+                      // списка он всё равно на виду.
+                      if (_last != null)
+                        Flexible(
+                          // Длинный итог при крупном шрифте — не выше
+                          // половины панели, дальше прокручивается.
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.xs, Gap.sm, Gap.md, 0),
+                            child: ResultCard(_last!),
+                          ),
+                        ),
+                      Expanded(
+                        child: ListView(
+                          key: const ValueKey<String>('piggy:moves'),
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.xs, Gap.sm, Gap.md, Gap.lg),
+                          children: <Widget>[
+                            depositPanel,
+                            const SizedBox(height: Gap.sm),
+                            withdrawPanel,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : ListView(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+              children: <Widget>[
+                goalPanel,
+                const SizedBox(height: Gap.md),
+                depositPanel,
+                const SizedBox(height: Gap.md),
+                withdrawPanel,
+                const SizedBox(height: Gap.md),
+                ...goals,
+              ],
+            ),
     );
   }
 }
@@ -276,7 +337,15 @@ class _MovePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const int step = PiggyScreen.step;
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget go = FilledButton(
+      key: ValueKey<String>('$id:go'),
+      style: FilledButton.styleFrom(minimumSize: kitButton),
+      onPressed: value > 0 ? onGo : null,
+      child: Text('$action $value'),
+    );
     return Panel(
+      padding: EdgeInsets.all(land ? Gap.sm : Gap.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -286,7 +355,7 @@ class _MovePanel extends StatelessWidget {
             Expanded(child: Text(title, style: kitTitle)),
           ]),
           const SizedBox(height: Gap.xs),
-          Text(max == 0 ? empty : text, style: kitText),
+          Text(max == 0 ? empty : text, style: kitBody(context)),
           if (max > 0) ...<Widget>[
             Row(
               children: <Widget>[
@@ -323,15 +392,7 @@ class _MovePanel extends StatelessWidget {
                 ),
               ],
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                key: ValueKey<String>('$id:go'),
-                style: FilledButton.styleFrom(minimumSize: kitButton),
-                onPressed: value > 0 ? onGo : null,
-                child: Text('$action $value'),
-              ),
-            ),
+            Align(alignment: Alignment.centerRight, child: go),
           ],
         ],
       ),

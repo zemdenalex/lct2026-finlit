@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_catalog.dart';
+import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
 
@@ -66,24 +67,33 @@ class _PetShopScreenState extends State<PetShopScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
         children: <Widget>[
-          const Row(children: <Widget>[
-            PayFromTag(PayFrom.goal),
-            SizedBox(width: Gap.sm),
-            Flexible(child: Text('копим в копилке', style: kitSoft)),
-          ]),
-          const SizedBox(height: Gap.xs),
-          Text('В копилке ${s.goal}. Счёт недели сейчас: ${s.weeklyBill}.',
-              style: kitText),
-          const SizedBox(height: Gap.sm),
-          for (final CatalogEntry p in catalogSection(CatalogSection.pet))
-            _PetCard(
-              key: ValueKey<String>('card:${p.id}'),
-              pet: p,
-              snapshot: s,
-              sprite: _reg?.pet(p.id),
-              onChoose: () => _choose(p),
-              onBuy: () => _buy(p),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Gap.sm),
+            child: Wrap(
+              spacing: Gap.sm,
+              runSpacing: Gap.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                const PayFromTag(PayFrom.goal),
+                const Text('копим в копилке', style: kitSoft),
+                Text(
+                    'В копилке ${s.goal}. Счёт недели сейчас: ${s.weeklyBill}.',
+                    style: kitText),
+              ],
             ),
+          ),
+          // Две колонки: у питомца две кнопки, им нужна ширина рядом.
+          CardGrid(minCard: 240, maxColumns: 2, children: <Widget>[
+            for (final CatalogEntry p in catalogSection(CatalogSection.pet))
+              _PetCard(
+                key: ValueKey<String>('card:${p.id}'),
+                pet: p,
+                snapshot: s,
+                sprite: _reg?.pet(p.id),
+                onChoose: () => _choose(p),
+                onBuy: () => _buy(p),
+              ),
+          ]),
         ],
       ),
     );
@@ -113,81 +123,97 @@ class _PetCard extends StatelessWidget {
     final bool active = s.activeGoalId == pet.id;
     final int left = (pet.price - s.goal).clamp(0, pet.price);
     final SpriteRef? ref = sprite;
+    final bool land = WorldLayout.isLandscape(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.sm),
       child: Panel(
         padding: const EdgeInsets.all(Gap.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SizedBox(
-                  width: 72,
-                  height: 64,
-                  child: Center(
-                    child: ref == null
-                        ? const Icon(Icons.pets_rounded,
-                            size: 40, color: AppColors.inkSoft)
-                        : SpriteAnim(
-                            sprite: ref,
-                            tag: 'sleep',
-                            height: 64,
-                            semanticLabel: pet.title,
-                          ),
-                  ),
+                Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: land ? 56 : 72,
+                      height: land ? 48 : 64,
+                      child: Center(
+                        child: ref == null
+                            ? const Icon(Icons.pets_rounded,
+                                size: 40, color: AppColors.inkSoft)
+                            : SpriteAnim(
+                                sprite: ref,
+                                tag: 'sleep',
+                                height: land ? 48 : 64,
+                                semanticLabel: pet.title,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: Gap.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(pet.title, style: kitTitle),
+                          PriceLine(pet.price),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(pet.title, style: kitTitle),
-                      PriceLine(pet.price),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: Gap.xs),
+                Text('🍽 Корм ${pet.weeklyCost} в неделю',
+                    style: kitBody(context)),
+                if (effectText(pet) case final String fx)
+                  Text(fx, style: kitBody(context)),
               ],
             ),
-            const SizedBox(height: Gap.xs),
-            Text('🍽 Корм ${pet.weeklyCost} в неделю', style: kitText),
-            if (effectText(pet) case final String fx) Text(fx, style: kitText),
-            const SizedBox(height: Gap.xs),
-            if (owned)
-              const MarkLine(Icons.home_rounded, 'Уже дома у Финни')
-            else ...<Widget>[
-              if (active)
-                const MarkLine(Icons.star_rounded, 'Копим на него',
-                    color: AppColors.savings),
-              Text(
-                left == 0
-                    ? 'Накоплено хватает — можно купить'
-                    : 'Не хватает $left',
-                style: kitSoft,
-              ),
-              const SizedBox(height: Gap.xs),
-              Wrap(
-                spacing: Gap.sm,
-                runSpacing: Gap.xs,
-                children: <Widget>[
-                  if (!active)
-                    OutlinedButton.icon(
-                      key: ValueKey<String>('goal:${pet.id}'),
-                      style: OutlinedButton.styleFrom(minimumSize: kitButton),
-                      onPressed: onChoose,
-                      icon: const Icon(Icons.star_outline_rounded),
-                      label: const Text('Копить'),
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.xs),
+              child: owned
+                  ? const MarkLine(Icons.home_rounded, 'Уже дома у Финни')
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (active)
+                          const MarkLine(Icons.star_rounded, 'Копим на него',
+                              color: AppColors.savings),
+                        Text(
+                          left == 0
+                              ? 'Накоплено хватает — можно купить'
+                              : 'Не хватает $left',
+                          style: kitSoft,
+                        ),
+                        const SizedBox(height: Gap.xs),
+                        Wrap(
+                          spacing: Gap.sm,
+                          runSpacing: Gap.xs,
+                          children: <Widget>[
+                            if (!active)
+                              OutlinedButton.icon(
+                                key: ValueKey<String>('goal:${pet.id}'),
+                                style: OutlinedButton.styleFrom(
+                                    minimumSize: kitButton),
+                                onPressed: onChoose,
+                                icon: const Icon(Icons.star_outline_rounded),
+                                label: const Text('Копить'),
+                              ),
+                            FilledButton.icon(
+                              key: ValueKey<String>('buy:${pet.id}'),
+                              style: FilledButton.styleFrom(
+                                  minimumSize: kitButton),
+                              onPressed: onBuy,
+                              icon: const Icon(Icons.shopping_bag_rounded),
+                              label: const Text('Купить'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  FilledButton.icon(
-                    key: ValueKey<String>('buy:${pet.id}'),
-                    style: FilledButton.styleFrom(minimumSize: kitButton),
-                    onPressed: onBuy,
-                    icon: const Icon(Icons.shopping_bag_rounded),
-                    label: const Text('Купить'),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ],
         ),
       ),

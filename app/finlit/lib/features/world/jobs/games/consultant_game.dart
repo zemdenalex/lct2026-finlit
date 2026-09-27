@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../world_layout.dart';
 import '../mini_games.dart';
 
 /// Продавец-консультант: цены по полкам, затем товар под покупателя
@@ -301,7 +302,116 @@ class _ConsultantGameState extends State<ConsultantGame> {
 
   Widget _buildSort(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool land = WorldLayout.isLandscape(context);
     final bool allPlaced = _shelf.length == _set.items.length;
+    // Товар строкой (полки справа) — в альбомной при обычном шрифте; при
+    // крупном полкам нужна вся ширина, и они встают под сведения.
+    final bool row = land && MediaQuery.textScalerOf(context).scale(1) < 1.15;
+    final Widget intro = Text(
+        '${_set.category}: ценники перепутались. Разложи по полкам — '
+        'от дешёвого к дорогому.',
+        style: gameText(context));
+    Widget shelves(ConsultantItem item) => Wrap(
+          spacing: Gap.xs,
+          runSpacing: Gap.xs,
+          children: <Widget>[
+            for (int t = 0; t < consultantTierLabels.length; t++)
+              ChoiceChip(
+                key: ValueKey<String>('consultant:shelf:${item.id}:$t'),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                labelStyle: const TextStyle(fontSize: 16),
+                label: Text(consultantTierLabels[t]),
+                selected: _shelf[item.id] == t,
+                onSelected: (_) => _put(item, t),
+              ),
+          ],
+        );
+    Widget why(ConsultantItem item) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Icon(Icons.info_rounded, color: AppColors.wants),
+            const SizedBox(width: Gap.xs),
+            Expanded(
+              child: Text(
+                key: ValueKey<String>('consultant:why:${item.id}'),
+                'Не та полка: здесь «${consultantTierLabels[_set.tierOf(item)]}». '
+                '${item.why}',
+                style: gameText(context),
+              ),
+            ),
+          ],
+        );
+    final List<Widget> cards = <Widget>[
+      for (final ConsultantItem item in _shown)
+        Padding(
+          padding: EdgeInsets.only(bottom: land ? Gap.xs : Gap.sm),
+          child: _Card(
+            color: _wrong.contains(item.id) ? AppColors.wantsBg : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (row)
+                  // Альбомная: товар строкой — сведения слева, полки справа.
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _ItemHead(
+                            item: item, showPrice: _scanned, compact: true),
+                      ),
+                      const SizedBox(width: Gap.sm),
+                      shelves(item),
+                    ],
+                  )
+                else ...<Widget>[
+                  _ItemHead(item: item, showPrice: _scanned, compact: land),
+                  const SizedBox(height: Gap.xs),
+                  shelves(item),
+                ],
+                if (_wrong.contains(item.id)) ...<Widget>[
+                  const SizedBox(height: Gap.xs),
+                  why(item),
+                ],
+              ],
+            ),
+          ),
+        ),
+    ];
+    final Widget scan = FilledButton.icon(
+      key: const ValueKey<String>('consultant:scan'),
+      style: FilledButton.styleFrom(
+          minimumSize: Size.fromHeight(gameButtonHeight(context))),
+      onPressed: allPlaced ? _scan : null,
+      icon: const Icon(Icons.qr_code_scanner_rounded),
+      label: Text(allPlaced
+          ? 'Проверить сканером'
+          : 'Разложи все товары, потом сканер'),
+    );
+    if (land) {
+      // Товары прокручиваются, сканер всегда внизу на виду.
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final Widget list = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              intro,
+              const SizedBox(height: Gap.xs),
+              ...cards,
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (box.hasBoundedHeight)
+                Expanded(child: SingleChildScrollView(child: list))
+              else
+                list,
+              const SizedBox(height: Gap.xs),
+              scan,
+            ],
+          );
+        },
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -310,164 +420,140 @@ class _ConsultantGameState extends State<ConsultantGame> {
             'от дешёвого к дорогому.',
             style: text.bodyLarge),
         const SizedBox(height: Gap.sm),
-        for (final ConsultantItem item in _shown)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.sm),
-            child: _Card(
-              color: _wrong.contains(item.id) ? AppColors.wantsBg : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _ItemHead(item: item, showPrice: _scanned),
-                  const SizedBox(height: Gap.xs),
-                  Wrap(
-                    spacing: Gap.xs,
-                    runSpacing: Gap.xs,
-                    children: <Widget>[
-                      for (int t = 0; t < consultantTierLabels.length; t++)
-                        ChoiceChip(
-                          key: ValueKey<String>(
-                              'consultant:shelf:${item.id}:$t'),
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          labelStyle: const TextStyle(fontSize: 16),
-                          label: Text(consultantTierLabels[t]),
-                          selected: _shelf[item.id] == t,
-                          onSelected: (_) => _put(item, t),
-                        ),
-                    ],
-                  ),
-                  if (_wrong.contains(item.id)) ...<Widget>[
-                    const SizedBox(height: Gap.xs),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Icon(Icons.info_rounded, color: AppColors.wants),
-                        const SizedBox(width: Gap.xs),
-                        Expanded(
-                          child: Text(
-                            key: ValueKey<String>('consultant:why:${item.id}'),
-                            'Не та полка: здесь «${consultantTierLabels[_set.tierOf(item)]}». '
-                            '${item.why}',
-                            style: text.bodyLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+        ...cards,
         const SizedBox(height: Gap.sm),
-        FilledButton.icon(
-          key: const ValueKey<String>('consultant:scan'),
-          style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.primary)),
-          onPressed: allPlaced ? _scan : null,
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: Text(allPlaced
-              ? 'Проверить сканером'
-              : 'Разложи все товары, потом сканер'),
-        ),
+        scan,
       ],
     );
   }
 
   Widget _buildPick(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _Card(
-          color: AppColors.needsBg,
-          child: Row(
-            children: <Widget>[
-              const Icon(Icons.check_circle_rounded, color: AppColors.needs),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: Text('Все ценники на месте!', style: text.bodyLarge),
-              ),
-            ],
+    final bool land = WorldLayout.isLandscape(context);
+    final Widget sorted = _Card(
+      color: AppColors.needsBg,
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.check_circle_rounded, color: AppColors.needs),
+          const SizedBox(width: Gap.sm),
+          Expanded(
+            child: Text('Все ценники на месте!', style: gameText(context)),
+          ),
+        ],
+      ),
+    );
+    final Widget customer = _Card(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('🧑', style: TextStyle(fontSize: land ? 28 : 32)),
+          const SizedBox(width: Gap.sm),
+          Expanded(
+            child: Text(
+              key: const ValueKey<String>('consultant:customer'),
+              '«${_set.customer.line}»',
+              style: text.titleMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+    final List<Widget> goods = <Widget>[
+      Text('Что посоветуешь? Нажми на товар.', style: gameText(context)),
+      const SizedBox(height: Gap.xs),
+      for (final ConsultantItem item in _shown)
+        Padding(
+          padding: EdgeInsets.only(bottom: land ? Gap.xs : Gap.sm),
+          child: _Card(
+            key: ValueKey<String>('consultant:pick:${item.id}'),
+            color: item.id == _picked
+                ? (_pickedRight ? AppColors.needsBg : AppColors.wantsBg)
+                : null,
+            onTap: _pickedRight ? null : () => _pick(item),
+            semantic: '${item.name}, ${item.price} монет. Выбрать',
+            child: _ItemHead(item: item, showPrice: true, compact: land),
           ),
         ),
-        const SizedBox(height: Gap.sm),
+    ];
+    final List<Widget> outcome = <Widget>[
+      if (_picked != null)
         _Card(
+          key: const ValueKey<String>('consultant:feedback'),
+          color: _pickedRight ? AppColors.needsBg : AppColors.wantsBg,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text('🧑', style: TextStyle(fontSize: 32)),
+              Icon(
+                  _pickedRight
+                      ? Icons.check_circle_rounded
+                      : Icons.info_rounded,
+                  color: _pickedRight ? AppColors.needs : AppColors.wants),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  key: const ValueKey<String>('consultant:customer'),
-                  '«${_set.customer.line}»',
-                  style: text.titleMedium,
+                  _pickedRight
+                      ? _pickFeedback
+                      : '$_pickFeedback Выбери другой.',
+                  style: gameText(context),
                 ),
               ),
             ],
           ),
         ),
+      if (_pickedRight) ...<Widget>[
+        SizedBox(height: land ? Gap.sm : Gap.md),
+        FilledButton.icon(
+          key: const ValueKey<String>('consultant:done'),
+          style: FilledButton.styleFrom(
+              minimumSize: Size.fromHeight(gameButtonHeight(context))),
+          onPressed: () => widget.onDone(_score),
+          icon: const Icon(Icons.flag_rounded),
+          label: const Text('Закончить смену'),
+        ),
+      ],
+    ];
+    if (land) {
+      // Альбомная: покупатель и ответ слева, товары справа.
+      return GameSplit(panes: <GamePane>[
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            sorted,
+            const SizedBox(height: Gap.sm),
+            customer,
+            if (outcome.isNotEmpty) const SizedBox(height: Gap.sm),
+            ...outcome,
+          ],
+        )),
+        GamePane(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: goods,
+        )),
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        sorted,
         const SizedBox(height: Gap.sm),
-        Text('Что посоветуешь? Нажми на товар.', style: text.bodyLarge),
-        const SizedBox(height: Gap.xs),
-        for (final ConsultantItem item in _shown)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.sm),
-            child: _Card(
-              key: ValueKey<String>('consultant:pick:${item.id}'),
-              color: item.id == _picked
-                  ? (_pickedRight ? AppColors.needsBg : AppColors.wantsBg)
-                  : null,
-              onTap: _pickedRight ? null : () => _pick(item),
-              semantic: '${item.name}, ${item.price} монет. Выбрать',
-              child: _ItemHead(item: item, showPrice: true),
-            ),
-          ),
-        if (_picked != null)
-          _Card(
-            key: const ValueKey<String>('consultant:feedback'),
-            color: _pickedRight ? AppColors.needsBg : AppColors.wantsBg,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(
-                    _pickedRight
-                        ? Icons.check_circle_rounded
-                        : Icons.info_rounded,
-                    color: _pickedRight ? AppColors.needs : AppColors.wants),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(
-                    _pickedRight
-                        ? _pickFeedback
-                        : '$_pickFeedback Выбери другой.',
-                    style: text.bodyLarge,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (_pickedRight) ...<Widget>[
-          const SizedBox(height: Gap.md),
-          FilledButton.icon(
-            key: const ValueKey<String>('consultant:done'),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(TapSize.primary)),
-            onPressed: () => widget.onDone(_score),
-            icon: const Icon(Icons.flag_rounded),
-            label: const Text('Закончить смену'),
-          ),
-        ],
+        customer,
+        const SizedBox(height: Gap.sm),
+        ...goods,
+        ...outcome,
       ],
     );
   }
 }
 
 class _ItemHead extends StatelessWidget {
-  const _ItemHead({required this.item, required this.showPrice});
+  const _ItemHead(
+      {required this.item, required this.showPrice, this.compact = false});
 
   final ConsultantItem item;
   final bool showPrice;
+
+  /// Альбомная: свойства одной строкой через «·».
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -484,7 +570,11 @@ class _ItemHead extends StatelessWidget {
                 style: AppType.number(18)),
           ],
         ),
-        for (final String t in item.traits) Text('• $t', style: text.bodyLarge),
+        if (compact)
+          Text(item.traits.join(' · '), style: gameText(context))
+        else
+          for (final String t in item.traits)
+            Text('• $t', style: text.bodyLarge),
       ],
     );
   }

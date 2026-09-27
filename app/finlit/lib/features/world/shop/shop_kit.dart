@@ -17,6 +17,14 @@ const TextStyle kitText =
     TextStyle(fontSize: 18, height: 1.3, color: AppColors.ink);
 const TextStyle kitSoft =
     TextStyle(fontSize: 16, height: 1.3, color: AppColors.inkSoft);
+
+/// Текст карточек в альбомной сетке: мельче [kitText], но не меньше 16 sp.
+const TextStyle kitTextCompact =
+    TextStyle(fontSize: 16, height: 1.3, color: AppColors.ink);
+
+/// [kitText] в портрете, [kitTextCompact] в альбомной.
+TextStyle kitBody(BuildContext context) =>
+    WorldLayout.isLandscape(context) ? kitTextCompact : kitText;
 const TextStyle kitTitle =
     TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink);
 
@@ -275,7 +283,8 @@ class WorldPage extends StatelessWidget {
   final String help;
   final Widget body;
 
-  /// Что поставить между HUD и телом (вкладки).
+  /// Что поставить между HUD и телом (вкладки). В альбомной — в шапку
+  /// рядом с заголовком: высота там дороже ширины.
   final Widget? header;
 
   /// Итог последнего действия — над списком, чтобы не уехал с прокруткой.
@@ -306,7 +315,15 @@ class WorldPage extends StatelessWidget {
           tooltip: 'Назад',
           onPressed: () => _back(context),
         ),
-        title: Text(title),
+        title: land && header != null
+            ? Row(
+                children: <Widget>[
+                  Text(title),
+                  const SizedBox(width: Gap.md),
+                  Expanded(child: header!),
+                ],
+              )
+            : Text(title),
         actions: <Widget>[
           IconButton(
             key: ValueKey<String>('$id:help'),
@@ -323,7 +340,7 @@ class WorldPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             WorldHud(snapshot: snapshot),
-            if (header != null) header!,
+            if (header != null && !land) header!,
             if (land)
               // Итог — справа от списка, а не над ним: в альбомной высота
               // дороже ширины.
@@ -425,6 +442,86 @@ class MarkLine extends StatelessWidget {
           ),
         ],
       );
+}
+
+// ─────────────────────────────── раскладка ───────────────────────────────
+
+/// Сколько колонок карточек влезает в [width]: в портрете 360 dp — одна,
+/// в альбомной 640 dp — три (две, если справа карточка итога).
+int kitColumns(double width, {double minCard = 176, int max = 3}) =>
+    ((width + Gap.sm) / (minCard + Gap.sm)).floor().clamp(1, max);
+
+/// Карточки сеткой: в альбомной 2–3 колонки, чтобы экран высотой 360 dp
+/// показывал сразу несколько позиций; в портрете — столбик, как раньше.
+///
+/// Карточки одного ряда тянутся до общей высоты (кнопки — по низу).
+/// Внутри карточек не должно быть LayoutBuilder: ряд меряет их высоту.
+class CardGrid extends StatelessWidget {
+  const CardGrid({
+    super.key,
+    required this.children,
+    this.minCard = 176,
+    this.maxColumns = 3,
+  });
+
+  final List<Widget> children;
+  final double minCard;
+  final int maxColumns;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final int cols =
+              kitColumns(box.maxWidth, minCard: minCard, max: maxColumns);
+          if (cols == 1) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (int i = 0; i < children.length; i += cols)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (int c = 0; c < cols; c++) ...<Widget>[
+                        if (c > 0) const SizedBox(width: Gap.sm),
+                        Expanded(
+                          child: i + c < children.length
+                              ? children[i + c]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+}
+
+/// Вкладка: в альбомной — низкая, значок рядом со словом (48 dp вместо 72).
+Tab kitTab(BuildContext context,
+    {required Key key, required IconData icon, required String text}) {
+  if (!WorldLayout.isLandscape(context)) {
+    return Tab(key: key, icon: Icon(icon), text: text);
+  }
+  return Tab(
+    key: key,
+    height: 48,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(icon, size: 22),
+        const SizedBox(width: Gap.sm),
+        Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+      ],
+    ),
+  );
 }
 
 /// Цена с монеткой и подписью.
