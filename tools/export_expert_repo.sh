@@ -124,9 +124,14 @@ ok "$(find "$TARGET" -type f | wc -l | tr -d ' ') files"
 #   ](x)        → ](docs/sdacha/x) (sibling submission docs)
 # External links, anchors and absolute paths are left alone.
 step "README.md ← $README_SRC"
+# One pass, so a link rewritten by the first rule is not touched by the second.
 perl -pe '
-  s{\]\(\.\./\.\./}{](}g;
-  s{\]\((?!https?:|mailto:|#|/|\.\./|docs/sdacha/)([^)\s]+)\)}{](docs/sdacha/$1)}g;
+  s{\]\(([^)\s]+)\)}{
+    my $t = $1;
+    if    ($t =~ m{^\.\./\.\./(.*)}s)                  { "]($1)" }
+    elsif ($t =~ m{^(?:https?:|mailto:|\#|/|\.\./)})   { "]($t)" }
+    else                                               { "](docs/sdacha/$t)" }
+  }ge;
 ' "$TARGET/$README_SRC" > "$TARGET/README.md"
 ok "README.md written"
 
