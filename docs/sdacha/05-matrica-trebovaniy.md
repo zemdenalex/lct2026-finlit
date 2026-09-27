@@ -67,7 +67,7 @@
 | 2.5.8.2 | Событие меняет ресурсы и влияет на следующие недели | 🟢 | S10 | `domain/world/world_events.dart`, метки и повторы | `world_events_test.dart` (день рождения через неделю, челлендж 4 недели) | — |
 | 2.5.8.3 | После выбора и после проверки в мини-игре — объяснение | 🟡 | S10, S7 | реплики в `events.json`, `jobs.json → feedback` | `world_events_test.dart`; `job_play_screen_test.dart`, `job_games_b7_test.dart` | содержание мини-игр на экранах пока константами — перевести на `jobs.json` |
 | 2.5.8.4 | Числа по возрасту, фразы короткие, согласование слов | 🟡 | все | — | `test/russian_agreement_test.dart` (старые тексты) | 🟡 заполнить: Настя — ревью текстов нового мира |
-| 2.5.8.5 | Демо: все события и профессии | 🟡 | S16 | `demo/world_autopilot.dart` (ветка экранов) | `adult_demo_test.dart` | — |
+| 2.5.8.5 | Демо: все события и профессии | 🟡 | S16 | `domain/world/world_autopilot.dart`; экран — ветка экранов | `test/domain/world/world_autopilot_test.dart`; `adult_demo_test.dart` (ветка экранов) | автопилот берёт самую выгодную смену, поэтому все профессии за прогон не показывает |
 | 2.5.9.1 | После действия видно изменение 💰, накоплено, ⚡, 😊 | 🟡 | все | `WorldResult` (coins, goal, energy, happiness) | `world_game_test.dart` | анимация чисел — проверить на телефоне |
 | 2.5.9.2 | Что изменилось, почему, что дальше | 🟢 | все | `WorldResult.reason`, `nextStep` | `world_game_test.dart`, `contract_c2_test.dart` | — |
 | 2.5.9.3 | Неоплаченный счёт или ошибка: объяснение и как исправить | 🟢 | S11, S7 | `week_bills.dart`, `world_mood.dart` | `world_game_test.dart` (правило нехватки), `contract_c2_test.dart` (A12) | — |
@@ -81,7 +81,7 @@
 | 2.5.12.2 | Прогресс без негативных оценок | 🟡 | S14 | — | — | 🟡 заполнить: Настя — ревью формулировок |
 | 2.5.12.3 | Правило бонуса взрослого на экране и в документации | 🟡 | S14 | `WorldLedgerKind.parentBonus` | — | описать правило в 06-formuly.md после реализации |
 | 2.5.13.1 | После перезапуска всё на месте | 🔴 | все | `WorldGame.fromJson` есть; онбординг сохраняется | `world_game_test.dart` (перезапуск из JSON), `world_catalog_from_content_test.dart` (A14) | 🔴 журнал мира на диск ещё не пишется (`data/world_game_loader.dart`) |
-| 2.5.13.2 | Демо: 5 недель подряд за минуты, затем сброс | 🟡 | S16 | `demo/world_autopilot.dart` (ветка экранов) | `adult_demo_test.dart` | прогон на настоящем мире |
+| 2.5.13.2 | Демо: 5 недель подряд за минуты, затем сброс | 🟡 | S16 | `domain/world/world_autopilot.dart` (`playWeeks`, `playToStage`); экран — ветка экранов | `test/domain/world/world_autopilot_test.dart` (5 недель на мире из `content/`, 3-я стадия); `adult_demo_test.dart` (ветка экранов) | подключить к экрану S16 |
 | 2.5.14.1 | Новое событие или уровень — JSON-файлом, без правки логики | 🟡 | — | `data/world_content.dart` | `test/world_content_test.dart`, `world_events_test.dart` | события — 🟢; мини-игры на экранах пока константами |
 | §2 | Нет смерти, болезни; питомцы не уходят при неоплате | 🟢 | — | правило нехватки: корм первым | `world_game_test.dart` (правило нехватки) | — |
 

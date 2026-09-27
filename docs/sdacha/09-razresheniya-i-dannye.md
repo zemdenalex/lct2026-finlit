@@ -29,7 +29,7 @@ Bluetooth, хранилища (§3.1.4).
 ## 2. Что хранится на устройстве
 
 Файлы JSON в приватном каталоге приложения: `finlit/<ключ>.json` внутри
-`getApplicationDocumentsDirectory` (`app/finlit/lib/data/storage.dart`). Запись идёт через
+`getApplicationDocumentsDirectory` (`app/finlit/lib/data/storage_io.dart`). Запись идёт через
 временный файл и переименование, поэтому обрыв на середине не оставляет полузаписанный файл.
 Битый файл не роняет запуск.
 
