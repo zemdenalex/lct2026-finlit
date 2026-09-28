@@ -119,11 +119,14 @@ class WorldHud extends StatelessWidget {
     final Widget content = WorldLayout.isLandscape(context)
         ? Row(
             children: <Widget>[
-              Expanded(flex: 3, child: coins),
-              Expanded(flex: 3, child: saved),
-              Expanded(flex: 4, child: energyMeter),
+              // Ячейкам монет — больше места, чем полосам: полоса
+              // тянется, а число и подпись — нет (подпись «в копилке»
+              // при 3 : 4 ужималась до 12 sp).
+              Expanded(flex: 4, child: coins),
+              Expanded(flex: 4, child: saved),
+              Expanded(flex: 3, child: energyMeter),
               const SizedBox(width: Gap.sm),
-              Expanded(flex: 4, child: happinessMeter),
+              Expanded(flex: 3, child: happinessMeter),
               if (trailing != null) trailing!,
             ],
           )
@@ -183,6 +186,69 @@ class _Cell extends StatelessWidget {
   final String semantic;
   final VoidCallback onTap;
 
+  static const double _iconSize = 20;
+  static TextStyle get _valueStyle =>
+      AppType.number(18, color: WorldColors.text);
+  static const TextStyle _captionStyle =
+      TextStyle(fontSize: 15, height: 1.2, color: WorldColors.textSoft);
+
+  double _width(BuildContext context, String text, TextStyle style) {
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+          text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double w = tp.width;
+    tp.dispose();
+    return w;
+  }
+
+  /// Число не ужимается — ужимается подпись (`docs/design-system.md` §1
+  /// п. 4), но не мельче 14 sp: подпись встаёт в строку за числом, если
+  /// влезает; иначе — под число; иначе её нет (значок и число остаются,
+  /// TalkBack читает [semantic] целиком).
+  Widget _content(BuildContext context, double room) {
+    final double value = _width(context, this.value, _valueStyle);
+    final double caption = _width(context, this.caption, _captionStyle);
+    const double lead = _iconSize + Gap.xs;
+    final Widget number = Text(this.value, style: _valueStyle);
+    final Widget word =
+        Text(this.caption, maxLines: 1, softWrap: false, style: _captionStyle);
+    final Widget pic = Pictogram(icon, size: _iconSize, color: iconColor);
+    if (lead + value + Gap.xs + caption <= room) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: <Widget>[
+          pic,
+          const SizedBox(width: Gap.xs),
+          number,
+          const SizedBox(width: Gap.xs),
+          word
+        ],
+      );
+    }
+    final bool stacked = lead + (caption > value ? caption : value) <= room;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        pic,
+        const SizedBox(width: Gap.xs),
+        if (stacked)
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[number, word],
+          )
+        else
+          number,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
@@ -200,23 +266,14 @@ class _Cell extends StatelessWidget {
               // Зазор до соседней ячейки: подпись «есть» не упирается
               // в значок копилки.
               padding: const EdgeInsets.only(right: Gap.sm),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: <Widget>[
-                    Pictogram(icon, size: 20, color: iconColor),
-                    const SizedBox(width: Gap.xs),
-                    Text(value,
-                        style: AppType.number(18, color: WorldColors.text)),
-                    const SizedBox(width: Gap.xs),
-                    Text(caption,
-                        style: const TextStyle(
-                            fontSize: 15, color: WorldColors.textSoft)),
-                  ],
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints c) =>
+                    // Последняя страховка — если не влезает даже число
+                    // (крупный шрифт на самом узком экране).
+                    FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _content(context, c.maxWidth),
                 ),
               ),
             ),

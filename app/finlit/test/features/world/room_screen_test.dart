@@ -11,9 +11,11 @@ import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/text_floor.dart';
 import '../../support/world_harness.dart';
 
 /// Мир посреди недели: карманные получены, план составлен, есть питомец.
@@ -173,6 +175,39 @@ void main() {
                 reason: key);
           }
           expect(find.byType(Scrollable), findsNothing);
+        });
+      }
+    }
+
+    // Ловит: подписи нижней панели ужимаются каждая сама по себе, и
+    // «Прогресс» выходит мельче «Плана» — панель выглядит сломанной.
+    // Один кегль на всех — тот, что влезает у самой длинной. Пол ТЗ 3.6.4
+    // проверяет `text_size_test.dart` на настоящем шрифте.
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      for (final double scale in <double>[1, 1.3]) {
+        testWidgets('подписи панели одного кегля · ${o.key} · шрифт $scale',
+            (WidgetTester tester) async {
+          await tester.runAsync(() async {
+            await pumpWorldScreen(tester, const RoomScreen(),
+                world: _livingWorld(kind), size: o.value, textScale: scale);
+          });
+          await _settle(tester);
+          final List<double> sizes = <double>[
+            for (final String id in <String>[
+              'plan',
+              'jobs',
+              'shop',
+              'piggy',
+              'progress'
+            ])
+              shownTextSize(tester.renderObject<RenderParagraph>(
+                  find.descendant(
+                      of: find.byKey(ValueKey<String>('room:nav:$id')),
+                      matching: find.byType(RichText)))),
+          ];
+          for (final double s in sizes) {
+            expect(s, closeTo(sizes.first, 0.05), reason: '$sizes');
+          }
         });
       }
     }

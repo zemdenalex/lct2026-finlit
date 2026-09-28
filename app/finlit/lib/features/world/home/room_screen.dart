@@ -514,8 +514,12 @@ class _InfoCard extends StatelessWidget {
 /// Нижняя панель: один тап до плана, заданий, покупок, копилки и прогресса
 /// (S12, ТЗ 2.5.3.2). «Взрослым» — значок-замок в HUD.
 ///
-/// [compact] — альбомная: значок и подпись в строку, высота ровно 48 dp,
-/// чтобы комнате над панелью хватило высоты на масштаб ×2.
+/// [compact] — альбомная: высота ровно 48 dp, чтобы комнате над панелью
+/// хватило высоты на масштаб ×2.
+///
+/// Подписи — одного кегля: каждая стоит в коробке ширины самой длинной,
+/// и `FittedBox` ужимает все пять одинаково. Раньше каждая ужималась сама,
+/// и «Прогресс» выходил мельче «Плана».
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.compact,
@@ -536,79 +540,90 @@ class _BottomBar extends StatelessWidget {
   /// Высота компактной панели.
   static const double compactHeight = 48;
 
+  static const TextStyle _label = TextStyle(
+      fontSize: 14,
+      height: 1.15,
+      fontWeight: FontWeight.w700,
+      color: WorldColors.text);
+
+  /// Ширина самой длинной подписи в [_label] — как её нарисует `Text`.
+  static double _widest(BuildContext context, Iterable<String> labels) {
+    final TextStyle style = DefaultTextStyle.of(context).style.merge(_label);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    double widest = 0;
+    for (final String l in labels) {
+      final TextPainter tp = TextPainter(
+        text: TextSpan(text: l, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      if (tp.width > widest) widest = tp.width;
+      tp.dispose();
+    }
+    return widest.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
-    Widget inline(Pic icon, String label) => SizedBox(
-          height: compactHeight,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Pictogram(icon, size: 20, color: WorldColors.text),
-                    const SizedBox(width: Gap.xs),
-                    Text(label,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: WorldColors.text)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
+    final List<(String, Pic, String, VoidCallback)> items =
+        <(String, Pic, String, VoidCallback)>[
+      ('plan', Pic.envelope, 'План', onPlan),
+      ('jobs', Pic.task, 'Задания', onJobs),
+      ('shop', Pic.shop, 'Покупки', onShop),
+      ('piggy', Pic.jar, 'Копилка', onPiggy),
+      ('progress', Pic.chart, 'Прогресс', onProgress),
+    ];
+    final double widest = _widest(
+        context, items.map(((String, Pic, String, VoidCallback) i) => i.$3));
 
-    Widget item(String key, Pic icon, String label, VoidCallback onTap) =>
-        Expanded(
-          child: Semantics(
-            button: true,
-            label: label,
-            excludeSemantics: true,
-            onTap:
-                onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-            child: InkWell(
-              key: ValueKey<String>('room:nav:$key'),
-              onTap: onTap,
-              child: compact
-                  ? inline(icon, label)
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: TapSize.min),
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Pictogram(icon,
-                                  size: 22, color: WorldColors.text),
-                              const SizedBox(height: 2),
-                              Text(label,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: WorldColors.text)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+    Widget item(String key, Pic icon, String label, VoidCallback onTap) {
+      final Widget content = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Pictogram(icon, size: compact ? 18 : 22, color: WorldColors.text),
+            SizedBox(height: compact ? 1 : 2),
+            SizedBox(
+              width: widest,
+              child: Text(label,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: _label),
             ),
+          ],
+        ),
+      );
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          onTap:
+              onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
+          child: InkWell(
+            key: ValueKey<String>('room:nav:$key'),
+            onTap: onTap,
+            child: compact
+                ? SizedBox(height: compactHeight, child: Center(child: content))
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: TapSize.min),
+                    child: Center(child: content),
+                  ),
           ),
-        );
+        ),
+      );
+    }
 
     return Material(
       color: WorldColors.panel,
       child: Row(
         children: <Widget>[
-          item('plan', Pic.envelope, 'План', onPlan),
-          item('jobs', Pic.task, 'Задания', onJobs),
-          item('shop', Pic.shop, 'Покупки', onShop),
-          item('piggy', Pic.jar, 'Копилка', onPiggy),
-          item('progress', Pic.chart, 'Прогресс', onProgress),
+          for (final (String key, Pic icon, String label, VoidCallback onTap)
+              in items)
+            item(key, icon, label, onTap),
         ],
       ),
     );
