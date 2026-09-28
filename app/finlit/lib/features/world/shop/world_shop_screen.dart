@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/art/asset_registry.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
@@ -15,16 +16,28 @@ import '../../../core/world_theme.dart';
 /// 🔴 До каждой покупки ребёнок видит цену, конверт, что даёт и счёт недели
 /// «сейчас → потом». Отказ мира — карточка с причиной и следующим шагом.
 class WorldShopScreen extends StatefulWidget {
-  const WorldShopScreen({super.key});
+  const WorldShopScreen({super.key, this.initialTab = 0});
+
+  /// Открытая вкладка: 0 — еда, 1 — «Хочу», 2 — одежда.
+  final int initialTab;
 
   @override
   State<WorldShopScreen> createState() => _WorldShopScreenState();
 }
 
 class _WorldShopScreenState extends State<WorldShopScreen> {
+  AssetRegistry? _reg;
   WorldResult? _last;
 
   WorldState get _state => context.read<WorldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    AssetRegistry.load().then((AssetRegistry r) {
+      if (mounted) setState(() => _reg = r);
+    }, onError: (Object _) {});
+  }
 
   Future<void> _chooseFood(WorldCatalogItem food) async {
     final WorldState st = _state;
@@ -109,6 +122,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     return _Card(
       key: ValueKey<String>('card:${f.id}'),
       entry: f,
+      picture: _reg?.item(f.id),
       priceSuffix: 'в неделю',
       block: isPhaseBlock(block) ? null : block,
       mark: selected
@@ -146,6 +160,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     return _Card(
       key: ValueKey<String>('card:${e.id}'),
       entry: e,
+      picture: _reg?.item(e.id),
       block: isPhaseBlock(block) ? null : block,
       locked: requirementMet(w, e) ? null : e.requiresText,
       mark:
@@ -169,6 +184,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final ResourceSnapshot s = st.snapshot;
     return DefaultTabController(
       length: 3,
+      initialIndex: widget.initialTab,
       child: WorldPage(
         id: 'shop',
         title: 'Магазин',
@@ -229,11 +245,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   }
 }
 
-/// Карточка позиции: название, цена, что даёт, отметка или кнопка.
+/// Карточка позиции: картинка, название, цена, что даёт, отметка или кнопка.
 class _Card extends StatelessWidget {
   const _Card({
     super.key,
     required this.entry,
+    this.picture,
     this.priceSuffix,
     this.block,
     this.locked,
@@ -242,6 +259,9 @@ class _Card extends StatelessWidget {
   });
 
   final WorldCatalogItem entry;
+
+  /// Картинка из реестра; нет арта — карточка без неё, как раньше.
+  final String? picture;
   final String? priceSuffix;
 
   /// Почему кнопка погашена — текст мира ([World.canDo]).
@@ -251,6 +271,39 @@ class _Card extends StatelessWidget {
   final String? locked;
   final Widget? mark;
   final Widget? action;
+
+  /// Название и цена. В портрете картинка слева от них; в альбомной — в
+  /// ряду кнопки ([_picture]): узкая колонка сетки не переносит название,
+  /// и карточка не растёт в высоту, которой на экране 360 dp мало.
+  Widget _head(BuildContext context) {
+    final Widget text = Wrap(
+      spacing: Gap.sm,
+      runSpacing: Gap.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(entry.title, style: kitTitle),
+        PriceLine(entry.price, suffix: priceSuffix),
+      ],
+    );
+    if (picture == null || WorldLayout.isLandscape(context)) return text;
+    return Row(
+      children: <Widget>[
+        _picture(context)!,
+        const SizedBox(width: Gap.sm),
+        Expanded(child: text),
+      ],
+    );
+  }
+
+  Widget? _picture(BuildContext context) {
+    final String? p = picture;
+    if (p == null) return null;
+    final Size box = itemPictureBox(context);
+    return ItemPicture(p,
+        key: ValueKey<String>('picture:${entry.id}'),
+        width: box.width,
+        height: box.height);
+  }
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -266,15 +319,7 @@ class _Card extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Wrap(
-                    spacing: Gap.sm,
-                    runSpacing: Gap.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      Text(entry.title, style: kitTitle),
-                      PriceLine(entry.price, suffix: priceSuffix),
-                    ],
-                  ),
+                  _head(context),
                   if (effectText(entry) case final String fx)
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.xs),
@@ -304,6 +349,8 @@ class _Card extends StatelessWidget {
                   children: <Widget>[
                     if (mark != null) mark!,
                     if (action != null) action!,
+                    if (WorldLayout.isLandscape(context))
+                      if (_picture(context) case final Widget pic) pic,
                   ],
                 ),
               ),

@@ -42,7 +42,7 @@ class AssetRegistry {
 
   static String? _path(Object? rel) => rel is String ? '$base$rel' : null;
 
-  /// id в группе (`buildings`, `pets`, `finni`, `room`).
+  /// id в группе (`buildings`, `pets`, `finni`, `room`, `items`).
   List<String> ids(String group) {
     final Object? g = _root[group];
     if (g is! Map<String, Object?>) return const <String>[];
@@ -65,6 +65,10 @@ class AssetRegistry {
   /// Питомец по id из `economy.json` (`pet_kitten`, `pet_fish`, …).
   /// Теги: `sleep`, `wake`.
   SpriteRef? pet(String id) => _sprite('pets', id);
+
+  /// Картинка вещи каталога по id из `economy.json` (`snack`, `cloth_cap`,
+  /// `poster_city`, …) — hi-res, плотность в имени файла. Нет арта — null.
+  String? item(String id) => _path(_entry('items', id)?['image']);
 
   /// Финни по виду (`finni-a1`, `finni-a2`, `finni-a3`).
   /// Теги: `idle-1`…`idle-4` (облик), у a1 ещё `walk`.

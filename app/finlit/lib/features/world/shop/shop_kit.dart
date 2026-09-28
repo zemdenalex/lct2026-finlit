@@ -25,8 +25,8 @@ const TextStyle kitTextCompact =
 /// [kitText] в портрете, [kitTextCompact] в альбомной.
 TextStyle kitBody(BuildContext context) =>
     WorldLayout.isLandscape(context) ? kitTextCompact : kitText;
-const TextStyle kitTitle =
-    TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: WorldColors.text);
+const TextStyle kitTitle = TextStyle(
+    fontSize: 20, fontWeight: FontWeight.w800, color: WorldColors.text);
 
 /// Минимальная кнопка (ТЗ: ≥ 48 dp).
 const Size kitButton = Size(48, 48);
@@ -628,6 +628,36 @@ Tab kitTab(BuildContext context,
     ),
   );
 }
+
+/// Картинка вещи в карточке: вписана в коробку [width] × [height], hi-res
+/// арт уменьшается сглаженно. Размер коробки фиксирован — ряд [CardGrid]
+/// меряет высоту до загрузки файла. Подпись несёт название рядом, поэтому
+/// картинка для TalkBack скрыта.
+class ItemPicture extends StatelessWidget {
+  const ItemPicture(this.path,
+      {super.key, required this.width, required this.height});
+
+  final String path;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        height: height,
+        child: Image.asset(
+          path,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      );
+}
+
+/// Коробка картинки в карточке: в альбомной — рядом с кнопкой 48 dp.
+Size itemPictureBox(BuildContext context) =>
+    WorldLayout.isLandscape(context) ? const Size(48, 48) : const Size(72, 64);
 
 /// Цена с монеткой и подписью.
 class PriceLine extends StatelessWidget {
