@@ -409,8 +409,7 @@ class FakeWorld implements World {
           nextStep: 'Попробуй другую работу или отдохни');
     }
     if (_energy + _eps < energyCost) {
-      return BlockReason(
-          'job.energy', 'Нужно ⚡ $energyCost, есть ${_r(_energy)}.',
+      return BlockReason('job.energy', energyShortText(energyCost, _energy),
           nextStep: 'Перекус, досуг подешевле или «Спать»');
     }
     return null;
@@ -615,8 +614,7 @@ class FakeWorld implements World {
     }
     final double cost = _leisureEnergy(l);
     if (_energy + _eps < cost) {
-      return BlockReason(
-          'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
+      return BlockReason('leisure.energy', energyShortText(cost, _energy));
     }
     if (_want + _free < l.price) {
       return BlockReason(
@@ -670,8 +668,7 @@ class FakeWorld implements World {
     if (kind != null) {
       final double cost = _leisureEnergy(_leisure[kind]!);
       if (_energy + _eps < cost) {
-        return BlockReason(
-            'leisure.energy', 'Нужно ⚡ $cost, есть ${_r(_energy)}.');
+        return BlockReason('leisure.energy', energyShortText(cost, _energy));
       }
       if (c.payFromGoal) {
         if (_goal < price) {
@@ -701,8 +698,7 @@ class FakeWorld implements World {
           'Не хватает ${_pocketShare(-c.moneyX) - _want - _free}.');
     }
     if (c.energy < 0 && _energy + _eps < -c.energy) {
-      return BlockReason(
-          'event.energy', 'Нужно ⚡ ${-c.energy}, есть ${_r(_energy)}.');
+      return BlockReason('event.energy', energyShortText(-c.energy, _energy));
     }
     return null;
   }

@@ -2,7 +2,8 @@
 
     python tools/web_video.py https://finni.archifex.space/demo/ out.mp4 "say:Финни переезжает" "=Начать" ...
 
-Steps are the same as tools/web_walk.py: a button label (substring; '=' prefix — exact), 'type:TEXT',
+Steps are the same as tools/web_walk.py: a button label (substring; '=' prefix — exact; '@N' suffix — the
+Nth match, for a label repeated under several items), 'type:TEXT',
 'wait:N' (ms). Plus 'say:TEXT' — a caption at the bottom of the frame until the next 'say:' ('say:'
 alone hides it). Each click is followed by PAUSE ms so a viewer can follow. Needs `pip install
 playwright`, Microsoft Edge and ffmpeg on PATH (webm → mp4, H.264).
@@ -41,11 +42,21 @@ CAPTION_JS = """t => {
 def find(pg, label: str):
     exact = label.startswith("=")
     lab = label[1:] if exact else label
+    nth = 1  # 'Дороже@2' — the 2nd match: same label under several items
+    if "@" in lab and lab.rsplit("@", 1)[1].isdigit():
+        lab, nth = lab.rsplit("@", 1)[0], int(lab.rsplit("@", 1)[1])
+    seen = []
     for el in (pg.query_selector_all("[role=button], [role=slider], [role=textbox], [role=checkbox], "
                                      "[role=radio], [role=tab], input") + pg.query_selector_all("flt-semantics")):
         text = (el.get_attribute("aria-label") or el.inner_text() or "").strip()
-        if (text == lab) if exact else (lab in text):
-            return el
+        if not ((text == lab) if exact else (lab in text)):
+            continue
+        box = el.bounding_box()  # role and plain queries return the same node twice
+        key = (text, tuple(round(v) for v in box.values()) if box else id(el))
+        if key not in seen:
+            seen.append(key)
+            if len(seen) == nth:
+                return el
     return None
 
 

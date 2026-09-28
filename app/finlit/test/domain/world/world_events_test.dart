@@ -494,10 +494,19 @@ void main() {
       _nextWeek(w);
       w.completeJob('consultant', score: 0); // 10 → 7
       w.completeJob('cashier', score: 0); // 7 → 4
-      expectBlocked(w, 'programmer', 'job.energy', variant: 'hard');
+      // Как на полосе ⚡: без «5.0» и точки (ребёнку 7–11 лет).
+      expectBlocked(w, 'programmer', 'job.energy',
+          variant: 'hard', text: 'Нужно ⚡ 5, есть 4.');
       expect(
           w.canDo(WorldAction.job, id: 'programmer', variant: 'medium'), isNull,
           reason: 'на ⚡ 4 средняя задача (3 + 1) ещё берётся');
+    });
+
+    test('⚡ в отказе — шагом 0,5; совпали после округления — без двух чисел',
+        () {
+      expect(energyShortText(3.5, 2), 'Нужно ⚡ 3,5, есть 2.');
+      // Цена смены при 😊 ниже нормы — 3,02; есть 2,99: «нужно 3, есть 3» — нет.
+      expect(energyShortText(3.02, 2.99), 'Сил чуть-чуть не хватает: ⚡ 3.');
     });
   });
 }

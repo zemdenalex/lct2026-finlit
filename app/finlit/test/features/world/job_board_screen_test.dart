@@ -95,13 +95,13 @@ void main() {
             'Заплатят ${o.pay}',
             reason: k);
         expect(textOf(tester, 'jobs:energy:$k'),
-            'энергия ${energyCostText(o.energyCost)}',
+            'энергия ${energyShown(o.energyCost)}',
             reason: k);
         expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
             reason: k);
         final String good = textOf(tester, 'jobs:bonus:$k');
         expect(good, contains('до +${o.efficiencyBonusMax}'), reason: k);
-        expect(good, contains('⚡ ${energyCostText(o.goodEnergyExtra)}'),
+        expect(good, contains('⚡ ${energyShown(o.goodEnergyExtra)}'),
             reason: k);
         expect(find.byKey(ValueKey<String>('jobs:step:$k')), findsNothing,
             reason: 'ступень ×1 не показывается');

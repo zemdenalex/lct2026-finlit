@@ -265,8 +265,8 @@ class WorldGame implements World {
           nextStep: 'Попробуй другую работу или отдохни');
     }
     if (_state.energy + _eps < energyCost) {
-      return BlockReason('job.energy',
-          'Нужно ⚡ $energyCost, есть ${roundEnergy(_state.energy)}.',
+      return BlockReason(
+          'job.energy', energyShortText(energyCost, _state.energy),
           nextStep: 'Перекус, досуг подешевле или «Спать»');
     }
     return null;
@@ -498,8 +498,8 @@ class WorldGame implements World {
       }
       final double cost = _leisureEnergy(l);
       if (_state.energy + _eps < cost) {
-        return BlockReason('leisure.energy',
-            'Нужно ⚡ $cost, есть ${roundEnergy(_state.energy)}.');
+        return BlockReason(
+            'leisure.energy', energyShortText(cost, _state.energy));
       }
       if (f.payFromSavings) {
         if (_state.goal < l.price) {
@@ -570,8 +570,8 @@ class WorldGame implements World {
       return BlockReason('event.short', 'Не хватает ${wallet - pockets}.');
     }
     if (_state.energy + _eps < energy) {
-      return BlockReason('event.energy',
-          'Нужно ⚡ ${roundEnergy(energy)}, есть ${roundEnergy(_state.energy)}.');
+      return BlockReason(
+          'event.energy', energyShortText(energy, _state.energy));
     }
     return null;
   }
@@ -1067,8 +1067,8 @@ class WorldGame implements World {
     }
     final double cost = _leisureEnergy(l);
     if (_state.energy + _eps < cost) {
-      return BlockReason('leisure.energy',
-          'Нужно ⚡ $cost, есть ${roundEnergy(_state.energy)}.');
+      return BlockReason(
+          'leisure.energy', energyShortText(cost, _state.energy));
     }
     if (_fromWantThenFree(l.price) == null) {
       return BlockReason('leisure.short',

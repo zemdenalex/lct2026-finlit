@@ -406,6 +406,24 @@ class MoodReason {
   String toString() => 'MoodReason($code: $text)';
 }
 
+/// ⚡ на экране — шагом 0,5 и с запятой, как полоса HUD: «3», «2,5».
+/// Внутри ⚡ дробная (цена смены зависит от 😊), но ребёнку «3,02» ничего
+/// не говорит (`economy.json → energy._note`).
+String energyShown(double e) {
+  final double r = (e * 2).round() / 2;
+  return r == r.roundToDouble()
+      ? r.toInt().toString()
+      : r.toStringAsFixed(1).replaceAll('.', ',');
+}
+
+/// Отказ по ⚡: «Нужно ⚡ 3, есть 2,5.» Если после округления числа совпали
+/// (нужно 3,02, есть 2,99) — без двух одинаковых чисел.
+String energyShortText(double need, double have) {
+  final String n = energyShown(need);
+  final String h = energyShown(have);
+  return n == h ? 'Сил чуть-чуть не хватает: ⚡ $h.' : 'Нужно ⚡ $n, есть $h.';
+}
+
 /// Почему действие сейчас нельзя сделать (карточка A13).
 ///
 /// [code] и [text] — ровно те, что вернёт само действие отказом

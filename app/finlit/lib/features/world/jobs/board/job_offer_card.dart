@@ -12,7 +12,7 @@ import '../../../../core/world_theme.dart';
 String offerKey(JobOffer o) =>
     o.variant == null ? o.jobId : '${o.jobId}/${o.variant}';
 
-/// ⚡ как в домене, без округления до 0,5: «3», «2,9», «2,95».
+/// Число с десятичной запятой без лишних нулей: «3», «2,9», «1,25».
 String energyCostText(double e) {
   if (e == e.roundToDouble()) return e.toInt().toString();
   String s = e.toStringAsFixed(2);
@@ -34,7 +34,7 @@ String goodShiftText(JobOffer o) {
   final List<String> parts = <String>[
     '+1 опыт',
     if (o.efficiencyBonusMax > 0) 'до +${o.efficiencyBonusMax} бонус',
-    if (o.goodEnergyExtra > 1e-9) 'ещё ⚡ ${energyCostText(o.goodEnergyExtra)}',
+    if (o.goodEnergyExtra > 1e-9) 'ещё ⚡ ${energyShown(o.goodEnergyExtra)}',
     if (o.goodHappiness != 0)
       '${o.goodHappiness > 0 ? '+' : '−'}${o.goodHappiness.abs()} 😊',
   ];
@@ -65,7 +65,7 @@ class JobOfferCard extends StatelessWidget {
     final JobOffer o = offer;
     final String k = offerKey(o);
     final bool locked = o.locked;
-    final String energy = energyCostText(o.energyCost);
+    final String energy = energyShown(o.energyCost);
     final BlockReason? block = o.blockReason;
     return Panel(
       key: ValueKey<String>('jobs:card:$k'),

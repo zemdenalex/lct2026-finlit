@@ -32,12 +32,7 @@ class WorldHud extends StatelessWidget {
   static const double energyMax = 14;
 
   /// ⚡ дробная с шагом 0,5 — «7» или «7,5».
-  static String energyText(double e) {
-    final double r = (e * 2).round() / 2;
-    return r == r.roundToDouble()
-        ? r.toInt().toString()
-        : r.toStringAsFixed(1).replaceAll('.', ',');
-  }
+  static String energyText(double e) => energyShown(e);
 
   static void _hint(BuildContext context, String title, String text) {
     showDialog<void>(
