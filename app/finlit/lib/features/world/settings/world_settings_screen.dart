@@ -8,6 +8,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/models/profile.dart';
 import '../../settings/settings_screen.dart' show SettingsScreen;
 import '../shop/shop_kit.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 
 /// S15 — настройки нового мира: звук и анимации (ТЗ 3.6.7), лицензии.
@@ -27,6 +28,7 @@ class WorldSettingsScreen extends StatelessWidget {
 
   static const Key soundKey = ValueKey<String>('settings:sound');
   static const Key motionKey = ValueKey<String>('settings:motion');
+  static const Key helpKey = ValueKey<String>('settings:help');
 
   /// Профиль может ещё не прочитаться (заставка), а в тестах одного экрана
   /// провайдера нет вовсе — тогда экран честно говорит, что ждёт.
@@ -54,6 +56,20 @@ class WorldSettingsScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: const Text('Настройки'),
+        actions: <Widget>[
+          HelpButton(
+            key: helpKey,
+            onPressed: () => showHelp(
+                context,
+                'Что здесь?',
+                'Здесь настраивают звук и движение.\n\n'
+                    '«Звуки» — щелчок и вибрация, когда смена получилась.\n'
+                    '«Анимации» — движутся ли Финни, питомцы и экраны. '
+                    'Выключишь — всё стоит на месте.\n\n'
+                    'Начать игру заново можно только в разделе «Взрослым» '
+                    '(замок в комнате).'),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,

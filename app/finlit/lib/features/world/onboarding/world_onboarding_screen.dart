@@ -8,6 +8,7 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/room_scene.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -285,10 +286,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         onPressed: _back,
       );
 
-  Widget _helpButton() => IconButton(
-        tooltip: 'Подсказка',
-        iconSize: 28,
-        icon: const Icon(Icons.help_outline),
+  Widget _helpButton() => HelpButton(
+        key: const ValueKey<String>('onboarding:help'),
         onPressed: _help,
       );
 

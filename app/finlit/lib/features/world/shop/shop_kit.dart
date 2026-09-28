@@ -7,8 +7,11 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_layout.dart';
+import '../world_help.dart';
 import '../world_routes.dart';
 import '../../../core/world_theme.dart';
+
+export '../world_help.dart' show showHelp;
 
 /// Общее для S4 магазина, S5 зоомагазина и S9 копилки: каркас экрана,
 /// конверт оплаты, превью счёта недели, подтверждение и карточка итога.
@@ -347,23 +350,6 @@ class BlockNote extends StatelessWidget {
       );
 }
 
-void showHelp(BuildContext context, String title, String text) {
-  showDialog<void>(
-    context: context,
-    builder: (BuildContext c) => AlertDialog(
-      title: Text(title),
-      content: SingleChildScrollView(child: Text(text, style: kitText)),
-      actions: <Widget>[
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: kitButton),
-          onPressed: () => Navigator.of(c).pop(),
-          child: const Text('Понятно'),
-        ),
-      ],
-    ),
-  );
-}
-
 // ─────────────────────────────── каркас ───────────────────────────────
 
 /// Экран потока B: «назад» слева, заголовок, «?» справа, HUD под ним.
@@ -430,12 +416,9 @@ class WorldPage extends StatelessWidget {
               )
             : Text(title),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: ValueKey<String>('$id:help'),
-            tooltip: 'Что здесь?',
             onPressed: () => showHelp(context, helpTitle, help),
-            icon: const Text('?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

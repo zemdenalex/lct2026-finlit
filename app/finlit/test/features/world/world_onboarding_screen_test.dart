@@ -209,7 +209,8 @@ void main() {
       expect(stage.height, greaterThan(landscape.height * 0.6));
       expect(next.bottom, lessThanOrEqualTo(landscape.height));
       expect(next.height, greaterThanOrEqualTo(48));
-      expect(find.byTooltip('Подсказка'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('onboarding:help')),
+          findsOneWidget);
       expect(find.byType(AppBar), findsNothing, reason: 'шапка — одна строка');
     });
   });
