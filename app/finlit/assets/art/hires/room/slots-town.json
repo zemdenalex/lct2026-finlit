@@ -20,8 +20,8 @@
     },
     "pet_floor": {
       "x": 165,
-      "y": 285,
-      "note": "pet by the desk when awake"
+      "y": 302,
+      "note": "pet by the desk when awake; y 302 (stage 4, was 285) so a tall pet (dog 73) stands in front of the fridge, not over its shelves"
     },
     "item_sill": {
       "x": 142,
@@ -73,12 +73,35 @@
       "side": "right",
       "order": 0,
       "bottom": 228,
-      "limit": 150,
-      "size": [
-        50,
-        100
+      "limit": 154,
+      "note": "Stage 4 (fridge = visible food stock, designer feedback 28.09 p. 7). Against the right wall: in the side margin on wide screens, over the desk on narrow ones; never left of 'limit' (the window sill item). The awake pet stands at y 302, in front of it.",
+      "shelves": [
+        {
+          "x": 10.0,
+          "y": 11.0,
+          "w": 22.5,
+          "h": 10.0
+        },
+        {
+          "x": 10.0,
+          "y": 23.0,
+          "w": 22.5,
+          "h": 10.0
+        },
+        {
+          "x": 10.0,
+          "y": 34.5,
+          "w": 22.5,
+          "h": 9.5
+        },
+        {
+          "x": 10.0,
+          "y": 46.0,
+          "w": 22.5,
+          "h": 8.0
+        }
       ],
-      "note": "RESERVED for stage 4 (fridge = visible food stock). Outermost on the right: the dresser (if any) stands between it and the room. Drawn only when the registry has room_objects.fridge; size here is a placeholder until the sprite exists."
+      "_shelves_note": "Food compartments of the open fridge, {x,y,w,h} in logical px of the sprite (registry room_objects.fridge, 49 x 62), top to bottom; the bottom edge is the shelf the food stands on. From assets/gen-sdxl/room/fridge.png: interior x 322..630, shelves y 400/560/716, floor 852 (source px; the cut starts at 183,111, 1 source px = 62/850)."
     }
   }
 }

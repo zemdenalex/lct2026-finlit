@@ -13,8 +13,8 @@ Shop items (food, clothes, room decor) come from the same model, one picture per
 assets/gen-sdxl/items/. They are single images, not sheets: background off, trimmed, longest side
 ITEM_SIDE logical px at @4x → assets/hires/items/<id>@4x.png, registered under `items`.
 
-Room objects (stage 2 of the designer feedback 28.09: tap the bed, the door, the piggy bank) come
-from the same model too, sources in assets/gen-sdxl/room/. Only this step:
+Room objects (stage 2 of the designer feedback 28.09: tap the bed, the door, the piggy bank; stage 4: the
+fridge with the week's food) come from the same model too, sources in assets/gen-sdxl/room/. Only this step:
 
     python tools/hires_generated.py room        # then: python tools/sync_app_art.py
 
@@ -190,6 +190,15 @@ ROOM_OBJECTS = {
              "straight front view", 42, 125, True, ", front view"),
     "dresser": ("a small wooden chest of drawers with a cute pink piggy bank standing on top, front view", 31, 62,
                 False, ""),
+    # Stage 4 (fridge = visible food stock): an empty open fridge, as tall as the dresser. The model drew bottles
+    # on the shelves; they were painted out in the source by a hand-coded fill (shelf colour), see ROOM_NOTES.
+    "fridge": ("a small retro refrigerator with its door wide open, three empty white shelves inside, "
+               "cool interior light", 31, 62, False, ""),
+}
+# Extra words for the registry `source` of an object whose source was edited by hand after generation.
+ROOM_NOTES = {
+    "fridge": "; bottles on the shelves painted out in the source by a hand-coded fill of the shelf colours, "
+              "so the app puts the week's food there itself",
 }
 # Front layer: polygons in logical px of the 209 × 371 room (points traced on the @3x art, 28.09).
 # Painted posters are NOT in it: behind a poster the door almost vanished on narrow screens, so the
@@ -219,7 +228,7 @@ def room(reg: dict) -> None:
     from PIL import ImageDraw, ImageOps
 
     out = reg.setdefault("room_objects", {})
-    out["_note"] = ("Room objects you can tap (designer feedback 28.09, stage 2). Logical size in size_px, "
+    out["_note"] = ("Room objects you can tap (designer feedback 28.09, stages 2 and 4). Logical size in size_px, "
                     f"@{ROOM_DENSITY}x. Where they stand: 'objects' in the stage slots file. "
                     "tools/hires_generated.py room")
     with tempfile.TemporaryDirectory() as work:
@@ -238,7 +247,7 @@ def room(reg: dict) -> None:
                 "size_px": [round(im.width / ROOM_DENSITY), round(im.height / ROOM_DENSITY)],
                 "source": f"SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, prompt «{prompt}, {TAIL}{extra}» "
                           f"(28.09, source assets/gen-sdxl/room/{oid}, tools/hires_generated.py room"
-                          f"{', mirrored' if mirror else ''})",
+                          f"{', mirrored' if mirror else ''}){ROOM_NOTES.get(oid, '')}",
                 "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M "
                            "(docs/sdacha/12-storonnie-komponenty.md)",
                 "status": "ready",

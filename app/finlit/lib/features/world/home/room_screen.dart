@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/fridge_stock.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
@@ -163,6 +164,7 @@ class _RoomScreenState extends State<RoomScreen> {
             'бонус.\n\n'
             'Нажми на Финни — он скажет, как себя чувствует.\n\n'
             'Кровать, дверь и копилку в комнате тоже можно нажимать.\n\n'
+            'В холодильнике видно, сколько еды осталось на неделю.\n\n'
             'Ползунки вверху — звук и анимации. Замок — раздел для '
             'взрослого.');
   }
@@ -264,6 +266,9 @@ class _RoomScreenState extends State<RoomScreen> {
         onBedTap: _tapBed,
         onDoorTap: () => _go(WorldRoutes.city),
         onPiggyTap: () => _go(WorldRoutes.piggy),
+        fridge: fridgeOf(snap),
+        // Магазин открывается на вкладке «Еда» (initialTab 0).
+        onFridgeTap: () => _go(WorldRoutes.shop),
       ),
     );
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).

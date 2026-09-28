@@ -19,9 +19,9 @@
       "note": "sleeping pet on the bed / mattress"
     },
     "pet_floor": {
-      "x": 165,
+      "x": 28,
       "y": 300,
-      "note": "pet by the desk when awake"
+      "note": "pet in the left front corner when awake (stage 4: was 165 by the right wall, where the fridge stands now)"
     },
     "item_sill": {
       "x": 142,
@@ -72,13 +72,36 @@
     "fridge": {
       "side": "right",
       "order": 0,
-      "bottom": 228,
-      "limit": 161,
-      "size": [
-        50,
-        100
+      "bottom": 318,
+      "limit": 146,
+      "note": "Stage 4 (fridge = visible food stock, designer feedback 28.09 p. 7). The village back wall has no room left (window, dresser, Finni), so the fridge stands in the FRONT right corner on the floor (bottom 318, its own row), clear of Finni; the awake pet moved to the left front corner for it. Never left of 'limit' (Finni's frame).",
+      "shelves": [
+        {
+          "x": 10.0,
+          "y": 11.0,
+          "w": 22.5,
+          "h": 10.0
+        },
+        {
+          "x": 10.0,
+          "y": 23.0,
+          "w": 22.5,
+          "h": 10.0
+        },
+        {
+          "x": 10.0,
+          "y": 34.5,
+          "w": 22.5,
+          "h": 9.5
+        },
+        {
+          "x": 10.0,
+          "y": 46.0,
+          "w": 22.5,
+          "h": 8.0
+        }
       ],
-      "note": "RESERVED for stage 4 (fridge = visible food stock). Outermost on the right: the dresser (if any) stands between it and the room. Drawn only when the registry has room_objects.fridge; size here is a placeholder until the sprite exists."
+      "_shelves_note": "Food compartments of the open fridge, {x,y,w,h} in logical px of the sprite (registry room_objects.fridge, 49 x 62), top to bottom; the bottom edge is the shelf the food stands on. From assets/gen-sdxl/room/fridge.png: interior x 322..630, shelves y 400/560/716, floor 852 (source px; the cut starts at 183,111, 1 source px = 62/850)."
     }
   }
 }

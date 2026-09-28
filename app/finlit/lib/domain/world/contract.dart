@@ -161,6 +161,9 @@ class ResourceSnapshot {
     this.activePetId,
     this.endedBy,
     this.moodReason = MoodReason.neutral,
+    this.foodId,
+    this.daysThisWeek = 0,
+    this.snacksThisWeek = 0,
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -216,6 +219,19 @@ class ResourceSnapshot {
   /// Почему у Финни такое настроение — одной фразой (ТЗ 2.5.10.3, карточка
   /// A12): тап по Финни в комнате, итоги недели S11.
   final MoodReason moodReason;
+
+  // ── этап 4 (фидбек дизайнера 28.09, п. 7): холодильник в комнате ──
+  // Добавлено с умолчаниями, как C2: выводится из журнала, не хранится.
+
+  /// Уровень еды недели (`food.options[].id`), null — мир не знает.
+  final String? foodId;
+
+  /// Игровых дней на этой неделе: действий, тративших ⚡ (смена, досуг,
+  /// событие с тратой ⚡). Та же мера, что «день» у тапа питомца (T7).
+  final int daysThisWeek;
+
+  /// Перекусов куплено на этой неделе.
+  final int snacksThisWeek;
 
   /// Доступно сейчас (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное.
   int get available => need + want + free + unallocated;

@@ -71,15 +71,16 @@ bool isPhaseBlock(BlockReason? b) => b != null && b.code.startsWith('phase.');
 
 /// Уровень еды, выбранный в этом мире.
 ///
-/// 🟡 Обход дыры в контракте: [ResourceSnapshot] не отдаёт текущую еду, а
-/// превью счёта при смене еды без неё не посчитать. Помним выбор экрана,
-/// привязанный к объекту мира; до выбора — самая дешёвая еда каталога (с неё
-/// начинается игра). Сброс мира — снова она.
+/// Запасной путь для мира, который не отдаёт [ResourceSnapshot.foodId]:
+/// помним выбор экрана, привязанный к объекту мира; до выбора — самая
+/// дешёвая еда каталога (с неё начинается игра).
 final Expando<String> _foodOf = Expando<String>('food');
 
-/// Еда недели: выбранная на экране или самая дешёвая в каталоге.
+/// Еда недели: из снимка мира ([ResourceSnapshot.foodId], этап 4), иначе
+/// выбранная на экране, иначе самая дешёвая в каталоге. Снимок — первым:
+/// после перезапуска память экрана пуста, а журнал помнит выбор.
 WorldCatalogItem? chosenFood(World w) {
-  final String? id = _foodOf[w];
+  final String? id = w.snapshot.foodId ?? _foodOf[w];
   final WorldCatalogItem? picked = id == null ? null : w.catalogItem(id);
   if (picked != null) return picked;
   WorldCatalogItem? cheapest;

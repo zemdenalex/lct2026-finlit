@@ -626,7 +626,7 @@
     }
   },
   "room_objects": {
-    "_note": "Room objects you can tap (designer feedback 28.09, stage 2). Logical size in size_px, @4x. Where they stand: 'objects' in the stage slots file. tools/hires_generated.py room",
+    "_note": "Room objects you can tap (designer feedback 28.09, stages 2 and 4). Logical size in size_px, @4x. Where they stand: 'objects' in the stage slots file. tools/hires_generated.py room",
     "door": {
       "image": "hires/room/door@4x.png",
       "size_px": [
@@ -644,6 +644,16 @@
         62
       ],
       "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «a small wooden chest of drawers with a cute pink piggy bank standing on top, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, source assets/gen-sdxl/room/dresser, tools/hires_generated.py room)",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "ready"
+    },
+    "fridge": {
+      "image": "hires/room/fridge@4x.png",
+      "size_px": [
+        49,
+        62
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «a small retro refrigerator with its door wide open, three empty white shelves inside, cool interior light, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, source assets/gen-sdxl/room/fridge, tools/hires_generated.py room); bottles on the shelves painted out in the source by a hand-coded fill of the shelf colours, so the app puts the week's food there itself",
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "ready"
     }

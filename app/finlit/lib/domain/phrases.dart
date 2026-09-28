@@ -20,6 +20,9 @@ abstract final class Phrases {
   /// «неделя / недели / недель» по числу.
   static String weekWord(int n) => _pick(n, 'неделя', 'недели', 'недель');
 
+  /// «день / дня / дней» по числу: «на 1 день», «на 3 дня», «на 5 дней».
+  static String dayWord(int n) => _pick(n, 'день', 'дня', 'дней');
+
   static String _pick(int n, String one, String few, String many) {
     final int m10 = n.abs() % 10;
     final int m100 = n.abs() % 100;
