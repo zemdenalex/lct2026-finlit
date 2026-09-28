@@ -67,47 +67,51 @@
     },
     "park": {
       "screen": "S8",
-      "default": "city/d072/park.png",
+      "default": "hires/city/park@4x.png",
       "variants": {
         "d045": "city/d045/park.png",
-        "d072": "city/d072/park.png"
+        "d072": "city/d072/park.png",
+        "lowres": "city/d072/park.png"
       },
       "size_px": [
-        106,
-        62
+        87,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
       "status": "ready",
-      "source": "gen-test/sdxl-i2i/reseed/park-s11.png"
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 71, prompt «a small city park with green trees, a pond, benches and a flower bed, isometric view, detailed pixel art, cozy modern indie city builder game building sprite, soft shading, warm evening light, clean outline, small square ground tile under it, plain light beige background, centered, single building» (28.09, tools/hires_generated.py)"
     },
     "cinema": {
       "screen": "S8",
-      "default": "city/d072/cinema.png",
+      "default": "hires/city/cinema@4x.png",
       "variants": {
         "d045": "city/d045/cinema.png",
-        "d072": "city/d072/cinema.png"
+        "d072": "city/d072/cinema.png",
+        "lowres": "city/d072/cinema.png"
       },
       "size_px": [
-        122,
-        82
+        89,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
       "status": "ready",
-      "source": "gen-test/sdxl-i2i/reseed/cinema-s11.png"
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 71, prompt «a small cozy cinema building with a red awning, marquee lights and film posters, isometric view, detailed pixel art, cozy modern indie city builder game building sprite, soft shading, warm evening light, clean outline, small square ground tile under it, plain light beige background, centered, single building» (28.09, tools/hires_generated.py)"
     },
     "piggy-bank": {
       "screen": "S9",
-      "default": "city/d072/piggy-bank.png",
+      "default": "hires/city/piggy-bank@4x.png",
       "variants": {
         "d045": "city/d045/piggy-bank.png",
-        "d072": "city/d072/piggy-bank.png"
+        "d072": "city/d072/piggy-bank.png",
+        "lowres": "city/d072/piggy-bank.png"
       },
       "size_px": [
-        110,
-        74
+        81,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "ready"
+      "status": "ready",
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 72, prompt «a small classic bank building with white columns and a golden coin emblem on the roof, isometric view, detailed pixel art, cozy modern indie city builder game building sprite, soft shading, warm evening light, clean outline, small square ground tile under it, plain light beige background, centered, single building» (28.09, tools/hires_generated.py)"
     },
     "moscow-city-a": {
       "screen": "—",

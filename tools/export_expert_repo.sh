@@ -33,6 +33,9 @@ INCLUDE=(
   content
   assets
   docs/sdacha
+  docs/design-system.md
+  docs/design/variants
+  docs/Питомец-Финни-сопроводительная-документация.docx
   .github/workflows/ci.yml
   .gitignore
 )
@@ -49,6 +52,8 @@ MUST_BE_ABSENT=(
 )
 # Text that must never appear in the export (grep -E, case-insensitive).
 FAIL_PATTERNS='H004|archifex|opros\.|\?k=|BEGIN [A-Z ]*PRIVATE KEY|(store|key)Password=[^<[:space:]]'
+# The public web demo for the jury (no key, /demo/ only) is the one archifex address allowed.
+ALLOWED_LINK='finni\.archifex\.space/demo/'
 # Files that must never appear in the export.
 FAIL_FILES=(-name key.properties -o -name '*.jks' -o -name '*.p12' -o -name '*.keystore'
             -o -name '*.pem' -o -name '.env' -o -name 'local.properties')
@@ -166,7 +171,7 @@ ok "excluded paths absent"
 bad_files="$(cd "$TARGET" && find . -type f \( "${FAIL_FILES[@]}" \) | head -20)"
 [ -z "$bad_files" ] && ok "no key/env files" || fail "key/env files found:"$'\n'"$bad_files"
 
-bad_text="$(cd "$TARGET" && grep -rIniE "$FAIL_PATTERNS" . --exclude="$MARKER" | head -20 || true)"
+bad_text="$(cd "$TARGET" && grep -rIniE "$FAIL_PATTERNS" . --exclude="$MARKER"   | sed -E "s#https?://$ALLOWED_LINK[^ )]*##g" | grep -iE "$FAIL_PATTERNS" | head -20 || true)"
 [ -z "$bad_text" ] && ok "no secrets or internal markers (H004, site/survey links, keys)" \
   || fail "forbidden text:"$'\n'"$bad_text"
 

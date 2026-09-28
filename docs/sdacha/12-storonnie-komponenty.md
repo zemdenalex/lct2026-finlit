@@ -72,6 +72,7 @@ cd app/finlit && flutter pub deps --style=compact
 | Финни hi-res: вид a1 (4 облика) и енот a2 (4 облика + машет, шагает, прыгает) | `assets/hires/finni/` | ChatGPT (генерация изображений OpenAI) | Сгенерировано командой 27.09 (сетки 2 × 2 и пары комнат) → `tools/pixel_clean.py --hires` (нарезка, прозрачный фон, без выравнивания по сетке и сокращения палитры) → `tools/hires_art.py` (уменьшение до плотности @3x/@4x/@8x, листы анимации) |
 | Питомцы hi-res: котёнок, жабка | `assets/hires/pets/` | то же | то же |
 | Питомцы hi-res: хомяк, рыбка, черепаха, собака | `assets/hires/pets/`, исходники `assets/gen-sdxl/pets/` | **Stable Diffusion XL base 1.0** + LoRA **Pixel Art XL** (сила 0,6), локально через ComfyUI | Текст-в-картинку 28.09 (промпт и seed — в `tools/hires_generated.py`) → `pixel_clean.py --hires` → листы анимации |
+| Здания hi-res: парк, кино, банк-копилка | `assets/hires/city/`, исходники `assets/gen-sdxl/city/` | **Stable Diffusion XL base 1.0** + LoRA **Pixel Art XL** (сила 0,6), локально через ComfyUI | Текст-в-картинку 28.09 (промпт и seed — в `tools/hires_generated.py`) → `pixel_clean.py --hires` → в коробку 120 × 84 |
 | Питомцы hi-res: змейка, аксолотль | `assets/hires/pets/`, исходники `assets/gen-sdxl/pets/` | **Stable Diffusion XL base 1.0** + LoRA **Pixel Art XL** (сила 0,6), локально через ComfyUI | Текст-в-картинку 28.09 (промпт и seed — в `tools/hires_generated.py`) → `pixel_clean.py --hires` → листы анимации |
 | Вещи магазина и декор комнаты: 4 вида еды, 4 предмета одежды, 3 плаката, 3 растения, лампочка и 2 гирлянды | `assets/hires/items/`, исходники `assets/gen-sdxl/items/` | то же | Текст-в-картинку 28.09, одна картинка на вещь каталога (промпты и seed — в `tools/hires_generated.py`) → прозрачный фон, обрезка по краю, уменьшение до @4x |
 | Здания hi-res: сталинка, хрущёвка, рынок, магазин; башни Москва-Сити (в реестре, на карте пока нет места) | `assets/hires/city/` | то же | то же; тайлы с Кремлём из тех же сеток не используются |
@@ -87,11 +88,21 @@ cd app/finlit && flutter pub deps --style=compact
 
 Обе лицензии из семейства OpenRAIL: они разрешают использование модели и её результатов, но
 ограничивают назначение использования (список ограничений — приложение к тексту лицензии).
-🟡 заполнить: Денис — сверить с текстом обеих лицензий и процитировать пункт о праве на
-результаты генерации и об ограничениях.
+**SDXL base 1.0, CreativeML Open RAIL++-M** ([текст](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md),
+сверено 28.09), раздел «The Output You Generate»: *«Except as set forth herein, Licensor claims no rights in the Output
+You generate using the Model. You are accountable for the Output you generate and its subsequent uses.»* Ограничения
+назначения — Attachment A «Use Restrictions»; детская образовательная игра под них не подпадает.
 
-🟡 заполнить: Денис — условия использования изображений ChatGPT (ссылка на действующие Terms
-of Use OpenAI и дата), подтвердить, что права на результат генерации у команды.
+**Pixel Art XL, CreativeML Open RAIL-M** — лицензия указана на [карточке модели](https://huggingface.co/nerijs/pixel-art-xl).
+🟡 заполнить: Денис — процитировать пункт о результатах из текста RAIL-M (страница лицензии на Hugging Face 28.09 не
+открылась без браузера; в семействе OpenRAIL это тот же раздел «The Output You Generate»).
+
+**ChatGPT (генерация изображений OpenAI)** — [Terms of Use](https://openai.com/policies/terms-of-use/), сверено 28.09,
+раздел «Content»: *«As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership
+rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to
+Output.»* Права на изображения из генераций — у команды. Там же: результат может быть похож на результаты других
+пользователей (assignment «does not extend to other users’ output»); мы не выдаём результат за нарисованный человеком —
+происхождение каждого файла указано в этом разделе.
 
 **Референсы для промптов.** Фотографии зданий и животных с Wikimedia Commons (CC BY, CC BY-SA,
 public domain) использовались только как референс формы и цвета в запросах к генератору. В

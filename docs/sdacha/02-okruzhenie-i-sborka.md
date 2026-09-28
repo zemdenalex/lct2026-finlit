@@ -99,10 +99,16 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 Её добавляет `androidx.core` при targetSdk 33+. Уровень защиты у неё `signature`, у пользователя
 она не запрашивается (подробно — в [09-razresheniya-i-dannye.md](09-razresheniya-i-dannye.md)).
 
-**Замеры сборки нового мира.** 🟡 заполнить: Денис — размер `app-release.apk`, вывод
-`apksigner` и `aapt2 dump badging` для сборки, которая уходит на сдачу. Прошлые замеры
-(19.09, старый интерфейс, 50,5 МБ universal) к ней не относятся: в новую сборку добавился
-пиксель-арт.
+**Замеры сборки нового мира** (28.09, коммит `43814f5`, universal release-APK):
+
+| Параметр | Значение |
+|---|---|
+| Размер `app-release.apk` | 72 380 584 байт (69,0 МБ) |
+| Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`) |
+| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 1`, `versionName 0.1.0`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
+
+Рост с 50,5 МБ (19.09, старый интерфейс) — пиксель-арт высокого разрешения (~13 МБ, `assets/art/hires/`) и три ABI в одном файле.
+🟡 Перед загрузкой: пересобрать с коммита заморозки и обновить строку.
 
 ## 5. Грабли
 
