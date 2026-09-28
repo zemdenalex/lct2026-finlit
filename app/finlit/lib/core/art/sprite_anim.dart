@@ -103,9 +103,14 @@ class _SpriteAnimState extends State<SpriteAnim>
     }
   }
 
+  /// Разрешено ли движение — с подпиской на настройки, чтобы тумблер
+  /// «Анимации» останавливал спрайт, который уже на экране.
+  bool _motion = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _motion = context.motionOnListening;
     _syncTicker();
   }
 
@@ -153,7 +158,7 @@ class _SpriteAnimState extends State<SpriteAnim>
   }
 
   bool get _animate =>
-      widget.play && _sheet != null && _seq.length > 1 && context.motionOn;
+      widget.play && _sheet != null && _seq.length > 1 && _motion;
 
   void _syncTicker() {
     if (_animate && !_ticker.isActive) {

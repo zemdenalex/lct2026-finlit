@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
@@ -92,11 +93,14 @@ WorldResult ok(WorldResult r) {
   return r;
 }
 
-/// Экран нового мира с [WorldState] над ним — без AppState и диска.
+/// Экран нового мира с [WorldState] над ним — без диска.
 ///
 /// [world] по умолчанию — настоящий движок из контента ([contentWorld]).
 /// Сброс собирает новый мир того же вида. Маршруты нового мира подключены,
 /// так что переходы между экранами тоже проверяются.
+///
+/// [app] — профиль старой игры с настройками звука и движения
+/// (`core/feel.dart`); без него действуют настройки по умолчанию.
 Future<WorldState> pumpWorldScreen(
   WidgetTester tester,
   Widget screen, {
@@ -104,6 +108,7 @@ Future<WorldState> pumpWorldScreen(
   WorldState? state,
   Size size = const Size(360, 640),
   double textScale = 1,
+  AppState? app,
 }) async {
   final World w = world ?? contentWorld();
   final WorldState ws = state ??
@@ -112,8 +117,7 @@ Future<WorldState> pumpWorldScreen(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ChangeNotifierProvider<WorldState>.value(
+  final Widget root = ChangeNotifierProvider<WorldState>.value(
       value: ws,
       child: MaterialApp(
         theme: buildAppTheme(),
@@ -124,9 +128,10 @@ Future<WorldState> pumpWorldScreen(
           child: child!,
         ),
         home: screen,
-      ),
-    ),
-  );
+      ));
+  await tester.pumpWidget(app == null
+      ? root
+      : ChangeNotifierProvider<AppState>.value(value: app, child: root));
   await tester.pump();
   return ws;
 }

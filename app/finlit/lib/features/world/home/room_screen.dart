@@ -139,7 +139,7 @@ class _RoomScreenState extends State<RoomScreen> {
               'покупки и отдых. «Спать» — закончить неделю пораньше и '
               'получить бонус.\n\n'
               'Нажми на Финни — он скажет, как себя чувствует.\n\n'
-              '🔒 — раздел для взрослого.'),
+              '⚙ — звук и анимации. 🔒 — раздел для взрослого.'),
         ),
         actions: <Widget>[
           TextButton(
@@ -205,6 +205,15 @@ class _RoomScreenState extends State<RoomScreen> {
             tooltip: 'Взрослым',
             onPressed: () => _go(WorldRoutes.adult),
             icon: const Icon(Icons.lock_outline_rounded),
+          ),
+          // Звук и анимации (ТЗ 3.6.7) — ребёнку, без барьера: выключить
+          // движение или щелчок должен уметь сам играющий.
+          IconButton(
+            key: const ValueKey<String>('room:settings'),
+            tooltip: 'Настройки',
+            constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+            onPressed: () => _go(WorldRoutes.settings),
+            icon: const Icon(Icons.settings_rounded),
           ),
           IconButton(
             key: const ValueKey<String>('room:help'),

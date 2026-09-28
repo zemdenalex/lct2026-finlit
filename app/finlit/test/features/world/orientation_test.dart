@@ -1,3 +1,5 @@
+import 'package:finlit/app_state.dart';
+import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
@@ -13,7 +15,9 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
+import 'package:finlit/features/world/settings/world_settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -54,11 +58,19 @@ Map<String, (Widget, World Function())> _screens(WorldKind kind) {
     'S10 событие · нет события': (const EventScreen(), kind.make),
     'S11 итоги': (const WeekReviewScreen(), () => _review(kind)),
     'S14 взрослым': (const WorldAdultScreen(), living),
+    'S15 настройки': (const WorldSettingsScreen(), living),
     'S16 проверка': (const WorldDemoScreen(), living),
   };
 }
 
+/// Экраны, которым нужен профиль с настройками (AppState).
+const Set<String> _withProfile = <String>{'S15 настройки'};
+
 void main() {
+  // AppState.boot() читает контент через rootBundle: без очистки кеша второй
+  // boot() в файле ждёт Future из зоны первого теста вечно.
+  setUp(rootBundle.clear);
+
   forEachWorld((WorldKind kind) {
     for (final MapEntry<String, Size> o in bothOrientations.entries) {
       for (final double scale in <double>[1, 1.3]) {
@@ -67,8 +79,15 @@ void main() {
           testWidgets('${s.key} · ${o.key} · шрифт $scale',
               (WidgetTester tester) async {
             await tester.runAsync(() async {
+              final AppState? app = _withProfile.contains(s.key)
+                  ? AppState(MemoryStorage())
+                  : null;
+              await app?.boot();
               await pumpWorldScreen(tester, s.value.$1,
-                  world: s.value.$2(), size: o.value, textScale: scale);
+                  world: s.value.$2(),
+                  size: o.value,
+                  textScale: scale,
+                  app: app);
               for (int i = 0; i < 6; i++) {
                 await Future<void>.delayed(const Duration(milliseconds: 30));
                 await tester.pump();

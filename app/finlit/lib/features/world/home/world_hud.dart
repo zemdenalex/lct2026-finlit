@@ -25,6 +25,9 @@ class WorldHud extends StatelessWidget {
   /// Что поставить справа от денег (например, кнопку «?»).
   final Widget? trailing;
 
+  /// Высота HUD в альбомной — как прежние 48 dp ячеек с полями по 4.
+  static const double landscapeHeight = 56;
+
   /// Верх шкалы ⚡ (контракт: 0..14).
   static const double energyMax = 14;
 
@@ -143,11 +146,20 @@ class WorldHud extends StatelessWidget {
               ),
             ],
           );
+    // Альбомная: высота строки — ровно 56 dp с любым [trailing] (кнопка ⚙
+    // в комнате — 56 dp), без вертикальных полей: иначе HUD растёт, и
+    // комнате под ним не хватает высоты на масштаб ×2.
     return Material(
       color: WorldColors.panel,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
-        child: content,
+        padding: WorldLayout.isLandscape(context)
+            ? const EdgeInsets.symmetric(horizontal: Gap.sm)
+            : const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
+        child: WorldLayout.isLandscape(context)
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: landscapeHeight),
+                child: content)
+            : content,
       ),
     );
   }

@@ -14,6 +14,7 @@ import 'leisure/leisure_screen.dart';
 import 'onboarding/world_onboarding_screen.dart';
 import 'piggy/piggy_screen.dart';
 import 'review/week_review_screen.dart';
+import 'settings/world_settings_screen.dart';
 import 'shop/pet_shop_screen.dart';
 import 'shop/world_shop_screen.dart';
 
@@ -38,6 +39,9 @@ abstract final class WorldRoutes {
   static const String sprites = '/w/dev/sprites'; // B0
   static const String adult = '/w/adult'; // S14 · B9
   static const String demo = '/w/demo'; // S16 · B9
+
+  /// Звук и анимации (ТЗ 3.6.7) — открывается из комнаты без барьера.
+  static const String settings = '/w/settings'; // S15
 }
 
 /// Аргумент маршрута [WorldRoutes.job]: какую смену играть.
@@ -64,4 +68,5 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
+  WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
 };
