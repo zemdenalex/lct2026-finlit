@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
+import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
@@ -123,7 +124,8 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
                   context,
                   'Раздел для взрослого',
                   'Здесь нет игры: чему учит приложение, общий прогресс без '
-                      'оценок, вопросы для разговора дома и управление '
+                      'оценок, вопросы для разговора дома, бонус — '
+                      'дополнительная смена раз в неделю — и управление '
                       'данными.\n\nВход — через пример на умножение, чтобы '
                       'ребёнок случайно не сбросил игру.'),
             ),
@@ -538,7 +540,7 @@ class _ParentBonus extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
+        PicText(
             'Раз в неделю вы можете открыть Финни одну дополнительную '
             'смену — например, за дела дома. Смен на этой неделе станет '
             '${base + 1} вместо $base, взять её можно на любой работе. '

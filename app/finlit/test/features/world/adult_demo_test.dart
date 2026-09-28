@@ -10,6 +10,7 @@ import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -256,9 +257,9 @@ void main() {
         scrollable: find.byType(Scrollable).last);
     expect(
         tester
-            .widget<Text>(
+            .widget<PicText>(
                 find.byKey(const ValueKey<String>('adult:bonus:rule')))
-            .data,
+            .text,
         contains('одну дополнительную смену'));
     expect(bonusButton(), isNotNull);
 
