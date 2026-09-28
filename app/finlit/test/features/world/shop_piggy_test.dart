@@ -172,35 +172,36 @@ void main() {
       expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
     });
 
-    // Ловит (ТЗ 2.5.7.4): срока до цели на S9 нет, он не обновляется, когда
-    // неделя закрылась, или считается по идущей неделе.
-    testWidgets('срок до цели: после закрытой недели — по среднему',
+    // Ловит (ТЗ 2.5.7.4): срока до цели на S9 нет, он показан до первого
+    // взноса или не появляется сразу после взноса по плану.
+    testWidgets('срок до цели: до взноса — объяснение, после — по среднему',
         (WidgetTester tester) async {
       final World w = kind.make();
       ok(w.startWeek());
-      ok(w.plan(needs: 0, wants: 0, goal: 100));
+      ok(w.plan(needs: 0, wants: 0, goal: 0));
       ok(w.chooseGoal('pet_dog'));
-      final WorldState st = await _pump(tester, const PiggyScreen(), w);
+      await _pump(tester, const PiggyScreen(), w);
+      String eta() => tester
+          .widget<Text>(find.byKey(const ValueKey<String>('piggy:eta')))
+          .data!;
       expect(
-          tester
-              .widget<Text>(find.byKey(const ValueKey<String>('piggy:eta')))
-              .data,
-          'Срок посчитаем, когда закончится неделя: посмотрим, сколько '
+          eta(),
+          'Срок посчитаем после первого взноса в копилку — по тому, сколько '
           'получается откладывать.');
 
-      ok(st.act((World w) => w.sleep()));
-      ok(st.act((World w) => w.payBills()));
-      await _step(tester);
-      expect(w.weekHistory.single.goal.actual, 100,
-          reason: 'настройка: за неделю отложено ровно 100');
-      final int left = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
+      final World w2 = kind.make();
+      ok(w2.startWeek());
+      ok(w2.plan(needs: 0, wants: 0, goal: 100));
+      ok(w2.chooseGoal('pet_dog'));
+      await _pump(tester, const PiggyScreen(), w2);
+      expect(w2.weekHistory.last.goal.actual, 100,
+          reason: 'настройка: в этой неделе отложено ровно 100');
+      final int left = w2.catalogItem('pet_dog')!.price - w2.snapshot.goal;
       expect(left, greaterThan(100),
-          reason: 'настройка: копить ещё не одну неделю');
+          reason: 'настройка: копить не одну неделю');
       final int weeks = (left / 100).ceil();
       expect(
-          tester
-              .widget<Text>(find.byKey(const ValueKey<String>('piggy:eta')))
-              .data,
+          eta(),
           'Если откладывать как сейчас (~100 в неделю) — примерно $weeks '
           '${Phrases.weekWord(weeks)}.');
     });

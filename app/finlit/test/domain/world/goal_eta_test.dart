@@ -12,48 +12,26 @@ WeekPlanFact _week(int no, int saved, {bool paid = true}) => WeekPlanFact(
       goal: EnvelopePlanFact(planned: 0, actual: saved),
     );
 
-/// Ловит (ТЗ 2.5.7.4): срок округлён вниз (обещает раньше, чем будет),
-/// считается по идущей неделе или по всей истории вместо последних трёх,
-/// показывается при нуле или убыли вместо объяснения.
+/// Ловит (ТЗ 2.5.7.4, правило `docs/spec-igry.md`): срок округлён вниз
+/// (обещает раньше, чем будет), недели без взноса тянут среднее вниз, берётся
+/// вся история вместо последних трёх недель с взносом, идущая неделя с
+/// взносом не считается, срок показан до первого взноса.
 void main() {
   // (название, история, осталось, среднее, недель, причина)
   final List<(String, List<WeekPlanFact>, int, int?, int?, GoalEtaGap?)> cases =
       <(String, List<WeekPlanFact>, int, int?, int?, GoalEtaGap?)>[
+    ('истории нет', <WeekPlanFact>[], 300, null, null, GoalEtaGap.noDeposit),
     (
-      'нет закрытых недель',
-      <WeekPlanFact>[],
+      'взносов не было: ноль и снятие',
+      <WeekPlanFact>[_week(1, 0), _week(2, -80)],
       300,
       null,
       null,
-      GoalEtaGap.noClosedWeeks
+      GoalEtaGap.noDeposit
     ),
     (
-      'идущая неделя не считается, даже с большим взносом',
-      <WeekPlanFact>[_week(1, 500, paid: false)],
-      300,
-      null,
-      null,
-      GoalEtaGap.noClosedWeeks
-    ),
-    (
-      'чистое отложенное отрицательное',
-      <WeekPlanFact>[_week(1, 50), _week(2, -80)],
-      300,
-      null,
-      null,
-      GoalEtaGap.notGrowing
-    ),
-    (
-      'ноль за неделю',
-      <WeekPlanFact>[_week(1, 0)],
-      300,
-      null,
-      null,
-      GoalEtaGap.notGrowing
-    ),
-    (
-      'делится нацело: 300 при 100 в неделю — 3',
-      <WeekPlanFact>[_week(1, 100)],
+      'взнос в идущей неделе — срок уже есть',
+      <WeekPlanFact>[_week(1, 100, paid: false)],
       300,
       100,
       3,
@@ -68,6 +46,14 @@ void main() {
       null
     ),
     (
+      'недели без взноса не тянут среднее вниз',
+      <WeekPlanFact>[_week(1, 60), _week(2, 0), _week(3, -30), _week(4, 60)],
+      120,
+      60,
+      2,
+      null
+    ),
+    (
       'дробное среднее: 100 за 3 недели, осталось 100 — 3',
       <WeekPlanFact>[_week(1, 30), _week(2, 30), _week(3, 40)],
       100,
@@ -76,27 +62,19 @@ void main() {
       null
     ),
     (
-      'из четырёх закрытых — последние три (0 в первой не в счёт)',
-      <WeekPlanFact>[_week(1, 0), _week(2, 60), _week(3, 60), _week(4, 60)],
+      'из четырёх недель с взносом — последние три',
+      <WeekPlanFact>[_week(1, 10), _week(2, 60), _week(3, 60), _week(4, 60)],
       120,
       60,
       2,
       null
     ),
     (
-      'идущая неделя в конце истории не в счёт',
-      <WeekPlanFact>[_week(1, 50), _week(2, 900, paid: false)],
-      200,
-      50,
-      4,
-      null
-    ),
-    (
       'среднее меньше монеты — показываем 1',
-      <WeekPlanFact>[_week(1, 1), _week(2, 0), _week(3, 0)],
+      <WeekPlanFact>[_week(1, 1)],
       10,
       1,
-      30,
+      10,
       null
     ),
   ];

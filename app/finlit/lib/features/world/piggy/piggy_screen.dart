@@ -337,11 +337,9 @@ String _etaLine(GoalEta e) {
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
   return switch (e.reason!) {
-    GoalEtaGap.noClosedWeeks =>
-      'Срок посчитаем, когда закончится неделя: посмотрим, сколько '
+    GoalEtaGap.noDeposit =>
+      'Срок посчитаем после первого взноса в копилку — по тому, сколько '
           'получается откладывать.',
-    GoalEtaGap.notGrowing =>
-      'Пока не с чего посчитать — отложи что-нибудь в эту неделю.',
   };
 }
 
