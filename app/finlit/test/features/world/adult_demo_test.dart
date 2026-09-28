@@ -9,6 +9,8 @@ import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -230,6 +232,82 @@ void main() {
     await _tap(tester, 'adult:licenses');
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  // Ловит (ТЗ 2.5.12.3): на S14 нет кнопки бонуса или она даёт монеты;
+  // второй раз за неделю кнопка снова нажимается; в истории S12 не видно,
+  // что смену открыл взрослый.
+  testWidgets('взрослым: «Открыть дополнительную смену» → раз в неделю, S12',
+      (WidgetTester tester) async {
+    final WorldGame w = contentWorld();
+    ok(w.startWeek());
+    ok(w.plan(needs: 250, wants: 0, goal: 0));
+    final int base = w.shiftsLimitThisWeek;
+    final int coins = w.snapshot.available;
+    final WorldState ws = await pumpWorldScreen(
+        tester, WorldAdultScreen(random: Random(6)),
+        world: w);
+    await _unlockAdult(tester);
+    VoidCallback? bonusButton() => tester
+        .widget<ButtonStyleButton>(
+            find.byKey(const ValueKey<String>('adult:bonus')))
+        .onPressed;
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('adult:bonus')), 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(
+        tester
+            .widget<PicText>(
+                find.byKey(const ValueKey<String>('adult:bonus:rule')))
+            .text,
+        contains('одну дополнительную смену'));
+    expect(bonusButton(), isNotNull);
+
+    await _tap(tester, 'adult:bonus');
+    expect(find.byKey(const ValueKey<String>('adult:bonus:result')),
+        findsOneWidget,
+        reason: 'нажатие подтверждено');
+    expect(find.textContaining(parentBonusReason), findsOneWidget);
+    expect(bonusButton(), isNull, reason: 'второй раз за неделю — нечего');
+    expect(find.text('Дополнительная смена открыта'), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey<String>('adult:bonus:why')))
+            .data,
+        parentBonusDone.text);
+    expect(ws.world.shiftsLimitThisWeek, base + 1);
+    expect(ws.snapshot.available, coins, reason: 'бонус — не монеты');
+
+    await pumpWorldScreen(tester, const HistoryScreen(), state: ws);
+    expect(
+        find.textContaining('от взрослого: дополнительная смена',
+            findRichText: true),
+        findsOneWidget);
+  });
+
+  // Ловит: бонус нажимается до плана недели, когда ни одной смены ещё нет.
+  testWidgets('взрослым: до плана недели бонус выключен и сказано почему',
+      (WidgetTester tester) async {
+    final WorldGame w = contentWorld();
+    ok(w.startWeek());
+    await pumpWorldScreen(tester, WorldAdultScreen(random: Random(7)),
+        world: w);
+    await _unlockAdult(tester);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('adult:bonus')), 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(
+        tester
+            .widget<ButtonStyleButton>(
+                find.byKey(const ValueKey<String>('adult:bonus')))
+            .onPressed,
+        isNull);
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey<String>('adult:bonus:why')))
+            .data,
+        w.canDo(WorldAction.parentBonus)!.text);
+    expect(w.canDo(WorldAction.parentBonus)!.code, 'phase.parentBonus');
   });
 
   // Ловит: неверный ответ на барьере открывает раздел.

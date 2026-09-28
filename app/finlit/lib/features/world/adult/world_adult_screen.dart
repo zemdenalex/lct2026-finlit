@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
+import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
@@ -25,9 +26,12 @@ import '../../../core/world_theme.dart';
 ///
 /// 🔴 Без оценок ребёнка: ни процентов, ни «ошибок», ни рейтингов.
 ///
+/// Бонус взрослого (ТЗ 2.5.12.3, К4 решён 28.09) — [World.parentExtraShift]:
+/// раз в неделю одна дополнительная смена, не монеты.
+///
 /// 🟡 Чего нет в контракте: журнал (темы по событиям и сменам «платежи»,
-/// «дождался / передумал»), крупные числа (числа мира — из контента),
-/// действие бонуса взрослого (К4 не решён). Показано то, что есть.
+/// «дождался / передумал»), крупные числа (числа мира — из контента).
+/// Показано то, что есть.
 class WorldAdultScreen extends StatefulWidget {
   const WorldAdultScreen({super.key, this.random});
 
@@ -120,7 +124,8 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
                   context,
                   'Раздел для взрослого',
                   'Здесь нет игры: чему учит приложение, общий прогресс без '
-                      'оценок, вопросы для разговора дома и управление '
+                      'оценок, вопросы для разговора дома, бонус — '
+                      'дополнительная смена раз в неделю — и управление '
                       'данными.\n\nВход — через пример на умножение, чтобы '
                       'ребёнок случайно не сбросил игру.'),
             ),
@@ -368,13 +373,7 @@ class _Content extends StatelessWidget {
       const _Block(
         icon: Icons.volunteer_activism_rounded,
         title: 'Бонус от взрослого',
-        children: <Widget>[
-          Text(
-              'Правило бонуса «за дела в жизни» команда ещё выбирает: '
-              'монеты с пометкой «от взрослого» или дополнительное задание. '
-              'Когда правило будет решено, кнопка появится здесь.',
-              style: kitText),
-        ],
+        children: <Widget>[_ParentBonus()],
       ),
       _Block(
         icon: Icons.tune_rounded,
@@ -524,6 +523,63 @@ class _Content extends StatelessWidget {
   }
 }
 
+/// Бонус взрослого (ТЗ 2.5.12.3): правило и кнопка «Открыть дополнительную
+/// смену». Раз в неделю, только пока неделя идёт; иначе кнопка выключена и
+/// под ней — почему (тот же отказ, что вернёт мир).
+class _ParentBonus extends StatelessWidget {
+  const _ParentBonus();
+
+  @override
+  Widget build(BuildContext context) {
+    final WorldState st = context.watch<WorldState>();
+    final World w = st.world;
+    final bool used = w.parentBonusThisWeek;
+    final int limit = w.shiftsLimitThisWeek;
+    final int base = used ? limit - 1 : limit;
+    final BlockReason? block = w.canDo(WorldAction.parentBonus);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        PicText(
+            'Раз в неделю вы можете открыть Финни одну дополнительную '
+            'смену — например, за дела дома. Смен на этой неделе станет '
+            '${base + 1} вместо $base, взять её можно на любой работе. '
+            'Монет, ⚡ и 😊 бонус не даёт: их ребёнок зарабатывает сам. '
+            'Со следующей недели снова $base ${_shiftWord(base)}.',
+            key: const ValueKey<String>('adult:bonus:rule'),
+            style: kitText),
+        const SizedBox(height: Gap.sm),
+        OutlinedButton.icon(
+          key: const ValueKey<String>('adult:bonus'),
+          style:
+              OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: block == null ? () => _open(context, st) : null,
+          icon: Icon(used ? Icons.check_rounded : Icons.work_history_rounded),
+          label: Text(
+              used
+                  ? 'Дополнительная смена открыта'
+                  : 'Открыть дополнительную смену',
+              style: const TextStyle(fontSize: 16)),
+        ),
+        if (block != null) ...<Widget>[
+          const SizedBox(height: Gap.xs),
+          Text(block.text,
+              key: const ValueKey<String>('adult:bonus:why'), style: kitSoft),
+        ],
+      ],
+    );
+  }
+
+  void _open(BuildContext context, WorldState st) {
+    final WorldResult r = st.act((World w) => w.parentExtraShift());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          key: const ValueKey<String>('adult:bonus:result'),
+          content: Text(r.reason)));
+  }
+}
+
 class _Block extends StatelessWidget {
   const _Block(
       {required this.icon, required this.title, required this.children});
@@ -601,6 +657,15 @@ class _ChildAsks extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// 1 смена, 3 смены, 5 смен.
+String _shiftWord(int n) {
+  final int m10 = n % 10;
+  final int m100 = n % 100;
+  if (m10 == 1 && m100 != 11) return 'смена';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'смены';
+  return 'смен';
 }
 
 /// «В Москве» → «в Москве»: только первая буква, имя города остаётся.

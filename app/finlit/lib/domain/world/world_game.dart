@@ -228,8 +228,11 @@ class WorldGame implements World {
         (job.pay * growth * step * _payMult * _payPerk(job.id)).round();
     final int left = math.max(
         0,
-        math.min(config.maxShiftsPerWeek - _state.shiftsThisWeek,
-            config.maxShiftsPerJobPerWeek - (_state.shiftsByJob[job.id] ?? 0)));
+        math.min(
+            shiftsLimitThisWeek - _state.shiftsThisWeek,
+            config.maxShiftsPerJobPerWeek +
+                _parentExtra -
+                (_state.shiftsByJob[job.id] ?? 0)));
     final String? locked = _lockedReason(job);
     final double energyCost = _jobEnergy(job);
     return JobOffer(
@@ -259,7 +262,7 @@ class WorldGame implements World {
     if (left == 0) {
       return BlockReason(
           'job.limit',
-          _state.shiftsThisWeek >= config.maxShiftsPerWeek
+          _state.shiftsThisWeek >= shiftsLimitThisWeek
               ? 'На этой неделе смен больше нет — хватит работать.'
               : 'На этой неделе смен здесь больше нет.',
           nextStep: 'Попробуй другую работу или отдохни');
@@ -274,6 +277,33 @@ class WorldGame implements World {
 
   @override
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
+
+  /// Бонус взрослого (ТЗ 2.5.12.3): 1 на неделе, когда он открыт, иначе 0.
+  int get _parentExtra => _state.parentBonusThisWeek ? 1 : 0;
+
+  @override
+  int get shiftsLimitThisWeek => config.maxShiftsPerWeek + _parentExtra;
+
+  @override
+  bool get parentBonusThisWeek => _state.parentBonusThisWeek;
+
+  @override
+  WorldResult parentExtraShift() {
+    final BlockReason? block = canDo(WorldAction.parentBonus);
+    if (block != null) return block.refusal;
+    _write(WorldLedgerKind.parentBonus, parentBonusCode,
+        args: <String, Object?>{
+          'extraShifts': 1,
+          'reason': parentBonusReason,
+        });
+    return WorldResult(
+      ok: true,
+      reasonCode: parentBonusCode,
+      reason: '$parentBonusReason: смен можно $shiftsLimitThisWeek вместо '
+          '${config.maxShiftsPerWeek}. Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Доска «Требуется…» (S6)',
+    );
+  }
 
   @override
   bool get allJobsUnlocked => _state.allJobsUnlocked;
@@ -1064,6 +1094,10 @@ class WorldGame implements World {
           if (o.id == id) return _choiceBlock(o);
         }
         return BlockReason('event.unknown', 'Такого варианта нет: $id.');
+      case WorldAction.parentBonus:
+        if (p != WeekPhase.living) return _phaseBlock('parentBonus');
+        if (_state.parentBonusThisWeek) return parentBonusDone;
+        return null;
     }
   }
 

@@ -75,6 +75,11 @@ class WorldState {
   bool billsPaid = false;
   int shiftsThisWeek = 0;
   final Map<String, int> shiftsByJob = <String, int>{};
+
+  /// Взрослый открыл дополнительную смену на этой неделе
+  /// ([WorldLedgerKind.parentBonus], ТЗ 2.5.12.3): +1 к лимиту смен недели и
+  /// к лимиту каждой работы. Со следующей недели снова false.
+  bool parentBonusThisWeek = false;
   int leisureHappinessThisWeek = 0;
   int snacksThisWeek = 0;
   int incomeThisWeek = 0;
@@ -250,6 +255,7 @@ class WorldState {
       billsPaid = false;
       shiftsThisWeek = 0;
       shiftsByJob.clear();
+      parentBonusThisWeek = false;
       leisureHappinessThisWeek = 0;
       snacksThisWeek = 0;
       depositsThisWeek = 0;
@@ -333,6 +339,8 @@ class WorldState {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
       foodId = a['foodId']! as String;
+    } else if (k == WorldLedgerKind.parentBonus) {
+      parentBonusThisWeek = true;
     } else if (k == WorldDemoKind.unlockAllJobs) {
       allJobsUnlocked = true;
     } else if (k == WorldDemoKind.showEvent) {

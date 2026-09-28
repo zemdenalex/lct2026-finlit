@@ -174,6 +174,10 @@ class FakeWorld implements World {
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
   final Map<String, int> _shiftsByJob = <String, int>{};
+
+  /// Бонус взрослого (ТЗ 2.5.12.3) — у фейка флаг недели, у домена запись
+  /// `parentBonus`.
+  bool _parentBonusThisWeek = false;
   int _leisureHappinessThisWeek = 0;
   int _snacksThisWeek = 0;
   int _incomeThisWeek = 0;
@@ -366,8 +370,11 @@ class FakeWorld implements World {
     final int pay = (job.pay * growth * step * _payMult * perk).round();
     final int left = math.max(
         0,
-        math.min(config.maxShiftsPerWeek - _shiftsThisWeek,
-            config.maxShiftsPerJobPerWeek - (_shiftsByJob[job.id] ?? 0)));
+        math.min(
+            shiftsLimitThisWeek - _shiftsThisWeek,
+            config.maxShiftsPerJobPerWeek +
+                _parentExtra -
+                (_shiftsByJob[job.id] ?? 0)));
     String? locked;
     if (_allJobsUnlocked) {
       // Демо «Открыть все профессии»: замков нет, владение прежнее.
@@ -405,7 +412,7 @@ class FakeWorld implements World {
     if (left == 0) {
       return BlockReason(
           'job.limit',
-          _shiftsThisWeek >= config.maxShiftsPerWeek
+          _shiftsThisWeek >= shiftsLimitThisWeek
               ? 'На этой неделе смен больше нет — хватит работать.'
               : 'На этой неделе смен здесь больше нет.',
           nextStep: 'Попробуй другую работу или отдохни');
@@ -419,6 +426,30 @@ class FakeWorld implements World {
 
   @override
   List<JobOffer> get jobBoard => _jobs.map(_offerFor).toList();
+
+  int get _parentExtra => _parentBonusThisWeek ? 1 : 0;
+
+  @override
+  int get shiftsLimitThisWeek => config.maxShiftsPerWeek + _parentExtra;
+
+  @override
+  bool get parentBonusThisWeek => _parentBonusThisWeek;
+
+  @override
+  WorldResult parentExtraShift() {
+    final BlockReason? block = canDo(WorldAction.parentBonus);
+    if (block != null) return block.refusal;
+    _parentBonusThisWeek = true;
+    _week?.parentBonus = true;
+    _write(WorldLedgerKind.parentBonus, parentBonusReason);
+    return WorldResult(
+      ok: true,
+      reasonCode: parentBonusCode,
+      reason: '$parentBonusReason: смен можно $shiftsLimitThisWeek вместо '
+          '${config.maxShiftsPerWeek}. Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Доска «Требуется…» (S6)',
+    );
+  }
 
   /// Демо «Открыть все профессии» (ТЗ 2.5.8.5) — у фейка флаг, у домена
   /// запись `demo.unlockAllJobs`.
@@ -620,6 +651,10 @@ class FakeWorld implements World {
           if (c.id == id) return _choiceBlock(c);
         }
         return BlockReason('event.unknown', 'Такого варианта нет: $id.');
+      case WorldAction.parentBonus:
+        if (_phase != WeekPhase.living) return _phaseBlock('parentBonus');
+        if (_parentBonusThisWeek) return parentBonusDone;
+        return null;
     }
   }
 
@@ -1118,6 +1153,7 @@ class FakeWorld implements World {
     _happinessAtWeekStart = _happiness;
     _shiftsThisWeek = 0;
     _shiftsByJob.clear();
+    _parentBonusThisWeek = false;
     _leisureHappinessThisWeek = 0;
     _snacksThisWeek = 0;
     _depositsThisWeek = 0;

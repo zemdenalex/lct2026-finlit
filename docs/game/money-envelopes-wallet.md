@@ -27,7 +27,7 @@ code: ["keep: app/finlit/lib/features/plan/plan_screen.dart", "keep: app/finlit/
 | Карманные | `unallocated` → планом по НУЖНО / ХОЧУ / ЦЕЛЬ | план раскладывает только `unallocated` (`confirmPlan: available = unallocated`); неразложенный остаток после подтверждения уходит в `free` |
 | Оплата смены | `free` + ползунок «на цель» | не раскладывается заново по конвертам; в S3 не попадает |
 | Событие-доход («бабушка подарила») | выбор ребёнка: в `free` или в ЦЕЛЬ | [events](events.md) |
-| Бонус взрослого | `free`, в истории с пометкой «от взрослого» | [adult-section](adult-section.md), К4 |
+| Бонус взрослого | не деньги: +1 смена на неделю, оплата смены — как обычно в `free` | [adult-section](adult-section.md), К4 ✅ |
 
 Карманные = `pocket_money.base × index_curve[неделя]` (после кривой — `index_after_curve`).
 🟡 Спека говорила «фиксированная сумма (CONCEPT §4)», файл индексирует ступеньками — это кривая

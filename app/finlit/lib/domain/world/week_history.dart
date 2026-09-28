@@ -34,6 +34,9 @@ class WeekTally {
   int? goalPrice;
   int savedAtEnd = 0;
 
+  /// Взрослый открыл дополнительную смену (запись `parentBonus`).
+  bool parentBonus = false;
+
   WeekPlanFact build() => WeekPlanFact(
         weekNo: weekNo,
         planMade: planMade,
@@ -48,6 +51,7 @@ class WeekTally {
         goalTitle: goalTitle,
         goalPrice: goalPrice,
         savedAtEnd: savedAtEnd,
+        parentBonus: parentBonus,
       );
 }
 
@@ -127,6 +131,8 @@ List<WeekPlanFact> foldWeekHistory(
       if (e.reasonCode != 'event.recurring') {
         t.events.add(names.event(a['eventId']! as String));
       }
+    } else if (k == WorldLedgerKind.parentBonus) {
+      t.parentBonus = true;
     } else if (k == WorldLedgerKind.goalSliderDeposit ||
         k == LedgerKind.savingsWithdraw) {
       t.saved += e.goal;
