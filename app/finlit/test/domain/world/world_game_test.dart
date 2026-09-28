@@ -67,7 +67,9 @@ void main() {
   });
 
   test('неделя кончается ровно на 0 ⚡, не раньше; без сна нет переноса ⚡', () {
-    final WorldGame w = WorldGame()..startWeek();
+    // 4 смены, чтобы ⚡ кончилась раньше лимита (в файле лимит 3).
+    final WorldGame w =
+        WorldGame(config: const WorldConfig(maxShiftsPerWeek: 4))..startWeek();
     w.plan(needs: 400, wants: 0, goal: 0);
     w.completeJob('consultant', score: 0); // 10 → 7
     w.completeJob('consultant', score: 0); // 7 → 4
@@ -136,7 +138,8 @@ void main() {
 
     // Надбавка ⚡ — сколько осталось: хорошая смена ровно на остаток ⚡ не
     // уводит в минус (10 − 3 − 3 − 2 = 2, садовник стоит 2 + 0,5).
-    final WorldGame low = WorldGame()..startWeek();
+    final WorldGame low =
+        WorldGame(config: const WorldConfig(maxShiftsPerWeek: 4))..startWeek();
     low.plan(needs: 400, wants: 0, goal: 0);
     low.completeJob('consultant', score: 0);
     low.completeJob('cashier', score: 0);
