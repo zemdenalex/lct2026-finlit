@@ -221,6 +221,7 @@ class _WeekCard extends StatelessWidget {
       _line(w.events.isEmpty
           ? '❗ Событий не было'
           : '❗ События: ${w.events.join(', ')}'),
+      if (w.parentBonus) _line('🤝 от взрослого: дополнительная смена'),
       if (w.goalsReached.isNotEmpty)
         _line('🎉 Цель достигнута: ${w.goalsReached.join(', ')}'),
       _line(goalLine),
