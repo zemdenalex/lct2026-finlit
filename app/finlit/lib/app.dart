@@ -19,10 +19,19 @@ class FinniApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ТЗ 3.6.7: «Анимации: выкл.» гасят и переходы между экранами — они
+    // берутся из темы приложения, а не из темы мира (WorldTheme стоит
+    // внутри страницы). select, а не watch: иначе MaterialApp
+    // перестраивался бы на каждое действие в игре.
+    final bool motion = context.select<AppState, bool>(
+        (AppState a) => !a.ready || a.game.profile.settings.animationsOn);
     return MaterialApp(
       title: 'Финни',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
+      theme: motion ? buildAppTheme() : _stillTheme,
+      // Смена темы при переключении — тоже анимация (AnimatedTheme): с
+      // выключенными анимациями она мгновенная.
+      themeAnimationDuration: motion ? kThemeAnimationDuration : Duration.zero,
       // Приложение только на русском: TalkBack должен говорить «Назад»,
       // а не «Back».
       locale: const Locale('ru'),
@@ -60,6 +69,37 @@ class FinniApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Тема приложения без переходов между экранами (анимации выключены).
+final ThemeData _stillTheme = buildAppTheme().copyWith(
+  pageTransitionsTheme: PageTransitionsTheme(
+    builders: <TargetPlatform, PageTransitionsBuilder>{
+      for (final TargetPlatform p in TargetPlatform.values)
+        p: const _NoTransition(),
+    },
+  ),
+);
+
+/// Экран сменяется сразу: ни сдвига, ни затухания, ни длительности.
+class _NoTransition extends PageTransitionsBuilder {
+  const _NoTransition();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
 }
 
 /// Экран загрузки: решает, куда вести.

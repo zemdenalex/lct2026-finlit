@@ -1,10 +1,16 @@
+import 'package:finlit/app_state.dart';
+import 'package:finlit/core/feel.dart';
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
+import 'package:finlit/features/world/settings/world_settings_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -41,6 +47,41 @@ Future<void> _step(WidgetTester tester) async {
 }
 
 void main() {
+  // AppState.boot() читает контент через rootBundle, а он кеширует Future
+  // из зоны первого теста — второй boot() в файле завис бы молча.
+  setUp(rootBundle.clear);
+
+  // Ловит: из мира не выключить анимации (ТЗ 3.6.7) — или тумблер пишет
+  // флаг, а Финни в комнате под экраном настроек продолжает двигаться.
+  testWidgets('⚙ в комнате → «Анимации» выкл. → комната замирает',
+      (WidgetTester tester) async {
+    final AppState app = AppState(MemoryStorage());
+    await tester.runAsync(() async {
+      await app.boot();
+      await pumpWorldScreen(tester, const RoomScreen(),
+          world: _livingWorld(worldKinds.last), app: app, size: landscape);
+    });
+    await _settle(tester);
+    expect(tester.hasRunningAnimations, isTrue,
+        reason: 'пока анимации включены, Финни двигается');
+
+    await tester.tap(find.byKey(const ValueKey<String>('room:settings')));
+    await _step(tester);
+    await tester.ensureVisible(find.byKey(WorldSettingsScreen.motionKey));
+    await tester.pump();
+    await tester.tap(find.byKey(WorldSettingsScreen.motionKey));
+    await _step(tester);
+    expect(app.game.profile.settings.animationsOn, isFalse);
+    await tester.tap(find.byKey(const ValueKey<String>('settings:back')));
+    await _step(tester);
+
+    expect(find.byType(RoomScreen), findsOneWidget);
+    expect(tester.element(find.byType(RoomScreen)).motion(Motion.state),
+        Duration.zero);
+    expect(tester.hasRunningAnimations, isFalse,
+        reason: 'анимации выключены — в комнате ничего не движется');
+  });
+
   forEachWorld((WorldKind kind) {
     // Ловит: HUD показывает не тот снимок (кешированный, не перерисован после
     // действия) — ребёнок видит старые монеты и ⚡.
@@ -100,6 +141,7 @@ void main() {
             'room:nav:shop',
             'room:nav:piggy',
             'room:adult',
+            'room:settings',
             'room:help',
           ]) {
             final Rect r = tester.getRect(find.byKey(ValueKey<String>(key)));
@@ -109,10 +151,14 @@ void main() {
                 isTrue,
                 reason: '$key $r вне $view');
           }
-          // Кнопки — не меньше 48 dp.
-          for (final String key in <String>['room:city', 'room:main']) {
+          // Кнопки — не меньше 48 dp, ⚙ — не меньше 56.
+          for (final (String key, double min) in <(String, double)>[
+            ('room:city', 48),
+            ('room:main', 48),
+            ('room:settings', 56),
+          ]) {
             expect(tester.getSize(find.byKey(ValueKey<String>(key))).height,
-                greaterThanOrEqualTo(48),
+                greaterThanOrEqualTo(min),
                 reason: key);
           }
           expect(find.byType(Scrollable), findsNothing);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_state.dart';
@@ -19,6 +20,11 @@ Future<WorldResult?> showPlanSheet(BuildContext context, WorldState state) =>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      // ТЗ 3.6.7: с выключенными анимациями лист не выезжает, а появляется.
+      sheetAnimationStyle: AnimationStyle(
+        duration: context.motion(const Duration(milliseconds: 250)),
+        reverseDuration: context.motion(const Duration(milliseconds: 200)),
+      ),
       builder: (BuildContext c) => _PlanSheet(state: state),
     );
 
@@ -71,7 +77,8 @@ class _PlanSheetState extends State<_PlanSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('План недели', style: AppType.title(21, color: WorldColors.text)),
+            Text('План недели',
+                style: AppType.title(21, color: WorldColors.text)),
             const SizedBox(height: Gap.xs),
             Text('Разложи $total монет. Счёт недели — $bill: он спишется '
                 'из НУЖНО в конце недели.'),
@@ -151,7 +158,8 @@ class _EnvelopeRow extends StatelessWidget {
               width: 64,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('$value', style: AppType.number(18, color: WorldColors.text)),
+                child: Text('$value',
+                    style: AppType.number(18, color: WorldColors.text)),
               ),
             ),
             IconButton(

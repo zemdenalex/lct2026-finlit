@@ -16,7 +16,7 @@ import '../../../core/world_theme.dart';
 
 /// S16 — панель «Проверка» нового мира (`docs/game/demo-mode.md`, ТЗ 2.5.13.2).
 ///
-/// Сброс тестового профиля, автопилот на 1 / 5 недель и «до 3-й стадии»
+/// «Начать игру заново», автопилот на 1 / 5 недель и «до 3-й стадии»
 /// (доменный [WorldAutopilot]: только действия мира, журнал пишет сам
 /// [WorldGame]), «Закончить неделю», переход на любой экран нового мира и
 /// чек-лист Приложения А по журналу.
@@ -28,8 +28,11 @@ import '../../../core/world_theme.dart';
 /// когда событие ждёт выбора.
 ///
 /// 🟡 Чего нет в контракте — кнопки видны, но выключены с объяснением:
-/// «Полная ⚡», «Открыть все профессии», записи `demo.*` в журнале,
-/// отдельный тестовый профиль рядом с профилем ребёнка.
+/// «Полная ⚡», «Открыть все профессии», записи `demo.*` в журнале.
+///
+/// 🔴 Отдельного тестового профиля у нового мира нет: сохранение одно, и
+/// «Начать игру заново» стирает игру ребёнка. Поэтому кнопка названа
+/// честно, а подтверждение говорит, что прогресс пропадёт (ТЗ 3.6.8).
 class WorldDemoScreen extends StatefulWidget {
   const WorldDemoScreen({super.key});
 
@@ -47,6 +50,7 @@ class WorldDemoScreen extends StatefulWidget {
     (WorldRoutes.event, 'S10 · Событие'),
     (WorldRoutes.review, 'S11 · Итоги недели'),
     (WorldRoutes.adult, 'S14 · Взрослым'),
+    (WorldRoutes.settings, 'S15 · Настройки'),
     (WorldRoutes.sprites, 'Спрайты (разработка)'),
   ];
 
@@ -103,11 +107,13 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final bool yes = await showDialog<bool>(
           context: context,
           builder: (BuildContext c) => AlertDialog(
-            title: const Text('Сбросить тестовый профиль?'),
+            title: const Text('Начать игру заново?'),
             content: const SingleChildScrollView(
               child: Text(
-                'Недели, монеты, копилка, покупки и очки роста вернутся к '
-                'первому запуску. Отменить нельзя.',
+                'Весь прогресс на этом устройстве будет стёрт: недели, '
+                'монеты, копилка, цель, покупки, питомцы и очки роста. '
+                'Отдельного тестового профиля нет — это та же игра, в '
+                'которую играет ребёнок. Отменить нельзя.',
                 style: kitText,
               ),
             ),
@@ -122,7 +128,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
                 key: const ValueKey<String>('demo:confirm:yes'),
                 style: FilledButton.styleFrom(minimumSize: kitButton),
                 onPressed: () => Navigator.of(c).pop(true),
-                child: const Text('Сбросить'),
+                child: const Text('Стереть и начать'),
               ),
             ],
           ),
@@ -141,7 +147,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
       _last = const WorldResult(
         ok: true,
         reasonCode: 'demo.reset',
-        reason: 'Тестовый профиль сброшен к первому запуску.',
+        reason: 'Игра начата заново: прогресс стёрт.',
         nextStep: 'Знакомство (S0) или автопилот',
       );
     });
@@ -177,7 +183,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     // Порядок: 0 профиль, 1 автопилот, 2 неделя, 3 экраны, 4 чек-лист.
     final List<Widget> sections = <Widget>[
       _Section(
-        title: 'Тестовый профиль',
+        title: 'Игра на устройстве',
         children: <Widget>[
           Text(
               'Неделя ${s.weekNo} · ${_phaseTitle(st.phase)} · стадия '
@@ -187,8 +193,9 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
           _Action(
             id: 'reset',
             icon: Icons.restart_alt_rounded,
-            title: 'Сбросить тестовый профиль',
-            text: 'Назад к первому запуску, с подтверждением.',
+            title: 'Начать игру заново',
+            text: 'Стирает весь прогресс — и игру ребёнка тоже. '
+                'С подтверждением.',
             onPressed: _reset,
           ),
         ],
@@ -498,7 +505,9 @@ class _Checklist extends StatelessWidget {
                           st.done
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: st.done ? WorldColors.needs : WorldColors.textSoft),
+                          color: st.done
+                              ? WorldColors.needs
+                              : WorldColors.textSoft),
                       const SizedBox(width: Gap.sm),
                       Expanded(
                         child: Text('${st.no}. ${st.title}',
