@@ -113,10 +113,16 @@ List<WeekPlanFact> foldWeekHistory(
             .add(WeekItem(id: kind, title: names.leisure(kind), amount: price));
       }
     } else if (k == WorldLedgerKind.eventChoice) {
-      // Перенос из карманов в копилку и доход события — не траты на ХОЧУ.
+      // Траты из ХОЧУ и заработка = ушло из них + доход события − перенос
+      // в копилку из них. В копилку идут подарок (доход), неразложенные
+      // карманные (повтор «Копилки» в начале недели) и карманы. Неразложенные,
+      // потраченные повтором до плана, — не из ХОЧУ: их нет ни в одной части.
       final int income = a['income'] as int? ?? 0;
-      t.wantSpent += math.max<int>(
-          0, out - e.unallocated - math.max<int>(0, e.goal) + income);
+      final int toGoal = math.max<int>(0, e.goal);
+      final int fromUnallocToGoal =
+          math.min(-e.unallocated, math.max<int>(0, toGoal - income));
+      t.wantSpent +=
+          math.max<int>(0, out + income - toGoal + fromUnallocToGoal);
       t.saved += e.goal;
       if (e.reasonCode != 'event.recurring') {
         t.events.add(names.event(a['eventId']! as String));

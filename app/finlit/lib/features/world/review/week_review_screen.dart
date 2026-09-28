@@ -354,13 +354,16 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             now.weekNo > 0 ? 'Итоги недели ${now.weekNo}' : 'Итоги недели'),
         actions: <Widget>[
           // История всех недель (S12) — отсюда тоже, не только из комнаты.
-          IconButton(
-            key: const ValueKey<String>('review:history'),
-            tooltip: 'Прогресс по неделям',
-            onPressed: () =>
-                Navigator.of(context).pushNamed(WorldRoutes.history),
-            icon: const Icon(Icons.timeline_rounded),
-          ),
+          // В портрете шапка узкая: значок съел бы заголовок, а прогресс и
+          // так в один тап из комнаты.
+          if (land)
+            IconButton(
+              key: const ValueKey<String>('review:history'),
+              tooltip: 'Прогресс по неделям',
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(WorldRoutes.history),
+              icon: const Icon(Icons.timeline_rounded),
+            ),
           IconButton(
             key: const ValueKey<String>('review:help'),
             tooltip: 'Что здесь?',
