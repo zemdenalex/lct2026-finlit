@@ -534,6 +534,8 @@ class _EventMarker extends StatelessWidget {
         button: true,
         label: label,
         excludeSemantics: true,
+        onTap:
+            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: Material(
           type: MaterialType.transparency,
           child: InkResponse(

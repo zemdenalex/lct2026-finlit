@@ -250,10 +250,9 @@ ThemeData _buildWorldTheme() {
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        foregroundColor: WorldColors.text,
-        minimumSize: const Size(TapSize.min, TapSize.min),
-      ),
+      // Размер — по умолчанию Material (48 с отступом): HUD в альбомной
+      // 640×360 рассчитан под него, лишние 8 dp съедали высоту комнаты.
+      style: IconButton.styleFrom(foregroundColor: WorldColors.text),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: WorldColors.panel,

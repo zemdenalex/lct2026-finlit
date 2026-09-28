@@ -406,6 +406,8 @@ class _BedTile extends StatelessWidget {
       button: true,
       label: 'Грядка ${index + 1}: $label',
       excludeSemantics: true,
+      onTap:
+          onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
       child: Material(
         key: ValueKey<String>('gardener:bed:$index'),
         color: bg,

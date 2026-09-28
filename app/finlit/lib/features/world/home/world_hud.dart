@@ -176,6 +176,8 @@ class _Cell extends StatelessWidget {
         button: true,
         label: semantic,
         excludeSemantics: true,
+        onTap:
+            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(Radii.chip),
@@ -233,6 +235,8 @@ class _Meter extends StatelessWidget {
         button: true,
         label: semantic,
         excludeSemantics: true,
+        onTap:
+            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(Radii.chip),

@@ -272,6 +272,8 @@ class RoomScene extends StatelessWidget {
                         button: true,
                         label: '$finniName. Настроение $happiness',
                         excludeSemantics: true,
+                        onTap:
+                            onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
                         child: GestureDetector(
                           key: const ValueKey<String>('room:finni'),
                           behavior: HitTestBehavior.opaque,

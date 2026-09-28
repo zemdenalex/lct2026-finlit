@@ -400,6 +400,8 @@ class _InfoCard extends StatelessWidget {
         button: true,
         label: '$label: $text',
         excludeSemantics: true,
+        onTap:
+            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: Material(
           color: WorldColors.panel,
           shape: RoundedRectangleBorder(
@@ -517,6 +519,8 @@ class _BottomBar extends StatelessWidget {
             button: true,
             label: label,
             excludeSemantics: true,
+            onTap:
+                onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
             child: InkWell(
               key: ValueKey<String>('room:nav:$key'),
               onTap: onTap,

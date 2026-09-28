@@ -314,6 +314,8 @@ class _CoinButton extends StatelessWidget {
         button: true,
         label: 'Монета $value',
         excludeSemantics: true,
+        onTap:
+            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: Material(
           color: onTap == null ? WorldColors.raised : WorldColors.gold,
           shape: const CircleBorder(
@@ -327,7 +329,8 @@ class _CoinButton extends StatelessWidget {
                 child: FittedBox(
                   child: Padding(
                     padding: const EdgeInsets.all(Gap.xs),
-                    child: Text('$value', style: AppType.number(22, color: WorldColors.text)),
+                    child: Text('$value',
+                        style: AppType.number(22, color: WorldColors.text)),
                   ),
                 ),
               ),

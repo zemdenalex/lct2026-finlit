@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
@@ -123,7 +124,9 @@ Future<WorldState> pumpWorldScreen(
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: screen,
+        // Экран в теме мира, как его строят маршруты `/w/…`: проверки
+        // контраста и раскладки должны видеть то же, что ребёнок.
+        home: WorldTheme(child: screen),
       ),
     ),
   );

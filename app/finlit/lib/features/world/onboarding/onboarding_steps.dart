@@ -118,7 +118,9 @@ class _Page extends StatelessWidget {
         children: <Widget>[
           Semantics(
               header: true,
-              child: Text(title, style: AppType.title(land ? 21 : 24, color: WorldColors.text))),
+              child: Text(title,
+                  style:
+                      AppType.title(land ? 21 : 24, color: WorldColors.text))),
           if (text != null) ...<Widget>[
             SizedBox(height: land ? Gap.xs : Gap.sm),
             Text(text!, style: _text),
@@ -437,6 +439,8 @@ class _GenderButton extends StatelessWidget {
       selected: selected,
       label: title,
       excludeSemantics: true,
+      onTap:
+          onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
       child: selected
           ? FilledButton.tonal(
               style: FilledButton.styleFrom(
@@ -477,6 +481,8 @@ class _LookTile extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      onTap:
+          onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
       child: Material(
         color: selected ? WorldColors.goalBg : WorldColors.panel,
         shape: RoundedRectangleBorder(
@@ -489,18 +495,16 @@ class _LookTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          // Герой целиком, вписанный в плитку: арт высокого разрешения
+          // выше плитки, и срез «по макушке» показывал только уши.
           child: SizedBox(
-            height: TapSize.min,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                maxWidth: double.infinity,
-                maxHeight: double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: PixelImage(path,
-                      fallback: const SizedBox(width: 48, height: 48)),
-                ),
+            height: TapSize.min + Gap.sm,
+            child: Padding(
+              padding: const EdgeInsets.all(Gap.xs),
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: PixelImage(path,
+                    fallback: const SizedBox(width: 48, height: 48)),
               ),
             ),
           ),
