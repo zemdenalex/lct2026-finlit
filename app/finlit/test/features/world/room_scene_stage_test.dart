@@ -1,0 +1,56 @@
+import 'package:finlit/core/art/sprite_anim.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/world/home/room_scene.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Фон комнаты по стадии — имена файлов из `assets/art/registry.json`
+/// (группа `room`), выписаны руками, а не взяты из `roomIdByStage`.
+const Map<WorldStage, String> _bgByStage = <WorldStage, String>{
+  WorldStage.village: 'room-village@3x.png',
+  WorldStage.town: 'room-town@3x.png',
+  WorldStage.moscow: 'room-moscow@3x.png',
+};
+
+/// Ловит (ТЗ 2.5.10.1): на всех стадиях одна комната — стадия не доходит
+/// до фона, id стадии не совпал с реестром и сцена молча взяла прежнюю
+/// комнату `home`. Проверяет сцену при данной стадии; что комната берёт
+/// стадию из мира — `room_screen.dart` (`snap.stage`).
+void main() {
+  late RoomArt art;
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    art = await RoomArt.load();
+  });
+
+  for (final MapEntry<WorldStage, String> e in _bgByStage.entries) {
+    testWidgets('стадия ${e.key.name} → фон ${e.value}',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: SizedBox(
+          width: 360,
+          height: 400,
+          child: RoomScene(
+            art: art,
+            stage: e.key,
+            species: 'finni-a2',
+            idleTag: 'idle-1',
+            finniName: 'Финни',
+            happiness: 60,
+          ),
+        ),
+      ));
+      await tester.pump();
+
+      final List<String> paths = tester
+          .widgetList<PixelImage>(find.byType(PixelImage))
+          .map((PixelImage p) => p.path ?? '')
+          .toList();
+      for (final MapEntry<WorldStage, String> other in _bgByStage.entries) {
+        final bool shown = paths.any((String p) => p.endsWith(other.value));
+        expect(shown, other.key == e.key,
+            reason: '${other.value} на стадии ${e.key.name}: $paths');
+      }
+    });
+  }
+}
