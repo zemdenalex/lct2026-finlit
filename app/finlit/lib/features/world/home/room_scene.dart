@@ -400,7 +400,8 @@ class RoomScene extends StatelessWidget {
 
       Widget zone(String id, String key, String label, VoidCallback? onTap) =>
           Positioned.fromRect(
-            rect: _atLeast(onScreen(slots.taps[id]!), TapSize.min),
+            rect: _inside(_atLeast(onScreen(slots.taps[id]!), TapSize.min),
+                Offset.zero & Size(w, h)),
             child: _RoomTap(
               key: ValueKey<String>(key),
               label: label,
@@ -519,6 +520,21 @@ class RoomScene extends StatelessWidget {
     });
   }
 }
+
+/// Сдвигает [r] внутрь [box], если помещается: зона, выросшая до пальца у
+/// края сцены, уходит в видимую часть, а не полоской за край.
+Rect _inside(Rect r, Rect box) => r.shift(Offset(
+      r.width > box.width
+          ? 0
+          : (r.left < box.left
+              ? box.left - r.left
+              : math.min(0, box.right - r.right)),
+      r.height > box.height
+          ? 0
+          : (r.top < box.top
+              ? box.top - r.top
+              : math.min(0, box.bottom - r.bottom)),
+    ));
 
 /// Зона не меньше пальца: растёт от центра до [min] по каждой стороне.
 Rect _atLeast(Rect r, double min) => Rect.fromCenter(

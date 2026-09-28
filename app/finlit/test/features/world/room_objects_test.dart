@@ -148,7 +148,13 @@ void main() {
           final Rect r = tester.getRect(find.byKey(ValueKey<String>(k)));
           expect(r.width, greaterThanOrEqualTo(48), reason: '$k $r');
           expect(r.height, greaterThanOrEqualTo(48), reason: '$k $r');
-          expect(r.intersect(scene).isEmpty, isFalse, reason: '$k вне сцены');
+          // Видимая часть — тоже с палец: зона, выросшая до 48 dp полоской
+          // у края сцены над срезанным предметом, не считается.
+          final Rect seen = r.intersect(scene);
+          expect(seen.width, greaterThanOrEqualTo(48),
+              reason: '$k виден $seen');
+          expect(seen.height, greaterThanOrEqualTo(48),
+              reason: '$k виден $seen');
         }
       });
     }

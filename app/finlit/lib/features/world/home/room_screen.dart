@@ -138,7 +138,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (s.phase == WeekPhase.living) {
       _sleep();
     } else {
-      _say('Спать пока рано. ${_nextStep(s).text}.');
+      // После недели «рано» — неправда: там просто следующий шаг.
+      final String next = '${_nextStep(s).text}.';
+      _say(s.phase == WeekPhase.review ? next : 'Спать пока рано. $next');
     }
   }
 

@@ -10,8 +10,8 @@
   "slots": {
     "finni": {
       "x": 100,
-      "y": 300,
-      "note": "feet on the floor"
+      "y": 285,
+      "note": "feet on the floor; 285 (was 300, 28.09 stage 2) so the frame shows the piggy bank on the shelf at 640x360 and 360x640"
     },
     "pet_bed": {
       "x": 32,
