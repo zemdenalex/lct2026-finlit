@@ -100,7 +100,7 @@ void main() {
       await _step(tester);
       final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
       await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
-      expect(tester.widget<FilledButton>(buy).onPressed, isNull);
+      expect(tester.widget<OutlinedButton>(buy).onPressed, isNull);
       final BlockReason block = w.canDo(WorldAction.buy, id: 'poster_city')!;
       expect(block.text, contains('Не хватает $price'));
       expect(_text(tester, 'block:poster_city'), contains(block.text));

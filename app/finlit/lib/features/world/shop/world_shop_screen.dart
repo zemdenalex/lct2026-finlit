@@ -168,9 +168,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
           owned ? const MarkLine(Icons.home_rounded, 'Уже есть у Финни') : null,
       action: owned
           ? null
-          : FilledButton(
+          // Тихая кнопка: у каждой карточки своя «Купить», а золото на экране
+          // одно — главное действие (docs/design-system.md, принцип 6).
+          : OutlinedButton(
               key: ValueKey<String>('buy:${e.id}'),
-              style: FilledButton.styleFrom(minimumSize: kitButton),
+              style: OutlinedButton.styleFrom(minimumSize: kitButton),
               onPressed: block == null ? () => _buy(e) : null,
               child: const Text('Купить'),
             ),

@@ -214,18 +214,21 @@ class _PetCard extends StatelessWidget {
                           spacing: Gap.sm,
                           runSpacing: Gap.xs,
                           children: <Widget>[
+                            // Золото — у «Копить»: игра учит копить на
+                            // питомца (макет Алины «Копить на него»), а
+                            // «Купить» — тихая.
                             if (!active)
-                              OutlinedButton.icon(
+                              FilledButton.icon(
                                 key: ValueKey<String>('goal:${pet.id}'),
-                                style: OutlinedButton.styleFrom(
+                                style: FilledButton.styleFrom(
                                     minimumSize: kitButton),
                                 onPressed: goalBlock == null ? onChoose : null,
                                 icon: const Icon(Icons.star_outline_rounded),
                                 label: const Text('Копить'),
                               ),
-                            FilledButton.icon(
+                            OutlinedButton.icon(
                               key: ValueKey<String>('buy:${pet.id}'),
-                              style: FilledButton.styleFrom(
+                              style: OutlinedButton.styleFrom(
                                   minimumSize: kitButton),
                               onPressed: buy == null ? onBuy : null,
                               icon: const Icon(Icons.shopping_bag_rounded),
