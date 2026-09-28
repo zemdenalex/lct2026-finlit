@@ -305,6 +305,21 @@ void main() {
         await tester.pump();
         expect(w.snapshot.goal, lessThan(saved));
         expectNotNegative(w.snapshot);
+        // Ловит: строка ЦЕЛЬ в плане против факта говорит «отложили −N»,
+        // когда из копилки взяли больше, чем положили.
+        final int took = -w.weekHistory.last.goal.actual;
+        expect(took, greaterThan(0), reason: 'за неделю копилка уменьшилась');
+        final String goalRow = tester
+            .widget<Text>(find.descendant(
+                of: find.byKey(const ValueKey<String>('review:planfact:goal')),
+                matching: find.byType(Text)))
+            .textSpan!
+            .toPlainText()
+            .replaceAll(' ', ' ');
+        expect(goalRow, contains('взяли из копилки $took'));
+        expect(goalRow, isNot(contains('отложили')));
+        expect(goalRow, isNot(contains('-$took')));
+        expect(goalRow, isNot(contains('−$took')));
         expect(find.byKey(const ValueKey<String>('review:new_week')),
             findsOneWidget);
       });

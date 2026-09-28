@@ -65,7 +65,11 @@ class PlanFactRows extends StatelessWidget {
           label: 'ЦЕЛЬ',
           planned: week.goal.planned,
           planMade: week.planMade,
-          fact: actual(week.goal.actual, 'отложили'),
+          // Взяли из копилки больше, чем положили: не «отложили −50» —
+          // минус в слове «отложили» семилетке непонятен.
+          fact: week.goal.actual < 0
+              ? 'взяли из копилки ${-week.goal.actual}'
+              : actual(week.goal.actual, 'отложили'),
           diff: week.goal.diff,
         ),
       ],
