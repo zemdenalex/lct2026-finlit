@@ -75,8 +75,16 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
           : 'До 3-й стадии — недель: ${r.weeks.length}.');
 
   /// Кнопки автопилота включены только на [WorldGame] — см. [build].
-  void _autopilot(List<AutopilotStep> Function(WorldAutopilot a) play,
-      String Function(AutopilotReport r) head) {
+  Future<void> _autopilot(List<AutopilotStep> Function(WorldAutopilot a) play,
+      String Function(AutopilotReport r) head) async {
+    // Автопилот сам проходит знакомство (сразу начинает неделю) — значит, оно
+    // пройдено. Иначе после «Начать игру заново» → «Сыграть 5 недель» →
+    // перезапуска (Приложение А, шаг 11) заставка вела на шаг цели онбординга,
+    // а не в комнату недели 6.
+    if (!_state.onboarding.done) {
+      await _state.setOnboardingStep(OnboardingProgress.stepDone);
+      if (!mounted) return;
+    }
     AutopilotReport? report;
     final WorldResult r = _state.act((World w) {
       final int before = w.snapshot.growthPoints;
