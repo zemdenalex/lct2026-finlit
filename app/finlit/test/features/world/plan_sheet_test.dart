@@ -62,9 +62,12 @@ void main() {
       expect(need0, greaterThanOrEqualTo(30),
           reason: 'настройка: из НУЖНО есть что убрать');
       expect(goal0, 0);
-      expect(_rest(tester), 'Всё разложено.');
-      expect(_enabled(tester, 'ЦЕЛЬ больше'), isFalse,
-          reason: 'всё разложено — прибавить некуда');
+      expect(_rest(tester), planAllSpentLine);
+      // Телефон 28.09: погашенный «+» выглядел сломанным. Настоящее касание
+      // «+» при остатке 0 план не меняет и говорит, что сделать.
+      await _press(tester, 'ЦЕЛЬ больше');
+      expect(_plan(tester), (need0, want0, goal0));
+      expect(find.text(planAllSpentHint), findsOneWidget);
 
       for (int i = 0; i < 3; i++) {
         await _press(tester, 'НУЖНО меньше');
@@ -78,11 +81,16 @@ void main() {
 
       final (int need, int want, int goal) = _plan(tester);
       expect((need, want, goal), (need0 - 30, want0 + 10, 20));
-      expect(_rest(tester), 'Всё разложено.');
+      expect(_rest(tester), planAllSpentLine);
       for (final String t in <String>['НУЖНО больше', 'ХОЧУ больше']) {
-        expect(_enabled(tester, t), isFalse, reason: '$t при остатке 0');
+        expect(_enabled(tester, t), isTrue, reason: '$t не гаснет');
+        await _press(tester, t);
+        expect(_plan(tester), (need, want, goal), reason: '$t при остатке 0');
       }
 
+      // Подсказка добавляет строку — на 360×640 «Готово» уходит под край листа.
+      await tester
+          .ensureVisible(find.byKey(const ValueKey<String>('plan:confirm')));
       await tester.tap(find.byKey(const ValueKey<String>('plan:confirm')));
       await tester.pumpAndSettle();
       expect(w.phase, WeekPhase.living);

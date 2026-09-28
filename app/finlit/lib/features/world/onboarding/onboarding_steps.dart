@@ -590,7 +590,7 @@ class MoneyStep extends StatelessWidget {
             Text(
               left > 0
                   ? 'Не разложено: $left — останется в кошельке.'
-                  : 'Всё разложено.',
+                  : planAllSpentLine,
               style: _soft,
             ),
           ]
@@ -704,7 +704,13 @@ class _Stepper extends StatelessWidget {
                 key: ValueKey<String>('plus:$id'),
                 icon: Icons.add,
                 label: '$title: больше',
-                onTap: canAdd ? () => onSet(value + MoneyStep._step) : null,
+                onTap: canAdd
+                    ? () => onSet(value + MoneyStep._step)
+                    : () => ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(const SnackBar(
+                          key: ValueKey<String>('plan:full'),
+                          content: Text(planAllSpentHint))),
               ),
             ],
           ),

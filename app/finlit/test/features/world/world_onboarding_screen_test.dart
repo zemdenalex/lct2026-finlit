@@ -242,4 +242,27 @@ void main() {
     await saved.flush();
     expect((await loadOnboarding(storage)).nickname, 'Тест');
   });
+
+  // Телефон Алины 28.09 (портрет): на шаге 5 всё уже в НУЖНО, «+» были
+  // погашены — «кнопки не работают». Настоящее касание «+» теперь объясняет.
+  forEachWorld((WorldKind kind) {
+    testWidgets('шаг 5: «+» при остатке 0 говорит, что сделать · ${kind.name}',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make(), size: const Size(393, 851));
+      await _tapNext(tester); // 1 → 2
+      await _tapNext(tester); // 2 → 3
+      await tester.enterText(
+          find.byKey(const ValueKey<String>('onboarding-nick')), 'Звёздочка');
+      await tester.pump();
+      await _tapNext(tester); // 3 → 4
+      await _tapNext(tester); // 4 → 5
+      expect(find.text(planAllSpentLine), findsOneWidget);
+      final Finder plus = find.byKey(const ValueKey<String>('plus:want'));
+      await tester.ensureVisible(plus);
+      await tester.tap(plus);
+      await tester.pump();
+      expect(find.text(planAllSpentHint), findsOneWidget);
+    });
+  });
 }

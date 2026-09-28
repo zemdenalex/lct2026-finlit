@@ -71,7 +71,9 @@ class _PlanSheetState extends State<_PlanSheet> {
           color: color,
           value: value,
           onMinus: value >= step ? () => _set(() => put(value - step)) : null,
-          onPlus: rest >= step ? () => _set(() => put(value + step)) : null,
+          onPlus: rest >= step
+              ? () => _set(() => put(value + step))
+              : () => setState(() => refusal = planAllSpentHint),
         );
 
     return SafeArea(
@@ -97,7 +99,7 @@ class _PlanSheetState extends State<_PlanSheet> {
             Text(
               rest > 0
                   ? 'Не разложено: $rest — уйдёт в кошелёк.'
-                  : 'Всё разложено.',
+                  : planAllSpentLine,
               key: const ValueKey<String>('plan:rest'),
               style: const TextStyle(color: WorldColors.textSoft),
             ),
