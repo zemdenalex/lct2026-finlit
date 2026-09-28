@@ -2,27 +2,26 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/world/contract.dart';
-import '../../domain/world/fake_world.dart';
 
 /// Состояние нового мира для экранов потока B.
 ///
 /// 🔴 Экраны читают и делают всё через [world] (контракт
-/// `domain/world/contract.dart`). Пока домен A2–A8 не влит — [FakeWorld];
-/// подмена — в `main.dart`.
+/// `domain/world/contract.dart`). В приложении это `WorldGame` из
+/// `openSavedWorld` (`main.dart`); в тестах — любой [World].
 ///
 /// Выбор ребёнка в онбординге (ник, вид, мальчик/девочка, облик, имя
 /// Финни) хранит сам мир — [World.onboarding] (карточка A14); здесь только
 /// чтение и вызовы с перерисовкой.
 class WorldState extends ChangeNotifier {
-  WorldState([World? world])
-      : _world = world ?? FakeWorld(),
+  /// Мир без сохранения и без сброса — для тестов одного экрана.
+  WorldState(World world)
+      : _world = world,
         _freshWorld = null,
         _onReset = null;
 
   /// Мир с сохранением: [freshWorld] собирает мир для [reset] (с тем же
-  /// хуком сохранения онбординга), [onReset] стирает сохранённое
-  /// (`clearOnboarding`). Про диск [WorldState] не знает — хуки даёт
-  /// `main.dart`.
+  /// сохранением), [onReset] стирает сохранённое (`SavedWorld.forget`). Про
+  /// диск [WorldState] не знает — хуки даёт `main.dart`.
   WorldState.persistent(
     World world, {
     World Function()? freshWorld,
@@ -99,7 +98,11 @@ class WorldState extends ChangeNotifier {
   /// выбор в онбординге, сделанный до конца стирания, был бы стёрт вместе
   /// со старым.
   Future<void> reset([World? world]) async {
-    _world = world ?? _freshWorld?.call() ?? FakeWorld();
+    final World? next = world ?? _freshWorld?.call();
+    if (next == null) {
+      throw StateError('reset() без нового мира: у WorldState нет freshWorld');
+    }
+    _world = next;
     lastResult = null;
     notifyListeners();
     final Future<void> Function()? hook = _onReset;

@@ -4,16 +4,10 @@ import 'storage.dart';
 /// Прогресс онбординга нового мира в [Storage] (карточка A14).
 ///
 /// Домен сохраняет через [OnboardingSave] и не знает про файлы; здесь —
-/// адаптер. Как собрать мир, который продолжит онбординг после перезапуска:
-///
-/// ```dart
-/// final World w = FakeWorld(
-///   onboarding: await loadOnboarding(storage),
-///   saveOnboarding: saveOnboardingTo(storage),
-/// );
-/// ```
-///
-/// Сброс (демо-панель, раздел взрослого) — [clearOnboarding].
+/// адаптер. 🔴 В приложении онбордингом владеет `SavedWorld`
+/// (`world_save.dart`): он читает его при запуске, пишет в одной очереди с
+/// журналом и стирает при сбросе. Функции ниже — его кирпичи и помощники
+/// тестов; `main.dart` их напрямую не зовёт.
 const String onboardingStorageKey = 'world_onboarding';
 
 /// Сохранённый прогресс или пустой, если его нет.
