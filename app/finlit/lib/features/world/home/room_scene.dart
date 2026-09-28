@@ -683,6 +683,9 @@ class _RoomTapState extends State<_RoomTap> {
 
   @override
   Widget build(BuildContext context) {
+    // Без действия (знакомство рисует ту же комнату) — просто картинка:
+    // кнопка TalkBack, которая ничего не делает, хуже её отсутствия.
+    if (widget.onTap == null) return ExcludeSemantics(child: widget.child);
     final Duration d = MediaQuery.maybeDisableAnimationsOf(context) ?? false
         ? Duration.zero
         : const Duration(milliseconds: 90);
