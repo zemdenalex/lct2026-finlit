@@ -85,10 +85,9 @@ void main() {
             'Заплатят ${o.pay}',
             reason: k);
         expect(textOf(tester, 'jobs:energy:$k'),
-            '⚡ ${energyCostText(o.energyCost)}',
+            'энергия ${energyCostText(o.energyCost)}',
             reason: k);
-        expect(
-            textOf(tester, 'jobs:exp:$k'), '📈 опыт +${o.experiencePercent} %',
+        expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
             reason: k);
         final String good = textOf(tester, 'jobs:bonus:$k');
         expect(good, contains('до +${o.efficiencyBonusMax}'), reason: k);
@@ -96,8 +95,8 @@ void main() {
             reason: k);
         expect(find.byKey(ValueKey<String>('jobs:step:$k')), findsNothing,
             reason: 'ступень ×1 не показывается');
-        expect(textOf(tester, 'jobs:left:$k'),
-            '📅 смен на неделе: ${o.shiftsLeft}',
+        expect(
+            textOf(tester, 'jobs:left:$k'), 'смен на неделе: ${o.shiftsLeft}',
             reason: k);
       }
       expect(energyCostText(2.9), '2,9');
@@ -170,7 +169,7 @@ void main() {
         (WidgetTester tester) async {
       final _BoardWorld w = _BoardWorld(livingWorld());
       await pump(tester, w);
-      expect(textOf(tester, 'jobs:step:cashier'), '🏙 ставка ×1,25');
+      expect(textOf(tester, 'jobs:step:cashier'), 'ставка ×1,25');
       expect(textOf(tester, 'jobs:blocked:cashier'),
           'Не хватает ⚡: нужно 3, есть 1. Отдохни или перекуси.');
       expect(find.byKey(const ValueKey<String>('jobs:take:cashier')),

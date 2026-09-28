@@ -41,6 +41,8 @@ enum Pic {
   umbrella, leaf, trophy, star, smile, flag, wallet, calc, list,
   // Маркеры и пояснения
   circleEmpty, info, bulb, hand, external,
+  // Мир: выход в город и сон
+  city, moon,
 }
 
 class Pictogram extends StatelessWidget {
@@ -1214,6 +1216,45 @@ class _PicPainter extends CustomPainter {
             ..lineTo(20.4 * u, 9.4 * u),
           line,
         );
+
+      // ───────────────────────────── мир ─────────────────────────────
+      case Pic.city:
+        // Три дома разной высоты на одной земле: «город», а не «дом».
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(r(3, 10, 6, 10), Radius.circular(u)), soft);
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(r(9, 4, 7, 16), Radius.circular(u)), soft);
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(r(16, 12, 5, 8), Radius.circular(u)), soft);
+        canvas.drawPath(
+          Path()
+            ..moveTo(3 * u, 20 * u)
+            ..lineTo(3 * u, 10 * u)
+            ..lineTo(9 * u, 10 * u)
+            ..lineTo(9 * u, 4 * u)
+            ..lineTo(16 * u, 4 * u)
+            ..lineTo(16 * u, 12 * u)
+            ..lineTo(21 * u, 12 * u)
+            ..lineTo(21 * u, 20 * u),
+          line,
+        );
+        canvas.drawLine(p(2, 20.4), p(22, 20.4), line);
+        for (final double y in <double>[8, 12, 16]) {
+          canvas.drawLine(p(11.6, y), p(13.4, y), thin);
+        }
+        canvas.drawLine(p(5.2, 14), p(6.8, 14), thin);
+        canvas.drawLine(p(17.8, 16), p(19.2, 16), thin);
+
+      case Pic.moon:
+        // Полумесяц: круг минус смещённый круг.
+        final Path moon = Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCircle(center: p(11, 12.5), radius: 8 * u)),
+          Path()..addOval(Rect.fromCircle(center: p(15.5, 9), radius: 7 * u)),
+        );
+        canvas.drawPath(moon, soft);
+        canvas.drawPath(moon, line);
+        canvas.drawPath(_star(p(18.6, 17), 2.2 * u, 0.9 * u, 4), fill);
     }
   }
 

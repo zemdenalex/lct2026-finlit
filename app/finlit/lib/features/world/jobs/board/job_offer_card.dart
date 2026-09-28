@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
 import '../../../../domain/world/contract.dart';
@@ -117,26 +118,31 @@ class JobOfferCard extends StatelessWidget {
                 children: <Widget>[
                   _Fact(
                       key: ValueKey<String>('jobs:energy:$k'),
-                      text: '⚡ $energy',
+                      pic: Pic.spark,
+                      text: 'энергия $energy',
                       semantic: 'Потратит энергии: $energy'),
                   _Fact(
                       key: ValueKey<String>('jobs:exp:$k'),
-                      text: '📈 опыт +${o.experiencePercent} %',
+                      pic: Pic.chart,
+                      text: 'опыт +${o.experiencePercent} %',
                       semantic:
                           'Прибавка за опыт: ${o.experiencePercent} процентов'),
                   if (showStageStep(o.stageStep))
                     _Fact(
                         key: ValueKey<String>('jobs:step:$k'),
-                        text: '🏙 ставка ${stageStepText(o.stageStep)}',
+                        pic: Pic.city,
+                        text: 'ставка ${stageStepText(o.stageStep)}',
                         semantic: 'Ставка на этой стадии: '
                             '${stageStepText(o.stageStep)}'),
                   _Fact(
                       key: ValueKey<String>('jobs:bonus:$k'),
-                      text: '⭐ ${goodShiftText(o)}',
+                      pic: Pic.star,
+                      text: goodShiftText(o),
                       semantic: goodShiftText(o)),
                   _Fact(
                       key: ValueKey<String>('jobs:left:$k'),
-                      text: '📅 смен на неделе: ${o.shiftsLeft}',
+                      pic: Pic.week,
+                      text: 'смен на неделе: ${o.shiftsLeft}',
                       semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
                           'на этой неделе'),
                 ],
@@ -195,10 +201,15 @@ class JobOfferCard extends StatelessWidget {
 }
 
 /// Одно число карточки: значок и подпись словами (цвет — не единственный
-/// сигнал, ТЗ 3.6.5).
+/// сигнал, ТЗ 3.6.5). Значок векторный, не эмодзи.
 class _Fact extends StatelessWidget {
-  const _Fact({super.key, required this.text, required this.semantic});
+  const _Fact(
+      {super.key,
+      required this.pic,
+      required this.text,
+      required this.semantic});
 
+  final Pic pic;
   final String text;
   final String semantic;
 
@@ -212,8 +223,18 @@ class _Fact extends StatelessWidget {
             color: WorldColors.night,
             borderRadius: BorderRadius.circular(Radii.chip),
           ),
-          child: Text(text,
-              style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Pictogram(pic, size: 18, color: WorldColors.textSoft),
+              const SizedBox(width: Gap.xs),
+              Flexible(
+                child: Text(text,
+                    style:
+                        const TextStyle(fontSize: 16, color: WorldColors.text)),
+              ),
+            ],
+          ),
         ),
       );
 }

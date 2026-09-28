@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_help.dart';
@@ -132,13 +133,15 @@ class _RoomScreenState extends State<RoomScreen> {
         context,
         'Что здесь?',
         'Это дом Финни.\n\n'
-            '💰 — монеты, которые можно тратить. 🐷 — копилка на цель.\n'
-            '⚡ — силы на неделю, 😊 — настроение.\n\n'
+            'Вверху: монеты, которые можно тратить, копилка на цель, '
+            'силы на неделю и настроение. Нажми на любое — Финни '
+            'объяснит.\n\n'
             '«Сейчас» подсказывает следующий шаг. «В город» — работа, '
             'покупки и отдых. «Спать» — закончить неделю пораньше и '
             'получить бонус.\n\n'
             'Нажми на Финни — он скажет, как себя чувствует.\n\n'
-            '⚙ — звук и анимации. 🔒 — раздел для взрослого.');
+            'Ползунки вверху — звук и анимации. Замок — раздел для '
+            'взрослого.');
   }
 
   _NextStep _nextStep(WorldState s) {
@@ -195,7 +198,7 @@ class _RoomScreenState extends State<RoomScreen> {
             key: const ValueKey<String>('room:adult'),
             tooltip: 'Взрослым',
             onPressed: () => _go(WorldRoutes.adult),
-            icon: const Icon(Icons.lock_outline_rounded),
+            icon: const Pictogram(Pic.lock, size: 26, color: WorldColors.text),
           ),
           // Звук и анимации (ТЗ 3.6.7) — ребёнку, без барьера: выключить
           // движение или щелчок должен уметь сам играющий.
@@ -204,7 +207,8 @@ class _RoomScreenState extends State<RoomScreen> {
             tooltip: 'Настройки',
             constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
             onPressed: () => _go(WorldRoutes.settings),
-            icon: const Icon(Icons.settings_rounded),
+            icon:
+                const Pictogram(Pic.sliders, size: 26, color: WorldColors.text),
           ),
           HelpButton(
             key: const ValueKey<String>('room:help'),
@@ -263,7 +267,7 @@ class _RoomScreenState extends State<RoomScreen> {
           child: OutlinedButton(
             key: const ValueKey<String>('room:city'),
             onPressed: () => _go(WorldRoutes.city),
-            child: const _OneLine('🏙 В город'),
+            child: const _OneLine('В город', pic: Pic.city),
           ),
         ),
         const SizedBox(width: Gap.sm),
@@ -273,7 +277,7 @@ class _RoomScreenState extends State<RoomScreen> {
             style:
                 FilledButton.styleFrom(minimumSize: const Size(0, TapSize.min)),
             onPressed: main.$2,
-            child: _OneLine(main.$1 == 'Спать' ? '🌙 Спать' : main.$1),
+            child: _OneLine(main.$1, pic: main.$1 == 'Спать' ? Pic.moon : null),
           ),
         ),
       ],
@@ -367,14 +371,35 @@ class _RoomScreenState extends State<RoomScreen> {
 }
 
 /// Одна строка, которая при крупном шрифте ужимается, а не режется.
+///
+/// [pic] — векторный значок перед словом цветом текста кнопки: эмодзи на
+/// Android 8 и в браузере рисуются системным шрифтом по-разному, а на
+/// скриншотах бывают пустыми.
 class _OneLine extends StatelessWidget {
-  const _OneLine(this.text);
+  const _OneLine(this.text, {this.pic});
 
   final String text;
+  final Pic? pic;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-      fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false));
+  Widget build(BuildContext context) {
+    final Widget label = Text(text, maxLines: 1, softWrap: false);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: pic == null
+          ? label
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Pictogram(pic!,
+                    size: 22,
+                    color: IconTheme.of(context).color ?? WorldColors.text),
+                const SizedBox(width: Gap.xs),
+                label,
+              ],
+            ),
+    );
+  }
 }
 
 class _InfoCard extends StatelessWidget {
@@ -461,7 +486,7 @@ class _InfoCard extends StatelessWidget {
 }
 
 /// Нижняя панель: один тап до плана, заданий, покупок, копилки и прогресса
-/// (S12, ТЗ 2.5.3.2). «Взрослым» — значок 🔒 в HUD.
+/// (S12, ТЗ 2.5.3.2). «Взрослым» — значок-замок в HUD.
 ///
 /// [compact] — альбомная: значок и подпись в строку, высота ровно 48 dp,
 /// чтобы комнате над панелью хватило высоты на масштаб ×2.
@@ -487,7 +512,7 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget inline(String icon, String label) => SizedBox(
+    Widget inline(Pic icon, String label) => SizedBox(
           height: compactHeight,
           child: Center(
             child: Padding(
@@ -497,7 +522,7 @@ class _BottomBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(icon, style: const TextStyle(fontSize: 18)),
+                    Pictogram(icon, size: 20, color: WorldColors.text),
                     const SizedBox(width: Gap.xs),
                     Text(label,
                         style: const TextStyle(
@@ -511,7 +536,7 @@ class _BottomBar extends StatelessWidget {
           ),
         );
 
-    Widget item(String key, String icon, String label, VoidCallback onTap) =>
+    Widget item(String key, Pic icon, String label, VoidCallback onTap) =>
         Expanded(
           child: Semantics(
             button: true,
@@ -532,7 +557,9 @@ class _BottomBar extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              Text(icon, style: const TextStyle(fontSize: 18)),
+                              Pictogram(icon,
+                                  size: 22, color: WorldColors.text),
+                              const SizedBox(height: 2),
                               Text(label,
                                   style: const TextStyle(
                                       fontSize: 15,
@@ -551,11 +578,11 @@ class _BottomBar extends StatelessWidget {
       color: WorldColors.panel,
       child: Row(
         children: <Widget>[
-          item('plan', '📝', 'План', onPlan),
-          item('jobs', '📋', 'Задания', onJobs),
-          item('shop', '🛍', 'Покупки', onShop),
-          item('piggy', '🐷', 'Копилка', onPiggy),
-          item('progress', '📈', 'Прогресс', onProgress),
+          item('plan', Pic.envelope, 'План', onPlan),
+          item('jobs', Pic.task, 'Задания', onJobs),
+          item('shop', Pic.shop, 'Покупки', onShop),
+          item('piggy', Pic.jar, 'Копилка', onPiggy),
+          item('progress', Pic.chart, 'Прогресс', onProgress),
         ],
       ),
     );

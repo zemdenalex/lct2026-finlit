@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/models/envelope.dart';
@@ -41,7 +42,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:need'),
           envelope: Envelope.needs,
-          label: '📦 НУЖНО',
+          label: 'НУЖНО',
           planned: week.need.planned,
           planMade: week.planMade,
           fact: needFact,
@@ -51,7 +52,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:want'),
           envelope: Envelope.wants,
-          label: '🎈 ХОЧУ',
+          label: 'ХОЧУ',
           planned: week.want.planned,
           planMade: week.planMade,
           fact: actual(week.want.actual, 'потратили'),
@@ -61,7 +62,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:goal'),
           envelope: Envelope.savings,
-          label: '🐷 ЦЕЛЬ',
+          label: 'ЦЕЛЬ',
           planned: week.goal.planned,
           planMade: week.planMade,
           fact: actual(week.goal.actual, 'отложили'),
@@ -92,6 +93,13 @@ class _Row extends StatelessWidget {
   /// Факт минус план; null — сравнивать пока не с чем.
   final int? diff;
 
+  /// Тот же значок, что в листе плана.
+  Pic get _pic => switch (envelope) {
+        Envelope.needs => Pic.basket,
+        Envelope.wants => Pic.heart,
+        Envelope.savings => Pic.jar,
+      };
+
   @override
   Widget build(BuildContext context) {
     final int? d = planMade ? diff : null;
@@ -112,6 +120,13 @@ class _Row extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
       child: Text.rich(
         TextSpan(children: <InlineSpan>[
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: Gap.xs),
+              child: Pictogram(_pic, size: 20, color: WorldColors.of(envelope)),
+            ),
+          ),
           TextSpan(
               text: '$label  ',
               style: const TextStyle(fontWeight: FontWeight.w800)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/feel.dart';
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
@@ -221,24 +222,24 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       const ValueKey<String>('job:offer'),
       <Widget>[
         _Row(
-          icon: '💰',
+          icon: Pic.coin,
           label: 'Заплатят',
           value: '${offer.pay}',
           valueKey: 'job:offer:pay',
         ),
         _Row(
-          icon: '⭐',
+          icon: Pic.star,
           label: 'Ещё за эффективность',
           value: 'до ${offer.efficiencyBonusMax}',
         ),
         _Row(
-          icon: '⚡',
+          icon: Pic.spark,
           label: 'Потратишь энергии',
           value: WorldHud.energyText(offer.energyCost),
           valueKey: 'job:offer:energy',
         ),
         _Row(
-          icon: '📅',
+          icon: Pic.week,
           label: 'Смен на неделе осталось',
           value: '${offer.shiftsLeft}',
         ),
@@ -325,17 +326,17 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             style: text.titleLarge),
         const SizedBox(height: Gap.sm),
         _Row(
-            icon: '💰',
+            icon: Pic.coin,
             label: 'Оплата',
             value: '+$pay',
             valueKey: 'job:result:pay'),
         _Row(
-            icon: '⭐',
+            icon: Pic.star,
             label: 'За эффективность',
             value: '+$bonus',
             valueKey: 'job:result:bonus'),
         _Row(
-            icon: '⚡',
+            icon: Pic.spark,
             label: good
                 ? 'Энергии потрачено (с хорошей сменой)'
                 : 'Энергии потрачено',
@@ -343,13 +344,13 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             valueKey: 'job:result:energy'),
         if (r.happiness != 0)
           _Row(
-              icon: '😊',
+              icon: Pic.smile,
               label: 'Настроение',
               value: r.happiness > 0 ? '+${r.happiness}' : '−${-r.happiness}',
               valueKey: 'job:result:happiness'),
         if (good)
           const _Row(
-              icon: '📈',
+              icon: Pic.chart,
               label: 'Опыт',
               value: '+1',
               valueKey: 'job:result:exp'),
@@ -359,7 +360,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       <Widget>[
         if (slider) ...<Widget>[
           if (!land) const SizedBox(height: Gap.md),
-          Text('Сколько отложить на цель? 🐷 ${_toGoal.round()}',
+          Text('Сколько отложить на цель? ${_toGoal.round()}',
               key: const ValueKey<String>('job:slider:value'),
               style: text.titleMedium),
           Slider(
@@ -407,7 +408,7 @@ class _Row extends StatelessWidget {
     this.valueKey,
   });
 
-  final String icon;
+  final Pic icon;
   final String label;
   final String value;
   final String? valueKey;
@@ -417,7 +418,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: Gap.xs),
         child: Row(
           children: <Widget>[
-            Text(icon, style: const TextStyle(fontSize: 20)),
+            Pictogram(icon, size: 24, color: WorldColors.text),
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(label, style: gameText(context)),

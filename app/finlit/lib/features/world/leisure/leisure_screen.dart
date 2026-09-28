@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
@@ -45,11 +46,11 @@ class LeisureScreen extends StatefulWidget {
         _ => 'дома, в комнате',
       };
 
-  static String iconOf(String kind) => switch (kind) {
-        'park' => '🌳',
-        'cafe' => '🧁',
-        'cinema' => '🎬',
-        _ => '🐾',
+  static Pic iconOf(String kind) => switch (kind) {
+        'park' => Pic.leaf,
+        'cafe' => Pic.cake,
+        'cinema' => Pic.play,
+        _ => Pic.paw,
       };
 
   @override
@@ -344,19 +345,26 @@ class _OptionCard extends StatelessWidget {
         if (!compact && b.nextStep != null) 'Что можно: ${b.nextStep}',
       ],
     ];
+    Widget stat(String key, Pic pic, Color color, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Pictogram(pic, size: 18, color: color),
+            const SizedBox(width: Gap.xs),
+            Flexible(
+              child: Text(
+                  key: ValueKey<String>(key),
+                  text,
+                  style: const TextStyle(fontSize: 16)),
+            ),
+          ],
+        );
     final List<Widget> stats = <Widget>[
-      Text(
-          key: ValueKey<String>('leisure:price:${e.id}'),
-          e.price == 0 ? '💰 бесплатно' : '💰 ${e.price}',
-          style: const TextStyle(fontSize: 16)),
-      Text(
-          key: ValueKey<String>('leisure:energy:${e.id}'),
-          '⚡ ${WorldHud.energyText(energy)}',
-          style: const TextStyle(fontSize: 16)),
-      Text(
-          key: ValueKey<String>('leisure:happiness:${e.id}'),
-          '😊 +${e.happiness}',
-          style: const TextStyle(fontSize: 16)),
+      stat('leisure:price:${e.id}', Pic.coin, WorldColors.gold,
+          e.price == 0 ? 'бесплатно' : '${e.price}'),
+      stat('leisure:energy:${e.id}', Pic.spark, WorldColors.energy,
+          WorldHud.energyText(energy)),
+      stat('leisure:happiness:${e.id}', Pic.smile, WorldColors.mood,
+          '+${e.happiness}'),
     ];
     // Карточка сетки 2 × 2: предупреждение слева от кнопки, а не над ней,
     // иначе две строки карточек не влезают в 640 × 360.
@@ -385,9 +393,8 @@ class _OptionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text(LeisureScreen.iconOf(e.id),
-                  style: TextStyle(
-                      fontSize: compact ? 20 : 28, height: compact ? 1 : null)),
+              Pictogram(LeisureScreen.iconOf(e.id),
+                  size: compact ? 22 : 30, color: WorldColors.textSoft),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Column(

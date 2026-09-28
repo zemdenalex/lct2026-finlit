@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/feel.dart';
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_state.dart';
@@ -59,7 +60,7 @@ class _PlanSheetState extends State<_PlanSheet> {
 
   @override
   Widget build(BuildContext context) {
-    Widget row(String icon, String name, Color color, int value,
+    Widget row(Pic icon, String name, Color color, int value,
             void Function(int) put) =>
         _EnvelopeRow(
           icon: icon,
@@ -83,9 +84,11 @@ class _PlanSheetState extends State<_PlanSheet> {
             Text('Разложи $total монет. Счёт недели — $bill: он спишется '
                 'из НУЖНО в конце недели.'),
             const SizedBox(height: Gap.sm),
-            row('🧺', 'НУЖНО', WorldColors.needs, need, (int v) => need = v),
-            row('🎈', 'ХОЧУ', WorldColors.wants, want, (int v) => want = v),
-            row('🐷', 'ЦЕЛЬ', WorldColors.goal, goal, (int v) => goal = v),
+            row(Pic.basket, 'НУЖНО', WorldColors.needs, need,
+                (int v) => need = v),
+            row(Pic.heart, 'ХОЧУ', WorldColors.wants, want,
+                (int v) => want = v),
+            row(Pic.jar, 'ЦЕЛЬ', WorldColors.goal, goal, (int v) => goal = v),
             const SizedBox(height: Gap.xs),
             Text(
               rest > 0
@@ -130,7 +133,7 @@ class _EnvelopeRow extends StatelessWidget {
     required this.onPlus,
   });
 
-  final String icon;
+  final Pic icon;
   final String name;
   final Color color;
   final int value;
@@ -142,7 +145,7 @@ class _EnvelopeRow extends StatelessWidget {
         label: '$name: $value',
         child: Row(
           children: <Widget>[
-            Text(icon, style: const TextStyle(fontSize: 20)),
+            Pictogram(icon, size: 24, color: color),
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(name,

@@ -5,6 +5,7 @@ import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -322,7 +323,7 @@ class _ChoiceButton extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(c.label, style: const TextStyle(fontSize: 16)),
-                Text(c.preview.text,
+                PicText(c.preview.text,
                     key: ValueKey<String>('event:preview:${c.id}'),
                     style: const TextStyle(
                         fontSize: 15, color: WorldColors.textSoft)),

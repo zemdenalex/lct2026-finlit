@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/leisure/leisure_screen.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -114,13 +115,13 @@ void main() {
                   .widget<Text>(
                       find.byKey(ValueKey<String>('leisure:energy:$id')))
                   .data,
-              '⚡ ${WorldHud.energyText(-i.energy)}');
+              WorldHud.energyText(-i.energy));
           expect(
               tester
                   .widget<Text>(
                       find.byKey(ValueKey<String>('leisure:happiness:$id')))
                   .data,
-              '😊 +${i.happiness}');
+              '+${i.happiness}');
         }
 
         expectCard('park');
@@ -421,7 +422,12 @@ void main() {
         expect(find.text(e.title), findsOneWidget);
         expect(tester.takeException(), isNull);
         for (final PendingEventChoice c in e.choices) {
-          expect(own(tester, 'event:preview:${c.id}'), c.preview.text);
+          expect(
+              tester
+                  .widget<PicText>(
+                      find.byKey(ValueKey<String>('event:preview:${c.id}')))
+                  .text,
+              c.preview.text);
         }
 
         await tap(tester, 'event:choice:just_play_park');
