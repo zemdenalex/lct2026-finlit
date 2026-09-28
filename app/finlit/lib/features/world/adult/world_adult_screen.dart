@@ -340,7 +340,7 @@ class _Content extends StatelessWidget {
           const Text('Это не оценка, а то, где сейчас Финни.', style: kitSoft),
           const SizedBox(height: Gap.xs),
           _Line('Игровых недель: ${s.weekNo}', id: 'adult:weeks'),
-          _Line('Где живёт Финни: ${stageTitle(s.stage)}'),
+          _Line('Финни живёт ${_lowerFirst(stageTitle(s.stage))}'),
           _Line('Очков роста: ${s.growthPoints}'),
           _Line('Смен на работе: ${s.experience}'),
           _Line(s.activeGoalId == null
@@ -583,3 +583,7 @@ class _ChildAsks extends StatelessWidget {
         ),
       );
 }
+
+/// «В Москве» → «в Москве»: только первая буква, имя города остаётся.
+String _lowerFirst(String s) =>
+    s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

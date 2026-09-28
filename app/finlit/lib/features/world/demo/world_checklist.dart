@@ -8,6 +8,7 @@
 library;
 
 import '../../../domain/world/contract.dart';
+import '../review/week_review_screen.dart';
 import '../world_routes.dart';
 
 /// Откуда отметка: приложение доказывает шаг само или смотрит эксперт.
@@ -260,9 +261,6 @@ abstract final class WorldChecklist {
   ];
 }
 
-/// Название стадии. 🟡 Названия на экране ещё обсуждаются (open-questions T3).
-String stageTitle(WorldStage s) => switch (s) {
-      WorldStage.village => 'деревня',
-      WorldStage.town => 'пригород',
-      WorldStage.moscow => 'Москва',
-    };
+/// Название стадии — решение Дениса 28.09 (`economy.json →
+/// growth.stages[].name`), как на итогах недели.
+String stageTitle(WorldStage s) => WeekReviewScreen.stageName(s);

@@ -31,11 +31,13 @@ class WeekReviewScreen extends StatefulWidget {
         WorldStage.moscow => null,
       };
 
-  /// 🟡 Названия стадий ещё обсуждаются (контракт, T3).
+  /// Названия стадий — решение Дениса 28.09 (`economy.json →
+  /// growth.stages[].name`). 🟡 Контракт их не отдаёт, поэтому копия здесь;
+  /// меняются в файле — меняются и тут.
   static String stageName(WorldStage s) => switch (s) {
-        WorldStage.village => 'Деревня',
-        WorldStage.town => 'Пригород',
-        WorldStage.moscow => 'Москва',
+        WorldStage.village => 'В деревне',
+        WorldStage.town => 'В городе',
+        WorldStage.moscow => 'В Москве',
       };
 
   /// Своих денег на счета: НУЖНО + ХОЧУ + заработок (копилка — нет).
