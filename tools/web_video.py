@@ -3,7 +3,7 @@
     python tools/web_video.py https://finni.archifex.space/demo/ out.mp4 "say:Финни переезжает" "=Начать" ...
 
 Steps are the same as tools/web_walk.py: a button label (substring; '=' prefix — exact; '@N' suffix — the
-Nth match, for a label repeated under several items), 'type:TEXT',
+Nth match, for a label repeated under several items; '*N' suffix — click N times quickly), 'type:TEXT',
 'wait:N' (ms). Plus 'say:TEXT' — a caption at the bottom of the frame until the next 'say:' ('say:'
 alone hides it). Each click is followed by PAUSE ms so a viewer can follow. Needs `pip install
 playwright`, Microsoft Edge and ffmpeg on PATH (webm → mp4, H.264).
@@ -82,10 +82,17 @@ def main() -> None:
                 pg.keyboard.type(s[5:], delay=120)
                 pg.wait_for_timeout(600)
             else:
+                times = 1  # '+ button*10' — ten quick clicks (a stepper that adds 10 per tap)
+                if "*" in s and s.rsplit("*", 1)[1].isdigit():
+                    s, times = s.rsplit("*", 1)[0], int(s.rsplit("*", 1)[1])
                 el = find(pg, s)
                 if el is None:
                     print(f"!! step {i} '{s}' not found — video stops here")
                     break
+                for _ in range(times - 1):
+                    el.evaluate("e => e.click()")
+                    pg.wait_for_timeout(250)
+                    el = find(pg, s) or el
                 el.evaluate("e => e.click()")
                 pg.wait_for_timeout(PAUSE)
         pg.wait_for_timeout(1200)
