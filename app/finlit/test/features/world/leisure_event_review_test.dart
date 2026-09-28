@@ -64,8 +64,7 @@ void main() {
           .data!;
       expect(delta, contains('😊 +${after.happiness - before.happiness}'));
       expect(textIn(tester, 'hud:energy'), WorldHud.energyText(after.energy));
-      expect(
-          textIn(tester, 'hud:happiness'), startsWith('${after.happiness} '));
+      expect(textIn(tester, 'hud:happiness'), '${after.happiness}');
     });
 
     testWidgets('кино без денег: кнопка погашена, причина мира на карточке',

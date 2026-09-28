@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
+import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 
@@ -8,7 +10,9 @@ import '../world_layout.dart';
 /// ⚡ полоса + число · 😊 полоса + число + лицо.
 ///
 /// 🔴 Цвет не единственный сигнал (ТЗ 3.6.5): у каждого ресурса иконка,
-/// число и подпись для озвучки. Шрифт HUD — обычный, не пиксельный
+/// число и подпись для озвучки. Иконки векторные (`Pic`), не эмодзи: эмодзи
+/// на Android 8 и в браузере рисуются системным шрифтом по-разному
+/// (`docs/design-system.md` §5). Шрифт HUD — обычный, не пиксельный
 /// (`docs/game/screen-home-room.md`, «Не делать»).
 ///
 /// Переиспользуется экранами потока B: `WorldHud(snapshot: …)`.
@@ -32,13 +36,6 @@ class WorldHud extends StatelessWidget {
         : r.toStringAsFixed(1).replaceAll('.', ',');
   }
 
-  /// Лицо 😊 — третий сигнал рядом с числом и полосой.
-  static String faceOf(int happiness) => happiness < 35
-      ? '😟'
-      : happiness < 65
-          ? '🙂'
-          : '😄';
-
   static void _hint(BuildContext context, String title, String text) {
     showDialog<void>(
       context: context,
@@ -60,52 +57,56 @@ class WorldHud extends StatelessWidget {
     final String energy = energyText(s.energy);
     final Widget coins = _Cell(
       key: const ValueKey<String>('hud:coins'),
-      icon: '💰',
+      icon: Pic.coin,
+      iconColor: WorldColors.gold,
       value: '${s.available}',
       caption: 'есть',
       semantic: 'Монет доступно: ${s.available}',
       onTap: () => _hint(
           context,
-          '💰 Монеты',
+          'Монеты',
           'Сколько можно тратить сейчас: НУЖНО, ХОЧУ, заработок '
               'и неразложенные карманные. Копилка сюда не входит.'),
     );
     final Widget saved = _Cell(
       key: const ValueKey<String>('hud:saved'),
-      icon: '🐷',
+      icon: Pic.jar,
+      iconColor: WorldColors.needs,
       value: '${s.saved}',
       caption: 'в копилке',
       semantic: 'Накоплено на цель: ${s.saved}',
       onTap: () => _hint(
           context,
-          '🐷 Копилка',
+          'Копилка',
           'Сколько накоплено на цель. Эти монеты не тратятся '
               'на покупки — только на цель.'),
     );
     final Widget energyMeter = _Meter(
       key: const ValueKey<String>('hud:energy'),
-      icon: '⚡',
+      icon: Pic.spark,
+      iconColor: WorldColors.energy,
       fill: (s.energy / energyMax).clamp(0.0, 1.0),
-      color: AppColors.coinDeep,
+      color: WorldColors.energy,
       value: energy,
       semantic: 'Энергия: $energy из 14',
       onTap: () => _hint(
           context,
-          '⚡ Энергия',
+          'Энергия',
           'Силы на неделю. Работа и отдых тратят энергию. '
               'Кончилась — неделя закончилась. Лечь спать '
               'пораньше — бонус к настроению.'),
     );
     final Widget happinessMeter = _Meter(
       key: const ValueKey<String>('hud:happiness'),
-      icon: '😊',
+      icon: Pic.smile,
+      iconColor: WorldColors.mood,
       fill: (s.happiness / 100).clamp(0.0, 1.0),
-      color: AppColors.needs,
-      value: '${s.happiness} ${faceOf(s.happiness)}',
+      color: WorldColors.mood,
+      value: '${s.happiness}',
       semantic: 'Настроение: ${s.happiness} из 100',
       onTap: () => _hint(
           context,
-          '😊 Настроение',
+          'Настроение',
           'Как чувствует себя Финни, от 0 до 100. Отдых, '
               'питомцы, вкусная еда и новые вещи радуют. '
               'С хорошим настроением работа даётся легче.'),
@@ -143,7 +144,7 @@ class WorldHud extends StatelessWidget {
             ],
           );
     return Material(
-      color: AppColors.surface,
+      color: WorldColors.panel,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
         child: content,
@@ -156,13 +157,15 @@ class _Cell extends StatelessWidget {
   const _Cell({
     super.key,
     required this.icon,
+    required this.iconColor,
     required this.value,
     required this.caption,
     required this.semantic,
     required this.onTap,
   });
 
-  final String icon;
+  final Pic icon;
+  final Color iconColor;
   final String value;
   final String caption;
   final String semantic;
@@ -188,13 +191,14 @@ class _Cell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: <Widget>[
-                    Text(icon, style: const TextStyle(fontSize: 18)),
+                    Pictogram(icon, size: 20, color: iconColor),
                     const SizedBox(width: Gap.xs),
-                    Text(value, style: AppType.number(18)),
+                    Text(value,
+                        style: AppType.number(18, color: WorldColors.text)),
                     const SizedBox(width: Gap.xs),
                     Text(caption,
                         style: const TextStyle(
-                            fontSize: 13, color: AppColors.inkSoft)),
+                            fontSize: 13, color: WorldColors.textSoft)),
                   ],
                 ),
               ),
@@ -208,6 +212,7 @@ class _Meter extends StatelessWidget {
   const _Meter({
     super.key,
     required this.icon,
+    required this.iconColor,
     required this.fill,
     required this.color,
     required this.value,
@@ -215,7 +220,8 @@ class _Meter extends StatelessWidget {
     required this.onTap,
   });
 
-  final String icon;
+  final Pic icon;
+  final Color iconColor;
   final double fill;
   final Color color;
   final String value;
@@ -234,7 +240,7 @@ class _Meter extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: Row(
               children: <Widget>[
-                Text(icon, style: const TextStyle(fontSize: 16)),
+                Pictogram(icon, size: 18, color: iconColor),
                 const SizedBox(width: Gap.xs),
                 Expanded(
                   child: ClipRRect(
@@ -243,7 +249,7 @@ class _Meter extends StatelessWidget {
                       value: fill,
                       minHeight: 8,
                       color: color,
-                      backgroundColor: AppColors.grid,
+                      backgroundColor: WorldColors.raised,
                     ),
                   ),
                 ),
@@ -252,7 +258,8 @@ class _Meter extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 76),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(value, style: AppType.number(15)),
+                    child: Text(value,
+                        style: AppType.number(15, color: WorldColors.text)),
                   ),
                 ),
               ],

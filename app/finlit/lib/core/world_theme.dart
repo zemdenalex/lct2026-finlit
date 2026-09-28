@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../domain/models/envelope.dart';
 import 'icons.dart';
 import 'theme.dart';
 
@@ -68,6 +69,19 @@ abstract final class WorldColors {
 
   /// Уступ тихой кнопки и плитки.
   static const Color raisedEdge = Color(0xFF1A1D3A);
+
+  /// Цвет конверта. Никогда не единственный признак: рядом слово и иконка.
+  static Color of(Envelope e) => switch (e) {
+        Envelope.needs => needs,
+        Envelope.wants => wants,
+        Envelope.savings => goal,
+      };
+
+  static Color bgOf(Envelope e) => switch (e) {
+        Envelope.needs => needsBg,
+        Envelope.wants => wantsBg,
+        Envelope.savings => goalBg,
+      };
 }
 
 /// Скругления мира — одна шкала 6 · 10 · 14 · 20.
