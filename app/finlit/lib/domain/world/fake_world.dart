@@ -518,6 +518,14 @@ class FakeWorld implements World {
   @override
   double get cheapestActionEnergy => _cheapestAction;
 
+  @override
+  WeekBillParts get weeklyBillParts => (
+        food: _foods[_foodId]!.price,
+        petFood: _petFoodBill,
+        rent: _homes[_rentHomeId]!.rent,
+        extra: _extraBill,
+      );
+
   /// Самое дешёвое по ⚡ действие, доступное сейчас.
   double get _cheapestAction {
     double best = double.infinity;

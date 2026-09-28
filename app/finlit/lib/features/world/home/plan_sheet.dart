@@ -6,6 +6,7 @@ import '../../../core/feel.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../shop/shop_kit.dart' show billPartsText;
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
@@ -44,6 +45,7 @@ class _PlanSheetState extends State<_PlanSheet> {
 
   late final int total = widget.state.snapshot.unallocated;
   late final int bill = widget.state.snapshot.weeklyBill;
+  late final WeekBillParts parts = widget.state.world.weeklyBillParts;
 
   /// Подсказка по умолчанию: сначала счета недели, остальное — в ХОЧУ.
   /// Ребёнок двигает сам.
@@ -82,8 +84,9 @@ class _PlanSheetState extends State<_PlanSheet> {
             Text('План недели',
                 style: AppType.title(21, color: WorldColors.text)),
             const SizedBox(height: Gap.xs),
-            Text('Разложи $total монет. Счёт недели — $bill: он спишется '
-                'из НУЖНО в конце недели.'),
+            Text('Разложи $total монет. Счёт недели — $bill '
+                '(${billPartsText(parts)}): он спишется из НУЖНО в конце '
+                'недели.'),
             const SizedBox(height: Gap.sm),
             row(Pic.basket, 'НУЖНО', WorldColors.needs, need,
                 (int v) => need = v),

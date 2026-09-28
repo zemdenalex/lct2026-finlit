@@ -158,6 +158,27 @@ void main() {
       }
     });
 
+    // Ловит: доска не говорит, что смена — мини-игра (дизайнер 28.09 не
+    // нашла игры), или строка пропадает, когда наверху баннер фазы.
+    for (final bool planned in <bool>[true, false]) {
+      testWidgets(
+          'первая строка: каждая смена — мини-игра '
+          '(${planned ? 'неделя идёт' : 'до плана, с баннером'})',
+          (WidgetTester tester) async {
+        final World w = kind.make();
+        ok(w.startWeek());
+        if (planned) ok(w.plan(needs: 250, wants: 0, goal: 0));
+        await pump(tester, w);
+        expect(find.byKey(const ValueKey<String>('jobs:banner')),
+            planned ? findsNothing : findsOneWidget);
+        expect(
+            tester
+                .widget<Text>(find.byKey(const ValueKey<String>('jobs:intro')))
+                .data,
+            contains('мини-игра'));
+      });
+    }
+
     testWidgets('до плана недели смену не взять, и сказано почему',
         (WidgetTester tester) async {
       final World w = kind.make();

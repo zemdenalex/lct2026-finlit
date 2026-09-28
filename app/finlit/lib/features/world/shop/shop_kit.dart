@@ -119,6 +119,17 @@ int weeklyBillAfter(World w, WorldCatalogItem e) {
   }
 }
 
+/// Счёт недели по частям словами: «еда 60 · корм питомца 20 · жильё 30».
+///
+/// Корм — отдельной строкой, чтобы ребёнок видел его до конца недели
+/// (фидбек дизайнера 28.09, п. 9). Нулевые части не называются, кроме еды.
+String billPartsText(WeekBillParts p) => <String>[
+      'еда ${p.food}',
+      if (p.petFood > 0) 'корм питомца ${p.petFood}',
+      if (p.rent > 0) 'жильё ${p.rent}',
+      if (p.extra > 0) 'добавка ${p.extra}',
+    ].join(' · ');
+
 /// Откуда платим: конверт иконкой и словом (не только цветом).
 enum PayFrom { need, want, goal }
 

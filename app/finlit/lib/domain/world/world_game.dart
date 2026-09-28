@@ -362,6 +362,14 @@ class WorldGame implements World {
   }
 
   @override
+  WeekBillParts get weeklyBillParts => (
+        food: _state.foodBill,
+        petFood: _state.petFoodBill,
+        rent: _state.rentBill,
+        extra: _state.extraBill,
+      );
+
+  @override
   double get cheapestActionEnergy {
     double best = double.infinity;
     for (final WorldLeisure l in config.leisure) {

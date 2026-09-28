@@ -8,6 +8,7 @@ import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../shop/shop_kit.dart' show billPartsText;
 import 'plan_fact_view.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
@@ -54,6 +55,10 @@ class WeekReviewScreen extends StatefulWidget {
 
 class _WeekReviewScreenState extends State<WeekReviewScreen> {
   late final ResourceSnapshot _before;
+
+  /// Части счёта — в тот же миг, что [_before]: после оплаты мир уже
+  /// считает счёт следующей недели.
+  late final WeekBillParts _billParts;
   WorldResult? _bills;
   bool _paid = false;
 
@@ -67,6 +72,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     super.initState();
     final WorldState ws = context.read<WorldState>();
     _before = ws.snapshot;
+    _billParts = ws.world.weeklyBillParts;
     _paidOnOpen =
         ws.phase == WeekPhase.review && (_week(ws.world)?.billsPaid ?? false);
     _paid = _paidOnOpen;
@@ -473,7 +479,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         icon: Icons.receipt_long_rounded,
         tone: short > 0 && !_paid ? _Tone.warn : _Tone.info,
         title: 'Счета недели: $bill 💰',
-        text: 'Еда, корм питомцам и жильё. Своих монет было $money 💰'
+        text: 'Из них ${billPartsText(_billParts)}. Своих монет было $money 💰'
             '${short > 0 ? ' — не хватает $short.' : ' — хватает.'}',
       ),
       const SizedBox(height: Gap.sm),

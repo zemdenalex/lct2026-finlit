@@ -25,6 +25,11 @@ class JobBoardScreen extends StatelessWidget {
   /// Карточка смены не уже этого: в альбомной 640 dp — две колонки.
   static const double _minCard = 260;
 
+  /// Первая строка доски: что здесь делают и что каждая смена — мини-игра.
+  static const String introText =
+      'Выбери работу — каждая смена это мини-игра. Сколько заплатят — '
+      'видно сразу.';
+
   /// Подпись над доской, если сейчас не работается совсем.
   static String? _phaseBanner(WeekPhase phase) => switch (phase) {
         WeekPhase.onboarding => 'Работа откроется, когда начнётся неделя.',
@@ -63,6 +68,7 @@ class JobBoardScreen extends StatelessWidget {
         context,
         'Что здесь?',
         'Это доска «Требуется…» — здесь берут смены.\n\n'
+            'Работа — это финансовые задания: каждая смена — мини-игра.\n\n'
             '«Заплатят» — сколько монет дадут за смену. Число известно '
             'заранее и не уменьшится от ошибок или времени.\n'
             '⭐ — можно получить ещё немного сверху, если сделать хорошо.\n'
@@ -161,14 +167,17 @@ class JobBoardScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    // Всегда, и при баннере фазы тоже: из комнаты сюда
+                    // ведёт «Работа», и ребёнок должен сразу понять, что
+                    // каждая смена — мини-игра (фидбек дизайнера 28.09).
+                    const Text(introText,
+                        key: ValueKey<String>('jobs:intro'),
+                        style:
+                            TextStyle(fontSize: 16, color: WorldColors.text)),
+                    const SizedBox(height: Gap.sm),
                     if (banner != null) ...<Widget>[
                       _Banner(text: banner),
                       const SizedBox(height: Gap.md),
-                    ] else ...<Widget>[
-                      const Text(
-                          'Выбери смену. Сколько заплатят — видно сразу.',
-                          style: TextStyle(fontSize: 16, color: WorldColors.text)),
-                      const SizedBox(height: Gap.sm),
                     ],
                     ...sections,
                   ],
@@ -202,7 +211,8 @@ class _Banner extends StatelessWidget {
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(text,
-                  style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+                  style:
+                      const TextStyle(fontSize: 16, color: WorldColors.text)),
             ),
           ],
         ),

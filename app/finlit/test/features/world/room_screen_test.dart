@@ -7,6 +7,11 @@ import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
+import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/leisure/leisure_screen.dart';
+import 'package:finlit/features/world/piggy/piggy_screen.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
@@ -58,6 +63,14 @@ class _CostWorld extends FakeWorld {
   @override
   double get cheapestActionEnergy => snapshot.energy + over;
 }
+
+/// Размеры S1 из брифа этапа 1 (фидбек дизайнера 28.09): обе ориентации,
+/// узкий и длинный экран.
+const Map<String, Size> _roomSizes = <String, Size>{
+  ...bothOrientations,
+  'альбомная 800×360': Size(800, 360),
+  'портрет 360×800': Size(360, 800),
+};
 
 void main() {
   // AppState.boot() читает контент через rootBundle, а он кеширует Future
@@ -126,8 +139,8 @@ void main() {
 
     // Ловит: на маленьком телефоне с крупным шрифтом HUD, Финни, карточки или
     // кнопки вылезают за экран (ТЗ 2.5.3.1: всё без прокрутки на 360 dp) —
-    // в альбомной (основной) и в портрете.
-    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    // в альбомной (основной) и в портрете, на узком и на длинном экране.
+    for (final MapEntry<String, Size> o in _roomSizes.entries) {
       for (final double scale in <double>[1, 1.3]) {
         testWidgets('помещается без прокрутки · ${o.key} · шрифт $scale',
             (WidgetTester tester) async {
@@ -152,6 +165,7 @@ void main() {
             'room:nav:plan',
             'room:nav:jobs',
             'room:nav:shop',
+            'room:nav:leisure',
             'room:nav:piggy',
             'room:nav:progress',
             'room:adult',
@@ -198,12 +212,16 @@ void main() {
               'plan',
               'jobs',
               'shop',
+              'leisure',
               'piggy',
               'progress'
             ])
+              // Подпись — `Text`; значок Material тоже рисуется RichText.
               shownTextSize(tester.renderObject<RenderParagraph>(
                   find.descendant(
-                      of: find.byKey(ValueKey<String>('room:nav:$id')),
+                      of: find.descendant(
+                          of: find.byKey(ValueKey<String>('room:nav:$id')),
+                          matching: find.byType(Text)),
                       matching: find.byType(RichText)))),
           ];
           for (final double s in sizes) {
@@ -283,13 +301,19 @@ void main() {
       });
       await _settle(tester);
       final WorldCatalogItem goal = world.catalogItem('pet_hamster')!;
-      expect(
-          find.descendant(
-              of: find.byKey(const ValueKey<String>('room:goal')),
-              matching: find.textContaining(
-                  '${goal.title} · ${world.snapshot.saved} из ${goal.price}',
-                  findRichText: true)),
-          findsOneWidget);
+      final int saved = world.snapshot.saved;
+      for (final String part in <String>[
+        goal.title,
+        '$saved из ${goal.price}',
+        'осталось ${goal.price - saved}',
+      ]) {
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey<String>('room:goal')),
+                matching: find.textContaining(part, findRichText: true)),
+            findsOneWidget,
+            reason: part);
+      }
     });
 
     // Ловит: «Спать» не закрывает неделю или не ведёт к итогам.
@@ -311,6 +335,130 @@ void main() {
       await _step(tester);
       expect(find.byType(RoomScreen), findsNothing);
       expect(find.byType(WeekReviewScreen), findsOneWidget);
+    });
+
+    // Ловит: цель снова уехала вниз или в столбец управления (дизайнер
+    // 28.09: показатели сверху, управление снизу) — или полоса цели не
+    // открывает копилку.
+    for (final MapEntry<String, Size> o in _roomSizes.entries) {
+      testWidgets('цель наверху, над комнатой, тап — копилка · ${o.key}',
+          (WidgetTester tester) async {
+        final World world = _livingWorld(kind);
+        ok(world.chooseGoal('pet_hamster'));
+        await tester.runAsync(() async {
+          await pumpWorldScreen(tester, const RoomScreen(),
+              world: world, size: o.value);
+        });
+        await _settle(tester);
+        final Rect scene = tester.getRect(find.byType(RoomScene));
+        final Finder goalKey = find.byKey(const ValueKey<String>('room:goal'));
+        final Rect goal = tester.getRect(goalKey);
+        final Rect coins =
+            tester.getRect(find.byKey(const ValueKey<String>('hud:coins')));
+        expect(goal.bottom, lessThanOrEqualTo(scene.top + 0.5),
+            reason: 'цель $goal ниже верха комнаты $scene');
+        expect(goal.top, lessThan(coins.bottom + 64),
+            reason: 'цель $goal оторвана от HUD $coins');
+        expect(goal.height, greaterThanOrEqualTo(48));
+        await tester.tap(goalKey);
+        await _step(tester);
+        expect(find.byType(PiggyScreen), findsOneWidget);
+      });
+    }
+
+    // Ловит: раздел пропал с панели, открывает не тот экран, или игры
+    // снова спрятаны за «Заданиями» (дизайнер 28.09 их не нашла): шесть
+    // кнопок, у каждой свой экран, «Работа» — это мини-игры.
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      for (final (String id, String label, Finder Function() opened)
+          in <(String, String, Finder Function())>[
+        (
+          'plan',
+          'План',
+          () => find.byKey(const ValueKey<String>('plan:confirm'))
+        ),
+        ('jobs', 'Работа', () => find.byType(JobBoardScreen)),
+        ('shop', 'Магазин', () => find.byType(WorldShopScreen)),
+        ('leisure', 'Прогулки', () => find.byType(LeisureScreen)),
+        ('piggy', 'Копилка', () => find.byType(PiggyScreen)),
+        ('progress', 'Прогресс', () => find.byType(HistoryScreen)),
+      ]) {
+        testWidgets('панель: «$label» открывает свой экран · ${o.key}',
+            (WidgetTester tester) async {
+          // «План» открывает лист только до плана недели.
+          final World world = kind.make();
+          ok(world.startWeek());
+          if (id != 'plan') ok(world.plan(needs: 250, wants: 100, goal: 50));
+          await tester.runAsync(() async {
+            await pumpWorldScreen(tester, const RoomScreen(),
+                world: world, size: o.value);
+          });
+          await _settle(tester);
+          final Finder navItems = find.byWidgetPredicate((Widget w) {
+            final Key? k = w.key;
+            return k is ValueKey<String> && k.value.startsWith('room:nav:');
+          });
+          expect(navItems, findsNWidgets(6));
+          final Finder item = find.byKey(ValueKey<String>('room:nav:$id'));
+          expect(_textIn(tester, 'room:nav:$id'), label);
+          await tester.tap(item);
+          await _step(tester);
+          expect(opened(), findsOneWidget);
+        });
+      }
+    }
+
+    // Ловит: TalkBack читает «Работа» без слова «мини-игры» — незрячий
+    // ребёнок тоже не найдёт игры.
+    testWidgets('«Работа» для TalkBack — «Работа — мини-игры»',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const RoomScreen(),
+            world: _livingWorld(kind));
+      });
+      await _settle(tester);
+      expect(find.bySemanticsLabel('Работа — мини-игры'), findsOneWidget);
+      sem.dispose();
+    });
+
+    // Ловит: корм питомца не виден до конца недели (дизайнер 28.09, п. 9):
+    // план недели и итоги называют только сумму счёта.
+    testWidgets('корм питомца назван в плане недели и в счёте итогов',
+        (WidgetTester tester) async {
+      final World world = kind.make();
+      ok(world.startWeek());
+      ok(world.plan(needs: 0, wants: 0, goal: 200));
+      ok(world.chooseGoal('pet_fish'));
+      ok(world.buy('pet_fish'));
+      ok(world.sleep());
+      ok(world.payBills());
+      ok(world.startWeek()); // неделя 2: рыбка, купленная в неделе 1, ест
+      final String food =
+          'корм питомца ${world.catalogItem('pet_fish')!.weeklyCost}';
+
+      final WorldState state = WorldState(world);
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const RoomScreen(), state: state);
+      });
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey<String>('room:nav:plan')));
+      await _step(tester);
+      expect(find.textContaining(food), findsOneWidget,
+          reason: 'план недели: $food');
+
+      await tester.tap(find.byKey(const ValueKey<String>('plan:confirm')));
+      await _step(tester);
+      ok(world.sleep());
+      await pumpWorldScreen(tester, const WeekReviewScreen(),
+          world: world, size: landscape);
+      await tester.pump();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey<String>('review:bills')),
+              matching: find.textContaining(food, findRichText: true)),
+          findsWidgets,
+          reason: 'итоги: $food');
     });
   });
   // Ловит: посреди недели золотая кнопка — «Спать», хотя «Сейчас» зовёт

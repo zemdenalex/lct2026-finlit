@@ -964,6 +964,12 @@ abstract class World {
   /// комната по нему выбирает главную (золотую) кнопку.
   double get cheapestActionEnergy;
 
+  /// Из чего сложен [ResourceSnapshot.weeklyBill] этой недели: еда Финни,
+  /// корм питомцев (купленных раньше этой недели), жильё и добавка события.
+  /// Сумма частей равна `weeklyBill`. Экраны называют корм отдельной
+  /// строкой до счетов (фидбек дизайнера 28.09, п. 9).
+  WeekBillParts get weeklyBillParts;
+
   /// Карточка одной работы или null, если такой нет.
   JobOffer? offer(String jobId, {String? variant});
 
@@ -1119,3 +1125,6 @@ abstract class World {
   /// неделю — `parent.bonus.done`. Отказ журнал не пополняет.
   WorldResult parentExtraShift();
 }
+
+/// Части счёта недели ([World.weeklyBillParts]).
+typedef WeekBillParts = ({int food, int petFood, int rent, int extra});
