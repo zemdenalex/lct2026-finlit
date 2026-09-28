@@ -1,6 +1,5 @@
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/jobs/games/cashier_game.dart';
 import 'package:finlit/features/world/jobs/games/consultant_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
@@ -12,9 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
-FakeWorld _living() => FakeWorld()
-  ..startWeek()
-  ..plan(needs: 100, wants: 100, goal: 0);
+World _living(WorldKind kind) {
+  final World w = kind.make();
+  ok(w.startWeek());
+  ok(w.plan(needs: 100, wants: 100, goal: 0));
+  return w;
+}
 
 Future<void> _tap(WidgetTester tester, String key) async {
   final Finder f = find.byKey(ValueKey<String>(key));
@@ -145,214 +147,234 @@ void main() {
     expect(score, 0);
   });
 
-  testWidgets(
-      'смена с ошибками платит ровно ставку, ⚡ — цена карточки; '
-      'влезает в 360×640 при 1,3', (WidgetTester tester) async {
-    final FakeWorld world = _living();
-    final JobOffer offer = world.offer('cashier')!;
-    final ResourceSnapshot before = world.snapshot;
-    await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-        world: world, textScale: 1.3);
+  for (final WorldKind kind in worldKinds) {
+    testWidgets(
+        'смена с ошибками платит ровно ставку, ⚡ — цена карточки;  · $kind'
+        'влезает в 360×640 при 1,3', (WidgetTester tester) async {
+      final World world = _living(kind);
+      final JobOffer offer = world.offer('cashier')!;
+      final ResourceSnapshot before = world.snapshot;
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: world, textScale: 1.3);
 
-    expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey<String>('job:offer:pay')))
-            .data,
-        '${offer.pay}');
-    await _tap(tester, 'job:start');
-    await _playCashierWithMistakes(tester);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey<String>('job:offer:pay')))
+              .data,
+          '${offer.pay}');
+      await _tap(tester, 'job:start');
+      await _playCashierWithMistakes(tester);
 
-    final ResourceSnapshot after = world.snapshot;
-    expect(after.free - before.free, offer.pay);
-    expect(after.energy, closeTo(before.energy - offer.energyCost, 1e-9));
-    expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey<String>('job:result:pay')))
-            .data,
-        '+${offer.pay}');
-    expect(
-        tester
-            .widget<Text>(
-                find.byKey(const ValueKey<String>('job:result:bonus')))
-            .data,
-        '+0');
-    expect(tester.takeException(), isNull);
-  });
+      final ResourceSnapshot after = world.snapshot;
+      expect(after.free - before.free, offer.pay);
+      expect(after.energy, closeTo(before.energy - offer.energyCost, 1e-9));
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey<String>('job:result:pay')))
+              .data,
+          '+${offer.pay}');
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey<String>('job:result:bonus')))
+              .data,
+          '+0');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // Ловит: бонус на итоге считается «монеты − ставка» на экране, а не
   // offer.bonusFor(score); хорошая смена не отличается от обычной.
-  testWidgets('хорошая смена: бонус = bonusFor(оценка), ⚡ и 😊 — из итога',
-      (WidgetTester tester) async {
-    final FakeWorld world = _living();
-    final JobOffer offer = world.offer('cashier')!;
-    expect(offer.isGoodScore(1), isTrue);
-    final WorldState ws = await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-        world: world);
-    await _tap(tester, 'job:start');
-    await _coins(tester, <int>[2, 1]);
-    await _tap(tester, 'cashier:give');
-    await _tap(tester, 'cashier:next');
-    await _coins(tester, <int>[10, 10, 10, 5, 2, 1]);
-    await _tap(tester, 'cashier:give');
-    await _tap(tester, 'cashier:next');
-
-    final WorldResult r = ws.lastResult!;
-    expect(r.ok, isTrue, reason: r.reason);
-    String text(String key) =>
-        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
-    expect(text('job:result:bonus'), '+${offer.bonusFor(1)}');
-    expect(offer.bonusFor(1), greaterThan(0));
-    expect(text('job:result:title'), 'Смена сделана хорошо!');
-    expect(
-        find.byKey(const ValueKey<String>('job:result:exp')), findsOneWidget);
-    expect(world.snapshot.experience, 1);
-    expect(r.happiness, lessThan(0), reason: 'хорошая смена стоит 😊');
-    expect(text('job:result:happiness'), '−${-r.happiness}');
-    expect(text('job:result:energy'), WorldHud.energyText(-r.energy));
-    expect(-r.energy, greaterThan(offer.energyCost),
-        reason: 'сверх карточки — goodEnergyExtra');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('консультант в экране смены влезает в 360×640 при 1,3',
-      (WidgetTester tester) async {
-    final FakeWorld world = _living();
-    final JobOffer offer = world.offer('consultant')!;
-    final int free = world.snapshot.free;
-    await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('consultant')),
-        world: world, textScale: 1.3);
-    await _tap(tester, 'job:start');
-    await _tap(tester, 'consultant:shelf:bp_1:0');
-    await _tap(tester, 'consultant:shelf:bp_2:1');
-    await _tap(tester, 'consultant:shelf:bp_3:2');
-    await _tap(tester, 'consultant:scan');
-    await _tap(tester, 'consultant:pick:bp_2');
-    await _tap(tester, 'consultant:done');
-    // Без ошибок — ставка плюс весь бонус.
-    expect(world.snapshot.free - free, offer.pay + offer.efficiencyBonusMax);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('вышел посреди игры — ничего не изменилось',
-      (WidgetTester tester) async {
-    final FakeWorld world = _living();
-    final ResourceSnapshot before = world.snapshot;
-    await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-        world: world);
-    await _tap(tester, 'job:start');
-    await _coins(tester, <int>[2]);
-    await _tap(tester, 'job:back');
-
-    final ResourceSnapshot after = world.snapshot;
-    expect(after.free, before.free);
-    expect(after.goal, before.goal);
-    expect(after.energy, before.energy);
-    expect(after.experience, before.experience);
-    expect(after.shiftsThisWeek, before.shiftsThisWeek);
-  });
-
-  testWidgets('ползунок «на цель» переносит выбранную сумму',
-      (WidgetTester tester) async {
-    final FakeWorld world = _living();
-    // Светофор программиста — самая короткая смена.
-    await pumpWorldScreen(tester,
-        const JobPlayScreen(args: JobPlayArgs('programmer', variant: 'easy')),
-        world: world);
-    await _tap(tester, 'job:start');
-    for (final String id in <String>['red', 'yellow', 'green']) {
-      await _tap(tester, 'programmer:cmd:$id');
-    }
-    await _tap(tester, 'programmer:run');
-    await _tap(tester, 'programmer:done');
-
-    final ResourceSnapshot before = world.snapshot;
-    final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
-    await tester.ensureVisible(slider);
-    await tester.pumpAndSettle();
-    await tester.tap(slider); // середина дорожки
-    await tester.pumpAndSettle();
-    final int chosen = tester.widget<Slider>(slider).value.round();
-    expect(chosen, greaterThan(0));
-    await _tap(tester, 'job:deposit');
-
-    final ResourceSnapshot after = world.snapshot;
-    expect(after.goal - before.goal, chosen);
-    expect(before.free - after.free, chosen);
-  });
-
-  group('альбомная 640×360 при шрифте 1,3', () {
-    // Ловит: в основной ориентации игра не влезает по высоте (переполнение)
-    // или кнопки уезжают так, что смену не пройти.
-    testWidgets('кассир: смена с ошибками проходится, итог и «на цель»',
+  for (final WorldKind kind in worldKinds) {
+    testWidgets(
+        'хорошая смена: бонус = bonusFor(оценка), ⚡ и 😊 — из итога · $kind',
         (WidgetTester tester) async {
-      final FakeWorld world = _living();
+      final World world = _living(kind);
       final JobOffer offer = world.offer('cashier')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(
+      expect(offer.isGoodScore(1), isTrue);
+      final WorldState ws = await pumpWorldScreen(
           tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-          world: world, size: landscape, textScale: 1.3);
-      expect(find.byType(WorldHud), findsOneWidget);
+          world: world);
       await _tap(tester, 'job:start');
-      // Во время игры HUD спрятан: высота — полю.
-      expect(find.byType(WorldHud), findsNothing);
-      // Лоток и покупатель — рядом, не друг под другом.
-      expect(
-          tester
-              .getRect(find.byKey(const ValueKey<String>('cashier:coin:1')))
-              .left,
-          greaterThan(tester
-              .getRect(find.byKey(const ValueKey<String>('cashier:purchase')))
-              .right));
-      await _playCashierWithMistakes(tester);
-      expect(world.snapshot.free - free, offer.pay);
-      expect(find.byType(WorldHud), findsOneWidget);
+      await _coins(tester, <int>[2, 1]);
+      await _tap(tester, 'cashier:give');
+      await _tap(tester, 'cashier:next');
+      await _coins(tester, <int>[10, 10, 10, 5, 2, 1]);
+      await _tap(tester, 'cashier:give');
+      await _tap(tester, 'cashier:next');
 
-      final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
-      await tester.ensureVisible(slider);
-      await tester.pumpAndSettle();
-      await tester.tap(slider);
-      await tester.pumpAndSettle();
-      final int chosen = tester.widget<Slider>(slider).value.round();
-      await _tap(tester, 'job:deposit');
-      expect(world.snapshot.free - free, offer.pay - chosen);
-      final Finder toBoard = find.byKey(const ValueKey<String>('job:toBoard'));
-      await tester.ensureVisible(toBoard);
-      expect(tester.getSize(toBoard).height, greaterThanOrEqualTo(48));
+      final WorldResult r = ws.lastResult!;
+      expect(r.ok, isTrue, reason: r.reason);
+      String text(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+      expect(text('job:result:bonus'), '+${offer.bonusFor(1)}');
+      expect(offer.bonusFor(1), greaterThan(0));
+      expect(text('job:result:title'), 'Смена сделана хорошо!');
+      expect(
+          find.byKey(const ValueKey<String>('job:result:exp')), findsOneWidget);
+      expect(world.snapshot.experience, 1);
+      expect(r.happiness, lessThan(0), reason: 'хорошая смена стоит 😊');
+      expect(text('job:result:happiness'), '−${-r.happiness}');
+      expect(text('job:result:energy'), WorldHud.energyText(-r.energy));
+      expect(-r.energy, greaterThan(offer.energyCost),
+          reason: 'сверх карточки — goodEnergyExtra');
       expect(tester.takeException(), isNull);
     });
+  }
 
-    testWidgets('консультант: ошибки на полке и в выборе, смена пройдена',
+  for (final WorldKind kind in worldKinds) {
+    testWidgets('консультант в экране смены влезает в 360×640 при 1,3 · $kind',
         (WidgetTester tester) async {
-      final FakeWorld world = _living();
+      final World world = _living(kind);
       final JobOffer offer = world.offer('consultant')!;
       final int free = world.snapshot.free;
       await pumpWorldScreen(
           tester, const JobPlayScreen(args: JobPlayArgs('consultant')),
-          world: world, size: landscape, textScale: 1.3);
+          world: world, textScale: 1.3);
       await _tap(tester, 'job:start');
-      await _tap(tester, 'consultant:shelf:bp_1:2');
-      await _tap(tester, 'consultant:shelf:bp_2:1');
-      await _tap(tester, 'consultant:shelf:bp_3:0');
-      await _tap(tester, 'consultant:scan');
-      expect(find.byKey(const ValueKey<String>('consultant:why:bp_1')),
-          findsOneWidget);
       await _tap(tester, 'consultant:shelf:bp_1:0');
+      await _tap(tester, 'consultant:shelf:bp_2:1');
       await _tap(tester, 'consultant:shelf:bp_3:2');
       await _tap(tester, 'consultant:scan');
-      await _tap(tester, 'consultant:pick:bp_3');
-      expect(
-          find.byKey(const ValueKey<String>('consultant:done')), findsNothing);
       await _tap(tester, 'consultant:pick:bp_2');
       await _tap(tester, 'consultant:done');
-      // Ставка целиком; ошибки режут только бонус сверху.
-      expect(world.snapshot.free - free,
-          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
-      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+      // Без ошибок — ставка плюс весь бонус.
+      expect(world.snapshot.free - free, offer.pay + offer.efficiencyBonusMax);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final WorldKind kind in worldKinds) {
+    testWidgets('вышел посреди игры — ничего не изменилось · $kind',
+        (WidgetTester tester) async {
+      final World world = _living(kind);
+      final ResourceSnapshot before = world.snapshot;
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: world);
+      await _tap(tester, 'job:start');
+      await _coins(tester, <int>[2]);
+      await _tap(tester, 'job:back');
+
+      final ResourceSnapshot after = world.snapshot;
+      expect(after.free, before.free);
+      expect(after.goal, before.goal);
+      expect(after.energy, before.energy);
+      expect(after.experience, before.experience);
+      expect(after.shiftsThisWeek, before.shiftsThisWeek);
+    });
+  }
+
+  for (final WorldKind kind in worldKinds) {
+    testWidgets('ползунок «на цель» переносит выбранную сумму · $kind',
+        (WidgetTester tester) async {
+      final World world = _living(kind);
+      // Светофор программиста — самая короткая смена.
+      await pumpWorldScreen(tester,
+          const JobPlayScreen(args: JobPlayArgs('programmer', variant: 'easy')),
+          world: world);
+      await _tap(tester, 'job:start');
+      for (final String id in <String>['red', 'yellow', 'green']) {
+        await _tap(tester, 'programmer:cmd:$id');
+      }
+      await _tap(tester, 'programmer:run');
+      await _tap(tester, 'programmer:done');
+
+      final ResourceSnapshot before = world.snapshot;
+      final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      await tester.tap(slider); // середина дорожки
+      await tester.pumpAndSettle();
+      final int chosen = tester.widget<Slider>(slider).value.round();
+      expect(chosen, greaterThan(0));
+      await _tap(tester, 'job:deposit');
+
+      final ResourceSnapshot after = world.snapshot;
+      expect(after.goal - before.goal, chosen);
+      expect(before.free - after.free, chosen);
+    });
+  }
+
+  group('альбомная 640×360 при шрифте 1,3', () {
+    // Ловит: в основной ориентации игра не влезает по высоте (переполнение)
+    // или кнопки уезжают так, что смену не пройти.
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'кассир: смена с ошибками проходится, итог и «на цель» · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('cashier')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+            world: world, size: landscape, textScale: 1.3);
+        expect(find.byType(WorldHud), findsOneWidget);
+        await _tap(tester, 'job:start');
+        // Во время игры HUD спрятан: высота — полю.
+        expect(find.byType(WorldHud), findsNothing);
+        // Лоток и покупатель — рядом, не друг под другом.
+        expect(
+            tester
+                .getRect(find.byKey(const ValueKey<String>('cashier:coin:1')))
+                .left,
+            greaterThan(tester
+                .getRect(find.byKey(const ValueKey<String>('cashier:purchase')))
+                .right));
+        await _playCashierWithMistakes(tester);
+        expect(world.snapshot.free - free, offer.pay);
+        expect(find.byType(WorldHud), findsOneWidget);
+
+        final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        await tester.tap(slider);
+        await tester.pumpAndSettle();
+        final int chosen = tester.widget<Slider>(slider).value.round();
+        await _tap(tester, 'job:deposit');
+        expect(world.snapshot.free - free, offer.pay - chosen);
+        final Finder toBoard =
+            find.byKey(const ValueKey<String>('job:toBoard'));
+        await tester.ensureVisible(toBoard);
+        expect(tester.getSize(toBoard).height, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'консультант: ошибки на полке и в выборе, смена пройдена · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('consultant')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester, const JobPlayScreen(args: JobPlayArgs('consultant')),
+            world: world, size: landscape, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _tap(tester, 'consultant:shelf:bp_1:2');
+        await _tap(tester, 'consultant:shelf:bp_2:1');
+        await _tap(tester, 'consultant:shelf:bp_3:0');
+        await _tap(tester, 'consultant:scan');
+        expect(find.byKey(const ValueKey<String>('consultant:why:bp_1')),
+            findsOneWidget);
+        await _tap(tester, 'consultant:shelf:bp_1:0');
+        await _tap(tester, 'consultant:shelf:bp_3:2');
+        await _tap(tester, 'consultant:scan');
+        await _tap(tester, 'consultant:pick:bp_3');
+        expect(find.byKey(const ValueKey<String>('consultant:done')),
+            findsNothing);
+        await _tap(tester, 'consultant:pick:bp_2');
+        await _tap(tester, 'consultant:done');
+        // Ставка целиком; ошибки режут только бонус сверху.
+        expect(world.snapshot.free - free,
+            inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+        expect(
+            find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
