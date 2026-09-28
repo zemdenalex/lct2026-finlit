@@ -99,11 +99,11 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 Её добавляет `androidx.core` при targetSdk 33+. Уровень защиты у неё `signature`, у пользователя
 она не запрашивается (подробно — в [09-razresheniya-i-dannye.md](09-razresheniya-i-dannye.md)).
 
-**Замеры сборки нового мира** (28.09, коммит `43814f5`, universal release-APK):
+**Замеры сборки нового мира** (28.09, коммит `b2abade`, universal release-APK):
 
 | Параметр | Значение |
 |---|---|
-| Размер `app-release.apk` | 72 380 584 байт (69,0 МБ) |
+| Размер `app-release.apk` | 72 828 659 байт (69,5 МБ) |
 | Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`) |
 | `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 1`, `versionName 0.1.0`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
