@@ -369,7 +369,9 @@ class FakeWorld implements World {
         math.min(config.maxShiftsPerWeek - _shiftsThisWeek,
             config.maxShiftsPerJobPerWeek - (_shiftsByJob[job.id] ?? 0)));
     String? locked;
-    if (job.needs == 'transport' && !_hasTransport) {
+    if (_allJobsUnlocked) {
+      // Демо «Открыть все профессии»: замков нет, владение прежнее.
+    } else if (job.needs == 'transport' && !_hasTransport) {
       locked = 'Нужен транспорт: велосипед, самокат или скейт';
     } else if (job.needs != null &&
         job.needs != 'transport' &&
@@ -417,6 +419,29 @@ class FakeWorld implements World {
 
   @override
   List<JobOffer> get jobBoard => _jobs.map(_offerFor).toList();
+
+  /// Демо «Открыть все профессии» (ТЗ 2.5.8.5) — у фейка флаг, у домена
+  /// запись `demo.unlockAllJobs`.
+  bool _allJobsUnlocked = false;
+
+  @override
+  bool get allJobsUnlocked => _allJobsUnlocked;
+
+  @override
+  WorldResult demoUnlockAllJobs() {
+    if (_allJobsUnlocked) {
+      return WorldResult.refused(
+          'demo.jobs.done', 'Все профессии уже открыты.');
+    }
+    _allJobsUnlocked = true;
+    return const WorldResult(
+      ok: true,
+      reasonCode: 'demo.jobs',
+      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
+          'Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Доска «Требуется…» (S6)',
+    );
+  }
 
   @override
   JobOffer? offer(String jobId, {String? variant}) {

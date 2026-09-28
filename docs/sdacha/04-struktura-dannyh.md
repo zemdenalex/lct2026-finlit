@@ -37,7 +37,7 @@
 |---|---|---|
 | `seq` | int | Порядковый номер, с 0 |
 | `weekNo` | int | Игровая неделя |
-| `kind` | string | Вид записи: `world.*` (новый мир), `ledger.*` (общие виды), `choice.*` (выбор без денег) |
+| `kind` | string | Вид записи: `world.*` (новый мир), `ledger.*` (общие виды), `choice.*` (выбор без денег), `demo.*` (панель «Проверка») |
 | `reasonCode` | string | Код причины — ключ текста для ребёнка |
 | `need` · `want` · `goal` · `free` · `unallocated` | int | Изменение конвертов НУЖНО, ХОЧУ, ЦЕЛЬ, кошелька заработка и неразложенных карманных |
 | `energy` | double | Изменение ⚡ |
@@ -53,7 +53,8 @@
 `activePetChanged`, `petTapHappiness`, `familyHelp`, `simulationRun`, `parentBonus`,
 `stageChanged`. Из общих видов (`LedgerKind`) новый мир использует `pocketMoney`,
 `planConfirmed`, `purchase`, `savingsWithdraw`, `periodClosed`. Выборы без денег
-(`WorldChoiceKind`): `goalChosen`, `foodChosen`.
+(`WorldChoiceKind`): `goalChosen`, `foodChosen`. Демо для эксперта (`WorldDemoKind`):
+`unlockAllJobs` — «Открыть все профессии», без денег, ⚡, 😊 и покупок.
 
 Пример записи — оплата хорошей смены консультанта:
 

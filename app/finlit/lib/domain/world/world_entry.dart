@@ -14,16 +14,28 @@ enum WorldChoiceKind {
   foodChosen,
 }
 
+/// Действия панели «Проверка» для эксперта (ТЗ 2.5.8.5, 2.5.13.2): в
+/// журнале — `demo.*`.
+///
+/// Не деньги и не выбор ребёнка: запись не меняет ни монет, ни ⚡, ни 😊, ни
+/// владения — только то, что открыто. Сброс игры начинает журнал заново и
+/// стирает её вместе со всем остальным.
+enum WorldDemoKind {
+  /// «Открыть все профессии»: закрытые работы (курьер, выгульщик) открыты
+  /// без покупки транспорта и собаки. Скидки транспорта и перков нет.
+  unlockAllJobs,
+}
+
 /// Одна запись журнала нового мира: что изменилось и **почему**.
 ///
 /// Все поля-числа — **изменения**, а не значения: деньги, ⚡ и 😊 получаются
 /// только свёрткой журнала (`WorldFold`). 😊 пишется уже с учётом границ
 /// 0–100 — то изменение, которое реально случилось.
 ///
-/// [kind] — одно из трёх перечислений: [WorldLedgerKind] (новый мир),
+/// [kind] — одно из четырёх перечислений: [WorldLedgerKind] (новый мир),
 /// [LedgerKind] (старые виды, которые новый мир использует как есть:
-/// `pocketMoney`, `planConfirmed`, `savingsWithdraw`, `periodClosed`) или
-/// [WorldChoiceKind].
+/// `pocketMoney`, `planConfirmed`, `savingsWithdraw`, `periodClosed`),
+/// [WorldChoiceKind] или [WorldDemoKind].
 class WorldEntry {
   const WorldEntry({
     required this.seq,
@@ -106,6 +118,7 @@ class WorldEntry {
         WorldLedgerKind() => 'world.${kind.name}',
         LedgerKind() => 'ledger.${kind.name}',
         WorldChoiceKind() => 'choice.${kind.name}',
+        WorldDemoKind() => 'demo.${kind.name}',
         _ => throw ArgumentError('Чужой вид записи: $kind'),
       };
 
@@ -117,6 +130,7 @@ class WorldEntry {
       'world' => WorldLedgerKind.values,
       'ledger' => LedgerKind.values,
       'choice' => WorldChoiceKind.values,
+      'demo' => WorldDemoKind.values,
       _ => const <Enum>[],
     };
     for (final Enum v in values) {
