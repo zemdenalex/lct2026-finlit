@@ -54,7 +54,9 @@
 `stageChanged`. Из общих видов (`LedgerKind`) новый мир использует `pocketMoney`,
 `planConfirmed`, `purchase`, `savingsWithdraw`, `periodClosed`. Выборы без денег
 (`WorldChoiceKind`): `goalChosen`, `foodChosen`. Демо для эксперта (`WorldDemoKind`):
-`unlockAllJobs` — «Открыть все профессии», без денег, ⚡, 😊 и покупок.
+`unlockAllJobs` — «Открыть все профессии», без денег, ⚡, 😊 и покупок; `showEvent` —
+«Показать событие»: `args.eventId` становится событием недели (ждёт выбора, как `eventShown`,
+но расписание не сдвигает), без денег, ⚡ и 😊; закрывает его обычный `eventChoice`.
 
 Пример записи — оплата хорошей смены консультанта:
 
