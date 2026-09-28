@@ -140,6 +140,7 @@ void main() {
             'room:nav:jobs',
             'room:nav:shop',
             'room:nav:piggy',
+            'room:nav:progress',
             'room:adult',
             'room:settings',
             'room:help',

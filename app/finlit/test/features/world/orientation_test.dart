@@ -3,6 +3,7 @@ import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
@@ -39,6 +40,21 @@ World _review(WorldKind kind) {
   return w;
 }
 
+/// Счета недели 1 оплачены: итоги с планом против факта, история из двух
+/// недель (вторая идёт).
+World _paid(WorldKind kind) {
+  final World w = _review(kind);
+  ok(w.payBills());
+  return w;
+}
+
+World _twoWeeks(WorldKind kind) {
+  final World w = _paid(kind);
+  ok(w.startWeek());
+  ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+  return w;
+}
+
 Map<String, (Widget, World Function())> _screens(WorldKind kind) {
   World living() => _living(kind);
   return <String, (Widget, World Function())>{
@@ -57,6 +73,9 @@ Map<String, (Widget, World Function())> _screens(WorldKind kind) {
     'S10 событие': (const EventScreen(), living),
     'S10 событие · нет события': (const EventScreen(), kind.make),
     'S11 итоги': (const WeekReviewScreen(), () => _review(kind)),
+    'S11 итоги · оплачено': (const WeekReviewScreen(), () => _paid(kind)),
+    'S12 прогресс': (const HistoryScreen(), () => _twoWeeks(kind)),
+    'S12 прогресс · пусто': (const HistoryScreen(), kind.make),
     'S14 взрослым': (const WorldAdultScreen(), living),
     'S15 настройки': (const WorldSettingsScreen(), living),
     'S16 проверка': (const WorldDemoScreen(), living),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
 import 'onboarding_keeper.dart';
+import 'week_history.dart';
 import 'world_catalog.dart';
 import 'world_config.dart';
 import 'world_mood.dart';
@@ -210,6 +211,30 @@ class FakeWorld implements World {
   }
 
   final OnboardingKeeper _onboarding;
+
+  /// План против факта по неделям (C3): тот же [WeekTally], что у свёртки
+  /// журнала домена. Текущая неделя — последняя.
+  final List<WeekTally> _weeks = <WeekTally>[];
+
+  WeekTally? get _week => _weeks.isEmpty ? null : _weeks.last;
+
+  /// Живые числа текущей недели → её учёт.
+  void _syncWeek() {
+    final WeekTally? t = _week;
+    if (t == null) return;
+    final String? g = _activeGoalId;
+    t
+      ..saved = _depositsThisWeek
+      ..savedAtEnd = _goal
+      ..goalTitle = g == null ? null : _titleOf(g)
+      ..goalPrice = g == null ? null : _priceOf(g);
+  }
+
+  @override
+  List<WeekPlanFact> get weekHistory {
+    _syncWeek();
+    return <WeekPlanFact>[for (final WeekTally t in _weeks) t.build()];
+  }
 
   /// Метки событий (`events.json → _flags`) — для отладки и раздела взрослого.
   Set<String> get flags => Set<String>.unmodifiable(_flags);
@@ -778,12 +803,18 @@ class FakeWorld implements World {
         _payFromWantThenFree(price);
       }
       _spendLeisure(kind, _leisure[kind]!);
+      if (price > 0) {
+        _week?.purchases.add(
+            WeekItem(id: kind, title: _leisure[kind]!.title, amount: price));
+      }
       spentEnergy = true;
     }
     final String? buy = c.buy;
     if (buy != null) {
       _payFromWantThenFree(price);
       _owned[buy] = _weekNo;
+      _week?.purchases
+          .add(WeekItem(id: buy, title: _titleOf(buy), amount: price));
       _happiness = (_happiness + (_clothes[buy]?.fade.first ?? _decorHappiness))
           .clamp(0, 100);
       _write(WorldLedgerKind.itemOwned, '${_titleOf(buy)} за $price');
@@ -814,6 +845,7 @@ class FakeWorld implements World {
     final String? flag = c.flag;
     if (flag != null) _flags.add(flag);
     _eventResolved = true;
+    _week?.events.add(e.title);
     _write(WorldLedgerKind.eventChoice, '${e.id}: ${c.id}');
     _moodCause('event.choice', _happiness - afterDay);
 
@@ -1015,11 +1047,13 @@ class FakeWorld implements World {
     final BlockReason? block = canDo(WorldAction.startWeek);
     if (block != null) return block.refusal;
     final bool first = _phase == WeekPhase.onboarding;
+    _syncWeek(); // прошлая неделя закрывается со своими числами
     _phase = WeekPhase.weekStart;
     _earnedLastWeek = first ? null : _earnedThisWeek;
     _earnedThisWeek = 0;
     _goalsBoughtThisWeek = 0;
     _weekNo++;
+    _weeks.add(WeekTally(_weekNo));
     _rentHomeId = _homeId;
     _energy = _r(math.min(
         _energyMax, _energyWeekStart + _homes[_homeId]!.energy + _carryEnergy));
@@ -1082,6 +1116,11 @@ class FakeWorld implements World {
     _free += rest;
     _unallocated = 0;
     _depositsThisWeek += goal;
+    _week
+      ?..planMade = true
+      ..planNeed = needs
+      ..planWant = wants
+      ..planGoal = goal;
     _phase = WeekPhase.living;
     _scheduleEvent();
     _write(LedgerKind.planConfirmed,
@@ -1174,6 +1213,7 @@ class FakeWorld implements World {
     _energy = _r(_energy - spent);
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
+    _week?.shifts.add(WeekItem(id: jobId, title: o.title, amount: pay));
     _moodCause('job.payout', _happiness - before);
     _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
     _write(WorldLedgerKind.jobPayout,
@@ -1241,6 +1281,7 @@ class FakeWorld implements World {
     final int fromWant = math.min(_want, price);
     _want -= fromWant;
     _free -= price - fromWant;
+    _week?.wantSpent += price;
     return true;
   }
 
@@ -1268,6 +1309,9 @@ class FakeWorld implements World {
         _write(WorldLedgerKind.homeBought, '$title за $price');
       }
       if (_activeGoalId == itemId) _activeGoalId = null;
+      _week
+        ?..purchases.add(WeekItem(id: itemId, title: title, amount: price))
+        ..goalsReached.add(title);
       final String food = _pets.containsKey(itemId)
           ? ' Корм +${_pets[itemId]!.food} к счёту со следующей недели.'
           : '';
@@ -1282,6 +1326,7 @@ class FakeWorld implements World {
 
     if (itemId == _snackId) {
       _payFromWantThenFree(price);
+      _week?.purchases.add(WeekItem(id: itemId, title: title, amount: price));
       _snacksThisWeek++;
       final double before = _energy;
       _energy = _r(math.min(_energyMax, _energy + _snackEnergy));
@@ -1296,6 +1341,7 @@ class FakeWorld implements World {
 
     final bool cloth = _clothes.containsKey(itemId);
     _payFromWantThenFree(price);
+    _week?.purchases.add(WeekItem(id: itemId, title: title, amount: price));
     _owned[itemId] = _weekNo;
     final int gain = cloth ? _clothes[itemId]!.fade.first : _decorHappiness;
     final int before = _happiness;
@@ -1318,6 +1364,9 @@ class FakeWorld implements World {
     final _Leisure l = _leisure[kind]!;
     final double cost = _leisureEnergy(l);
     _payFromWantThenFree(l.price);
+    if (l.price > 0) {
+      _week?.purchases.add(WeekItem(id: kind, title: l.title, amount: l.price));
+    }
     final int before = _happiness;
     _dayPassed();
     final ({int raw, int gain}) h = _spendLeisure(kind, l);
@@ -1534,6 +1583,9 @@ class FakeWorld implements World {
 
     _carryEnergy += _foods[eatenFood]!.energyNext;
     _billsPaid = true;
+    _week
+      ?..bills = due
+      ..billsPaid = true;
 
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';

@@ -296,6 +296,7 @@ class _RoomScreenState extends State<RoomScreen> {
           onJobs: () => _go(WorldRoutes.jobs),
           onShop: () => _go(WorldRoutes.shop),
           onPiggy: () => _go(WorldRoutes.piggy),
+          onProgress: () => _go(WorldRoutes.history),
         );
 
     return Scaffold(
@@ -471,10 +472,8 @@ class _InfoCard extends StatelessWidget {
       );
 }
 
-/// Нижняя панель: один тап до плана, заданий, покупок и копилки (ТЗ 2.5.3.2).
-///
-/// 🟡 «Прогресс» из спеки не показан: в маршрутах нового мира такого
-/// экрана нет. «Взрослым» — значок 🔒 в HUD.
+/// Нижняя панель: один тап до плана, заданий, покупок, копилки и прогресса
+/// (S12, ТЗ 2.5.3.2). «Взрослым» — значок 🔒 в HUD.
 ///
 /// [compact] — альбомная: значок и подпись в строку, высота ровно 48 dp,
 /// чтобы комнате над панелью хватило высоты на масштаб ×2.
@@ -485,6 +484,7 @@ class _BottomBar extends StatelessWidget {
     required this.onJobs,
     required this.onShop,
     required this.onPiggy,
+    required this.onProgress,
   });
 
   final bool compact;
@@ -492,6 +492,7 @@ class _BottomBar extends StatelessWidget {
   final VoidCallback onJobs;
   final VoidCallback onShop;
   final VoidCallback onPiggy;
+  final VoidCallback onProgress;
 
   /// Высота компактной панели.
   static const double compactHeight = 48;
@@ -566,6 +567,7 @@ class _BottomBar extends StatelessWidget {
           item('jobs', '📋', 'Задания', onJobs),
           item('shop', '🛍', 'Покупки', onShop),
           item('piggy', '🐷', 'Копилка', onPiggy),
+          item('progress', '📈', 'Прогресс', onProgress),
         ],
       ),
     );

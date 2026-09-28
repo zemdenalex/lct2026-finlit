@@ -3,6 +3,7 @@
 // flagsCollection — отдельной правкой.
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
@@ -22,6 +23,7 @@ void main() {
     'город': const CityScreen(),
     'магазин': const WorldShopScreen(),
     'зоомагазин': const PetShopScreen(),
+    'прогресс': const HistoryScreen(),
   };
   for (final MapEntry<String, Widget> s in screens.entries) {
     testWidgets('${s.key}: у каждой кнопки есть действие «нажать»',

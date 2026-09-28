@@ -6,6 +6,7 @@ import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
@@ -47,6 +48,18 @@ World _living() {
 
 World _review() => _living()..sleep();
 
+/// Итоги открыты после оплаты счетов — видно план против факта.
+World _paid() => _review()..payBills();
+
+/// Две недели: вторая идёт — смена и перекус.
+World _history() {
+  final World w = _paid()..startWeek();
+  w.plan(needs: 200, wants: 100, goal: 50);
+  w.completeJob('cashier', score: 1);
+  w.buy('snack');
+  return w;
+}
+
 final Map<String, (Widget, World Function())> _screens =
     <String, (Widget, World Function())>{
   's00-onboarding': (const WorldOnboardingScreen(), contentWorld),
@@ -62,6 +75,8 @@ final Map<String, (Widget, World Function())> _screens =
   's09-piggy': (const PiggyScreen(), _living),
   's10-event': (const EventScreen(), _living),
   's11-review': (const WeekReviewScreen(), _review),
+  's11-review-paid': (const WeekReviewScreen(), _paid),
+  's12-history': (const HistoryScreen(), _history),
   's14-adult': (const WorldAdultScreen(), _living),
   's16-demo': (const WorldDemoScreen(), _living),
 };

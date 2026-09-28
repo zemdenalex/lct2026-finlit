@@ -7,20 +7,22 @@ import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import 'plan_fact_view.dart';
 import '../../../core/world_theme.dart';
 
 /// S11 · Итоги недели (`docs/game/screens-other.md`, `week-loop.md`).
 ///
 /// Шаги: почему неделя кончилась → счета недели и «Оплатить» (при нехватке —
 /// выбор: взять из копилки или как есть, тогда поможет семья) → было / стало
-/// по конвертам, очки роста, стадия → «Новая неделя».
+/// план против факта по конвертам (`World.weekHistory`, ТЗ 2.5.5.3) с
+/// выводом недели, очки роста, стадия → «Новая неделя».
 ///
-/// 🟡 Дыры контракта, которые экран обходит:
-/// - нет плана недели в снимке — «план против факта» показан как «было на
-///   начало итогов / стало после счетов» (снимок берётся при открытии);
-/// - нет причин по каждому очку роста — показана фраза `payBills().reason`
-///   целиком (в ней мир перечисляет причины);
-/// - нет флага «счета уже оплачены» — отказ `bills.paid` считается оплатой.
+/// Счета уже оплачены (итоги открыты второй раз) — экран сразу показывает
+/// итог: флаг берётся из [WeekPlanFact.billsPaid].
+///
+/// 🟡 Дыра контракта, которую экран обходит: нет причин по каждому очку
+/// роста — показана фраза `payBills().reason` целиком (в ней мир
+/// перечисляет причины).
 class WeekReviewScreen extends StatefulWidget {
   const WeekReviewScreen({super.key});
 
@@ -52,12 +54,26 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   late final ResourceSnapshot _before;
   WorldResult? _bills;
   bool _paid = false;
+
+  /// Итоги открыты, когда счета уже были оплачены: [_before] — снимок после
+  /// счетов, «было → стало» и «не хватает» по нему не считаются.
+  bool _paidOnOpen = false;
   WorldResult? _startRefused;
 
   @override
   void initState() {
     super.initState();
-    _before = context.read<WorldState>().snapshot;
+    final WorldState ws = context.read<WorldState>();
+    _before = ws.snapshot;
+    _paidOnOpen =
+        ws.phase == WeekPhase.review && (_week(ws.world)?.billsPaid ?? false);
+    _paid = _paidOnOpen;
+  }
+
+  /// План и факт текущей недели, или null до первой недели.
+  static WeekPlanFact? _week(World w) {
+    final List<WeekPlanFact> h = w.weekHistory;
+    return h.isEmpty ? null : h.last;
   }
 
   void _back() {
@@ -79,7 +95,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
               '🧾 Сначала платим обязательные счета: еда, корм питомцам, '
               'жильё. Если своих монет не хватает, можно взять из копилки — '
               'или семья поможет, но Финни станет грустнее.\n'
-              '📊 Потом смотрим, сколько было и сколько осталось.\n'
+              '📊 Потом сверяем план с тем, что вышло на деле: сколько '
+              'положили в каждый конверт и сколько потратили или отложили.\n'
               '⭐ Очки роста дают за счета своими деньгами, неделю без '
               'нехватки и отложенные монеты. Наберёшь больше — Финни '
               'переедет дальше.'),
@@ -150,10 +167,15 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     // с кнопками — слева первым, «почему кончилась» до оплаты стоит
     // справа (там пока пусто), после оплаты — под счетами.
     final Widget ended = _endedBox(_before.endedBy);
+    // После оплаты в альбомной план против факта — первым слева: это
+    // главный вывод недели, он должен быть виден без прокрутки.
     final List<Widget> bills = land
         ? <Widget>[
+            if (_paid) ...<Widget>[
+              _factBox(now, ws.world),
+              const SizedBox(height: Gap.md),
+            ],
             ..._billsStep(now, compact: true),
-            if (_paid) ...<Widget>[const SizedBox(height: Gap.md), ended],
           ]
         : <Widget>[
             ended,
@@ -164,11 +186,11 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         land ? _payButtons(compact: true) : const <Widget>[];
     // Шаг 3: было → стало и рост. До оплаты — что здесь появится.
     final List<Widget> outcome = <Widget>[
-      // В альбомной рост первым: он короче и виден без прокрутки.
+      // В альбомной справа рост и «почему кончилась»; план — слева.
       if (_paid) ...<Widget>[
-        if (land) _growthBox(now) else _factBox(now),
+        if (land) _growthBox(now) else _factBox(now, ws.world),
         const SizedBox(height: Gap.md),
-        if (land) _factBox(now) else _growthBox(now),
+        if (land) ended else _growthBox(now),
         if (_startRefused != null) ...<Widget>[
           const SizedBox(height: Gap.md),
           _Box(
@@ -187,7 +209,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             SizedBox(width: Gap.sm),
             Expanded(
               child: Text(
-                  'После счетов здесь будет «было → стало» и очки роста.',
+                  'После счетов здесь будут план против факта и очки роста.',
                   style: TextStyle(fontSize: 16, color: WorldColors.textSoft)),
             ),
           ],
@@ -241,8 +263,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         ),
       );
     } else if (land) {
-      // Альбомная: слева «почему кончилась» и счета, справа было → стало,
-      // рост и «Новая неделя».
+      // Альбомная: слева счета (после оплаты — план против факта над
+      // ними), справа «почему кончилась», рост и «Новая неделя».
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -331,6 +353,17 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         title: Text(
             now.weekNo > 0 ? 'Итоги недели ${now.weekNo}' : 'Итоги недели'),
         actions: <Widget>[
+          // История всех недель (S12) — отсюда тоже, не только из комнаты.
+          // В портрете шапка узкая: значок съел бы заголовок, а прогресс и
+          // так в один тап из комнаты.
+          if (land)
+            IconButton(
+              key: const ValueKey<String>('review:history'),
+              tooltip: 'Прогресс по неделям',
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(WorldRoutes.history),
+              icon: const Icon(Icons.timeline_rounded),
+            ),
           IconButton(
             key: const ValueKey<String>('review:help'),
             tooltip: 'Что здесь?',
@@ -433,6 +466,18 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         'Если семья поможет, Финни станет грустнее и без очка роста за '
         'счета.',
         style: TextStyle(fontSize: 16, color: WorldColors.textSoft));
+    if (_paidOnOpen) {
+      final WeekPlanFact? w = _week(context.read<WorldState>().world);
+      return <Widget>[
+        _Box(
+          key: const ValueKey<String>('review:bills_result'),
+          icon: Icons.check_circle_rounded,
+          tone: _Tone.ok,
+          title: 'Счета закрыты',
+          text: 'Счета недели — ${w?.need.actual ?? bill} 💰.',
+        ),
+      ];
+    }
     return <Widget>[
       _Box(
         key: const ValueKey<String>('review:bills'),
@@ -472,23 +517,39 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     ];
   }
 
-  Widget _factBox(ResourceSnapshot now) {
-    String row(String icon, String name, num a, num b) =>
-        '$icon $name: было $a → стало $b';
+  /// План против факта по конвертам (ТЗ 2.5.5.3) + вывод недели, копилка
+  /// и настроение с причиной (A.9).
+  Widget _factBox(ResourceSnapshot now, World world) {
+    final WeekPlanFact? w = _week(world);
     return _Box(
       key: const ValueKey<String>('review:fact'),
       icon: Icons.bar_chart_rounded,
       tone: _Tone.info,
-      title: 'Было и стало',
+      title: 'План и на деле',
       lines: <String>[
-        row('📦', 'НУЖНО', _before.need, now.need),
-        row('🎈', 'ХОЧУ', _before.want, now.want),
-        row('👛', 'Заработок', _before.free, now.free),
-        row('🐷', 'Копилка', _before.goal, now.goal),
-        row('😊', 'Настроение', _before.happiness, now.happiness),
+        _paidOnOpen
+            ? '🐷 В копилке: ${now.goal}'
+            : '🐷 Копилка: было ${_before.goal} → стало ${now.goal}',
+        _paidOnOpen
+            ? '😊 Настроение: ${now.happiness}'
+            : '😊 Настроение: было ${_before.happiness} → '
+                'стало ${now.happiness}',
         // Почему такое настроение — одной фразой от мира (ТЗ 2.5.10.3).
         '💬 ${now.moodReason.text}',
       ],
+      child: w == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                PlanFactRows(week: w, keyPrefix: 'review:planfact'),
+                const SizedBox(height: Gap.xs),
+                Text('🙂 ${planFactTakeaway(w)}',
+                    key: const ValueKey<String>('review:takeaway'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700)),
+              ],
+            ),
     );
   }
 
@@ -500,7 +561,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       key: const ValueKey<String>('review:growth'),
       icon: Icons.star_rounded,
       tone: _Tone.ok,
-      title: 'Очки роста: +$gained за неделю',
+      title: _paidOnOpen ? 'Очки роста' : 'Очки роста: +$gained за неделю',
       lines: <String>[
         '⭐ Всего: ${now.growthPoints}',
         '🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'
@@ -524,6 +585,7 @@ class _Box extends StatelessWidget {
     required this.tone,
     required this.title,
     this.text,
+    this.child,
     this.lines = const <String>[],
   });
 
@@ -531,6 +593,9 @@ class _Box extends StatelessWidget {
   final _Tone tone;
   final String title;
   final String? text;
+
+  /// Свой блок под заголовком (план против факта).
+  final Widget? child;
   final List<String> lines;
 
   @override
@@ -564,6 +629,10 @@ class _Box extends StatelessWidget {
           if (text != null) ...<Widget>[
             const SizedBox(height: Gap.xs),
             Text(text!, style: const TextStyle(fontSize: 16)),
+          ],
+          if (child != null) ...<Widget>[
+            const SizedBox(height: Gap.sm),
+            child!,
           ],
           for (final String l in lines)
             Padding(

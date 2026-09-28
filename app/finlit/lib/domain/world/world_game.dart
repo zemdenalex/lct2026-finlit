@@ -4,6 +4,7 @@ import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
 import 'onboarding_keeper.dart';
 import 'week_bills.dart';
+import 'week_history.dart';
 import 'world_catalog.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
@@ -156,6 +157,16 @@ class WorldGame implements World {
 
   @override
   ResourceSnapshot get snapshot => _state.snapshot;
+
+  @override
+  List<WeekPlanFact> get weekHistory => foldWeekHistory(_journal, (
+        item: _titleOf,
+        price: _priceOf,
+        job: (String id, String? variant) =>
+            config.job(id, variant)?.title ?? id,
+        leisure: (String kind) => config.leisureKind(kind)?.title ?? kind,
+        event: (String id) => config.event(id)?.title ?? id,
+      ));
 
   @override
   WeekPhase get phase => _state.phase;
