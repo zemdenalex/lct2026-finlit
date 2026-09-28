@@ -12,6 +12,7 @@ import 'plan_sheet.dart';
 import 'room_scene.dart';
 import 'world_hud.dart';
 import '../../../core/world_theme.dart';
+import '../pic_text.dart';
 
 /// S1 — комната Финни сбоку, HUD, карточки «Цель» и «Сейчас»
 /// (`docs/game/screen-home-room.md`).
@@ -82,7 +83,7 @@ class _RoomScreenState extends State<RoomScreen> {
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Лечь спать?'),
-        content: Text(<String>[
+        content: PicText(<String>[
           'Неделя закончится сейчас. '
               '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
           if (short > 0)

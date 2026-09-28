@@ -7,6 +7,7 @@ import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -265,7 +266,11 @@ void main() {
       await tester.ensureVisible(pay);
       await tester.tap(pay);
       await _step(tester);
-      expect(find.text('💬 ${world.snapshot.moodReason.text}'), findsOneWidget);
+      final String reason = '💬 ${world.snapshot.moodReason.text}';
+      expect(
+          find.byWidgetPredicate(
+              (Widget w) => w is PicText && w.text == reason),
+          findsOneWidget);
     });
 
     // Ловит: карточка цели берёт название и цену не из каталога мира.

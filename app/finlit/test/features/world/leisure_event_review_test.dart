@@ -61,8 +61,9 @@ void main() {
         expect(find.byKey(const ValueKey<String>('leisure:result')),
             findsOneWidget);
         final String delta = tester
-            .widget<Text>(find.byKey(const ValueKey<String>('leisure:delta')))
-            .data!;
+            .widget<PicText>(
+                find.byKey(const ValueKey<String>('leisure:delta')))
+            .text;
         expect(delta, contains('😊 +${after.happiness - before.happiness}'));
         expect(textIn(tester, 'hud:energy'), WorldHud.energyText(after.energy));
         expect(textIn(tester, 'hud:happiness'), '${after.happiness}');

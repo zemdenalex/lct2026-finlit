@@ -11,6 +11,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
+import '../pic_text.dart';
 
 /// S8 · Парк / Кино и кафе (`docs/game/leisure.md`).
 ///
@@ -327,8 +328,8 @@ class _OptionCard extends StatelessWidget {
             const SizedBox(width: Gap.xs),
             Expanded(
                 child: Text(w,
-                    style:
-                        const TextStyle(fontSize: 16, color: WorldColors.text))),
+                    style: const TextStyle(
+                        fontSize: 16, color: WorldColors.text))),
           ],
         ),
       );
@@ -500,7 +501,7 @@ class _ResultCard extends StatelessWidget {
               style: const TextStyle(fontSize: 16)),
           if (r.ok) ...<Widget>[
             const SizedBox(height: Gap.xs),
-            Text(
+            PicText(
               key: const ValueKey<String>('leisure:delta'),
               '💰 ${_signed(r.coins, (num v) => '$v')} · '
               '⚡ ${_signed(r.energy, (num v) => WorldHud.energyText(v.toDouble()))} · '
@@ -540,7 +541,8 @@ class _Note extends StatelessWidget {
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(text,
-                  style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+                  style:
+                      const TextStyle(fontSize: 16, color: WorldColors.text)),
             ),
           ],
         ),

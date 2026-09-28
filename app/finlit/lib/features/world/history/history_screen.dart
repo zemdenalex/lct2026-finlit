@@ -11,6 +11,7 @@ import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../pic_text.dart';
 
 /// S12 · Прогресс и история (`docs/game/screens-other.md`, ТЗ 2.5.11.1).
 ///
@@ -167,7 +168,7 @@ class _Summary extends StatelessWidget {
     return _Panel(
       key: const ValueKey<String>('history:summary'),
       children: <Widget>[
-        Text('⭐ Очки роста: ${now.growthPoints}',
+        PicText('⭐ Очки роста: ${now.growthPoints}',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: Gap.xs),
         _line('🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'),
@@ -232,7 +233,7 @@ class _WeekCard extends StatelessWidget {
             keyPrefix: 'history:w${w.weekNo}',
             pendingBill: pendingBill),
         const SizedBox(height: Gap.xs),
-        Text('🙂 ${planFactTakeaway(w)}',
+        PicText('🙂 ${planFactTakeaway(w)}',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ],
     );
@@ -246,7 +247,7 @@ class _WeekCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800)),
             ),
-            Text(w.billsPaid ? '✅ итоги' : '⏳ идёт',
+            PicText(w.billsPaid ? '✅ итоги' : '⏳ идёт',
                 style:
                     const TextStyle(fontSize: 16, color: WorldColors.textSoft)),
           ],
@@ -280,7 +281,7 @@ class _WeekCard extends StatelessWidget {
 
 Widget _line(String text) => Padding(
       padding: const EdgeInsets.only(top: Gap.xs),
-      child: Text(text,
+      child: PicText(text,
           style: const TextStyle(fontSize: 16, color: WorldColors.text)),
     );
 

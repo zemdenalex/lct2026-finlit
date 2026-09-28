@@ -10,6 +10,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import 'plan_fact_view.dart';
 import '../../../core/world_theme.dart';
+import '../pic_text.dart';
 
 /// S11 · Итоги недели (`docs/game/screens-other.md`, `week-loop.md`).
 ///
@@ -117,7 +118,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Взять из копилки?'),
-        content: Text('Из копилки уйдёт до $take 💰. Было $saved — станет '
+        content: PicText('Из копилки уйдёт до $take 💰. Было $saved — станет '
             '${saved - take}. Цель отодвинется.'),
         actions: <Widget>[
           TextButton(
@@ -532,7 +533,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
               children: <Widget>[
                 PlanFactRows(week: w, keyPrefix: 'review:planfact'),
                 const SizedBox(height: Gap.xs),
-                Text('🙂 ${planFactTakeaway(w)}',
+                PicText('🙂 ${planFactTakeaway(w)}',
                     key: const ValueKey<String>('review:takeaway'),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700)),
@@ -616,7 +617,7 @@ class _Box extends StatelessWidget {
           ),
           if (text != null) ...<Widget>[
             const SizedBox(height: Gap.xs),
-            Text(text!, style: const TextStyle(fontSize: 16)),
+            PicText(text!, style: const TextStyle(fontSize: 16)),
           ],
           if (child != null) ...<Widget>[
             const SizedBox(height: Gap.sm),
@@ -625,7 +626,7 @@ class _Box extends StatelessWidget {
           for (final String l in lines)
             Padding(
               padding: const EdgeInsets.only(top: Gap.xs),
-              child: Text(l, style: const TextStyle(fontSize: 16)),
+              child: PicText(l, style: const TextStyle(fontSize: 16)),
             ),
         ],
       ),

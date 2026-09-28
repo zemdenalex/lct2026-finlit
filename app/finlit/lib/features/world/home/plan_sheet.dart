@@ -8,6 +8,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
+import '../pic_text.dart';
 
 /// Быстрый план недели из комнаты: карманные по НУЖНО / ХОЧУ / ЦЕЛЬ.
 ///
@@ -98,7 +99,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               style: const TextStyle(color: WorldColors.textSoft),
             ),
             if (need < bill)
-              Text('⚠️ В НУЖНО меньше счёта на ${bill - need}.',
+              PicText('⚠️ В НУЖНО меньше счёта на ${bill - need}.',
                   style: const TextStyle(color: WorldColors.wants)),
             if (refusal != null)
               Text(refusal!, style: const TextStyle(color: WorldColors.wants)),

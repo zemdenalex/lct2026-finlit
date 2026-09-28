@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/icons.dart';
 import '../../core/world_theme.dart';
 
-/// Строка мира, в которой значки ресурсов (💰 ⚡ 😊 🐷 ⭐ 📈 📅 …) нарисованы
-/// вектором, а не эмодзи.
+/// Строка мира, в которой значки ресурсов (💰 ⚡ 😊 🐷 ⭐ 📈 📅 …) и значки
+/// строк итогов и прогресса (🏠 ➡️ 🏁 🎉 🙂 💬 ✅ ⏳ ⚠️) нарисованы вектором,
+/// а не эмодзи.
 ///
 /// Мир отдаёт короткие строки вида «−2 ⚡ · +5 😊» (`EffectPreview.text`) —
 /// их удобно сравнивать в тестах и читать в логах. На экране эмодзи
@@ -17,7 +18,10 @@ class PicText extends StatelessWidget {
   final String text;
   final TextStyle? style;
 
-  static final RegExp _marks = RegExp('💰|⚡|😊|🐷|⭐|📈|📅|📊|🧾|🛍|❗|💼');
+  /// Значок и необязательный за ним U+FE0F («➡️», «⚠️»): селектор
+  /// эмодзи-варианта уходит вместе со значком, а не остаётся в тексте.
+  static final RegExp _marks =
+      RegExp('(💰|⚡|😊|🐷|⭐|📈|📅|📊|🧾|🛍|❗|💼|🏠|➡|🏁|🎉|🙂|💬|✅|⏳|⚠)️?');
 
   /// Значок, его цвет и слово для TalkBack. Пустое слово — рядом со значком
   /// в тексте и так стоит его слово («📊 Потом сверяем план…»).
@@ -33,12 +37,21 @@ class PicText extends StatelessWidget {
         '🛍' => (Pic.shop, WorldColors.textSoft, ''),
         '❗' => (Pic.info, WorldColors.danger, ''),
         '💼' => (Pic.task, WorldColors.textSoft, ''),
+        '🏠' => (Pic.house, WorldColors.textSoft, ''),
+        '➡' => (Pic.arrowRight, WorldColors.textSoft, ''),
+        '🏁' => (Pic.flag, WorldColors.gold, ''),
+        '🎉' => (Pic.trophy, WorldColors.gold, ''),
+        '🙂' => (Pic.smile, WorldColors.mood, ''),
+        '💬' => (Pic.speech, WorldColors.textSoft, ''),
+        '✅' => (Pic.check, WorldColors.needs, ''),
+        '⏳' => (Pic.clock, WorldColors.textSoft, ''),
+        '⚠' => (Pic.info, WorldColors.danger, ''),
         _ => (Pic.star, WorldColors.gold, 'звёзд'),
       };
 
   /// Та же строка словами — для TalkBack.
   String get spoken =>
-      text.replaceAllMapped(_marks, (Match m) => _of(m.group(0)!).$3);
+      text.replaceAllMapped(_marks, (Match m) => _of(m.group(1)!).$3).trim();
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +61,7 @@ class PicText extends StatelessWidget {
     int at = 0;
     for (final Match m in _marks.allMatches(text)) {
       if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
-      final (Pic pic, Color color, String _) = _of(m.group(0)!);
+      final (Pic pic, Color color, String _) = _of(m.group(1)!);
       spans.add(WidgetSpan(
         alignment: PlaceholderAlignment.middle,
         child: Pictogram(pic, size: size, color: color),
