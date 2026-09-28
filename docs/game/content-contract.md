@@ -60,7 +60,7 @@ code: ["replace: app/finlit/assets/content/economy.json", "затронут: app
 | `planTolerance`, `wishThreshold` | переносятся из старого файла (`keep`) |
 | `growth.*` | `growth.points`, `growth.stages[]`, `growth.saved_regularly_min_share` |
 | `features.courierParcelCheck` | ⚠ нет в файле — [open-questions](open-questions.md) |
-| `parentBonus.amount`, `parentBonusCap` | ⚠ нет в файле (К4) |
+| `parentBonus.amount`, `parentBonusCap` | не нужны: К4 решён 28.09 — бонус не монетами, а +1 смена на неделю (в коде) |
 | `item.happiness`, `pet.upkeep`, `pet.happinessPerWeek` | `clothing.items[].fade`, `pets.roster[].food_per_week`, `.happiness_per_week` |
 
 ### Замена старой схемы (К13 закрыт)
