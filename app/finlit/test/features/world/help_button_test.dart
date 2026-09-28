@@ -26,23 +26,25 @@ void main() {
   setUp(rootBundle.clear);
 
   forEachWorld((WorldKind kind) {
-    for (final MapEntry<String, (Widget, World Function())> s
-        in worldScreens(kind).entries) {
-      if (_noHelp.contains(s.key)) continue;
-      testWidgets('${s.key}: «?» есть и открывает подсказку',
-          (WidgetTester tester) async {
-        await pumpListedScreen(tester, s.key, s.value, size: landscape);
-        final Finder help = find.byWidgetPredicate(_isHelp);
-        expect(help, findsOneWidget);
-        await tester.tap(help);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        // S0 — лист с подсказкой к текущему шагу, остальные — диалог.
-        expect(
-            find.byType(AlertDialog).evaluate().length +
-                find.byType(BottomSheet).evaluate().length,
-            1);
-      });
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      for (final MapEntry<String, (Widget, World Function())> s
+          in worldScreens(kind).entries) {
+        if (_noHelp.contains(s.key)) continue;
+        testWidgets('${s.key} · ${o.key}: «?» есть и открывает подсказку',
+            (WidgetTester tester) async {
+          await pumpListedScreen(tester, s.key, s.value, size: o.value);
+          final Finder help = find.byWidgetPredicate(_isHelp);
+          expect(help, findsOneWidget);
+          await tester.tap(help);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          // S0 — лист с подсказкой к текущему шагу, остальные — диалог.
+          expect(
+              find.byType(AlertDialog).evaluate().length +
+                  find.byType(BottomSheet).evaluate().length,
+              1);
+        });
+      }
     }
   });
 

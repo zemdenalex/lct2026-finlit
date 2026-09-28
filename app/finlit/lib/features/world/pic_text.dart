@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/icons.dart';
 import '../../core/world_theme.dart';
 
-/// Строка мира, в которой значки ресурсов (💰 ⚡ 😊 🐷 ⭐) нарисованы
+/// Строка мира, в которой значки ресурсов (💰 ⚡ 😊 🐷 ⭐ 📈 📅 …) нарисованы
 /// вектором, а не эмодзи.
 ///
 /// Мир отдаёт короткие строки вида «−2 ⚡ · +5 😊» (`EffectPreview.text`) —
@@ -17,13 +17,22 @@ class PicText extends StatelessWidget {
   final String text;
   final TextStyle? style;
 
-  static final RegExp _marks = RegExp('💰|⚡|😊|🐷|⭐');
+  static final RegExp _marks = RegExp('💰|⚡|😊|🐷|⭐|📈|📅|📊|🧾|🛍|❗|💼');
 
+  /// Значок, его цвет и слово для TalkBack. Пустое слово — рядом со значком
+  /// в тексте и так стоит его слово («📊 Потом сверяем план…»).
   static (Pic, Color, String) _of(String mark) => switch (mark) {
         '💰' => (Pic.coin, WorldColors.gold, 'монет'),
         '⚡' => (Pic.spark, WorldColors.energy, 'энергии'),
         '😊' => (Pic.smile, WorldColors.mood, 'настроения'),
         '🐷' => (Pic.jar, WorldColors.needs, 'копилка'),
+        '📈' => (Pic.chart, WorldColors.textSoft, 'опыт'),
+        '📅' => (Pic.week, WorldColors.textSoft, 'смен на неделе'),
+        '📊' => (Pic.chart, WorldColors.textSoft, ''),
+        '🧾' => (Pic.list, WorldColors.textSoft, ''),
+        '🛍' => (Pic.shop, WorldColors.textSoft, ''),
+        '❗' => (Pic.info, WorldColors.danger, ''),
+        '💼' => (Pic.task, WorldColors.textSoft, ''),
         _ => (Pic.star, WorldColors.gold, 'звёзд'),
       };
 

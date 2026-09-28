@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../pic_text.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
@@ -567,7 +568,7 @@ class _ItemHead extends StatelessWidget {
           children: <Widget>[
             Expanded(child: Text(item.name, style: text.titleMedium)),
             const SizedBox(width: Gap.sm),
-            Text(showPrice ? '💰 ${item.price}' : '💰 ?',
+            PicText(showPrice ? '💰 ${item.price}' : '💰 ?',
                 style: AppType.number(18, color: WorldColors.text)),
           ],
         ),

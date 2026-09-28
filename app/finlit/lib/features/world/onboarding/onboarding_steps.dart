@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/feel.dart';
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
+import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
@@ -430,8 +432,20 @@ class _GenderButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget label = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(selected ? '✓ $title' : title,
-          maxLines: 1, style: const TextStyle(fontSize: 18)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (selected) ...<Widget>[
+            // Builder: цвет берётся внутри кнопки — тот же, что у подписи.
+            Builder(
+              builder: (BuildContext c) => Pictogram(Pic.check,
+                  size: 20, color: IconTheme.of(c).color ?? WorldColors.text),
+            ),
+            const SizedBox(width: Gap.xs),
+          ],
+          Text(title, maxLines: 1, style: const TextStyle(fontSize: 18)),
+        ],
+      ),
     );
     const Size min = Size(0, TapSize.min);
     return Semantics(
@@ -759,7 +773,7 @@ class GoalStep extends StatelessWidget {
               for (final WorldCatalogItem g in goals)
                 ChoiceChip(
                   key: ValueKey<String>('goal:${g.id}'),
-                  label: Text('${g.title} · ${g.price} 💰',
+                  label: PicText('${g.title} · ${g.price} 💰',
                       style: const TextStyle(fontSize: 18)),
                   selected: chosen == g.id,
                   materialTapTargetSize: MaterialTapTargetSize.padded,

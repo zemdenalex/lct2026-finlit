@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/icons.dart';
 import '../../core/world_theme.dart';
+import 'pic_text.dart';
 import 'world_routes.dart';
 
 /// Подсказка «Что здесь?» (ТЗ 2.5.1.3) — одна на все экраны мира.
@@ -13,8 +14,9 @@ void showHelp(BuildContext context, String title, String text) {
     context: context,
     builder: (BuildContext c) => AlertDialog(
       title: Text(title),
+      // Значки в тексте подсказки — те же векторные, что на экране.
       content: SingleChildScrollView(
-        child: Text(text,
+        child: PicText(text,
             style: const TextStyle(
                 fontSize: 18, height: 1.3, color: WorldColors.text)),
       ),

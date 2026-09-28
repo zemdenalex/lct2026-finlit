@@ -5,6 +5,7 @@ import 'package:finlit/data/storage.dart';
 import 'package:finlit/data/world_save.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,7 +187,10 @@ void main() {
       await _settle(tester);
       expect(find.text('Шаг 6 из 6'), findsOneWidget);
       final WorldCatalogItem fish = world.catalogItem('pet_fish')!;
-      expect(find.text('${fish.title} · ${fish.price} 💰'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((Widget w) =>
+              w is PicText && w.text == '${fish.title} · ${fish.price} 💰'),
+          findsOneWidget);
     });
 
     // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни

@@ -6,6 +6,7 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -147,13 +148,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ),
         title: Text(title),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('job:help'),
-            icon: const Icon(Icons.help_outline_rounded),
-            tooltip: 'Как играть',
-            iconSize: 28,
-            constraints: const BoxConstraints(
-                minWidth: TapSize.min, minHeight: TapSize.min),
             onPressed: () => _help(game),
           ),
         ],
@@ -246,7 +242,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
-        Text(
+        PicText(
           'Ставка ${offer.basePay}'
           '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
           '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
