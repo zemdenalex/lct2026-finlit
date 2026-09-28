@@ -50,6 +50,7 @@ flutter:
     - assets/art/room/
     - assets/art/hires/city/
     - assets/art/hires/finni/
+    - assets/art/hires/items/
     - assets/art/hires/pets/
     - assets/art/hires/room/
     # Контент нового мира (копия content/*.json из корня репозитория). Папки в

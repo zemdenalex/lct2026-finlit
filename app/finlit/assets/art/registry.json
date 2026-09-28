@@ -239,6 +239,34 @@
       ],
       "source": "ChatGPT upload #12 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py, sleep = tile 1 + breathing frame, wake = tile 3",
       "status": "ready"
+    },
+    "pet_snake": {
+      "sheet": "hires/pets/snake_sheet@8x.png",
+      "data": "hires/pets/snake_sheet@8x.json",
+      "frame_px": [
+        46,
+        68
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a cute cartoon green snake with big eyes, coiled, smiling, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "pet_axolotl": {
+      "sheet": "hires/pets/axolotl_sheet@8x.png",
+      "data": "hires/pets/axolotl_sheet@8x.json",
+      "frame_px": [
+        60,
+        56
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a cute pink axolotl with big eyes, smiling, full body, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     }
   },
   "room": {
@@ -432,6 +460,162 @@
       ],
       "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
       "status": "draft"
+    }
+  },
+  "items": {
+    "_note": "Shop goods and room decor by catalog id (economy.json). One picture each, longest side 64 logical px at @4x. tools/hires_generated.py",
+    "snack": {
+      "image": "hires/items/snack@4x.png",
+      "size_px": [
+        64,
+        42
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a small snack: a bun and a juice box, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "food_simple": {
+      "image": "hires/items/food_simple@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a simple meal: a bowl of buckwheat porridge and a slice of bread, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "food_regular": {
+      "image": "hires/items/food_regular@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a homemade lunch plate: soup bowl, meatballs with potatoes, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "food_tasty": {
+      "image": "hires/items/food_tasty@4x.png",
+      "size_px": [
+        63,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a delicious festive meal: pizza slice, fruit and a cupcake on a tray, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "cloth_cap": {
+      "image": "hires/items/cloth_cap@4x.png",
+      "size_px": [
+        64,
+        62
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a blue baseball cap, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "cloth_scarf": {
+      "image": "hires/items/cloth_scarf@4x.png",
+      "size_px": [
+        61,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 61, prompt «a warm knitted striped scarf lying loosely, red and yellow stripes, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "cloth_hoodie": {
+      "image": "hires/items/cloth_hoodie@4x.png",
+      "size_px": [
+        43,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 62, prompt «a bright royal blue zip hoodie with hood and white drawstrings, front view, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "cloth_sneakers": {
+      "image": "hires/items/cloth_sneakers@4x.png",
+      "size_px": [
+        48,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a pair of white sneakers with blue laces, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "poster_city": {
+      "image": "hires/items/poster_city@4x.png",
+      "size_px": [
+        63,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a framed poster of a night city skyline, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "poster_pets": {
+      "image": "hires/items/poster_pets@4x.png",
+      "size_px": [
+        63,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a framed poster with a cute cat and dog, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "poster_music": {
+      "image": "hires/items/poster_music@4x.png",
+      "size_px": [
+        63,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a framed poster with a guitar and music notes, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "plant_cactus": {
+      "image": "hires/items/plant_cactus@4x.png",
+      "size_px": [
+        45,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a small cactus in a terracotta pot, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "plant_flower": {
+      "image": "hires/items/plant_flower@4x.png",
+      "size_px": [
+        48,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a flowering plant with pink flowers in a pot, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "plant_floor": {
+      "image": "hires/items/plant_floor@4x.png",
+      "size_px": [
+        41,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a tall leafy floor plant in a large pot, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "light_bulb": {
+      "image": "hires/items/light_bulb@4x.png",
+      "size_px": [
+        44,
+        64
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a hanging warm light bulb on a cord, glowing, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "light_garland_short": {
+      "image": "hires/items/light_garland_short@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a short string of warm fairy lights garland, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    },
+    "light_garland_long": {
+      "image": "hires/items/light_garland_long@4x.png",
+      "size_px": [
+        64,
+        61
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a long string of colorful fairy lights garland, wavy, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     }
   }
 }
