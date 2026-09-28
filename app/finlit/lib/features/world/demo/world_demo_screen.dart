@@ -27,8 +27,12 @@ import '../../../core/world_theme.dart';
 /// Событие недели — из мира (`World.pendingEvent`, A10): кнопка ведёт в S10,
 /// когда событие ждёт выбора.
 ///
-/// 🟡 Чего нет в контракте — кнопки видны, но выключены с объяснением:
-/// «Полная ⚡», «Открыть все профессии», записи `demo.*` в журнале.
+/// «Открыть все профессии» (ТЗ 2.5.8.5) — [World.demoUnlockAllJobs], запись
+/// `demo.unlockAllJobs` в журнале: переживает перезапуск, стирается сбросом.
+/// Второй раз кнопка выключена — эффект один.
+///
+/// 🟡 Чего нет в контракте — кнопка видна, но выключена с объяснением:
+/// «Полная ⚡».
 ///
 /// 🔴 Отдельного тестового профиля у нового мира нет: сохранение одно, и
 /// «Начать игру заново» стирает игру ребёнка. Поэтому кнопка названа
@@ -105,6 +109,11 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
             '${r.growthPoints}.',
         nextStep: r.stoppedBecause,
       );
+
+  void _unlockJobs() {
+    final WorldResult r = _state.act((World w) => w.demoUnlockAllJobs());
+    setState(() => _last = r);
+  }
 
   void _endWeek() {
     final WorldResult r = _state.act((World w) => w.sleep());
@@ -255,16 +264,20 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
             id: 'energy',
             icon: Icons.bolt_rounded,
             title: 'Полная ⚡',
-            text: 'Пока нет: в мире нет действия «демо» с записью в '
-                'журнал.',
+            text: 'Пока нет: демо-записи для ⚡ в журнале нет.',
           ),
-          const _Action(
+          _Action(
             id: 'jobs',
             icon: Icons.work_rounded,
-            title: 'Открыть все профессии',
-            text: 'Пока нет: в мире нет действия «демо» с записью в '
-                'журнал. Курьер открывается покупкой транспорта, выгульщик '
-                '— собакой: обе покупки есть в магазине.',
+            title: w.allJobsUnlocked
+                ? 'Все профессии открыты'
+                : 'Открыть все профессии',
+            text: w.allJobsUnlocked
+                ? 'Курьер и выгульщик уже на доске «Требуется…». Снимет '
+                    'только «Начать игру заново».'
+                : 'Курьер без транспорта, выгульщик без собаки. Монеты, ⚡ '
+                    'и 😊 не меняются, покупок нет.',
+            onPressed: w.allJobsUnlocked ? null : _unlockJobs,
           ),
           _Action(
             id: 'events',

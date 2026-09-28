@@ -117,6 +117,47 @@ void main() {
     expect(BootScreen.targetFor(ws.onboarding), WorldRoutes.room);
   });
 
+  // Ловит: «Открыть все профессии» (ТЗ 2.5.8.5) не открывает выгульщика на
+  // доске S6, остаётся нажимаемой после первого раза или переживает
+  // «Начать игру заново».
+  testWidgets('демо: «Открыть все профессии» → выгульщик на доске, сброс',
+      (WidgetTester tester) async {
+    final WorldGame w = contentWorld();
+    ok(w.startWeek());
+    ok(w.plan(needs: 250, wants: 0, goal: 0));
+    expect(w.offer('dog_walker')!.locked, isTrue);
+    final WorldState ws =
+        await pumpWorldScreen(tester, const WorldDemoScreen(), world: w);
+    VoidCallback? jobsButton() => tester
+        .widget<ButtonStyleButton>(
+            find.byKey(const ValueKey<String>('demo:jobs')))
+        .onPressed;
+
+    await _tap(tester, 'demo:jobs');
+    expect(jobsButton(), isNull, reason: 'второй раз нажать нечего');
+
+    await _tap(tester, 'demo:go:${WorldRoutes.jobs}');
+    await tester.pump(const Duration(seconds: 1));
+    final Finder take =
+        find.byKey(const ValueKey<String>('jobs:take:dog_walker'));
+    await tester.scrollUntilVisible(take, 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(take, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('jobs:back')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey<String>('jobs:back')), findsNothing);
+
+    await _tap(tester, 'demo:reset');
+    await tester.tap(find.byKey(const ValueKey<String>('demo:confirm:yes')));
+    await _step(tester);
+    expect(ws.world.offer('dog_walker')!.locked, isTrue);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('demo:jobs')), 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(jobsButton(), isNotNull, reason: 'сброс снимает демо-запись');
+  });
+
   // Ловит: взрослый (или ребёнок) сбрасывает игру одним тапом.
   testWidgets('взрослым: сброс только после подтверждения → онбординг',
       (WidgetTester tester) async {

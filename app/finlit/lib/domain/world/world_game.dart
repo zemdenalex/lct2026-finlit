@@ -210,7 +210,7 @@ class WorldGame implements World {
 
   String? _lockedReason(WorldJob job) {
     final String? needs = job.needs;
-    if (needs == null) return null;
+    if (needs == null || _state.allJobsUnlocked) return null;
     if (needs == 'transport') {
       return _state.hasTransport
           ? null
@@ -274,6 +274,25 @@ class WorldGame implements World {
 
   @override
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
+
+  @override
+  bool get allJobsUnlocked => _state.allJobsUnlocked;
+
+  @override
+  WorldResult demoUnlockAllJobs() {
+    if (_state.allJobsUnlocked) {
+      return WorldResult.refused(
+          'demo.jobs.done', 'Все профессии уже открыты.');
+    }
+    _write(WorldDemoKind.unlockAllJobs, 'demo.jobs');
+    return const WorldResult(
+      ok: true,
+      reasonCode: 'demo.jobs',
+      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
+          'Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Доска «Требуется…» (S6)',
+    );
+  }
 
   @override
   JobOffer? offer(String jobId, {String? variant}) {

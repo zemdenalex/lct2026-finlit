@@ -66,6 +66,10 @@ class WorldState {
   /// id вещи → номер недели покупки.
   final Map<String, int> owned = <String, int>{};
 
+  /// Демо «Открыть все профессии» ([WorldDemoKind.unlockAllJobs]): замки
+  /// работ сняты. Владение не меняется — скидки транспорта и перков нет.
+  bool allJobsUnlocked = false;
+
   // ── неделя ──
   WeekEnd? endedBy;
   bool billsPaid = false;
@@ -329,6 +333,8 @@ class WorldState {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
       foodId = a['foodId']! as String;
+    } else if (k == WorldDemoKind.unlockAllJobs) {
+      allJobsUnlocked = true;
     } else if (k == WorldLedgerKind.sleep) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.sleep;
