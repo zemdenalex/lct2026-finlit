@@ -12,11 +12,15 @@ import '../../support/world_harness.dart';
 /// открывается из комнаты в один тап.
 void main() {
   forEachWorld((WorldKind kind) {
-    /// Неделя 1 сыграна до конца (смена, перекус, счета), неделя 2 идёт.
+    /// Неделя 1 сыграна до конца (цель, событие, смена, перекус, счета),
+    /// неделя 2 идёт.
     World twoWeeks() {
       final World w = kind.make();
       ok(w.startWeek());
       ok(w.plan(needs: 250, wants: 50, goal: 100));
+      ok(w.chooseGoal('pet_fish'));
+      // Событие недели 1 в обоих мирах — «понарошку», без денег.
+      ok(w.resolveEvent('simulate'));
       ok(w.completeJob('gardener', score: 1));
       ok(w.buy('snack'));
       ok(w.sleep());
@@ -54,6 +58,11 @@ void main() {
       expect(one, contains('план 250 → счета ${w1.need.actual}'));
       expect(one, contains('план 50 → потратили ${snack.amount}'));
       expect(one, contains('план 100 → отложили ${w1.goal.actual}'));
+      expect(one, contains('События: ${w1.events.single}'));
+      expect(
+          one,
+          contains(
+              'Цель «${w1.goalTitle}»: ${w1.savedAtEnd} из ${w1.goalPrice}'));
 
       expect(textOf(tester, 'history:w2:need'), contains('ещё не оплачен'),
           reason: 'неделя идёт — не «счета 0»');
