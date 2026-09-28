@@ -12,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
+import 'job_games.dart';
 import 'mini_games.dart';
 import '../../../core/world_theme.dart';
 
@@ -123,6 +124,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               context,
               MiniGameArgs(
                 jobId: args!.jobId,
+                games: context.read<JobGames>(),
                 variant: args.variant,
                 round: _round,
                 onDone: (double s) => _finish(args, s),

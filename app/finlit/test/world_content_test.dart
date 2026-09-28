@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/world/jobs/games/programmer_game.dart';
+import 'package:finlit/features/world/jobs/job_games.dart';
+import 'package:finlit/features/world/jobs/mini_games.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Контент нового мира: настоящие файлы грузятся, битые — падают с именем
@@ -127,6 +130,120 @@ void main() {
       (_) => 'expert',
       'jobs.programmer.tasks[0].tier: «expert» — такого id нет',
     );
+  });
+
+  // ТЗ 2.5.14.1 / 3.2.3: мини-игры профессий читают jobs.json, а не копии
+  // в коде. Граница — тот же путь, что в приложении: файл → WorldContent →
+  // JobGames.
+  test('каждая мини-игра реестра берёт содержание из jobs.json', () async {
+    final WorldContent c = await loader.load();
+    expect(c.jobs.keys.toSet(), miniGames.keys.toSet(),
+        reason: 'у профессии из jobs.json нет игры или наоборот');
+    final JobGames g = JobGames.fromData(c.jobData);
+    // Симуляция программиста знает устройства по id задачи — задача с
+    // незнакомым устройством молча исполнилась бы как полив.
+    for (final ProgTask t in g.programmer.tasks) {
+      expect(programmerDevices, contains(t.id));
+    }
+  });
+
+  test('новый товар, покупка и заказ — правка jobs.json, без кода', () async {
+    final Map<String, String> t = await realTexts();
+    final Map<String, Object?> json =
+        jsonDecode(t['jobs.json']!) as Map<String, Object?>;
+    final Map<String, Object?> jobs = json['jobs']! as Map<String, Object?>;
+    Map<String, Object?> job(String id) => jobs[id]! as Map<String, Object?>;
+    List<Object?> list(String id, String k) => job(id)[k]! as List<Object?>;
+
+    list('cashier', 'purchases').add(<String, Object?>{
+      'id': 'c_new',
+      'item': 'Пирожок',
+      'price': 13,
+      'paid_with': 50,
+    });
+    final Map<String, Object?> set =
+        jsonDecode(jsonEncode(list('consultant', 'sets').first))
+            as Map<String, Object?>;
+    set['id'] = 'set_new';
+    set['category'] = 'Кружки';
+    list('consultant', 'sets').add(set);
+    final Map<String, Object?> order =
+        jsonDecode(jsonEncode(list('courier', 'orders').first))
+            as Map<String, Object?>;
+    order['title'] = 'Новый заказ';
+    order['map'] = <String>['S.H..', '..H..', '.....', 'HH.H.', '....G'];
+    list('courier', 'orders').insert(0, order);
+    job('gardener')['calm_turns'] = 4;
+    t['jobs.json'] = jsonEncode(json);
+
+    final JobGames g = JobGames.fromData(parse(t).jobData);
+    expect(g.cashier.purchases.last.item, 'Пирожок');
+    expect(g.cashier.purchases.last.change, 37);
+    expect(g.consultant.sets.last.category, 'Кружки');
+    expect(g.courier.orderFor('near').title, 'Новый заказ');
+    expect(g.gardener.calmTurns, 4);
+  });
+
+  group('мини-игры: битое содержание называет поле', () {
+    final List<(String, List<Object>, Object? Function(Object?), String)>
+        cases = <(String, List<Object>, Object? Function(Object?), String)>[
+      (
+        'курьер: на карте нет дома клиента',
+        <Object>['jobs', 'courier', 'orders', 0, 'map', 4],
+        (_) => 'P....',
+        'jobs.courier.orders[0].map: нужен ровно один S и один G',
+      ),
+      (
+        'курьер: буква стены, которой нет в walls',
+        <Object>['jobs', 'courier', 'orders', 0, 'map', 2],
+        (_) => 'Z...F',
+        'jobs.courier.orders[0].map[2]: «Z» — такой стены нет',
+      ),
+      (
+        'курьер: строка карты короче maze',
+        <Object>['jobs', 'courier', 'orders', 1, 'map', 0],
+        (_) => 'S..',
+        'jobs.courier.orders[1].map[0]: в строке 3 клеток',
+      ),
+      (
+        'программист: решение ссылается на блок не из палитры',
+        <Object>['jobs', 'programmer', 'tasks', 1, 'solution', 0],
+        (_) => 'jump',
+        'jobs.programmer.tasks[1].solution[0]: «jump» — такого id нет',
+      ),
+      (
+        'кассир: ни одного покупателя за смену',
+        <Object>['jobs', 'cashier', 'customers_per_shift'],
+        (_) => 0,
+        'jobs.cashier.customers_per_shift: нужен хотя бы один покупатель',
+      ),
+      (
+        'кассир: покупатель платит меньше цены',
+        <Object>['jobs', 'cashier', 'purchases', 0, 'paid_with'],
+        (_) => 5,
+        'jobs.cashier.purchases[0]: покупатель платит не больше цены',
+      ),
+      (
+        'садовник: сетка не сходится с числом грядок',
+        <Object>['jobs', 'gardener', 'grid'],
+        (_) => <int>[4, 2],
+        'jobs.gardener.grid: нужно [столбцы, строки]',
+      ),
+      (
+        'курьер: неверная посылка без объяснения',
+        <Object>['jobs', 'courier', 'orders', 0, 'parcels', 1, 'why'],
+        (_) => _remove,
+        'jobs.courier.orders[0].parcels[1].why: поле отсутствует',
+      ),
+    ];
+    for (final (
+          String name,
+          List<Object> path,
+          Object? Function(Object?) f,
+          String want
+        ) in cases) {
+      test(name, () => expectFieldError('jobs.json', path, f, want));
+    }
   });
 
   test('не JSON — ошибка называет файл', () async {

@@ -77,9 +77,12 @@ Future<void> _pumpGame(WidgetTester tester, Widget game) async {
 
 void main() {
   test('кассир: сдача считается кодом, по кругу', () {
-    expect(cashierPurchasesFor(0).map((CashierPurchase p) => p.change),
+    expect(
+        contentJobGames.cashier
+            .purchasesFor(0)
+            .map((CashierPurchase p) => p.change),
         <int>[3, 38]);
-    for (final CashierPurchase p in cashierPurchases) {
+    for (final CashierPurchase p in contentJobGames.cashier.purchases) {
       expect(p.change, inInclusiveRange(1, 100));
     }
   });
@@ -88,14 +91,20 @@ void main() {
       'кассир: любая верная комбинация, ошибка объясняется и '
       'исправляется', (WidgetTester tester) async {
     double? score;
-    await _pumpGame(tester, CashierGame(onDone: (double s) => score = s));
+    await _pumpGame(
+        tester,
+        CashierGame(
+            content: contentJobGames.cashier, onDone: (double s) => score = s));
     await _playCashierWithMistakes(tester);
     expect(score, 0);
   });
 
   testWidgets('кассир: без ошибок — оценка 1', (WidgetTester tester) async {
     double? score;
-    await _pumpGame(tester, CashierGame(onDone: (double s) => score = s));
+    await _pumpGame(
+        tester,
+        CashierGame(
+            content: contentJobGames.cashier, onDone: (double s) => score = s));
     await _coins(tester, <int>[2, 1]);
     await _tap(tester, 'cashier:give');
     await _tap(tester, 'cashier:next');
@@ -109,8 +118,12 @@ void main() {
       'консультант: неверная полка и неверный выбор объясняются и '
       'исправляются', (WidgetTester tester) async {
     double? score;
-    await _pumpGame(tester, ConsultantGame(onDone: (double s) => score = s));
-    final ConsultantSet set = consultantSetFor(0);
+    await _pumpGame(
+        tester,
+        ConsultantGame(
+            content: contentJobGames.consultant,
+            onDone: (double s) => score = s));
+    final ConsultantSet set = contentJobGames.consultant.setFor(0);
     expect(set.id, 'backpacks');
 
     // Лёгкий (дешевле) на «Дороже», Поход (дороже) на «Дешевле».

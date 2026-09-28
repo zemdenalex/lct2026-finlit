@@ -3,19 +3,21 @@ import 'package:flutter/material.dart';
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
+import '../job_games.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
 
 /// Кассир: собрать сдачу монетами (`docs/game/job-cashier.md`).
 ///
-/// 🟡 Покупки и тексты — копия `content/jobs.json → jobs.cashier`, пока
-/// контент работ не приходит в приложение через домен. Поле `change` из
-/// файла не берём: сдачу считает код (`paid − price`).
-const List<int> cashierCoins = <int>[1, 2, 5, 10];
-
+/// Покупки, монеты и тексты — `content/jobs.json → jobs.cashier`
+/// ([CashierContent]). Поле `change` из файла не берём: сдачу считает код
+/// (`paid − price`).
 @immutable
 class CashierPurchase {
   const CashierPurchase(this.id, this.item, this.price, this.paidWith);
+
+  factory CashierPurchase.fromData(JobData d) => CashierPurchase(
+      dStr(d, 'id'), dStr(d, 'item'), dInt(d, 'price'), dInt(d, 'paid_with'));
 
   final String id;
   final String item;
@@ -26,21 +28,48 @@ class CashierPurchase {
   int get change => paidWith - price;
 }
 
-const List<CashierPurchase> cashierPurchases = <CashierPurchase>[
-  CashierPurchase('c1', 'Булочка', 7, 10),
-  CashierPurchase('c2', 'Ручка', 12, 50),
-  CashierPurchase('c3', 'Сок', 25, 50),
-  CashierPurchase('c4', 'Тетрадь и ластик', 18, 50),
-  CashierPurchase('c5', 'Мяч', 64, 100),
-  CashierPurchase('c6', 'Набор наклеек', 9, 10),
-  CashierPurchase('c7', 'Корм для хомяка', 43, 50),
-];
+/// `jobs.json → jobs.cashier`.
+@immutable
+class CashierContent {
+  const CashierContent({
+    required this.coins,
+    required this.purchases,
+    required this.customersPerShift,
+    required this.feedbackRight,
+    required this.feedbackTooLittle,
+    required this.feedbackTooMuch,
+  });
 
-const String _fbRight = 'Сдача верная — покупатель доволен!';
-const String _fbTooLittle =
-    'Не хватает {diff}. Посчитай ещё раз от цены до купюры.';
-const String _fbTooMuch =
-    'Тут лишнее: {diff}. Магазин отдал бы больше, чем нужно.';
+  factory CashierContent.fromData(JobData d) {
+    final JobData fb = dObj(d, 'feedback');
+    return CashierContent(
+      coins: dInts(d, 'coins'),
+      purchases: dObjs(d, 'purchases').map(CashierPurchase.fromData).toList(),
+      customersPerShift: dInt(d, 'customers_per_shift'),
+      feedbackRight: dStr(fb, 'right'),
+      feedbackTooLittle: dStr(fb, 'too_little'),
+      feedbackTooMuch: dStr(fb, 'too_much'),
+    );
+  }
+
+  /// Монеты в лотке.
+  final List<int> coins;
+  final List<CashierPurchase> purchases;
+
+  /// Покупателей за смену.
+  final int customersPerShift;
+  final String feedbackRight;
+
+  /// `{diff}` — на сколько ошибся.
+  final String feedbackTooLittle;
+  final String feedbackTooMuch;
+
+  /// Покупки смены [round]: по кругу по списку.
+  List<CashierPurchase> purchasesFor(int round) => <CashierPurchase>[
+        for (int i = 0; i < customersPerShift; i++)
+          purchases[(round * customersPerShift + i) % purchases.length],
+      ];
+}
 
 const String cashierHelp = 'Покупатель платит купюрой. Посчитай сдачу: '
     'из того, что дали, вычти цену. Нажимай на монеты — они попадут в '
@@ -48,22 +77,18 @@ const String cashierHelp = 'Покупатель платит купюрой. П
     'любой набор монет с нужной суммой. Таймера нет — ошибка не уменьшает '
     'оплату.';
 
-/// Покупателей за смену.
-const int cashierCustomersPerShift = 2;
-
-/// Покупки смены [round]: по кругу по списку.
-List<CashierPurchase> cashierPurchasesFor(int round) => <CashierPurchase>[
-      for (int i = 0; i < cashierCustomersPerShift; i++)
-        cashierPurchases[
-            (round * cashierCustomersPerShift + i) % cashierPurchases.length],
-    ];
-
-Widget buildCashierGame(BuildContext context, MiniGameArgs args) =>
-    CashierGame(round: args.round, onDone: args.onDone);
+Widget buildCashierGame(BuildContext context, MiniGameArgs args) => CashierGame(
+    content: args.games.cashier, round: args.round, onDone: args.onDone);
 
 class CashierGame extends StatefulWidget {
-  const CashierGame({super.key, this.round = 0, required this.onDone});
+  const CashierGame({
+    super.key,
+    required this.content,
+    this.round = 0,
+    required this.onDone,
+  });
 
+  final CashierContent content;
   final int round;
   final MiniGameDone onDone;
 
@@ -74,7 +99,8 @@ class CashierGame extends StatefulWidget {
 enum _Verdict { right, tooLittle, tooMuch }
 
 class _CashierGameState extends State<CashierGame> {
-  late final List<CashierPurchase> _queue = cashierPurchasesFor(widget.round);
+  late final List<CashierPurchase> _queue =
+      widget.content.purchasesFor(widget.round);
   int _index = 0;
   final List<int> _given = <int>[];
   _Verdict? _verdict;
@@ -126,9 +152,11 @@ class _CashierGameState extends State<CashierGame> {
   }
 
   String get _feedback => switch (_verdict!) {
-        _Verdict.right => _fbRight,
-        _Verdict.tooLittle => _fbTooLittle.replaceAll('{diff}', '$_diff'),
-        _Verdict.tooMuch => _fbTooMuch.replaceAll('{diff}', '$_diff'),
+        _Verdict.right => widget.content.feedbackRight,
+        _Verdict.tooLittle =>
+          widget.content.feedbackTooLittle.replaceAll('{diff}', '$_diff'),
+        _Verdict.tooMuch =>
+          widget.content.feedbackTooMuch.replaceAll('{diff}', '$_diff'),
       };
 
   @override
@@ -158,7 +186,7 @@ class _CashierGameState extends State<CashierGame> {
       spacing: Gap.sm,
       runSpacing: Gap.sm,
       children: <Widget>[
-        for (final int c in cashierCoins)
+        for (final int c in widget.content.coins)
           _CoinButton(
             key: ValueKey<String>('cashier:coin:$c'),
             value: c,

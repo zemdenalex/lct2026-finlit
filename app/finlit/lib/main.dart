@@ -10,6 +10,7 @@ import 'app_state.dart';
 import 'core/speaker.dart';
 import 'data/storage.dart';
 import 'data/world_save.dart';
+import 'features/world/jobs/job_games.dart';
 import 'features/world/world_state.dart';
 
 Future<void> main() async {
@@ -27,19 +28,24 @@ Future<void> main() async {
     read: rootBundle.loadString,
     storage: storage,
   );
+  // Содержание мини-игр профессий — из того же прочитанного jobs.json.
+  final JobGames jobGames = JobGames.fromData(saved.content.jobData);
   runApp(
-    MultiProvider(
-      providers: <ChangeNotifierProvider<ChangeNotifier>>[
-        ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
-        ChangeNotifierProvider<WorldState>(
-          create: (_) => WorldState.persistent(
-            saved.world,
-            freshWorld: saved.freshWorld,
-            onReset: saved.forget,
+    Provider<JobGames>.value(
+      value: jobGames,
+      child: MultiProvider(
+        providers: <ChangeNotifierProvider<ChangeNotifier>>[
+          ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
+          ChangeNotifierProvider<WorldState>(
+            create: (_) => WorldState.persistent(
+              saved.world,
+              freshWorld: saved.freshWorld,
+              onReset: saved.forget,
+            ),
           ),
-        ),
-      ],
-      child: const FinniApp(),
+        ],
+        child: const FinniApp(),
+      ),
     ),
   );
 

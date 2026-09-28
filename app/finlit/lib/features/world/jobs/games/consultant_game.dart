@@ -4,23 +4,26 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../pic_text.dart';
 import '../../world_layout.dart';
+import '../job_games.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
 
 /// Продавец-консультант: цены по полкам, затем товар под покупателя
 /// (`docs/game/job-consultant.md`).
 ///
-/// 🟡 Наборы — копия `content/jobs.json → jobs.consultant.sets`, пока контент
-/// работ не приходит в приложение через домен. Порядок полок — по `price`.
-const List<String> consultantTierLabels = <String>[
-  'Дешевле',
-  'Средняя цена',
-  'Дороже',
-];
-
+/// Наборы и подписи полок — `content/jobs.json → jobs.consultant`
+/// ([ConsultantContent]). Порядок полок — по `price`.
 @immutable
 class ConsultantItem {
   const ConsultantItem(this.id, this.name, this.traits, this.price, this.why);
+
+  factory ConsultantItem.fromData(JobData d) => ConsultantItem(
+        dStr(d, 'id'),
+        dStr(d, 'name'),
+        dStrs(d, 'traits'),
+        dInt(d, 'price'),
+        dStr(d, 'why'),
+      );
 
   final String id;
   final String name;
@@ -40,6 +43,15 @@ class ConsultantCustomer {
     required this.feedbackPricier,
   });
 
+  factory ConsultantCustomer.fromData(JobData d) => ConsultantCustomer(
+        line: dStr(d, 'line'),
+        budget: dInt(d, 'budget'),
+        bestFit: dStr(d, 'best_fit'),
+        feedbackFit: dStr(d, 'feedback_fit'),
+        feedbackCheaper: dStr(d, 'feedback_cheaper'),
+        feedbackPricier: dStr(d, 'feedback_pricier'),
+      );
+
   final String line;
   final int budget;
   final String bestFit;
@@ -51,6 +63,13 @@ class ConsultantCustomer {
 @immutable
 class ConsultantSet {
   const ConsultantSet(this.id, this.category, this.items, this.customer);
+
+  factory ConsultantSet.fromData(JobData d) => ConsultantSet(
+        dStr(d, 'id'),
+        dStr(d, 'category'),
+        dObjs(d, 'items').map(ConsultantItem.fromData).toList(),
+        ConsultantCustomer.fromData(dObj(d, 'customer')),
+      );
 
   final String id;
   final String category;
@@ -65,161 +84,29 @@ class ConsultantSet {
       items.firstWhere((ConsultantItem i) => i.id == customer.bestFit);
 }
 
-const List<ConsultantSet> consultantSets = <ConsultantSet>[
-  ConsultantSet(
-    'backpacks',
-    'Рюкзаки',
-    <ConsultantItem>[
-      ConsultantItem(
-          'bp_1',
-          'Рюкзак «Лёгкий»',
-          <String>['Тонкая ткань', '1 отделение'],
-          15,
-          'Одно отделение и тонкая ткань — материала и работы меньше всего.'),
-      ConsultantItem(
-          'bp_2',
-          'Рюкзак «Школьный»',
-          <String>['Плотная ткань', '2 отделения', 'Светоотражатели'],
-          28,
-          'Ткань плотнее, отделений больше, есть светоотражатели — поэтому '
-              'дороже.'),
-      ConsultantItem(
-          'bp_3',
-          'Рюкзак «Поход»',
-          <String>['Непромокаемый', '3 отделения', 'Жёсткая спинка'],
-          45,
-          'Непромокаемая ткань и жёсткая спинка стоят дороже всего.'),
-    ],
-    ConsultantCustomer(
-      line: 'Мне в школу: чтобы учебники отдельно от пенала и было видно на '
-          'дороге вечером. Есть 30 монет.',
-      budget: 30,
-      bestFit: 'bp_2',
-      feedbackFit: 'Точно! Два отделения и светоотражатели — ровно то, что '
-          'просили, и в 30 монет влезает.',
-      feedbackCheaper: 'Этот дешевле, но в нём одно отделение — учебники и '
-          'пенал будут вместе.',
-      feedbackPricier: 'Походный классный, но он дороже 30 монет, а '
-          'непромокаемость в школу не просили.',
-    ),
-  ),
-  ConsultantSet(
-    'headphones',
-    'Наушники',
-    <ConsultantItem>[
-      ConsultantItem(
-          'hp_1',
-          'Наушники 1',
-          <String>['Проводные', 'Регулировка громкости'],
-          12,
-          'Проводные — самые простые, батарейки внутри нет.'),
-      ConsultantItem(
-          'hp_2',
-          'Наушники 2',
-          <String>['Беспроводные', 'Работают 10 часов'],
-          24,
-          'Без провода: внутри батарея и блютус, поэтому вдвое дороже.'),
-      ConsultantItem(
-          'hp_3',
-          'Наушники 3',
-          <String>['25 часов', 'Защита от дождя', 'Снижение шума'],
-          38,
-          'Долгая батарея, защита от дождя и шумоподавление — много функций.'),
-    ],
-    ConsultantCustomer(
-      line: 'Хочу слушать музыку по дороге в школу, чтобы провод не путался. '
-          'Есть 30 монет.',
-      budget: 30,
-      bestFit: 'hp_2',
-      feedbackFit: 'Да! Без провода, до школы и обратно батареи хватит с '
-          'запасом, и в бюджет влезает.',
-      feedbackCheaper: 'Эти дешевле, но с проводом — а покупатель как раз не '
-          'хотел провод.',
-      feedbackPricier: 'Эти лучше по функциям, но стоят 38 — больше, чем есть '
-          'у покупателя.',
-    ),
-  ),
-  ConsultantSet(
-    'art_sets',
-    'Наборы для рисования',
-    <ConsultantItem>[
-      ConsultantItem(
-          'art_1',
-          'Карандаши',
-          <String>['12 карандашей', 'В пакете'],
-          8,
-          'Мало предметов и простая упаковка.'),
-      ConsultantItem(
-          'art_2',
-          'Набор «Художник»',
-          <String>['24 карандаша', '12 фломастеров', 'Картонная коробка'],
-          20,
-          'Предметов втрое больше, и есть фломастеры.'),
-      ConsultantItem(
-          'art_3',
-          'Кейс «Мастер»',
-          <String>['72 предмета', 'Деревянный кейс'],
-          50,
-          'Очень много предметов и дорогая деревянная упаковка.'),
-    ],
-    ConsultantCustomer(
-      line: 'Ищу подарок младшему брату: чтобы были и карандаши, и '
-          'фломастеры. Есть 25 монет.',
-      budget: 25,
-      bestFit: 'art_2',
-      feedbackFit: 'Отлично: и карандаши, и фломастеры, и ещё 5 монет '
-          'останется.',
-      feedbackCheaper: 'Тут только карандаши — фломастеров брату не будет.',
-      feedbackPricier: 'Кейс роскошный, но 50 монет — вдвое больше бюджета. '
-          'Малышу 72 предмета ни к чему.',
-    ),
-  ),
-  ConsultantSet(
-    'bottles',
-    'Бутылки для воды',
-    <ConsultantItem>[
-      ConsultantItem(
-          'bt_1',
-          'Бутылка «Простая»',
-          <String>['Пластик', 'Обычная крышка'],
-          6,
-          'Простой пластик и обычная крышка.'),
-      ConsultantItem(
-          'bt_2',
-          'Непроливайка',
-          <String>['Прочный пластик', 'Клапан — не протекает'],
-          14,
-          'Клапан не даёт воде пролиться — за это и доплата.'),
-      ConsultantItem(
-          'bt_3',
-          'Термобутылка',
-          <String>['Металл', 'Держит тепло 12 часов'],
-          30,
-          'Металл и двойные стенки держат температуру — это самое дорогое.'),
-    ],
-    ConsultantCustomer(
-      line: 'Нужна бутылка на тренировку, чтобы не пролилась в сумке. Есть '
-          '20 монет.',
-      budget: 20,
-      bestFit: 'bt_2',
-      feedbackFit: 'В точку: не протечёт в сумке и стоит 14 из 20.',
-      feedbackCheaper: 'Эта дешёвая, но с обычной крышкой может пролиться в '
-          'сумке.',
-      feedbackPricier: 'Термобутылка держит тепло, а на тренировку это не '
-          'нужно — и она дороже бюджета.',
-    ),
-  ),
-];
+/// `jobs.json → jobs.consultant`.
+@immutable
+class ConsultantContent {
+  const ConsultantContent({required this.tierLabels, required this.sets});
+
+  factory ConsultantContent.fromData(JobData d) => ConsultantContent(
+        tierLabels: dStrs(d, 'tier_labels'),
+        sets: dObjs(d, 'sets').map(ConsultantSet.fromData).toList(),
+      );
+
+  /// Подписи полок: дешевле → дороже.
+  final List<String> tierLabels;
+  final List<ConsultantSet> sets;
+
+  /// Набор смены [round] — по кругу.
+  ConsultantSet setFor(int round) => sets[round % sets.length];
+}
 
 const String consultantHelp = 'В магазине перепутались ценники. Сначала '
     'разложи товары по полкам: «Дешевле», «Средняя цена», «Дороже» — и '
     'проверь сканером. Потом покупатель скажет, что ему нужно и сколько у '
     'него денег: выбери подходящий товар. Дороже — не значит лучше. '
     'Ошибка не уменьшает оплату.';
-
-/// Набор смены [round] — по кругу.
-ConsultantSet consultantSetFor(int round) =>
-    consultantSets[round % consultantSets.length];
 
 /// Порядок показа товаров: не по цене, иначе полки угадываются сами.
 const List<List<int>> _orders = <List<int>>[
@@ -230,11 +117,18 @@ const List<List<int>> _orders = <List<int>>[
 ];
 
 Widget buildConsultantGame(BuildContext context, MiniGameArgs args) =>
-    ConsultantGame(round: args.round, onDone: args.onDone);
+    ConsultantGame(
+        content: args.games.consultant, round: args.round, onDone: args.onDone);
 
 class ConsultantGame extends StatefulWidget {
-  const ConsultantGame({super.key, this.round = 0, required this.onDone});
+  const ConsultantGame({
+    super.key,
+    required this.content,
+    this.round = 0,
+    required this.onDone,
+  });
 
+  final ConsultantContent content;
   final int round;
   final MiniGameDone onDone;
 
@@ -243,7 +137,7 @@ class ConsultantGame extends StatefulWidget {
 }
 
 class _ConsultantGameState extends State<ConsultantGame> {
-  late final ConsultantSet _set = consultantSetFor(widget.round);
+  late final ConsultantSet _set = widget.content.setFor(widget.round);
   late final List<ConsultantItem> _shown = <ConsultantItem>[
     for (final int i in _orders[widget.round % _orders.length]) _set.items[i],
   ];
@@ -317,12 +211,12 @@ class _ConsultantGameState extends State<ConsultantGame> {
           spacing: Gap.xs,
           runSpacing: Gap.xs,
           children: <Widget>[
-            for (int t = 0; t < consultantTierLabels.length; t++)
+            for (int t = 0; t < widget.content.tierLabels.length; t++)
               ChoiceChip(
                 key: ValueKey<String>('consultant:shelf:${item.id}:$t'),
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 labelStyle: const TextStyle(fontSize: 16),
-                label: Text(consultantTierLabels[t]),
+                label: Text(widget.content.tierLabels[t]),
                 selected: _shelf[item.id] == t,
                 onSelected: (_) => _put(item, t),
               ),
@@ -336,7 +230,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
             Expanded(
               child: Text(
                 key: ValueKey<String>('consultant:why:${item.id}'),
-                'Не та полка: здесь «${consultantTierLabels[_set.tierOf(item)]}». '
+                'Не та полка: здесь «${widget.content.tierLabels[_set.tierOf(item)]}». '
                 '${item.why}',
                 style: gameText(context),
               ),

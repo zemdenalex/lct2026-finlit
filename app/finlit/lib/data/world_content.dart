@@ -527,6 +527,13 @@ class WorldContent {
   final Map<String, JobGameContent> jobs;
   final List<WorldEvent> events;
 
+  /// Поля мини-игр по id профессии — для `JobGames.fromData`.
+  Map<String, Map<String, Object?>> get jobData =>
+      <String, Map<String, Object?>>{
+        for (final MapEntry<String, JobGameContent> e in jobs.entries)
+          e.key: e.value.data,
+      };
+
   /// Разбирает три файла. Бросает [WorldContentError] с путём до поля.
   static WorldContent parse({
     required String economy,
@@ -831,6 +838,37 @@ EconomyContent _parseEconomy(_Node r) {
   );
 }
 
+/// Карта курьера: квадрат [maze] = [столбцы, строки], ровно один `S` и `G`,
+/// остальные клетки — `.` или буква из `walls`.
+void _checkMap(_Node m, List<int> maze, Set<String> walls) {
+  final List<String> rows = m.strings;
+  if (maze.length != 2 || maze[0] != maze[1]) {
+    m.fail('карта должна быть квадратной, а maze — ${maze.join('×')}');
+  }
+  if (rows.length != maze[1]) {
+    m.fail('строк ${rows.length}, а maze говорит ${maze.join('×')}');
+  }
+  int starts = 0;
+  int goals = 0;
+  for (int r = 0; r < rows.length; r++) {
+    if (rows[r].length != maze[0]) {
+      m.at(r).fail('в строке ${rows[r].length} клеток, а нужно ${maze[0]}');
+    }
+    for (final String ch in rows[r].split('')) {
+      if (ch == 'S') {
+        starts++;
+      } else if (ch == 'G') {
+        goals++;
+      } else if (ch != '.' && !walls.contains(ch)) {
+        m.at(r).fail('«$ch» — такой стены нет в walls');
+      }
+    }
+  }
+  if (starts != 1 || goals != 1) {
+    m.fail('нужен ровно один S и один G, а их $starts и $goals');
+  }
+}
+
 NamedOption _named(_Node o) =>
     NamedOption(id: o['id'].string, name: o['name'].string);
 
@@ -845,8 +883,15 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
     // Схема каждой игры: то, без чего экран не соберётся.
     switch (id) {
       case 'consultant':
-        j['tier_labels'].strings;
+        if (j['tier_labels'].strings.length != 3) {
+          j['tier_labels'].fail('нужно три подписи полок');
+        }
         for (final _Node s in j['sets'].items) {
+          s['id'].string;
+          s['category'].string;
+          if (s['items'].items.length != 3) {
+            s['items'].fail('нужно три товара — по одному на полку');
+          }
           final List<String> ids = <String>[];
           for (final _Node i in s['items'].items) {
             ids.add(i['id'].string);
@@ -870,11 +915,17 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
       case 'cashier':
         j['coins'].integers;
         j['bills'].integers;
-        for (final _Node p in j['purchases'].items) {
+        if (j['customers_per_shift'].integer < 1) {
+          j['customers_per_shift'].fail('нужен хотя бы один покупатель');
+        }
+        final List<_Node> purchases = j['purchases'].items;
+        if (purchases.isEmpty) j['purchases'].fail('список пуст');
+        for (final _Node p in purchases) {
           p['id'].string;
           p['item'].string;
-          p['price'].integer;
-          p['paid_with'].integer;
+          if (p['paid_with'].integer <= p['price'].integer) {
+            p.fail('покупатель платит не больше цены — сдачи нет');
+          }
         }
         for (final String k in const <String>[
           'right',
@@ -886,31 +937,52 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
       case 'gardener':
         j['duration_sec'].number;
         j['beds'].integer;
-        j['grid'].integers;
+        final List<int> grid = j['grid'].integers;
+        if (grid.length != 2 || grid[0] * grid[1] != j['beds'].integer) {
+          j['grid'].fail('нужно [столбцы, строки], и их произведение = beds');
+        }
         j['dry_interval_sec'].numbers;
         j['wilt_after_sec'].number;
         j['taps_to_water'].integer;
         j['max_dry_at_once'].integer;
         j['great_share'].number;
         j['ok_share'].number;
+        if (j['calm_turns'].integer < 1) j['calm_turns'].fail('нужен ход');
+        if (j['calm_wilt_turns'].integer < 1) {
+          j['calm_wilt_turns'].fail('нужен хотя бы один ход');
+        }
         for (final String k in const <String>['great', 'ok', 'low']) {
           j['result_lines'][k].string;
         }
       case 'courier':
         final List<String> tiers =
             eco.jobs[id]!.tiers.map((JobTier t) => t.id).toList();
+        final _Node walls = j['walls'];
+        for (final String k in walls.keys) {
+          if (k.length != 1 || 'SG.'.contains(k)) {
+            walls.fail('«$k» — стена обозначается одной буквой, не S, G или .');
+          }
+          walls[k].string;
+        }
+        j['wrong_turn_rule'].string;
         for (final _Node o in j['orders'].items) {
           o['id'].string;
           o['tier'].oneOf(tiers);
           o['title'].string;
-          o['maze'].integers;
+          final List<int> maze = o['maze'].integers;
+          _checkMap(o['map'], maze, walls.keys.toSet());
           o['order_card']['to'].string;
           o['order_card']['what'].string;
+          o['order_card']['special'].string;
           int correct = 0;
           for (final _Node p in o['parcels'].items) {
             p['id'].string;
             p['label'].string;
-            if (p['correct'].boolean) correct++;
+            if (p['correct'].boolean) {
+              correct++;
+            } else {
+              p['why'].string;
+            }
           }
           if (correct != 1) {
             o['parcels'].fail('нужна ровно одна верная посылка');

@@ -90,17 +90,18 @@ bool _bedIs(String label, int i) => find
 Future<void> _playGardenerCalm(WidgetTester tester,
     {bool tapGreenOnce = false}) async {
   bool tried = !tapGreenOnce;
-  for (int turn = 0; turn < gardenerCalmTurns; turn++) {
+  for (int turn = 0; turn < contentJobGames.gardener.calmTurns; turn++) {
     if (!tried) {
       final int green =
-          List<int>.generate(gardenerBeds, (int i) => i).firstWhere(
+          List<int>.generate(contentJobGames.gardener.beds, (int i) => i)
+              .firstWhere(
         (int i) => _bedIs('Растёт', i),
       );
       await _tap(tester, 'gardener:bed:$green');
       expect(_textIn(tester, 'gardener:note'), contains('ещё влажная'));
       tried = true;
     }
-    for (int i = 0; i < gardenerBeds; i++) {
+    for (int i = 0; i < contentJobGames.gardener.beds; i++) {
       if (_bedIs('Полей!', i) || _bedIs('Поникла', i)) {
         await _tap(tester, 'gardener:bed:$i');
       }
@@ -216,7 +217,8 @@ void main() {
     testWidgets('обычный темп: 30 секунд, итог, onDone один раз',
         (WidgetTester tester) async {
       final List<double> scores = <double>[];
-      await _pumpGame(tester, GardenerGame(onDone: scores.add));
+      await _pumpGame(tester,
+          GardenerGame(content: contentJobGames.gardener, onDone: scores.add));
       expect(
           find.byKey(const ValueKey<String>('gardener:left')), findsOneWidget);
       // Поливаем всё сухое каждые полсекунды, кроме одной паузы.
@@ -229,7 +231,7 @@ void main() {
           break;
         }
         if (step < 10 || step > 25) {
-          for (int i = 0; i < gardenerBeds; i++) {
+          for (int i = 0; i < contentJobGames.gardener.beds; i++) {
             if (_bedIs('Полей!', i) || _bedIs('Поникла', i)) {
               await _tapNow(tester, 'gardener:bed:$i');
             }
@@ -246,7 +248,8 @@ void main() {
     testWidgets('анимации выключены — по ходам, без часов; проходится',
         (WidgetTester tester) async {
       final List<double> scores = <double>[];
-      await _pumpGame(tester, GardenerGame(onDone: scores.add),
+      await _pumpGame(tester,
+          GardenerGame(content: contentJobGames.gardener, onDone: scores.add),
           disableAnimations: true);
       expect(find.byKey(const ValueKey<String>('gardener:left')), findsNothing);
       expect(
@@ -256,7 +259,8 @@ void main() {
       expect(
           find.byKey(const ValueKey<String>('gardener:summary')), findsNothing);
       await _playGardenerCalm(tester, tapGreenOnce: true);
-      expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineGreat));
+      expect(_textIn(tester, 'gardener:summary'),
+          contains(contentJobGames.gardener.lineGreat));
       await _tap(tester, 'gardener:done');
       expect(scores, <double>[1]);
     });
@@ -273,10 +277,11 @@ void main() {
             world: world, textScale: 1.3);
         await _tap(tester, 'job:start');
         // Крупный шрифт — спокойный темп. Ничего не поливаем.
-        for (int t = 0; t < gardenerCalmTurns; t++) {
+        for (int t = 0; t < contentJobGames.gardener.calmTurns; t++) {
           await _tap(tester, 'gardener:next');
         }
-        expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineLow));
+        expect(_textIn(tester, 'gardener:summary'),
+            contains(contentJobGames.gardener.lineLow));
         await _tap(tester, 'gardener:done');
         expect(world.snapshot.free - free, offer.pay);
         expect(
@@ -292,20 +297,25 @@ void main() {
 
   group('курьер', () {
     test('в каждом лабиринте есть путь от старта до дома клиента', () {
-      for (final CourierOrder o in courierOrders) {
+      for (final CourierOrder o in contentJobGames.courier.orders) {
         expect(o.map.every((String row) => row.length == o.size), isTrue,
             reason: o.id);
         expect(_route(o), isNotEmpty, reason: o.id);
         expect(o.parcels.where((CourierParcel p) => p.correct), hasLength(1),
             reason: o.id);
       }
-      expect(courierOrderFor('far').size, 9);
+      expect(contentJobGames.courier.orderFor('far').size, 9);
     });
 
     testWidgets('ошибки объясняются и исправляются, onDone один раз',
         (WidgetTester tester) async {
       final List<double> scores = <double>[];
-      await _pumpGame(tester, CourierGame(variant: 'near', onDone: scores.add));
+      await _pumpGame(
+          tester,
+          CourierGame(
+              content: contentJobGames.courier,
+              variant: 'near',
+              onDone: scores.add));
       await _playCourierNearWithMistakes(tester);
       await _tap(tester, 'courier:done');
       expect(scores, <double>[0.5]);
@@ -313,10 +323,15 @@ void main() {
 
     testWidgets('дальний заказ проходится', (WidgetTester tester) async {
       final List<double> scores = <double>[];
-      await _pumpGame(tester, CourierGame(variant: 'far', onDone: scores.add));
+      await _pumpGame(
+          tester,
+          CourierGame(
+              content: contentJobGames.courier,
+              variant: 'far',
+              onDone: scores.add));
       await _tap(tester, 'courier:parcel:p3');
       await _tap(tester, 'courier:toRoute');
-      for (final String m in _route(courierOrderFor('far'))) {
+      for (final String m in _route(contentJobGames.courier.orderFor('far'))) {
         await _tap(tester, 'courier:move:$m');
       }
       await _tap(tester, 'courier:done');
@@ -351,14 +366,14 @@ void main() {
 
   group('программист', () {
     test('проверка — симуляция, а не сравнение строк', () {
-      final ProgTask robot = programmerTaskFor('medium');
+      final ProgTask robot = contentJobGames.programmer.taskFor('medium');
       expect(programmerFirstMismatch(robot, robot.solution), isNull);
       expect(
           programmerFirstMismatch(
               robot, <String>['fwd', 'fwd', 'left', 'fwd', 'drop']),
           3);
       expect(programmerFirstMismatch(robot, <String>['fwd']), 2);
-      final ProgTask garden = programmerTaskFor('hard');
+      final ProgTask garden = contentJobGames.programmer.taskFor('hard');
       expect(programmerFirstMismatch(garden, garden.solution), isNull);
       // Лишний блок вместо нужного — расхождение на его шаге.
       expect(
@@ -371,7 +386,7 @@ void main() {
             'extra_music',
           ]),
           6);
-      final ProgTask light = programmerTaskFor(null);
+      final ProgTask light = contentJobGames.programmer.taskFor(null);
       expect(light.id, 'traffic_light');
       expect(programmerFirstMismatch(light, light.solution), isNull);
     });
@@ -380,7 +395,11 @@ void main() {
         (WidgetTester tester) async {
       final List<double> scores = <double>[];
       await _pumpGame(
-          tester, ProgrammerGame(variant: 'medium', onDone: scores.add));
+          tester,
+          ProgrammerGame(
+              content: contentJobGames.programmer,
+              variant: 'medium',
+              onDone: scores.add));
       await _playRobotWithMistake(tester);
       await _tap(tester, 'programmer:done');
       expect(scores, <double>[0.5]);
@@ -390,11 +409,14 @@ void main() {
         (WidgetTester tester) async {
       for (final String tier in <String>['easy', 'hard']) {
         final List<double> scores = <double>[];
-        final ProgTask task = programmerTaskFor(tier);
+        final ProgTask task = contentJobGames.programmer.taskFor(tier);
         await _pumpGame(
             tester,
             ProgrammerGame(
-                key: ValueKey<String>(tier), variant: tier, onDone: scores.add),
+                content: contentJobGames.programmer,
+                key: ValueKey<String>(tier),
+                variant: tier,
+                onDone: scores.add),
             disableAnimations: true);
         await _addBlocks(tester, task.solution);
         await _tap(tester, 'programmer:run');
@@ -445,7 +467,7 @@ void main() {
             world: world, size: landscape, textScale: 1.3);
         await _tap(tester, 'job:start');
         // Все шесть грядок видны сразу, кнопка хода — справа от них.
-        for (int i = 0; i < gardenerBeds; i++) {
+        for (int i = 0; i < contentJobGames.gardener.beds; i++) {
           final Rect bed =
               tester.getRect(find.byKey(ValueKey<String>('gardener:bed:$i')));
           expect(bed.bottom, lessThanOrEqualTo(landscape.height));
@@ -459,8 +481,8 @@ void main() {
                 .getRect(find.byKey(const ValueKey<String>('gardener:bed:2')))
                 .right));
         await _playGardenerCalm(tester, tapGreenOnce: true);
-        expect(
-            _textIn(tester, 'gardener:summary'), contains(gardenerLineGreat));
+        expect(_textIn(tester, 'gardener:summary'),
+            contains(contentJobGames.gardener.lineGreat));
         await _tap(tester, 'gardener:done');
         expect(
             world.snapshot.free - free, offer.pay + offer.efficiencyBonusMax);
@@ -506,7 +528,8 @@ void main() {
                 .left,
             greaterThan(goal.right));
         expect(down.bottom, lessThanOrEqualTo(landscape.height));
-        for (final String m in _route(courierOrderFor('far'))) {
+        for (final String m
+            in _route(contentJobGames.courier.orderFor('far'))) {
           await _tap(tester, 'courier:move:$m');
         }
         await _tap(tester, 'courier:done');
@@ -562,7 +585,8 @@ void main() {
             size: landscape,
             textScale: 1.3);
         await _tap(tester, 'job:start');
-        await _addBlocks(tester, programmerTaskFor('hard').solution);
+        await _addBlocks(
+            tester, contentJobGames.programmer.taskFor('hard').solution);
         await _tap(tester, 'programmer:run');
         await _tap(tester, 'programmer:done');
         expect(

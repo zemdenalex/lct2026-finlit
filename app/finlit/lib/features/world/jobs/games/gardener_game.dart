@@ -6,37 +6,87 @@ import 'package:flutter/material.dart';
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
+import '../job_games.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
 
 /// Садовник: поливать сохнущие грядки (`docs/game/job-gardener.md`).
 ///
-/// 🟡 Числа и тексты — копия `content/jobs.json → jobs.gardener`, пока
-/// контент работ не приходит в приложение через домен.
+/// Числа и тексты — `content/jobs.json → jobs.gardener` ([GardenerContent]).
 ///
-/// Два темпа. Обычный — 30 секунд, грядки сохнут сами. Спокойный — по ходам,
-/// без часов: включается при выключенных анимациях (ТЗ 3.6.7) или крупном
-/// шрифте. 🔴 Ключа `slowFactor` в `jobs.json` нет (open-questions), поэтому
-/// спокойный темп — не «медленнее в N раз», а ходы: ребёнок сам решает, когда
-/// дальше. Число ходов — локальная константа ниже.
-const int gardenerDurationSec = 30;
-const int gardenerBeds = 6;
-const int gardenerColumns = 3;
-const double gardenerDryMinSec = 2.0;
-const double gardenerDryMaxSec = 3.5;
-const double gardenerWiltAfterSec = 5.0;
-const int gardenerMaxDryAtOnce = 3;
-const double gardenerGreatShare = 0.9;
-const double gardenerOkShare = 0.6;
+/// Два темпа. Обычный — `duration_sec` секунд, грядки сохнут сами.
+/// Спокойный — по ходам, без часов: включается при выключенных анимациях
+/// (ТЗ 3.6.7) или крупном шрифте. Это не «медленнее в N раз», а ходы:
+/// ребёнок сам решает, когда дальше (`calm_turns`, `calm_wilt_turns`).
+@immutable
+class GardenerContent {
+  const GardenerContent({
+    required this.durationSec,
+    required this.beds,
+    required this.columns,
+    required this.dryMinSec,
+    required this.dryMaxSec,
+    required this.wiltAfterSec,
+    required this.maxDryAtOnce,
+    required this.greatShare,
+    required this.okShare,
+    required this.lineGreat,
+    required this.lineOk,
+    required this.lineLow,
+    required this.calmTurns,
+    required this.calmWiltTurns,
+  });
 
-const String gardenerLineGreat = 'Все грядки зелёные — огород сияет!';
-const String gardenerLineOk =
-    'Почти всё полили, пара листиков поникла, но оживут.';
-const String gardenerLineLow = 'Много сухих, но ничего — завтра поднимутся.';
+  factory GardenerContent.fromData(JobData d) {
+    final List<double> dry = dNums(d, 'dry_interval_sec');
+    final JobData lines = dObj(d, 'result_lines');
+    return GardenerContent(
+      durationSec: dNum(d, 'duration_sec'),
+      beds: dInt(d, 'beds'),
+      columns: dInts(d, 'grid').first,
+      dryMinSec: dry.first,
+      dryMaxSec: dry.last,
+      wiltAfterSec: dNum(d, 'wilt_after_sec'),
+      maxDryAtOnce: dInt(d, 'max_dry_at_once'),
+      greatShare: dNum(d, 'great_share'),
+      okShare: dNum(d, 'ok_share'),
+      lineGreat: dStr(lines, 'great'),
+      lineOk: dStr(lines, 'ok'),
+      lineLow: dStr(lines, 'low'),
+      calmTurns: dInt(d, 'calm_turns'),
+      calmWiltTurns: dInt(d, 'calm_wilt_turns'),
+    );
+  }
 
-/// Спокойный темп: ходов за смену и через сколько ходов сухая грядка никнет.
-const int gardenerCalmTurns = 6;
-const int gardenerCalmWiltTurns = 2;
+  final double durationSec;
+  final int beds;
+
+  /// Грядок в ряду (`grid[0]`).
+  final int columns;
+
+  /// Каждые [dryMinSec]–[dryMaxSec] секунд сохнет ещё одна грядка.
+  final double dryMinSec;
+  final double dryMaxSec;
+  final double wiltAfterSec;
+  final int maxDryAtOnce;
+  final double greatShare;
+  final double okShare;
+  final String lineGreat;
+  final String lineOk;
+  final String lineLow;
+
+  /// Спокойный темп: ходов за смену и через сколько ходов сухая грядка
+  /// никнет.
+  final int calmTurns;
+  final int calmWiltTurns;
+
+  /// Что написать под итогом по доле политых.
+  String resultLine(double share) => share >= greatShare
+      ? lineGreat
+      : share >= okShare
+          ? lineOk
+          : lineLow;
+}
 
 /// Крупный шрифт, с которого темп спокойный.
 const double gardenerCalmTextScale = 1.3;
@@ -49,20 +99,20 @@ const String gardenerHelp = 'Грядки понемногу сохнут: на 
     'зависит.';
 
 Widget buildGardenerGame(BuildContext context, MiniGameArgs args) =>
-    GardenerGame(round: args.round, onDone: args.onDone);
-
-/// Что написать под итогом по доле политых.
-String gardenerResultLine(double share) => share >= gardenerGreatShare
-    ? gardenerLineGreat
-    : share >= gardenerOkShare
-        ? gardenerLineOk
-        : gardenerLineLow;
+    GardenerGame(
+        content: args.games.gardener, round: args.round, onDone: args.onDone);
 
 enum GardenBed { growing, dry, wilted }
 
 class GardenerGame extends StatefulWidget {
-  const GardenerGame({super.key, this.round = 0, required this.onDone});
+  const GardenerGame({
+    super.key,
+    required this.content,
+    this.round = 0,
+    required this.onDone,
+  });
 
+  final GardenerContent content;
   final int round;
   final MiniGameDone onDone;
 
@@ -74,11 +124,13 @@ class _GardenerGameState extends State<GardenerGame> {
   static const Duration _tick = Duration(milliseconds: 100);
 
   late final math.Random _rng = math.Random(widget.round);
-  final List<GardenBed> _beds =
-      List<GardenBed>.filled(gardenerBeds, GardenBed.growing);
+  GardenerContent get _c => widget.content;
+
+  late final List<GardenBed> _beds =
+      List<GardenBed>.filled(_c.beds, GardenBed.growing);
 
   /// Обычный темп: когда грядка начала сохнуть (секунды). Спокойный: ход.
-  final List<double> _dryAt = List<double>.filled(gardenerBeds, 0);
+  late final List<double> _dryAt = List<double>.filled(_c.beds, 0);
 
   bool? _calm;
   Timer? _timer;
@@ -115,17 +167,16 @@ class _GardenerGameState extends State<GardenerGame> {
   }
 
   double _interval() =>
-      gardenerDryMinSec +
-      _rng.nextDouble() * (gardenerDryMaxSec - gardenerDryMinSec);
+      _c.dryMinSec + _rng.nextDouble() * (_c.dryMaxSec - _c.dryMinSec);
 
   int get _dryNow =>
       _beds.where((GardenBed b) => b != GardenBed.growing).length;
 
   /// Одна случайная растущая грядка начинает сохнуть (если есть место).
   void _dryOne() {
-    if (_dryNow >= gardenerMaxDryAtOnce) return;
+    if (_dryNow >= _c.maxDryAtOnce) return;
     final List<int> free = <int>[
-      for (int i = 0; i < gardenerBeds; i++)
+      for (int i = 0; i < _c.beds; i++)
         if (_beds[i] == GardenBed.growing) i,
     ];
     if (free.isEmpty) return;
@@ -139,13 +190,12 @@ class _GardenerGameState extends State<GardenerGame> {
     if (!mounted || _over) return;
     setState(() {
       _t += _tick.inMilliseconds / 1000;
-      for (int i = 0; i < gardenerBeds; i++) {
-        if (_beds[i] == GardenBed.dry &&
-            _t - _dryAt[i] >= gardenerWiltAfterSec) {
+      for (int i = 0; i < _c.beds; i++) {
+        if (_beds[i] == GardenBed.dry && _t - _dryAt[i] >= _c.wiltAfterSec) {
           _beds[i] = GardenBed.wilted;
         }
       }
-      if (_t + 1e-9 >= gardenerDurationSec) {
+      if (_t + 1e-9 >= _c.durationSec) {
         _finish();
         return;
       }
@@ -166,14 +216,14 @@ class _GardenerGameState extends State<GardenerGame> {
 
   void _nextTurn() => setState(() {
         _note = null;
-        for (int i = 0; i < gardenerBeds; i++) {
+        for (int i = 0; i < _c.beds; i++) {
           if (_beds[i] == GardenBed.dry &&
-              _turn + 1 - _dryAt[i] >= gardenerCalmWiltTurns) {
+              _turn + 1 - _dryAt[i] >= _c.calmWiltTurns) {
             _beds[i] = GardenBed.wilted;
           }
         }
         _turn++;
-        if (_turn >= gardenerCalmTurns) {
+        if (_turn >= _c.calmTurns) {
           _finish();
         } else {
           _dryTurn();
@@ -215,13 +265,13 @@ class _GardenerGameState extends State<GardenerGame> {
     final TextTheme text = Theme.of(context).textTheme;
     final bool calm = _calm ?? false;
     final bool land = WorldLayout.isLandscape(context);
-    final int left = (gardenerDurationSec - _t).ceil().clamp(0, 999);
+    final int left = (_c.durationSec - _t).ceil().clamp(0, 999);
     final List<Widget> clock = <Widget>[
       if (!_over) ...<Widget>[
         if (calm)
           Text(
             key: const ValueKey<String>('gardener:turn'),
-            'Ход ${_turn + 1} из $gardenerCalmTurns. Полей сухие грядки '
+            'Ход ${_turn + 1} из ${_c.calmTurns}. Полей сухие грядки '
             'и нажми «Дальше».',
             style: land ? gameText(context) : text.bodyMedium,
           )
@@ -241,7 +291,7 @@ class _GardenerGameState extends State<GardenerGame> {
           ClipRRect(
             borderRadius: BorderRadius.circular(Radii.chip),
             child: LinearProgressIndicator(
-              value: (1 - _t / gardenerDurationSec).clamp(0.0, 1.0),
+              value: (1 - _t / _c.durationSec).clamp(0.0, 1.0),
               minHeight: 10,
               color: SceneColors.leafDark,
               backgroundColor: WorldColors.raised,
@@ -271,7 +321,7 @@ class _GardenerGameState extends State<GardenerGame> {
               Expanded(
                 child: Text(
                   'Ты полил $_watered ${_bedsWord(_watered)} из $_dried.\n'
-                  '${gardenerResultLine(_share)}',
+                  '${_c.resultLine(_share)}',
                   style: gameText(context),
                 ),
               ),
@@ -294,7 +344,7 @@ class _GardenerGameState extends State<GardenerGame> {
               minimumSize: Size.fromHeight(gameButtonHeight(context))),
           onPressed: _nextTurn,
           icon: const Icon(Icons.arrow_forward_rounded),
-          label: Text(_turn == gardenerCalmTurns - 1 ? 'Закончить' : 'Дальше'),
+          label: Text(_turn == _c.calmTurns - 1 ? 'Закончить' : 'Дальше'),
         ),
     ];
 
@@ -328,26 +378,26 @@ class _GardenerGameState extends State<GardenerGame> {
     );
   }
 
-  /// Грядки рядами по [gardenerColumns]. [fill] — ряды делят всю высоту
+  /// Грядки рядами по [GardenerContent.columns]. [fill] — ряды делят всю высоту
   /// (альбомная), иначе каждый ряд своей высоты.
   Widget _bedsGrid({required bool fill}) {
     Widget row(int r) => Row(
           crossAxisAlignment:
               fill ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
           children: <Widget>[
-            for (int c = 0; c < gardenerColumns; c++) ...<Widget>[
+            for (int c = 0; c < _c.columns; c++) ...<Widget>[
               if (c > 0) const SizedBox(width: Gap.sm),
               Expanded(
                 child: _BedTile(
-                  index: r * gardenerColumns + c,
-                  state: _beds[r * gardenerColumns + c],
-                  onTap: _over ? null : () => _water(r * gardenerColumns + c),
+                  index: r * _c.columns + c,
+                  state: _beds[r * _c.columns + c],
+                  onTap: _over ? null : () => _water(r * _c.columns + c),
                 ),
               ),
             ],
           ],
         );
-    final int rows = (gardenerBeds / gardenerColumns).ceil();
+    final int rows = (_c.beds / _c.columns).ceil();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

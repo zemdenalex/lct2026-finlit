@@ -7,6 +7,7 @@ import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
 import 'games/gardener_game.dart';
 import 'games/programmer_game.dart';
+import 'job_games.dart';
 import '../../../core/world_theme.dart';
 
 /// Основной текст смены: в портрете крупный (`bodyLarge`), в альбомной —
@@ -85,12 +86,16 @@ typedef MiniGameDone = void Function(double score);
 class MiniGameArgs {
   const MiniGameArgs({
     required this.jobId,
+    required this.games,
     required this.onDone,
     this.variant,
     this.round = 0,
   });
 
   final String jobId;
+
+  /// Содержание всех мини-игр из `jobs.json` — игра берёт своё.
+  final JobGames games;
 
   /// Уровень (курьер, программист) или null.
   final String? variant;

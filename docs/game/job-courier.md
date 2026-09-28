@@ -5,7 +5,7 @@ status: "🟡"
 depends_on: ["jobs-board", "goals-savings"]
 related: ["demo-mode", "content-contract", "open-questions"]
 tz: ["2.5.8.3"]
-content: ["jobs.json → jobs.courier.orders[]", "jobs.json → jobs.courier.maze_walls_as", "jobs.json → jobs.courier.wrong_turn_rule", "economy.json → jobs.courier.tiers[]", "economy.json → jobs.courier.unlocked_by", "economy.json → transport.effects[]"]
+content: ["jobs.json → jobs.courier.orders[]", "jobs.json → jobs.courier.walls", "jobs.json → jobs.courier.orders[].map", "jobs.json → jobs.courier.wrong_turn_rule", "economy.json → jobs.courier.tiers[]", "economy.json → jobs.courier.unlocked_by", "economy.json → transport.effects[]"]
 code: ["new: экран мини-игры в app/finlit/lib/features/", "extend: app/finlit/test/content_valid_test.dart (BFS путь в лабиринте)"]
 ---
 
@@ -23,7 +23,7 @@ code: ["new: экран мини-игры в app/finlit/lib/features/", "extend:
 |---|---|
 | 1 | Три заказа: ближний / через район / дальний (`orders[].id`: `near`, `district`, `far`), оплата видна до выбора — `economy.json → jobs.courier.tiers[]` по полю `tier` |
 | 2 | Проверка посылки (флаг `features.courierParcelCheck`, по умолчанию включён): карточка заказа (`order_card`: куда, что, особое) → выбрать одну из 3 посылок (`parcels[]`); неверно — объяснение (`parcels[].why`), выбрать заново |
-| 3 | Лабиринт на сетке: движение на соседнюю клетку тапом или свайпом, «шаг назад» без ограничений. Стены — `maze_walls_as` (дома, парк, забор, дорожные работы). Тупик — `wrong_turn_rule`. Таймера нет |
+| 3 | Лабиринт на сетке: движение на соседнюю клетку тапом или свайпом, «шаг назад» без ограничений. Карта — `orders[].map`, стены — буквы из `walls` (дома, парк, забор, дорожные работы). Тупик — `wrong_turn_rule`. Таймера нет |
 | 4 | Дошёл до дома клиента → оплата → S7r |
 
 | Сложность | Карта | Особенности (`orders[]`) |

@@ -5,31 +5,56 @@ import 'package:flutter/material.dart';
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
+import '../job_games.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
 
 /// Программист: собрать программу из блоков для городского устройства,
 /// запустить, найти шаг с ошибкой, исправить (`docs/game/job-programmer.md`).
 ///
-/// 🟡 Задачи — копия `content/jobs.json → jobs.programmer.tasks`, пока
-/// контент работ не приходит в приложение через домен. Уровень берётся из
+/// Задачи — `content/jobs.json → jobs.programmer.tasks` ([ProgrammerContent]):
+/// устройство, цель, палитра блоков, решение, подсказка. Уровень берётся из
 /// `variant` (easy / medium / hard).
 ///
 /// Проверка — симуляция: устройство выполняет программу ребёнка и программу
 /// из `solution` по шагу; первый шаг, где состояния разошлись, подсвечивается
 /// и объясняется. Строки ответа не сравниваются.
 ///
-/// Отступление от файла: в палитре робота есть «Налево» — без него поворот
-/// было бы не с чем спутать. В файле блоки `fwd1`/`fwd2`/`fwd3` — один и тот
-/// же «Вперёд», в палитре он один.
+/// 🟡 Как устройство исполняет блоки (светофор, двор робота, полив) — код,
+/// по id задачи ([programmerDevices]). Новые тексты, палитра и решение для
+/// этих устройств — правка файла; новое устройство — правка кода.
 @immutable
 class ProgCommand {
   const ProgCommand(this.id, this.label, this.icon);
+
+  factory ProgCommand.fromData(JobData d) {
+    final String id = dStr(d, 'id');
+    return ProgCommand(
+        id, dStr(d, 'label'), _commandIcons[id] ?? Icons.widgets_rounded);
+  }
 
   final String id;
   final String label;
   final IconData icon;
 }
+
+/// Картинка блока по id; блок без своей — общая.
+const Map<String, IconData> _commandIcons = <String, IconData>{
+  'red': Icons.circle,
+  'yellow': Icons.circle,
+  'green': Icons.circle,
+  'fwd': Icons.arrow_upward_rounded,
+  'left': Icons.turn_left_rounded,
+  'right': Icons.turn_right_rounded,
+  'drop': Icons.inventory_2_rounded,
+  'open': Icons.water_rounded,
+  'water1': Icons.water_drop_rounded,
+  'turn': Icons.rotate_right_rounded,
+  'water2': Icons.water_drop_outlined,
+  'close': Icons.block_rounded,
+  'pump_off': Icons.power_settings_new,
+  'extra_music': Icons.music_note_rounded,
+};
 
 @immutable
 class ProgTask {
@@ -43,6 +68,16 @@ class ProgTask {
     required this.hint,
   });
 
+  factory ProgTask.fromData(JobData d) => ProgTask(
+        id: dStr(d, 'id'),
+        tier: dStr(d, 'tier'),
+        device: dStr(d, 'device'),
+        goal: dStr(d, 'goal'),
+        palette: dObjs(d, 'blocks').map(ProgCommand.fromData).toList(),
+        solution: dStrs(d, 'solution'),
+        hint: dStr(d, 'hint_on_error'),
+      );
+
   final String id;
   final String tier;
   final String device;
@@ -55,61 +90,28 @@ class ProgTask {
       palette.firstWhere((ProgCommand c) => c.id == id);
 }
 
-const List<ProgTask> programmerTasks = <ProgTask>[
-  ProgTask(
-    id: 'traffic_light',
-    tier: 'easy',
-    device: 'Светофор у школы',
-    goal: 'Сделай так, чтобы светофор загорался по порядку: красный → '
-        'жёлтый → зелёный.',
-    palette: <ProgCommand>[
-      ProgCommand('red', 'Включить красный', Icons.circle),
-      ProgCommand('yellow', 'Включить жёлтый', Icons.circle),
-      ProgCommand('green', 'Включить зелёный', Icons.circle),
-    ],
-    solution: <String>['red', 'yellow', 'green'],
-    hint: 'Посмотри: машины сначала стоят, потом готовятся, потом едут.',
-  ),
-  ProgTask(
-    id: 'robot_delivery',
-    tier: 'medium',
-    device: 'Робот-доставщик во дворе',
-    goal: 'Доведи робота до подъезда: две клетки вперёд, поворот направо, '
-        'клетка вперёд, отдать посылку.',
-    palette: <ProgCommand>[
-      ProgCommand('fwd', 'Вперёд', Icons.arrow_upward_rounded),
-      ProgCommand('left', 'Налево', Icons.turn_left_rounded),
-      ProgCommand('right', 'Направо', Icons.turn_right_rounded),
-      ProgCommand('drop', 'Отдать посылку', Icons.inventory_2_rounded),
-    ],
-    solution: <String>['fwd', 'fwd', 'right', 'fwd', 'drop'],
-    hint: 'Робот уткнулся в стену? Проверь, где стоит поворот.',
-  ),
-  ProgTask(
-    id: 'garden_watering',
-    tier: 'hard',
-    device: 'Автополив в парке',
-    goal: 'Настрой полив: открыть кран, полить грядку 1, повернуть шланг, '
-        'полить грядку 2, закрыть кран, выключить насос.',
-    palette: <ProgCommand>[
-      ProgCommand('open', 'Открыть кран', Icons.water_rounded),
-      ProgCommand('water1', 'Полить грядку 1', Icons.water_drop_rounded),
-      ProgCommand('turn', 'Повернуть шланг', Icons.rotate_right_rounded),
-      ProgCommand('water2', 'Полить грядку 2', Icons.water_drop_outlined),
-      ProgCommand('close', 'Закрыть кран', Icons.block_rounded),
-      ProgCommand('pump_off', 'Выключить насос', Icons.power_settings_new),
-      ProgCommand('extra_music', 'Включить музыку', Icons.music_note_rounded),
-    ],
-    solution: <String>['open', 'water1', 'turn', 'water2', 'close', 'pump_off'],
-    hint: 'Вода не течёт? Значит, кран ещё закрыт. А лишний блок можно '
-        'просто не брать.',
-  ),
-];
+/// `jobs.json → jobs.programmer`.
+@immutable
+class ProgrammerContent {
+  const ProgrammerContent({required this.tasks});
 
-/// Задача по уровню; неизвестный или null — лёгкая.
-ProgTask programmerTaskFor(String? variant) =>
-    programmerTasks.firstWhere((ProgTask t) => t.tier == variant,
-        orElse: () => programmerTasks.first);
+  factory ProgrammerContent.fromData(JobData d) => ProgrammerContent(
+      tasks: dObjs(d, 'tasks').map(ProgTask.fromData).toList());
+
+  final List<ProgTask> tasks;
+
+  /// Задача по уровню; неизвестный или null — первая (лёгкая).
+  ProgTask taskFor(String? variant) => tasks
+      .firstWhere((ProgTask t) => t.tier == variant, orElse: () => tasks.first);
+}
+
+/// Устройства, которые умеет исполнять симуляция: id задачи в `jobs.json`
+/// обязан быть одним из них.
+const Set<String> programmerDevices = <String>{
+  'traffic_light',
+  'robot_delivery',
+  'garden_watering',
+};
 
 const String programmerHelp = 'Прочитай, что должно сделать устройство. '
     'Нажимай блоки команд — они встают в программу по порядку. Лишний блок '
@@ -119,7 +121,10 @@ const String programmerHelp = 'Прочитай, что должно сдела�
     'не уменьшается.';
 
 Widget buildProgrammerGame(BuildContext context, MiniGameArgs args) =>
-    ProgrammerGame(variant: args.variant, onDone: args.onDone);
+    ProgrammerGame(
+        content: args.games.programmer,
+        variant: args.variant,
+        onDone: args.onDone);
 
 // ─────────────────────────── симуляция ───────────────────────────
 
@@ -325,8 +330,14 @@ int? programmerFirstMismatch(ProgTask task, List<String> program) {
 // ─────────────────────────── экран ───────────────────────────
 
 class ProgrammerGame extends StatefulWidget {
-  const ProgrammerGame({super.key, this.variant, required this.onDone});
+  const ProgrammerGame({
+    super.key,
+    required this.content,
+    this.variant,
+    required this.onDone,
+  });
 
+  final ProgrammerContent content;
   final String? variant;
   final MiniGameDone onDone;
 
@@ -336,7 +347,7 @@ class ProgrammerGame extends StatefulWidget {
 
 class _ProgrammerGameState extends State<ProgrammerGame>
     with SingleTickerProviderStateMixin {
-  late final ProgTask _task = programmerTaskFor(widget.variant);
+  late final ProgTask _task = widget.content.taskFor(widget.variant);
   // 🔴 Создаётся в initState, а не лениво: иначе выход из игры без единого
   // действия создавал контроллер прямо в dispose (ассерт «deactivated»).
   late final AnimationController _play;
@@ -674,7 +685,8 @@ class _Slot extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
             child: Row(
               children: <Widget>[
-                Text('${index + 1}.', style: AppType.number(18, color: WorldColors.text)),
+                Text('${index + 1}.',
+                    style: AppType.number(18, color: WorldColors.text)),
                 const SizedBox(width: Gap.sm),
                 if (c != null) ...<Widget>[
                   Icon(c.icon, color: _commandColor(c.id)),

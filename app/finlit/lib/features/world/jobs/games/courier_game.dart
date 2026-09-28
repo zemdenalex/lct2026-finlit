@@ -3,22 +3,29 @@ import 'package:flutter/material.dart';
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
+import '../job_games.dart';
 import '../mini_games.dart';
 import '../../../../core/world_theme.dart';
 
 /// Курьер: сверить посылку с заказом, затем довезти её по городу
 /// (`docs/game/job-courier.md`).
 ///
-/// 🟡 Заказы и посылки — копия `content/jobs.json → jobs.courier.orders`,
-/// пока контент работ не приходит в приложение через домен. Стен в файле нет
-/// (open-questions), поэтому карты нарисованы здесь строками; путь от старта
-/// до цели проверяет тест (BFS).
+/// Заказы, посылки, карты и названия стен — `content/jobs.json →
+/// jobs.courier` ([CourierContent]). Путь от старта до цели на каждой карте
+/// проверяет тест (BFS).
 ///
 /// Таймера нет. Тупик и «шаг назад» ничего не стоят. Оценка — только за
 /// посылку с первого раза: она идёт в бонус, ставку не трогает.
 @immutable
 class CourierParcel {
   const CourierParcel(this.id, this.label, {this.why});
+
+  /// Верная посылка — без `why`; неверная — с объяснением.
+  factory CourierParcel.fromData(JobData d) => CourierParcel(
+        dStr(d, 'id'),
+        dStr(d, 'label'),
+        why: dBool(d, 'correct') ? null : dStr(d, 'why'),
+      );
 
   final String id;
   final String label;
@@ -41,6 +48,19 @@ class CourierOrder {
     required this.map,
   });
 
+  factory CourierOrder.fromData(JobData d) {
+    final JobData card = dObj(d, 'order_card');
+    return CourierOrder(
+      id: dStr(d, 'id'),
+      title: dStr(d, 'title'),
+      to: dStr(card, 'to'),
+      what: dStr(card, 'what'),
+      special: dStr(card, 'special'),
+      parcels: dObjs(d, 'parcels').map(CourierParcel.fromData).toList(),
+      map: dStrs(d, 'map'),
+    );
+  }
+
   final String id;
   final String title;
   final String to;
@@ -48,101 +68,41 @@ class CourierOrder {
   final String special;
   final List<CourierParcel> parcels;
 
-  /// Карта: `S` старт, `G` дом клиента, `.` дорога; стены — `H` дома,
-  /// `P` парк, `F` забор, `R` дорожные работы.
+  /// Карта: `S` старт, `G` дом клиента, `.` дорога; остальные буквы — стены
+  /// ([CourierContent.walls]).
   final List<String> map;
 
   int get size => map.length;
 }
 
-const Map<String, String> courierWallNames = <String, String>{
-  'H': 'дома',
-  'P': 'парк',
-  'F': 'забор',
-  'R': 'дорожные работы',
-};
+/// `jobs.json → jobs.courier`.
+@immutable
+class CourierContent {
+  const CourierContent({
+    required this.orders,
+    required this.walls,
+    required this.wrongTurnRule,
+  });
 
-const String courierWrongTurnRule =
-    'Тупик — можно вернуться, ничего не теряется.';
+  factory CourierContent.fromData(JobData d) => CourierContent(
+        orders: dObjs(d, 'orders').map(CourierOrder.fromData).toList(),
+        walls: dObj(d, 'walls').cast<String, String>(),
+        wrongTurnRule: dStr(d, 'wrong_turn_rule'),
+      );
 
-const List<CourierOrder> courierOrders = <CourierOrder>[
-  CourierOrder(
-    id: 'near',
-    title: 'Ближайшая доставка',
-    to: 'Кафе «Пончик», ул. Садовая, 3',
-    what: 'Коробка с кексами',
-    special: 'Держать ровно',
-    parcels: <CourierParcel>[
-      CourierParcel(
-          'p1', 'Коробка «Кексы» · ул. Садовая, 3 · ↑ этой стороной вверх'),
-      CourierParcel('p2', 'Коробка «Кексы» · ул. Садовая, 8',
-          why: 'Адрес другой: 8, а не 3.'),
-      CourierParcel('p3', 'Пакет «Книги» · ул. Садовая, 3',
-          why: 'Адрес тот, но внутри книги, а заказали кексы.'),
-    ],
-    map: <String>[
-      'S.H..',
-      'H.H.F',
-      'P...F',
-      'HH.HH',
-      'P...G',
-    ],
-  ),
-  CourierOrder(
-    id: 'district',
-    title: 'Доставка через район',
-    to: 'Библиотека, Парковая ул., 12',
-    what: 'Три книги',
-    special: 'Не мочить',
-    parcels: <CourierParcel>[
-      CourierParcel('p1', 'Пакет «Книги ×2» · Парковая, 12',
-          why: 'Книг две, а в заказе три.'),
-      CourierParcel('p2', 'Непромокаемый пакет «Книги ×3» · Парковая, 12'),
-      CourierParcel('p3', 'Коробка «Книги ×3» · Полевая, 12',
-          why: 'Улица похожая, но Полевая, а нужна Парковая.'),
-    ],
-    map: <String>[
-      'S..H...',
-      'HH.H.H.',
-      '...R.H.',
-      '.HHHH..',
-      '...P..H',
-      'HH.P.HH',
-      'FF....G',
-    ],
-  ),
-  CourierOrder(
-    id: 'far',
-    title: 'Доставка в дальний район',
-    to: 'Ветклиника «Лапка», Речная ул., 21',
-    what: 'Корм для котят',
-    special: 'Хрупкое: там ещё миски',
-    parcels: <CourierParcel>[
-      CourierParcel('p1', 'Коробка «Корм для собак» · Речная, 21 · Хрупкое',
-          why: 'Корм для собак, а заказали для котят.'),
-      CourierParcel('p2', 'Коробка «Корм для котят» · Речная, 21',
-          why: 'Нет пометки «Хрупкое» — миски могут разбиться.'),
-      CourierParcel(
-          'p3', 'Коробка «Корм для котят + миски» · Речная, 21 · Хрупкое'),
-    ],
-    map: <String>[
-      'S...H....',
-      'HHH.H.HH.',
-      '......R..',
-      '.HHHH.HH.',
-      '.H....H..',
-      '.H.HHRH.H',
-      '.H...H...',
-      '.HHH.H.H.',
-      '......PHG',
-    ],
-  ),
-];
+  final List<CourierOrder> orders;
 
-/// Заказ по уровню; неизвестный или null — ближний.
-CourierOrder courierOrderFor(String? variant) =>
-    courierOrders.firstWhere((CourierOrder o) => o.id == variant,
-        orElse: () => courierOrders.first);
+  /// Буква стены на карте → как её назвать («дома», «парк»…).
+  final Map<String, String> walls;
+
+  /// Что сказать в тупике.
+  final String wrongTurnRule;
+
+  /// Заказ по уровню; неизвестный или null — первый (ближний).
+  CourierOrder orderFor(String? variant) =>
+      orders.firstWhere((CourierOrder o) => o.id == variant,
+          orElse: () => orders.first);
+}
 
 const String courierHelp = 'Сначала сверь посылку с заказом: адрес, что '
     'внутри и особую пометку. Выбрал не ту — прочитай, что не так, и выбери '
@@ -151,12 +111,18 @@ const String courierHelp = 'Сначала сверь посылку с зака
     'тупик — нажми «Шаг назад», это ничего не стоит. Таймера нет, оплата от '
     'ошибок не уменьшается.';
 
-Widget buildCourierGame(BuildContext context, MiniGameArgs args) =>
-    CourierGame(variant: args.variant, onDone: args.onDone);
+Widget buildCourierGame(BuildContext context, MiniGameArgs args) => CourierGame(
+    content: args.games.courier, variant: args.variant, onDone: args.onDone);
 
 class CourierGame extends StatefulWidget {
-  const CourierGame({super.key, this.variant, required this.onDone});
+  const CourierGame({
+    super.key,
+    required this.content,
+    this.variant,
+    required this.onDone,
+  });
 
+  final CourierContent content;
   final String? variant;
   final MiniGameDone onDone;
 
@@ -169,7 +135,7 @@ enum _Stage { parcel, route, arrived }
 typedef _Cell = ({int r, int c});
 
 class _CourierGameState extends State<CourierGame> {
-  late final CourierOrder _o = courierOrderFor(widget.variant);
+  late final CourierOrder _o = widget.content.orderFor(widget.variant);
   _Stage _stage = _Stage.parcel;
   final Set<String> _wrong = <String>{};
   String? _lastPick;
@@ -221,8 +187,9 @@ class _CourierGameState extends State<CourierGame> {
       return;
     }
     if (!_open(r, c)) {
-      setState(() => _note = 'Там ${courierWallNames[t] ?? 'стена'} — туда не '
-          'проехать. Попробуй другую улицу.');
+      setState(
+          () => _note = 'Там ${widget.content.walls[t] ?? 'стена'} — туда не '
+              'проехать. Попробуй другую улицу.');
       return;
     }
     // Шаг обратно по своему следу — то же, что «Шаг назад».
@@ -238,7 +205,7 @@ class _CourierGameState extends State<CourierGame> {
       if (t == 'G') {
         _stage = _Stage.arrived;
       } else if (_isDeadEnd(r, c)) {
-        _note = '$courierWrongTurnRule Нажми «Шаг назад».';
+        _note = '${widget.content.wrongTurnRule} Нажми «Шаг назад».';
       }
     });
     if (t == 'G') context.cue(Cue.done);
@@ -594,6 +561,12 @@ class _CourierGameState extends State<CourierGame> {
                 WorldColors.wants
               ),
             'G' => (Icons.flag_rounded, WorldColors.goalBg, WorldColors.goal),
+            // Новая буква стены из файла без своей картинки — всё равно стена.
+            _ when !_open(r, c) => (
+                Icons.block_rounded,
+                WorldColors.raised,
+                SceneColors.barkDark
+              ),
             _ => (
                 trail ? Icons.circle : null,
                 trail

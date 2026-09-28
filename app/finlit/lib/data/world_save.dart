@@ -7,7 +7,8 @@ import '../domain/world/world_game.dart';
 import 'content_loader.dart' show ReadAsset;
 import 'onboarding_store.dart';
 import 'storage.dart';
-import 'world_game_loader.dart' show loadWorldConfig;
+import 'world_config_from_content.dart';
+import 'world_content.dart';
 
 /// Журнал мира в [Storage] (карточка A16, ТЗ 2.5.13.1, Приложение А шаг 11:
 /// закрыть и открыть — всё на месте).
@@ -58,7 +59,9 @@ Future<SavedWorld> openSavedWorld({
   required ReadAsset read,
   required Storage storage,
 }) async {
-  final SavedWorld saved = SavedWorld._(storage, await loadWorldConfig(read));
+  final WorldContent content = await WorldContentLoader(read).load();
+  final SavedWorld saved =
+      SavedWorld._(storage, worldConfigFromContent(content), content);
   await saved._restore();
   return saved;
 }
@@ -71,12 +74,16 @@ Future<SavedWorld> openSavedWorld({
 /// при сбросе, обогнанное запоздалой записью старого мира, вернуло бы
 /// стёртую игру. Сохранение старого мира после [freshWorld] отбрасывается.
 class SavedWorld {
-  SavedWorld._(this._storage, this.config);
+  SavedWorld._(this._storage, this.config, this.content);
 
   final Storage _storage;
 
   /// Числа мира из контента — общие для восстановленного и нового мира.
   final WorldConfig config;
+
+  /// Контент целиком — для того, что берут экраны, а не движок (мини-игры
+  /// профессий: `JobGames` в `main.dart`). Файлы читаются один раз.
+  final WorldContent content;
 
   late WorldGame _world;
   WorldRestore _restored = WorldRestore.empty;

@@ -9,6 +9,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/features/world/jobs/job_games.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -27,11 +28,16 @@ const Map<String, Size> bothOrientations = <String, Size>{
 /// Числа мира из `assets/content/world/*.json` — те же файлы, что едут в
 /// сборку. Читаются синхронно и один раз: так конфиг доступен и в теле
 /// `testWidgets`, где настоящий асинхронный ввод-вывод не завершается.
-final WorldConfig contentConfig = worldConfigFromContent(WorldContent.parse(
+final WorldContent shippedContent = WorldContent.parse(
   economy: _readContent('economy.json'),
   jobs: _readContent('jobs.json'),
   events: _readContent('events.json'),
-));
+);
+
+final WorldConfig contentConfig = worldConfigFromContent(shippedContent);
+
+/// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
+final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData);
 
 String _readContent(String file) =>
     File('${WorldContentLoader.base}/$file').readAsStringSync();
@@ -118,7 +124,9 @@ Future<WorldState> pumpWorldScreen(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final Widget root = ChangeNotifierProvider<WorldState>.value(
+  final Widget root = Provider<JobGames>.value(
+    value: contentJobGames,
+    child: ChangeNotifierProvider<WorldState>.value(
       value: ws,
       child: MaterialApp(
         theme: buildAppTheme(),
@@ -131,7 +139,9 @@ Future<WorldState> pumpWorldScreen(
         // Экран в теме мира, как его строят маршруты `/w/…`: проверки
         // контраста и раскладки должны видеть то же, что ребёнок.
         home: WorldTheme(child: screen),
-      ));
+      ),
+    ),
+  );
   await tester.pumpWidget(app == null
       ? root
       : ChangeNotifierProvider<AppState>.value(value: app, child: root));
