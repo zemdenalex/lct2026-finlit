@@ -12,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'world_checklist.dart';
+import '../../../core/world_theme.dart';
 
 /// S16 — панель «Проверка» нового мира (`docs/game/demo-mode.md`, ТЗ 2.5.13.2).
 ///
@@ -497,7 +498,7 @@ class _Checklist extends StatelessWidget {
                           st.done
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: st.done ? AppColors.needs : AppColors.inkSoft),
+                          color: st.done ? WorldColors.needs : WorldColors.textSoft),
                       const SizedBox(width: Gap.sm),
                       Expanded(
                         child: Text('${st.no}. ${st.title}',

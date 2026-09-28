@@ -9,6 +9,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
+import '../../../core/world_theme.dart';
 
 /// S6 · «Требуется…»: доска смен (`docs/game/jobs-board.md`).
 ///
@@ -127,7 +128,7 @@ class JobBoardScreen extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primary)),
+                    color: WorldColors.text)),
           ),
         ))
         ..add(CardGrid(
@@ -138,7 +139,7 @@ class JobBoardScreen extends StatelessWidget {
     flushSingles();
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       appBar: AppBar(
         toolbarHeight: land ? 48 : null,
         leading: IconButton(
@@ -178,7 +179,7 @@ class JobBoardScreen extends StatelessWidget {
                     ] else ...<Widget>[
                       const Text(
                           'Выбери смену. Сколько заплатят — видно сразу.',
-                          style: TextStyle(fontSize: 16, color: AppColors.ink)),
+                          style: TextStyle(fontSize: 16, color: WorldColors.text)),
                       const SizedBox(height: Gap.sm),
                     ],
                     ...sections,
@@ -203,17 +204,17 @@ class _Banner extends StatelessWidget {
         key: const ValueKey<String>('jobs:banner'),
         padding: const EdgeInsets.all(Gap.sm + Gap.xs),
         decoration: BoxDecoration(
-          color: AppColors.savingsBg,
+          color: WorldColors.goalBg,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.savings),
+          border: Border.all(color: WorldColors.goal),
         ),
         child: Row(
           children: <Widget>[
-            const Icon(Icons.event_note_rounded, color: AppColors.savings),
+            const Icon(Icons.event_note_rounded, color: WorldColors.goal),
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(text,
-                  style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+                  style: const TextStyle(fontSize: 16, color: WorldColors.text)),
             ),
           ],
         ),

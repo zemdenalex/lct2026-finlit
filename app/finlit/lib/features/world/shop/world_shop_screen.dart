@@ -7,6 +7,7 @@ import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
+import '../../../core/world_theme.dart';
 
 /// S4 — магазин: еда недели (НУЖНО), «Хочу» (перекус, вещи для комнаты),
 /// одежда (`docs/game/shop-purchases.md`).
@@ -185,7 +186,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         header: Material(
           color: WorldLayout.isLandscape(context)
               ? Colors.transparent
-              : AppColors.surface,
+              : WorldColors.panel,
           child: TabBar(
             labelPadding: WorldLayout.isLandscape(context)
                 ? const EdgeInsets.symmetric(horizontal: Gap.xs)
@@ -283,7 +284,7 @@ class _Card extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.xs),
                       child: MarkLine(Icons.lock_rounded, locked!,
-                          color: AppColors.inkSoft),
+                          color: WorldColors.textSoft),
                     ),
                   if (block != null)
                     Padding(

@@ -12,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'onboarding_steps.dart';
+import '../../../core/world_theme.dart';
 
 /// S0 «Финни переезжает» — шесть шагов первого запуска
 /// (`docs/game/onboarding.md`).
@@ -228,7 +229,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.lg),
           child: Text(onboardingHint(_step, _finniName),
               style: const TextStyle(
-                  fontSize: 18, height: 1.4, color: AppColors.ink)),
+                  fontSize: 18, height: 1.4, color: WorldColors.text)),
         ),
       ),
     );
@@ -347,7 +348,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                     else
                       _backButton(),
                     Text('Шаг ${_step + 1} из $_total',
-                        style: AppType.title(18)),
+                        style: AppType.title(18, color: WorldColors.text)),
                     Expanded(
                       child: StepBar(
                         step: _step,

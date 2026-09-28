@@ -4,6 +4,7 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
+import '../../../../core/world_theme.dart';
 
 /// Курьер: сверить посылку с заказом, затем довезти её по городу
 /// (`docs/game/job-courier.md`).
@@ -287,7 +288,7 @@ class _CourierGameState extends State<CourierGame> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(icon, color: AppColors.primary),
+              Icon(icon, color: WorldColors.text),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text.rich(
@@ -347,12 +348,12 @@ class _CourierGameState extends State<CourierGame> {
       if (last != null)
         _Box(
           key: const ValueKey<String>('courier:feedback'),
-          color: solved ? AppColors.needsBg : AppColors.wantsBg,
+          color: solved ? WorldColors.needsBg : WorldColors.wantsBg,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                  color: solved ? AppColors.needs : AppColors.wants),
+                  color: solved ? WorldColors.needs : WorldColors.wants),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
@@ -419,11 +420,11 @@ class _CourierGameState extends State<CourierGame> {
         ? null
         : _Box(
             key: const ValueKey<String>('courier:note'),
-            color: AppColors.wantsBg,
+            color: WorldColors.wantsBg,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Icon(Icons.info_rounded, color: AppColors.wants),
+                const Icon(Icons.info_rounded, color: WorldColors.wants),
                 const SizedBox(width: Gap.sm),
                 Expanded(child: Text(_note!, style: gameText(context))),
               ],
@@ -574,7 +575,7 @@ class _CourierGameState extends State<CourierGame> {
     final bool here = _at.r == r && _at.c == c;
     final bool trail = _path.any((_Cell p) => p.r == r && p.c == c);
     final (IconData? icon, Color bg, Color fg) = here
-        ? (Icons.pedal_bike_rounded, AppColors.action, AppColors.ink)
+        ? (Icons.pedal_bike_rounded, WorldColors.gold, WorldColors.text)
         : switch (t) {
             'H' => (
                 Icons.house_rounded,
@@ -583,22 +584,22 @@ class _CourierGameState extends State<CourierGame> {
               ),
             'P' => (
                 Icons.park_rounded,
-                AppColors.needsBg,
+                WorldColors.needsBg,
                 SceneColors.leafDark
               ),
-            'F' => (Icons.fence_rounded, AppColors.grid, SceneColors.bark),
+            'F' => (Icons.fence_rounded, WorldColors.raised, SceneColors.bark),
             'R' => (
                 Icons.construction_rounded,
-                AppColors.wantsBg,
-                AppColors.wants
+                WorldColors.wantsBg,
+                WorldColors.wants
               ),
-            'G' => (Icons.flag_rounded, AppColors.savingsBg, AppColors.savings),
+            'G' => (Icons.flag_rounded, WorldColors.goalBg, WorldColors.goal),
             _ => (
                 trail ? Icons.circle : null,
                 trail
-                    ? AppColors.coin.withValues(alpha: 0.35)
-                    : AppColors.surface,
-                AppColors.coinDeep,
+                    ? WorldColors.gold.withValues(alpha: 0.35)
+                    : WorldColors.panel,
+                WorldColors.gold,
               ),
           };
     return GestureDetector(
@@ -610,7 +611,7 @@ class _CourierGameState extends State<CourierGame> {
         height: size,
         decoration: BoxDecoration(
           color: bg,
-          border: Border.all(color: AppColors.line, width: 0.5),
+          border: Border.all(color: WorldColors.line, width: 0.5),
         ),
         child: icon == null
             ? null
@@ -634,12 +635,12 @@ class _ParcelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (IconData icon, Color border) = switch (mark) {
-      true => (Icons.check_circle_rounded, AppColors.needs),
-      false => (Icons.cancel_rounded, AppColors.wants),
-      null => (Icons.inventory_2_outlined, AppColors.line),
+      true => (Icons.check_circle_rounded, WorldColors.needs),
+      false => (Icons.cancel_rounded, WorldColors.wants),
+      null => (Icons.inventory_2_outlined, WorldColors.line),
     };
     return Material(
-      color: AppColors.surface,
+      color: WorldColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.chip),
         side: BorderSide(color: border, width: mark == null ? 1.5 : 3),
@@ -655,7 +656,7 @@ class _ParcelButton extends StatelessWidget {
               children: <Widget>[
                 Icon(icon,
                     color:
-                        border == AppColors.line ? AppColors.primary : border),
+                        border == WorldColors.line ? WorldColors.text : border),
                 const SizedBox(width: Gap.sm),
                 Expanded(
                   child: Text(
@@ -675,7 +676,7 @@ class _ParcelButton extends StatelessWidget {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({super.key, required this.child, this.color = AppColors.surface});
+  const _Box({super.key, required this.child, this.color = WorldColors.panel});
 
   final Widget child;
   final Color color;
@@ -685,7 +686,7 @@ class _Box extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.line, width: 1.5),
+          border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
       );

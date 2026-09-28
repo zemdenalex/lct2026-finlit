@@ -9,14 +9,15 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// Шаги S0 «Финни переезжает». Состояние держит `WorldOnboardingScreen`,
 /// здесь — только то, что видно.
 
 const TextStyle _text =
-    TextStyle(fontSize: 18, height: 1.4, color: AppColors.ink);
+    TextStyle(fontSize: 18, height: 1.4, color: WorldColors.text);
 const TextStyle _soft =
-    TextStyle(fontSize: 16, height: 1.4, color: AppColors.inkSoft);
+    TextStyle(fontSize: 16, height: 1.4, color: WorldColors.textSoft);
 
 /// Подсказка «?» для шага.
 String onboardingHint(int step, String finniName) => switch (step) {
@@ -87,7 +88,7 @@ class StepBar extends StatelessWidget {
                     height: 6,
                     margin: EdgeInsets.only(right: i == total - 1 ? 0 : Gap.xs),
                     decoration: BoxDecoration(
-                      color: i <= step ? AppColors.primary : AppColors.line,
+                      color: i <= step ? WorldColors.text : WorldColors.line,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -117,7 +118,7 @@ class _Page extends StatelessWidget {
         children: <Widget>[
           Semantics(
               header: true,
-              child: Text(title, style: AppType.title(land ? 21 : 24))),
+              child: Text(title, style: AppType.title(land ? 21 : 24, color: WorldColors.text))),
           if (text != null) ...<Widget>[
             SizedBox(height: land ? Gap.xs : Gap.sm),
             Text(text!, style: _text),
@@ -230,20 +231,20 @@ class DecisionsStep extends StatelessWidget {
         text: 'С каждой монетой можно сделать одно из трёх.',
         children: <Widget>[
           _Decision(
-              color: AppColors.needs,
-              bg: AppColors.needsBg,
+              color: WorldColors.needs,
+              bg: WorldColors.needsBg,
               title: 'НУЖНО',
               text: 'Потратить на важное: еду и жильё.'),
           SizedBox(height: Gap.sm),
           _Decision(
-              color: AppColors.wants,
-              bg: AppColors.wantsBg,
+              color: WorldColors.wants,
+              bg: WorldColors.wantsBg,
               title: 'ХОЧУ',
               text: 'Потратить на приятное: кафе, кино, вещи.'),
           SizedBox(height: Gap.sm),
           _Decision(
-              color: AppColors.savings,
-              bg: AppColors.savingsBg,
+              color: WorldColors.goal,
+              bg: WorldColors.goalBg,
               title: 'ЦЕЛЬ',
               text: 'Отложить на мечту — питомца или велосипед.'),
         ],
@@ -477,11 +478,11 @@ class _LookTile extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.savingsBg : AppColors.surface,
+        color: selected ? WorldColors.goalBg : WorldColors.panel,
         shape: RoundedRectangleBorder(
           borderRadius: r,
           side: BorderSide(
-            color: selected ? AppColors.savings : AppColors.line,
+            color: selected ? WorldColors.goal : WorldColors.line,
             width: selected ? 3 : 1.5,
           ),
         ),
@@ -545,7 +546,7 @@ class MoneyStep extends StatelessWidget {
               id: 'need',
               title: 'НУЖНО',
               hint: 'Счета недели: ${snapshot.weeklyBill}',
-              color: AppColors.needs,
+              color: WorldColors.needs,
               value: needs,
               canAdd: left >= _step,
               onSet: (int v) => onChange(v, wants, goal),
@@ -553,7 +554,7 @@ class MoneyStep extends StatelessWidget {
             _Stepper(
               id: 'want',
               title: 'ХОЧУ',
-              color: AppColors.wants,
+              color: WorldColors.wants,
               value: wants,
               canAdd: left >= _step,
               onSet: (int v) => onChange(needs, v, goal),
@@ -562,7 +563,7 @@ class MoneyStep extends StatelessWidget {
               id: 'goal',
               title: 'ЦЕЛЬ',
               hint: 'В копилке уже ${snapshot.goal}',
-              color: AppColors.savings,
+              color: WorldColors.goal,
               value: goal,
               canAdd: left >= _step,
               onSet: (int v) => onChange(needs, wants, v),
@@ -582,9 +583,9 @@ class MoneyStep extends StatelessWidget {
               spacing: Gap.md,
               runSpacing: Gap.sm,
               children: <Widget>[
-                _Sum('НУЖНО', snapshot.need, AppColors.needs),
-                _Sum('ХОЧУ', snapshot.want, AppColors.wants),
-                _Sum('ЦЕЛЬ', snapshot.goal, AppColors.savings),
+                _Sum('НУЖНО', snapshot.need, WorldColors.needs),
+                _Sum('ХОЧУ', snapshot.want, WorldColors.wants),
+                _Sum('ЦЕЛЬ', snapshot.goal, WorldColors.goal),
               ],
             ),
           ];
@@ -678,7 +679,7 @@ class _Stepper extends StatelessWidget {
                   child: Text('$value',
                       maxLines: 1,
                       textAlign: TextAlign.center,
-                      style: AppType.number(18)),
+                      style: AppType.number(18, color: WorldColors.text)),
                 ),
               ),
               _RoundButton(

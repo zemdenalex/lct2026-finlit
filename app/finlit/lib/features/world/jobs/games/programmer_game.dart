@@ -6,6 +6,7 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
+import '../../../../core/world_theme.dart';
 
 /// Программист: собрать программу из блоков для городского устройства,
 /// запустить, найти шаг с ошибкой, исправить (`docs/game/job-programmer.md`).
@@ -472,12 +473,12 @@ class _ProgrammerGameState extends State<ProgrammerGame>
         ? null
         : _Box(
             key: const ValueKey<String>('programmer:feedback'),
-            color: _solved ? AppColors.needsBg : AppColors.wantsBg,
+            color: _solved ? WorldColors.needsBg : WorldColors.wantsBg,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                    color: _solved ? AppColors.needs : AppColors.wants),
+                    color: _solved ? WorldColors.needs : WorldColors.wants),
                 const SizedBox(width: Gap.sm),
                 Expanded(child: Text(_feedback(), style: gameText(context))),
               ],
@@ -631,8 +632,8 @@ class _ProgrammerGameState extends State<ProgrammerGame>
 
 Color? _commandColor(String id) => switch (id) {
       'red' => const Color(0xFFD83A3A),
-      'yellow' => AppColors.coinDeep,
-      'green' => AppColors.needs,
+      'yellow' => WorldColors.gold,
+      'green' => WorldColors.needs,
       _ => null,
     };
 
@@ -655,12 +656,12 @@ class _Slot extends StatelessWidget {
     final ProgCommand? c = command;
     return Material(
       color: wrong
-          ? AppColors.wantsBg
-          : (c == null ? AppColors.grid : AppColors.surface),
+          ? WorldColors.wantsBg
+          : (c == null ? WorldColors.raised : WorldColors.panel),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.chip),
         side: BorderSide(
-            color: wrong ? AppColors.wants : AppColors.line,
+            color: wrong ? WorldColors.wants : WorldColors.line,
             width: wrong ? 3 : 1.5),
       ),
       child: InkWell(
@@ -673,7 +674,7 @@ class _Slot extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
             child: Row(
               children: <Widget>[
-                Text('${index + 1}.', style: AppType.number(18)),
+                Text('${index + 1}.', style: AppType.number(18, color: WorldColors.text)),
                 const SizedBox(width: Gap.sm),
                 if (c != null) ...<Widget>[
                   Icon(c.icon, color: _commandColor(c.id)),
@@ -688,9 +689,9 @@ class _Slot extends StatelessWidget {
                   ),
                 ),
                 if (wrong)
-                  const Icon(Icons.error_rounded, color: AppColors.wants)
+                  const Icon(Icons.error_rounded, color: WorldColors.wants)
                 else if (c != null && onTap != null)
-                  const Icon(Icons.close_rounded, color: AppColors.inkSoft),
+                  const Icon(Icons.close_rounded, color: WorldColors.textSoft),
               ],
             ),
           ),
@@ -749,7 +750,7 @@ class _DeviceView extends StatelessWidget {
                   Icon(
                     lit == id ? Icons.circle : Icons.circle_outlined,
                     size: 40,
-                    color: lit == id ? _commandColor(id) : AppColors.inkSoft,
+                    color: lit == id ? _commandColor(id) : WorldColors.textSoft,
                   ),
                   Text(
                     lit == id ? 'горит' : _lightNames[id]!,
@@ -783,16 +784,16 @@ class _DeviceView extends StatelessWidget {
                       color: robotYard[r][c] == '#'
                           ? SceneColors.wall
                           : (robotYard[r][c] == 'D'
-                              ? AppColors.savingsBg
-                              : AppColors.surface),
-                      border: Border.all(color: AppColors.line),
+                              ? WorldColors.goalBg
+                              : WorldColors.panel),
+                      border: Border.all(color: WorldColors.line),
                     ),
                     child: s.r == r && s.c == c
                         ? Icon(
                             s.dropped
                                 ? Icons.check_circle_rounded
                                 : _arrows[s.dir],
-                            color: AppColors.primary,
+                            color: WorldColors.text,
                             size: cell * 2 / 3,
                           )
                         : robotYard[r][c] == '#'
@@ -800,7 +801,7 @@ class _DeviceView extends StatelessWidget {
                                 color: SceneColors.barkDark)
                             : robotYard[r][c] == 'D'
                                 ? const Icon(Icons.door_front_door_rounded,
-                                    color: AppColors.savings)
+                                    color: WorldColors.goal)
                                 : null,
                   ),
               ],
@@ -817,7 +818,7 @@ class _DeviceView extends StatelessWidget {
                 cell < 48 ? MaterialTapTargetSize.shrinkWrap : null,
             visualDensity: cell < 48 ? VisualDensity.compact : null,
             avatar: Icon(icon,
-                color: on ? AppColors.needs : AppColors.inkSoft, size: 20),
+                color: on ? WorldColors.needs : WorldColors.textSoft, size: 20),
             label: Text(label, style: const TextStyle(fontSize: 16)),
           ),
         );
@@ -839,7 +840,7 @@ class _DeviceView extends StatelessWidget {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({super.key, required this.child, this.color = AppColors.surface});
+  const _Box({super.key, required this.child, this.color = WorldColors.panel});
 
   final Widget child;
   final Color color;
@@ -849,7 +850,7 @@ class _Box extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.line, width: 1.5),
+          border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
       );

@@ -7,11 +7,12 @@ import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
 import 'games/gardener_game.dart';
 import 'games/programmer_game.dart';
+import '../../../core/world_theme.dart';
 
 /// Основной текст смены: в портрете крупный (`bodyLarge`), в альбомной —
 /// 16 sp (минимум ТЗ 3.6.4), чтобы поле и кнопки влезли в 360 dp высоты.
 TextStyle gameText(BuildContext context) => WorldLayout.isLandscape(context)
-    ? const TextStyle(fontSize: 16, height: 1.3, color: AppColors.ink)
+    ? const TextStyle(fontSize: 16, height: 1.3, color: WorldColors.text)
     : Theme.of(context).textTheme.bodyLarge!;
 
 /// Подпись узкой кнопки в альбомной. 🔴 Семейство — явно: в стилях

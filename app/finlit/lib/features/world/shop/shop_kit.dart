@@ -8,24 +8,25 @@ import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
+import '../../../core/world_theme.dart';
 
 /// Общее для S4 магазина, S5 зоомагазина и S9 копилки: каркас экрана,
 /// конверт оплаты, превью счёта недели, подтверждение и карточка итога.
 
 const TextStyle kitText =
-    TextStyle(fontSize: 18, height: 1.3, color: AppColors.ink);
+    TextStyle(fontSize: 18, height: 1.3, color: WorldColors.text);
 const TextStyle kitSoft =
-    TextStyle(fontSize: 16, height: 1.3, color: AppColors.inkSoft);
+    TextStyle(fontSize: 16, height: 1.3, color: WorldColors.textSoft);
 
 /// Текст карточек в альбомной сетке: мельче [kitText], но не меньше 16 sp.
 const TextStyle kitTextCompact =
-    TextStyle(fontSize: 16, height: 1.3, color: AppColors.ink);
+    TextStyle(fontSize: 16, height: 1.3, color: WorldColors.text);
 
 /// [kitText] в портрете, [kitTextCompact] в альбомной.
 TextStyle kitBody(BuildContext context) =>
     WorldLayout.isLandscape(context) ? kitTextCompact : kitText;
 const TextStyle kitTitle =
-    TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink);
+    TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: WorldColors.text);
 
 /// Минимальная кнопка (ТЗ: ≥ 48 dp).
 const Size kitButton = Size(48, 48);
@@ -118,9 +119,9 @@ int weeklyBillAfter(World w, WorldCatalogItem e) {
 enum PayFrom { need, want, goal }
 
 (IconData, String, Color) payFromLook(PayFrom p) => switch (p) {
-      PayFrom.need => (Icons.receipt_long_rounded, 'НУЖНО', AppColors.needs),
-      PayFrom.want => (Icons.favorite_rounded, 'ХОЧУ', AppColors.wants),
-      PayFrom.goal => (Icons.savings_rounded, 'ЦЕЛЬ', AppColors.savings),
+      PayFrom.need => (Icons.receipt_long_rounded, 'НУЖНО', WorldColors.needs),
+      PayFrom.want => (Icons.favorite_rounded, 'ХОЧУ', WorldColors.wants),
+      PayFrom.goal => (Icons.savings_rounded, 'ЦЕЛЬ', WorldColors.goal),
     };
 
 PayFrom payFromOf(WorldCatalogItem e) => e.isGoal
@@ -181,14 +182,14 @@ class BillPreview extends StatelessWidget {
         key: const ValueKey<String>('bill:preview'),
         padding: const EdgeInsets.all(Gap.sm),
         decoration: BoxDecoration(
-          color: AppColors.needsBg,
+          color: WorldColors.needsBg,
           borderRadius: BorderRadius.circular(Radii.chip),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const Icon(Icons.receipt_long_rounded,
-                color: AppColors.needs, size: 22),
+                color: WorldColors.needs, size: 22),
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(
@@ -330,7 +331,7 @@ class BlockNote extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Icon(Icons.info_outline_rounded,
-              size: 20, color: AppColors.wants),
+              size: 20, color: WorldColors.wants),
           const SizedBox(width: Gap.xs),
           Expanded(
             child: Column(
@@ -408,7 +409,7 @@ class WorldPage extends StatelessWidget {
     final bool land = WorldLayout.isLandscape(context);
     final Widget? resultCard = result == null ? null : ResultCard(result!);
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         // Альбомная — основная: низкая шапка, высота нужна списку.
@@ -490,13 +491,13 @@ class ResultCard extends StatelessWidget {
     final bool ok = result.ok;
     return Panel(
       key: const ValueKey<String>('result:card'),
-      color: ok ? AppColors.needsBg : AppColors.wantsBg,
+      color: ok ? WorldColors.needsBg : WorldColors.wantsBg,
       padding: const EdgeInsets.all(Gap.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(ok ? Icons.check_circle_rounded : Icons.info_rounded,
-              color: ok ? AppColors.needs : AppColors.wants, size: 24),
+              color: ok ? WorldColors.needs : WorldColors.wants, size: 24),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Column(
@@ -506,7 +507,7 @@ class ResultCard extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.ink)),
+                        color: WorldColors.text)),
                 Text(result.reason,
                     key: const ValueKey<String>('result:reason'),
                     style: kitText),
@@ -535,14 +536,14 @@ class MarkLine extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 20, color: color ?? AppColors.primary),
+          Icon(icon, size: 20, color: color ?? WorldColors.text),
           const SizedBox(width: Gap.xs),
           Flexible(
             child: Text(text,
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: color ?? AppColors.primary)),
+                    color: color ?? WorldColors.text)),
           ),
         ],
       );

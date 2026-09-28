@@ -4,6 +4,7 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
+import '../../../../core/world_theme.dart';
 
 /// Продавец-консультант: цены по полкам, затем товар под покупателя
 /// (`docs/game/job-consultant.md`).
@@ -329,7 +330,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
     Widget why(ConsultantItem item) => Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Icon(Icons.info_rounded, color: AppColors.wants),
+            const Icon(Icons.info_rounded, color: WorldColors.wants),
             const SizedBox(width: Gap.xs),
             Expanded(
               child: Text(
@@ -346,7 +347,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
         Padding(
           padding: EdgeInsets.only(bottom: land ? Gap.xs : Gap.sm),
           child: _Card(
-            color: _wrong.contains(item.id) ? AppColors.wantsBg : null,
+            color: _wrong.contains(item.id) ? WorldColors.wantsBg : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -431,10 +432,10 @@ class _ConsultantGameState extends State<ConsultantGame> {
     final TextTheme text = Theme.of(context).textTheme;
     final bool land = WorldLayout.isLandscape(context);
     final Widget sorted = _Card(
-      color: AppColors.needsBg,
+      color: WorldColors.needsBg,
       child: Row(
         children: <Widget>[
-          const Icon(Icons.check_circle_rounded, color: AppColors.needs),
+          const Icon(Icons.check_circle_rounded, color: WorldColors.needs),
           const SizedBox(width: Gap.sm),
           Expanded(
             child: Text('Все ценники на месте!', style: gameText(context)),
@@ -467,7 +468,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
           child: _Card(
             key: ValueKey<String>('consultant:pick:${item.id}'),
             color: item.id == _picked
-                ? (_pickedRight ? AppColors.needsBg : AppColors.wantsBg)
+                ? (_pickedRight ? WorldColors.needsBg : WorldColors.wantsBg)
                 : null,
             onTap: _pickedRight ? null : () => _pick(item),
             semantic: '${item.name}, ${item.price} монет. Выбрать',
@@ -479,7 +480,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       if (_picked != null)
         _Card(
           key: const ValueKey<String>('consultant:feedback'),
-          color: _pickedRight ? AppColors.needsBg : AppColors.wantsBg,
+          color: _pickedRight ? WorldColors.needsBg : WorldColors.wantsBg,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -487,7 +488,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
                   _pickedRight
                       ? Icons.check_circle_rounded
                       : Icons.info_rounded,
-                  color: _pickedRight ? AppColors.needs : AppColors.wants),
+                  color: _pickedRight ? WorldColors.needs : WorldColors.wants),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
@@ -567,7 +568,7 @@ class _ItemHead extends StatelessWidget {
             Expanded(child: Text(item.name, style: text.titleMedium)),
             const SizedBox(width: Gap.sm),
             Text(showPrice ? '💰 ${item.price}' : '💰 ?',
-                style: AppType.number(18)),
+                style: AppType.number(18, color: WorldColors.text)),
           ],
         ),
         if (compact)
@@ -609,11 +610,11 @@ class _Card extends StatelessWidget {
       );
     }
     final Widget card = Material(
-      color: color ?? AppColors.surface,
+      color: color ?? WorldColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: BorderSide(
-            color: onTap != null ? AppColors.primary : AppColors.line,
+            color: onTap != null ? WorldColors.text : WorldColors.line,
             width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,

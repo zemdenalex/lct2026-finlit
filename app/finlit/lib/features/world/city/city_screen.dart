@@ -9,6 +9,7 @@ import '../../../core/theme.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// Куда ведёт здание города: id из `assets/art/registry.json → buildings`
 /// → маршрут нового мира (`docs/game/screen-city-iso.md`, «Правила»).
@@ -193,7 +194,8 @@ class _CityScreenState extends State<CityScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     _backButton(),
-                    Text('Город', style: AppType.title(20)),
+                    Text('Город',
+                        style: AppType.title(20, color: WorldColors.text)),
                   ],
                 ),
                 Expanded(
@@ -205,7 +207,8 @@ class _CityScreenState extends State<CityScreen> {
                 ),
               ],
             ),
-            const VerticalDivider(width: 1, thickness: 1, color: Paper.edge),
+            const VerticalDivider(
+                width: 1, thickness: 1, color: WorldColors.line),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -544,15 +547,15 @@ class _EventMarker extends StatelessWidget {
                 height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.action,
+                  color: WorldColors.gold,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.actionEdge, width: 2),
+                  border: Border.all(color: WorldColors.goldEdge, width: 2),
                 ),
                 child: const Text(
                   '!',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
-                    color: AppColors.onAction,
+                    color: WorldColors.onGold,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     height: 1,
@@ -574,10 +577,10 @@ class _NoArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.6),
+          color: WorldColors.panel.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(Radii.chip),
         ),
-        child: Center(child: Icon(building.icon, color: AppColors.primary)),
+        child: Center(child: Icon(building.icon, color: WorldColors.text)),
       );
 }
 
@@ -617,7 +620,7 @@ class _BuildingButton extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: AppColors.action,
+                    color: WorldColors.gold,
                     shape: BoxShape.circle,
                   ),
                   child: const ExcludeSemantics(
@@ -625,7 +628,7 @@ class _BuildingButton extends StatelessWidget {
                       '!',
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
-                        color: AppColors.onAction,
+                        color: WorldColors.onGold,
                         fontWeight: FontWeight.w800,
                       ),
                     ),

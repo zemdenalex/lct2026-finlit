@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
@@ -31,7 +32,8 @@ import 'test_fonts.dart';
 ///
 ///     flutter test tool/render_world_screens_test.dart  →  build/world/*.png
 ///
-/// `*-land.png` — 640×360 (основная), `*-port.png` — 360×640. На CI не гоняется.
+/// `*-land.png` — 640×360 (основная), `*-port.png` — 360×640, `*-land800`/`*-port800` —
+/// 800×360 и 360×800 (узкие телефоны 20:9). На CI не гоняется.
 ///
 /// Мир — настоящий движок на числах из контента (`contentWorld`), как в
 /// приложении.
@@ -71,6 +73,8 @@ void main() {
     for (final (String tag, Size size) in <(String, Size)>[
       ('land', const Size(640, 360)),
       ('port', const Size(360, 640)),
+      ('land800', const Size(800, 360)),
+      ('port800', const Size(360, 800)),
     ]) {
       testWidgets('${s.key}-$tag', (WidgetTester tester) async {
         tester.view.physicalSize = size * 2;
@@ -86,7 +90,7 @@ void main() {
                 debugShowCheckedModeBanner: false,
                 theme: buildAppTheme(),
                 routes: worldRoutes,
-                home: s.value.$1,
+                home: WorldTheme(child: s.value.$1),
               ),
             ),
           ));

@@ -9,6 +9,7 @@ import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
 import 'world_hud.dart';
+import '../../../core/world_theme.dart';
 
 /// S1 — комната Финни сбоку, HUD, карточки «Цель» и «Сейчас»
 /// (`docs/game/screen-home-room.md`).
@@ -289,7 +290,7 @@ class _RoomScreenState extends State<RoomScreen> {
         );
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,10 +401,10 @@ class _InfoCard extends StatelessWidget {
         label: '$label: $text',
         excludeSemantics: true,
         child: Material(
-          color: AppColors.surface,
+          color: WorldColors.panel,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.chip),
-            side: const BorderSide(color: Paper.edge, width: 1.5),
+            side: const BorderSide(color: WorldColors.line, width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -424,13 +425,15 @@ class _InfoCard extends StatelessWidget {
                                 text: '$label: ',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.primary)),
+                                    color: WorldColors.text)),
                             TextSpan(text: text),
                           ]),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 16, height: 1.25, color: AppColors.ink),
+                              fontSize: 16,
+                              height: 1.25,
+                              color: WorldColors.text),
                         ),
                         if (progress != null) ...<Widget>[
                           const SizedBox(height: Gap.xs + 2),
@@ -439,8 +442,8 @@ class _InfoCard extends StatelessWidget {
                             child: LinearProgressIndicator(
                               value: progress,
                               minHeight: 8,
-                              color: AppColors.savings,
-                              backgroundColor: AppColors.grid,
+                              color: WorldColors.goal,
+                              backgroundColor: WorldColors.raised,
                             ),
                           ),
                         ],
@@ -448,7 +451,7 @@ class _InfoCard extends StatelessWidget {
                     ),
                   ),
                   const Icon(Icons.chevron_right,
-                      size: 20, color: AppColors.inkSoft),
+                      size: 20, color: WorldColors.textSoft),
                 ],
               ),
             ),
@@ -500,7 +503,7 @@ class _BottomBar extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.ink)),
+                            color: WorldColors.text)),
                   ],
                 ),
               ),
@@ -532,7 +535,7 @@ class _BottomBar extends StatelessWidget {
                                   style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.ink)),
+                                      color: WorldColors.text)),
                             ],
                           ),
                         ),
@@ -543,7 +546,7 @@ class _BottomBar extends StatelessWidget {
         );
 
     return Material(
-      color: AppColors.surface,
+      color: WorldColors.panel,
       child: Row(
         children: <Widget>[
           item('plan', '📝', 'План', onPlan),

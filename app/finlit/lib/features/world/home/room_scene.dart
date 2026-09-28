@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
+import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 
 /// Слоты комнаты из `room/slots.json`: точки в пикселях фона.
@@ -160,7 +161,9 @@ class RoomScene extends StatelessWidget {
 
       return ClipRect(
         child: ColoredBox(
-          color: SceneColors.wall,
+          // Поля вокруг комнаты — ночь мира, а не бежевая стена: сцена
+          // вписана целиком и не обрезается.
+          color: WorldColors.night,
           child: Stack(
             clipBehavior: Clip.hardEdge,
             children: <Widget>[

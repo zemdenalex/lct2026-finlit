@@ -7,6 +7,7 @@ import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// S10 · Событие недели (`docs/game/events.md`): ситуация, 2–3 варианта,
 /// после выбора — объяснение Финни и что изменилось.
@@ -112,7 +113,7 @@ class _EventScreenState extends State<EventScreen> {
                         ? refusal.reason
                         : '${refusal.reason} ${refusal.nextStep}',
                     key: const ValueKey<String>('event:refusal'),
-                    style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+                    style: const TextStyle(fontSize: 16, color: WorldColors.text)),
               ),
             for (final PendingEventChoice c in ev.choices)
               Padding(
@@ -126,7 +127,7 @@ class _EventScreenState extends State<EventScreen> {
           ];
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна тексту.
         toolbarHeight: land ? 48 : null,
@@ -223,7 +224,7 @@ class _Situation extends StatelessWidget {
           style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.primary)),
+              color: WorldColors.text)),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -236,7 +237,7 @@ class _Situation extends StatelessWidget {
               _BuildingArt(event.buildingId),
               const SizedBox(width: Gap.sm),
             ] else ...<Widget>[
-              const Icon(Icons.priority_high_rounded, color: AppColors.wants),
+              const Icon(Icons.priority_high_rounded, color: WorldColors.wants),
               const SizedBox(width: Gap.xs),
             ],
             Expanded(child: title),
@@ -264,7 +265,7 @@ class _BuildingArt extends StatelessWidget {
   Widget build(BuildContext context) {
     const Widget mark = CircleAvatar(
       radius: 14,
-      backgroundColor: AppColors.wants,
+      backgroundColor: WorldColors.wants,
       child: Icon(Icons.priority_high_rounded, color: Colors.white, size: 20),
     );
     return ExcludeSemantics(
@@ -280,7 +281,7 @@ class _BuildingArt extends StatelessWidget {
                   if (path == null) {
                     return const DecoratedBox(
                       decoration: BoxDecoration(
-                          color: AppColors.wantsBg, shape: BoxShape.circle),
+                          color: WorldColors.wantsBg, shape: BoxShape.circle),
                     );
                   }
                   return Image.asset(path,
@@ -335,7 +336,7 @@ class _ChoiceButton extends StatelessWidget {
                 Text(c.preview.text,
                     key: ValueKey<String>('event:preview:${c.id}'),
                     style: const TextStyle(
-                        fontSize: 14, color: AppColors.inkSoft)),
+                        fontSize: 14, color: WorldColors.textSoft)),
                 if (block != null)
                   Text(
                       block.nextStep == null
@@ -343,7 +344,7 @@ class _ChoiceButton extends StatelessWidget {
                           : '${block.text} ${block.nextStep}',
                       key: ValueKey<String>('event:blocked:${c.id}'),
                       style:
-                          const TextStyle(fontSize: 14, color: AppColors.ink)),
+                          const TextStyle(fontSize: 14, color: WorldColors.text)),
               ],
             ),
           ),
@@ -426,9 +427,9 @@ class _Outcome extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(Gap.sm + Gap.xs),
             decoration: BoxDecoration(
-              color: AppColors.needsBg,
+              color: WorldColors.needsBg,
               borderRadius: BorderRadius.circular(Radii.chip),
-              border: Border.all(color: AppColors.needs),
+              border: Border.all(color: WorldColors.needs),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,7 +437,7 @@ class _Outcome extends StatelessWidget {
                 Row(
                   children: <Widget>[
                     const Icon(Icons.check_circle_rounded,
-                        color: AppColors.needs),
+                        color: WorldColors.needs),
                     const SizedBox(width: Gap.sm),
                     Expanded(
                       child: Text('Выбор: ${choice.label}',
@@ -453,7 +454,7 @@ class _Outcome extends StatelessWidget {
                 Text('Что изменилось: $_changes',
                     key: const ValueKey<String>('event:changes'),
                     style: const TextStyle(
-                        fontSize: 16, color: AppColors.inkSoft)),
+                        fontSize: 16, color: WorldColors.textSoft)),
                 if (result.nextStep != null) ...<Widget>[
                   const SizedBox(height: Gap.sm),
                   Text('Что дальше: ${result.nextStep}',

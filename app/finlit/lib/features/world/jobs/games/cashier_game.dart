@@ -4,6 +4,7 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
+import '../../../../core/world_theme.dart';
 
 /// Кассир: собрать сдачу монетами (`docs/game/job-cashier.md`).
 ///
@@ -172,7 +173,7 @@ class _CashierGameState extends State<CashierGame> {
           Text(
             key: const ValueKey<String>('cashier:sum'),
             'Сдача: $_sum',
-            style: AppType.number(22),
+            style: AppType.number(22, color: WorldColors.text),
           ),
           const SizedBox(height: Gap.xs),
           Text(
@@ -187,12 +188,12 @@ class _CashierGameState extends State<CashierGame> {
         const SizedBox(height: Gap.sm),
         _Box(
           key: const ValueKey<String>('cashier:feedback'),
-          color: _solved ? AppColors.needsBg : AppColors.wantsBg,
+          color: _solved ? WorldColors.needsBg : WorldColors.wantsBg,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(_solved ? Icons.check_circle_rounded : Icons.info_rounded,
-                  color: _solved ? AppColors.needs : AppColors.wants),
+                  color: _solved ? WorldColors.needs : WorldColors.wants),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
@@ -314,9 +315,9 @@ class _CoinButton extends StatelessWidget {
         label: 'Монета $value',
         excludeSemantics: true,
         child: Material(
-          color: onTap == null ? AppColors.grid : AppColors.coin,
+          color: onTap == null ? WorldColors.raised : WorldColors.gold,
           shape: const CircleBorder(
-              side: BorderSide(color: AppColors.coinDeep, width: 2)),
+              side: BorderSide(color: WorldColors.gold, width: 2)),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
@@ -326,7 +327,7 @@ class _CoinButton extends StatelessWidget {
                 child: FittedBox(
                   child: Padding(
                     padding: const EdgeInsets.all(Gap.xs),
-                    child: Text('$value', style: AppType.number(22)),
+                    child: Text('$value', style: AppType.number(22, color: WorldColors.text)),
                   ),
                 ),
               ),
@@ -338,7 +339,7 @@ class _CoinButton extends StatelessWidget {
 
 /// Плашка-сведения (не кнопка).
 class _Box extends StatelessWidget {
-  const _Box({super.key, required this.child, this.color = AppColors.surface});
+  const _Box({super.key, required this.child, this.color = WorldColors.panel});
 
   final Widget child;
   final Color color;
@@ -348,7 +349,7 @@ class _Box extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.line, width: 1.5),
+          border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
       );

@@ -16,6 +16,7 @@ import '../domain/models/envelope.dart';
 import '../domain/models/pet.dart';
 import 'theme.dart';
 import 'world_art.dart';
+import 'world_theme.dart';
 
 /// Сумма монеток. Всегда с монеткой рядом: «12» без единицы измерения
 /// семилетке ничего не говорит.
@@ -40,7 +41,11 @@ class Coins extends StatelessWidget {
           CoinDot(size: size * 1.05),
           SizedBox(width: size * 0.28),
           Text('$amount',
-              style: AppType.number(size * 0.92, color: color ?? AppColors.ink)),
+              style: AppType.number(size * 0.92,
+                  color: color ??
+                      (Theme.of(context).brightness == Brightness.dark
+                          ? WorldColors.text
+                          : AppColors.ink))),
         ],
       ),
     );
@@ -80,7 +85,8 @@ class CoinDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: CustomPaint(size: Size.square(size), painter: const _CoinPainter()),
+        child:
+            CustomPaint(size: Size.square(size), painter: const _CoinPainter()),
       );
 }
 
@@ -136,6 +142,14 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Тёмная тема мира (`WorldTheme`): белая плашка по умолчанию становится
+    // тёмной плиткой, иначе светлый текст мира ложится на белое.
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final Color color = dark && this.color == AppColors.surface
+        ? WorldColors.raised
+        : this.color;
+    final Color edge =
+        dark && this.edge == Paper.edge ? WorldColors.line : this.edge;
     final BorderRadius radius = BorderRadius.circular(Radii.envelope);
     Widget body = Padding(padding: padding, child: child);
     if (onTap != null) {
@@ -146,7 +160,9 @@ class Panel extends StatelessWidget {
     final Widget panel = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: onTap == null ? null : Paper.cut(edge),
+        boxShadow: onTap == null
+            ? null
+            : Paper.cut(dark ? WorldColors.raisedEdge : edge),
       ),
       child: Material(
         color: color,
@@ -351,7 +367,8 @@ class _MeterRowState extends State<MeterRow>
                 ),
                 Text(
                   widget.meter.label(widget.value),
-                  style: const TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                  style:
+                      const TextStyle(fontSize: 16, color: AppColors.inkSoft),
                 ),
               ],
             ),
@@ -506,8 +523,8 @@ class EnvelopeCard extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text('план $planned',
-                  style: const TextStyle(
-                      fontSize: 16, color: AppColors.inkSoft)),
+                  style:
+                      const TextStyle(fontSize: 16, color: AppColors.inkSoft)),
             ),
           ),
       ],
@@ -526,8 +543,8 @@ class EnvelopeCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(Radii.chip),
             child: Container(
-              constraints:
-                  BoxConstraints(minHeight: compact ? 84 : TapSize.primary + 24),
+              constraints: BoxConstraints(
+                  minHeight: compact ? 84 : TapSize.primary + 24),
               padding: EdgeInsets.fromLTRB(
                   compact ? Gap.xs : Gap.md,
                   compact ? Gap.md + 2 : Gap.md + 6,
@@ -741,7 +758,8 @@ class TrustBar extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({this.swatch, this.pic, required this.text, this.dashed = false});
+  const _Legend(
+      {this.swatch, this.pic, required this.text, this.dashed = false});
 
   final Color? swatch;
   final Pic? pic;
@@ -796,7 +814,8 @@ class _HatchSwatch extends CustomPainter {
       ..color = AppColors.coinDeep.withValues(alpha: 0.6)
       ..strokeWidth = 1.5;
     for (double x = -size.height; x < size.width; x += 7) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
+      canvas.drawLine(
+          Offset(x, size.height), Offset(x + size.height, 0), hatch);
     }
     canvas.restore();
   }
@@ -806,7 +825,8 @@ class _HatchSwatch extends CustomPainter {
 }
 
 class _TrustPainter extends CustomPainter {
-  _TrustPainter({required this.parents, required this.cap, required this.earned});
+  _TrustPainter(
+      {required this.parents, required this.cap, required this.earned});
 
   final int parents;
   final int cap;
@@ -817,8 +837,8 @@ class _TrustPainter extends CustomPainter {
     final int total = math.max(1, parents + cap);
     final double unit = size.width / total;
     final double h = size.height;
-    final RRect whole = RRect.fromRectAndRadius(
-        Offset.zero & size, Radius.circular(h / 2));
+    final RRect whole =
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(h / 2));
     canvas.save();
     canvas.clipRRect(whole);
     canvas.drawRect(Rect.fromLTWH(0, 0, parents * unit, h),
@@ -841,11 +861,14 @@ class _TrustPainter extends CustomPainter {
       ..strokeWidth = 1.5;
     for (int i = 1; i < total; i++) {
       if (i == parents) continue;
-      canvas.drawLine(Offset(i * unit, h * 0.3), Offset(i * unit, h * 0.7), tick);
+      canvas.drawLine(
+          Offset(i * unit, h * 0.3), Offset(i * unit, h * 0.7), tick);
     }
     canvas.restore();
     // Граница «от родителей | сам» — чернилами: главное деление полосы.
-    canvas.drawLine(Offset(parents * unit, 0), Offset(parents * unit, h),
+    canvas.drawLine(
+        Offset(parents * unit, 0),
+        Offset(parents * unit, h),
         Paint()
           ..color = AppColors.ink
           ..strokeWidth = 2);
@@ -1061,25 +1084,26 @@ class _FeedbackBodyState extends State<_FeedbackBody>
               ],
             ),
             if (g != null && widget.room != null) ...<Widget>[
-                const SizedBox(height: Gap.xs),
-                // Прошедшее время: вещь уже стоит в комнате, это видно выше.
-                Row(
-                  children: <Widget>[
-                    const Pictogram(Pic.house, size: 22, color: AppColors.savings),
-                    const SizedBox(width: Gap.sm),
-                    Expanded(
-                      child: Text(
-                        widget.room!.freshDream
+              const SizedBox(height: Gap.xs),
+              // Прошедшее время: вещь уже стоит в комнате, это видно выше.
+              Row(
+                children: <Widget>[
+                  const Pictogram(Pic.house,
+                      size: 22, color: AppColors.savings),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(
+                      widget.room!.freshDream
                           ? 'Мечта теперь стоит во дворе — насовсем.'
                           : 'Теперь это стоит в комнате — насовсем.',
-                        style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.savings),
-                      ),
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.savings),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
             ],
             const SizedBox(height: Gap.sm),
             Text(f.text, style: Theme.of(context).textTheme.bodyLarge),

@@ -9,6 +9,7 @@ import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'shop_kit.dart';
+import '../../../core/world_theme.dart';
 
 /// S5 — зоомагазин: питомцы как цели накопления (`docs/game/pets.md`).
 ///
@@ -163,7 +164,7 @@ class _PetCard extends StatelessWidget {
                       child: Center(
                         child: ref == null
                             ? const Icon(Icons.pets_rounded,
-                                size: 40, color: AppColors.inkSoft)
+                                size: 40, color: WorldColors.textSoft)
                             : SpriteAnim(
                                 sprite: ref,
                                 tag: 'sleep',
@@ -200,7 +201,7 @@ class _PetCard extends StatelessWidget {
                       children: <Widget>[
                         if (active)
                           const MarkLine(Icons.star_rounded, 'Копим на него',
-                              color: AppColors.savings),
+                              color: WorldColors.goal),
                         if (buy == null)
                           const Text('Накоплено хватает — можно купить',
                               style: kitSoft)

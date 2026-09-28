@@ -9,6 +9,7 @@ import '../../../domain/world/contract.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// S9 — копилка: активная цель, накоплено / цена / осталось, выбор цели,
 /// «отложить из кошелька», «снять» с превью «было / станет» и отдельным
@@ -134,7 +135,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
             style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppColors.inkSoft)),
+                color: WorldColors.textSoft)),
         for (final WorldCatalogItem e in catalogOf(w, sec))
           _GoalRow(
             key: ValueKey<String>('row:${e.id}'),
@@ -249,12 +250,12 @@ class _GoalPanel extends StatelessWidget {
     if (g == null) {
       return Panel(
         key: const ValueKey<String>('piggy:goal'),
-        color: AppColors.savingsBg,
+        color: WorldColors.goalBg,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const MarkLine(Icons.star_outline_rounded, 'Цель не выбрана',
-                color: AppColors.savings),
+                color: WorldColors.goal),
             const SizedBox(height: Gap.xs),
             Text(
                 'В копилке ${s.goal}. Выбери цель ниже — накопленное '
@@ -268,11 +269,11 @@ class _GoalPanel extends StatelessWidget {
     final double fill = (s.goal / g.price).clamp(0.0, 1.0);
     return Panel(
       key: const ValueKey<String>('piggy:goal'),
-      color: AppColors.savingsBg,
+      color: WorldColors.goalBg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const MarkLine(Icons.star_rounded, 'Цель', color: AppColors.savings),
+          const MarkLine(Icons.star_rounded, 'Цель', color: WorldColors.goal),
           Text(g.title, style: kitTitle),
           const SizedBox(height: Gap.xs),
           Text('Цена ${g.price} · накоплено ${s.goal} · осталось $left',
@@ -289,8 +290,8 @@ class _GoalPanel extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: fill,
                       minHeight: 12,
-                      color: AppColors.savings,
-                      backgroundColor: AppColors.surface,
+                      color: WorldColors.goal,
+                      backgroundColor: WorldColors.panel,
                     ),
                   ),
                 ),
@@ -361,7 +362,7 @@ class _MovePanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(children: <Widget>[
-            Icon(icon, color: AppColors.savings),
+            Icon(icon, color: WorldColors.goal),
             const SizedBox(width: Gap.xs),
             Expanded(child: Text(title, style: kitTitle)),
           ]),
@@ -456,7 +457,7 @@ class _GoalRow extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.ink)),
+                        color: WorldColors.text)),
                 PriceLine(e.price),
                 Text(weekly, style: kitSoft),
               ],
@@ -465,7 +466,7 @@ class _GoalRow extends StatelessWidget {
               const MarkLine(Icons.home_rounded, 'Уже есть')
             else if (active)
               const MarkLine(Icons.star_rounded, 'Копим',
-                  color: AppColors.savings)
+                  color: WorldColors.goal)
             else ...<Widget>[
               OutlinedButton.icon(
                 key: ValueKey<String>('goal:${e.id}'),

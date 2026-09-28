@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// Быстрый план недели из комнаты: карманные по НУЖНО / ХОЧУ / ЦЕЛЬ.
 ///
@@ -70,27 +71,27 @@ class _PlanSheetState extends State<_PlanSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('План недели', style: AppType.title(21)),
+            Text('План недели', style: AppType.title(21, color: WorldColors.text)),
             const SizedBox(height: Gap.xs),
             Text('Разложи $total монет. Счёт недели — $bill: он спишется '
                 'из НУЖНО в конце недели.'),
             const SizedBox(height: Gap.sm),
-            row('🧺', 'НУЖНО', AppColors.needs, need, (int v) => need = v),
-            row('🎈', 'ХОЧУ', AppColors.wants, want, (int v) => want = v),
-            row('🐷', 'ЦЕЛЬ', AppColors.savings, goal, (int v) => goal = v),
+            row('🧺', 'НУЖНО', WorldColors.needs, need, (int v) => need = v),
+            row('🎈', 'ХОЧУ', WorldColors.wants, want, (int v) => want = v),
+            row('🐷', 'ЦЕЛЬ', WorldColors.goal, goal, (int v) => goal = v),
             const SizedBox(height: Gap.xs),
             Text(
               rest > 0
                   ? 'Не разложено: $rest — уйдёт в кошелёк.'
                   : 'Всё разложено.',
               key: const ValueKey<String>('plan:rest'),
-              style: const TextStyle(color: AppColors.inkSoft),
+              style: const TextStyle(color: WorldColors.textSoft),
             ),
             if (need < bill)
               Text('⚠️ В НУЖНО меньше счёта на ${bill - need}.',
-                  style: const TextStyle(color: AppColors.wants)),
+                  style: const TextStyle(color: WorldColors.wants)),
             if (refusal != null)
-              Text(refusal!, style: const TextStyle(color: AppColors.wants)),
+              Text(refusal!, style: const TextStyle(color: WorldColors.wants)),
             const SizedBox(height: Gap.sm),
             FilledButton(
               key: const ValueKey<String>('plan:confirm'),
@@ -150,7 +151,7 @@ class _EnvelopeRow extends StatelessWidget {
               width: 64,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('$value', style: AppType.number(18)),
+                child: Text('$value', style: AppType.number(18, color: WorldColors.text)),
               ),
             ),
             IconButton(

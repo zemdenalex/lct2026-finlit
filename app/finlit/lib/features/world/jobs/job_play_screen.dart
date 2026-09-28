@@ -10,6 +10,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
 import 'mini_games.dart';
+import '../../../core/world_theme.dart';
 
 /// Смена (S7) и её итог (S7r): карточка → мини-игра → оплата и ползунок
 /// «на цель» (`docs/game/job-cashier.md`, `job-consultant.md`).
@@ -435,7 +436,7 @@ class _Row extends StatelessWidget {
             Text(
               value,
               key: valueKey == null ? null : ValueKey<String>(valueKey!),
-              style: AppType.number(20),
+              style: AppType.number(20, color: WorldColors.text),
             ),
           ],
         ),
@@ -451,16 +452,16 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: WorldColors.panel,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.line, width: 1.5),
+          border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(
           padding: const EdgeInsets.all(Gap.sm),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(icon, color: AppColors.primary),
+              Icon(icon, color: WorldColors.text),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(text, style: gameText(context)),

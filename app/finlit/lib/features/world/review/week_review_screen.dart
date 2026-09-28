@@ -7,6 +7,7 @@ import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// S11 · Итоги недели (`docs/game/screens-other.md`, `week-loop.md`).
 ///
@@ -182,12 +183,12 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         const Row(
           key: ValueKey<String>('review:outcome_wait'),
           children: <Widget>[
-            Icon(Icons.bar_chart_rounded, color: AppColors.inkSoft),
+            Icon(Icons.bar_chart_rounded, color: WorldColors.textSoft),
             SizedBox(width: Gap.sm),
             Expanded(
               child: Text(
                   'После счетов здесь будет «было → стало» и очки роста.',
-                  style: TextStyle(fontSize: 16, color: AppColors.inkSoft)),
+                  style: TextStyle(fontSize: 16, color: WorldColors.textSoft)),
             ),
           ],
         ),
@@ -316,7 +317,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна итогам.
         toolbarHeight: land ? 48 : null,
@@ -431,7 +432,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     const Widget familyNote = Text(
         'Если семья поможет, Финни станет грустнее и без очка роста за '
         'счета.',
-        style: TextStyle(fontSize: 16, color: AppColors.inkSoft));
+        style: TextStyle(fontSize: 16, color: WorldColors.textSoft));
     return <Widget>[
       _Box(
         key: const ValueKey<String>('review:bills'),
@@ -535,9 +536,9 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color fg, Color bg) = switch (tone) {
-      _Tone.info => (AppColors.savings, AppColors.savingsBg),
-      _Tone.ok => (AppColors.needs, AppColors.needsBg),
-      _Tone.warn => (AppColors.wants, AppColors.wantsBg),
+      _Tone.info => (WorldColors.goal, WorldColors.goalBg),
+      _Tone.ok => (WorldColors.needs, WorldColors.needsBg),
+      _Tone.warn => (WorldColors.wants, WorldColors.wantsBg),
     };
     return Container(
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),

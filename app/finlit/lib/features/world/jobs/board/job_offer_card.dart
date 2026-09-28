@@ -4,6 +4,7 @@ import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
 import '../../../../domain/world/contract.dart';
 import '../../world_layout.dart';
+import '../../../../core/world_theme.dart';
 
 /// Ключ карточки смены: `jobId` или `jobId/variant`.
 String offerKey(JobOffer o) =>
@@ -66,7 +67,7 @@ class JobOfferCard extends StatelessWidget {
     final BlockReason? block = o.blockReason;
     return Panel(
       key: ValueKey<String>('jobs:card:$k'),
-      color: locked ? AppColors.grid : AppColors.surface,
+      color: locked ? WorldColors.raised : WorldColors.panel,
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),
       // В сетке альбомной карточки ряда одной высоты: сведения сверху,
       // «Взяться» или причина — по низу.
@@ -81,14 +82,14 @@ class JobOfferCard extends StatelessWidget {
                 children: <Widget>[
                   Icon(locked ? Icons.lock_rounded : Icons.work_rounded,
                       size: 22,
-                      color: locked ? AppColors.inkSoft : AppColors.primary),
+                      color: locked ? WorldColors.textSoft : WorldColors.text),
                   const SizedBox(width: Gap.sm),
                   Expanded(
                     child: Text(o.title,
                         style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.ink)),
+                            color: WorldColors.text)),
                   ),
                 ],
               ),
@@ -103,7 +104,7 @@ class JobOfferCard extends StatelessWidget {
                     Flexible(
                       child: Text('Заплатят ${o.pay}',
                           key: ValueKey<String>('jobs:pay:$k'),
-                          style: AppType.number(20)
+                          style: AppType.number(20, color: WorldColors.text)
                               .copyWith(fontWeight: FontWeight.w800)),
                     ),
                   ],
@@ -166,9 +167,9 @@ class JobOfferCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                     horizontal: Gap.sm, vertical: Gap.xs),
                 decoration: BoxDecoration(
-                  color: AppColors.paper,
+                  color: WorldColors.night,
                   borderRadius: BorderRadius.circular(Radii.chip),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: WorldColors.line),
                 ),
                 child: Row(
                   children: <Widget>[
@@ -176,12 +177,12 @@ class JobOfferCard extends StatelessWidget {
                         locked
                             ? Icons.lock_outline_rounded
                             : Icons.info_outline_rounded,
-                        color: AppColors.inkSoft),
+                        color: WorldColors.textSoft),
                     const SizedBox(width: Gap.sm),
                     Expanded(
                       child: Text(blockText(block),
                           style: const TextStyle(
-                              fontSize: 16, color: AppColors.ink)),
+                              fontSize: 16, color: WorldColors.text)),
                     ),
                   ],
                 ),
@@ -208,11 +209,11 @@ class _Fact extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 2),
           decoration: BoxDecoration(
-            color: AppColors.paper,
+            color: WorldColors.night,
             borderRadius: BorderRadius.circular(Radii.chip),
           ),
           child: Text(text,
-              style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+              style: const TextStyle(fontSize: 16, color: WorldColors.text)),
         ),
       );
 }

@@ -8,6 +8,7 @@ import '../shop/shop_kit.dart' show catalogOf, isPhaseBlock, requirementMet;
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// S8 · Парк / Кино и кафе (`docs/game/leisure.md`).
 ///
@@ -155,7 +156,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
         'Работать или отдохнуть — решаешь ты. '
         'Цена и радость видны заранее.',
         key: ValueKey<String>('leisure:intro'),
-        style: TextStyle(fontSize: 16, color: AppColors.ink));
+        style: TextStyle(fontSize: 16, color: WorldColors.text));
     // Закрытый вариант — короткая записка: условие из каталога.
     final List<Widget> lockedNotes = <Widget>[
       for (final WorldCatalogItem i in locked)
@@ -175,7 +176,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
         );
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна карточкам.
         toolbarHeight: land ? 48 : null,
@@ -333,12 +334,12 @@ class _OptionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const Icon(Icons.info_outline_rounded,
-                size: 20, color: AppColors.wants),
+                size: 20, color: WorldColors.wants),
             const SizedBox(width: Gap.xs),
             Expanded(
                 child: Text(w,
                     style:
-                        const TextStyle(fontSize: 16, color: AppColors.ink))),
+                        const TextStyle(fontSize: 16, color: WorldColors.text))),
           ],
         ),
       );
@@ -387,9 +388,9 @@ class _OptionCard extends StatelessWidget {
       key: ValueKey<String>('leisure:card:${e.id}'),
       padding: EdgeInsets.all(compact ? Gap.sm : Gap.sm + Gap.xs),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: WorldColors.panel,
         borderRadius: BorderRadius.circular(Radii.chip),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: WorldColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,7 +411,7 @@ class _OptionCard extends StatelessWidget {
                     if (!compact)
                       Text(LeisureScreen.whereOf(e.id),
                           style: const TextStyle(
-                              fontSize: 16, color: AppColors.inkSoft)),
+                              fontSize: 16, color: WorldColors.textSoft)),
                   ],
                 ),
               ),
@@ -479,9 +480,9 @@ class _ResultCard extends StatelessWidget {
       key: const ValueKey<String>('leisure:result'),
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),
       decoration: BoxDecoration(
-        color: r.ok ? AppColors.needsBg : AppColors.wantsBg,
+        color: r.ok ? WorldColors.needsBg : WorldColors.wantsBg,
         borderRadius: BorderRadius.circular(Radii.chip),
-        border: Border.all(color: r.ok ? AppColors.needs : AppColors.wants),
+        border: Border.all(color: r.ok ? WorldColors.needs : WorldColors.wants),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -489,7 +490,7 @@ class _ResultCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(r.ok ? Icons.check_circle_rounded : Icons.block_rounded,
-                  color: r.ok ? AppColors.needs : AppColors.wants),
+                  color: r.ok ? WorldColors.needs : WorldColors.wants),
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(r.ok ? 'Готово: $title' : 'Не получилось: $title',
@@ -534,17 +535,17 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(Gap.sm + Gap.xs),
         decoration: BoxDecoration(
-          color: AppColors.savingsBg,
+          color: WorldColors.goalBg,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.savings),
+          border: Border.all(color: WorldColors.goal),
         ),
         child: Row(
           children: <Widget>[
-            Icon(icon, color: AppColors.savings),
+            Icon(icon, color: WorldColors.goal),
             const SizedBox(width: Gap.sm),
             Expanded(
               child: Text(text,
-                  style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+                  style: const TextStyle(fontSize: 16, color: WorldColors.text)),
             ),
           ],
         ),

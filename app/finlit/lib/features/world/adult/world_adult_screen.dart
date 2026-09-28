@@ -13,6 +13,7 @@ import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import '../../../core/world_theme.dart';
 
 /// S14 — раздел взрослого на новом мире (`docs/game/adult-section.md`).
 ///
@@ -98,7 +99,7 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.paper,
+        backgroundColor: WorldColors.night,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           // Альбомная — основная: низкая шапка.
@@ -533,7 +534,7 @@ class _Block extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(icon, color: AppColors.primary),
+                  Icon(icon, color: WorldColors.text),
                   const SizedBox(width: Gap.sm),
                   Expanded(
                     child: Semantics(
@@ -570,21 +571,21 @@ class _ChildAsks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-        color: AppColors.needsBg,
+        color: WorldColors.needsBg,
         padding: const EdgeInsets.all(Gap.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const Row(
               children: <Widget>[
-                Icon(Icons.family_restroom_rounded, color: AppColors.needs),
+                Icon(Icons.family_restroom_rounded, color: WorldColors.needs),
                 SizedBox(width: Gap.sm),
                 Expanded(
                   child: Text('А это ребёнок спросит у вас',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.needs)),
+                          color: WorldColors.needs)),
                 ),
               ],
             ),

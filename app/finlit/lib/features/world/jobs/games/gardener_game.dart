@@ -7,6 +7,7 @@ import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
 import '../../world_layout.dart';
 import '../mini_games.dart';
+import '../../../../core/world_theme.dart';
 
 /// Садовник: поливать сохнущие грядки (`docs/game/job-gardener.md`).
 ///
@@ -227,7 +228,7 @@ class _GardenerGameState extends State<GardenerGame> {
         else ...<Widget>[
           Row(
             children: <Widget>[
-              const Icon(Icons.timer_outlined, color: AppColors.primary),
+              const Icon(Icons.timer_outlined, color: WorldColors.text),
               const SizedBox(width: Gap.xs),
               Text(
                 key: const ValueKey<String>('gardener:left'),
@@ -243,7 +244,7 @@ class _GardenerGameState extends State<GardenerGame> {
               value: (1 - _t / gardenerDurationSec).clamp(0.0, 1.0),
               minHeight: 10,
               color: SceneColors.leafDark,
-              backgroundColor: AppColors.grid,
+              backgroundColor: WorldColors.raised,
             ),
           ),
         ],
@@ -385,7 +386,7 @@ class _BedTile extends StatelessWidget {
       GardenBed.growing => (
           Icons.grass_rounded,
           'Растёт',
-          AppColors.needsBg,
+          WorldColors.needsBg,
           SceneColors.leafDark,
         ),
       GardenBed.dry => (
@@ -411,7 +412,7 @@ class _BedTile extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.chip),
           side: BorderSide(
-            color: state == GardenBed.growing ? AppColors.line : fg,
+            color: state == GardenBed.growing ? WorldColors.line : fg,
             width: state == GardenBed.growing ? 1.5 : 3,
           ),
         ),
@@ -434,7 +435,7 @@ class _BedTile extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.ink),
+                          color: WorldColors.text),
                     ),
                   ),
                 ],
@@ -455,9 +456,9 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.needsBg,
+          color: WorldColors.needsBg,
           borderRadius: BorderRadius.circular(Radii.chip),
-          border: Border.all(color: AppColors.line, width: 1.5),
+          border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),
       );
