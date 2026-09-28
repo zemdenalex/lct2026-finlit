@@ -819,6 +819,93 @@ class OnboardingProgress {
   String toString() => 'OnboardingProgress(${toJson()})';
 }
 
+// ═══════════ C3 (28.09): план против факта и история недель ═══════════
+//
+// Добавление: ТЗ 2.5.5.3 (план против факта в итогах S11) и 2.5.11.1
+// (история S12). Модель чтения — выводится из журнала, нигде не хранится.
+
+/// Один конверт недели: сколько ребёнок **запланировал** и сколько вышло
+/// **на деле**.
+class EnvelopePlanFact {
+  const EnvelopePlanFact({required this.planned, required this.actual});
+
+  /// Положено в конверт при подтверждении плана.
+  final int planned;
+
+  /// На деле: НУЖНО — счета недели (вся сумма, кто бы ни доплатил);
+  /// ХОЧУ — потрачено на покупки, досуг и траты событий (из ХОЧУ или из
+  /// заработка); ЦЕЛЬ — чистое отложенное: взносы минус снятое из копилки,
+  /// то же число, что проверяет очко «откладывал» (`depositsThisWeek`).
+  final int actual;
+
+  /// Больше плана (+) или меньше (−).
+  int get diff => actual - planned;
+}
+
+/// Строка истории недели: смена (оплата), покупка или досуг (цена).
+class WeekItem {
+  const WeekItem({required this.id, required this.title, required this.amount});
+
+  /// id работы, товара или досуга.
+  final String id;
+  final String title;
+
+  /// Монеты: оплата смены с бонусом или цена покупки.
+  final int amount;
+}
+
+/// Неделя глазами итогов и истории: план против факта по конвертам, смены,
+/// покупки, события, цель. Выводится из журнала (у фейка — из его учёта).
+class WeekPlanFact {
+  const WeekPlanFact({
+    required this.weekNo,
+    required this.planMade,
+    required this.billsPaid,
+    required this.need,
+    required this.want,
+    required this.goal,
+    this.shifts = const <WeekItem>[],
+    this.purchases = const <WeekItem>[],
+    this.events = const <String>[],
+    this.goalsReached = const <String>[],
+    this.goalTitle,
+    this.goalPrice,
+    this.savedAtEnd = 0,
+  });
+
+  final int weekNo;
+
+  /// План недели подтверждён. Нет — плановые числа нули, а не «положил 0».
+  final bool planMade;
+
+  /// Счета недели оплачены (итоги подведены). Нет — [need].actual ещё 0,
+  /// а не «счета ничего не стоили»; неделя идёт.
+  final bool billsPaid;
+
+  final EnvelopePlanFact need;
+  final EnvelopePlanFact want;
+  final EnvelopePlanFact goal;
+
+  /// Смены по порядку: название и сколько заплатили.
+  final List<WeekItem> shifts;
+
+  /// Покупки и платный досуг по порядку, включая купленные цели.
+  final List<WeekItem> purchases;
+
+  /// Названия событий, в которых ребёнок сделал выбор.
+  final List<String> events;
+
+  /// Цели, купленные на этой неделе.
+  final List<String> goalsReached;
+
+  /// Активная цель на конец недели (или сейчас), null — не выбрана.
+  final String? goalTitle;
+  final int? goalPrice;
+
+  /// В копилке на конец недели (или сейчас).
+  final int savedAtEnd;
+}
+
 /// Мир Финни — всё, что экраны читают и делают.
 ///
 /// Действия не бросают исключений на игровые ситуации: нехватка денег,
@@ -930,4 +1017,11 @@ abstract class World {
 
   /// A14. Записать шаг как есть (0..6): шаги без выбора, «назад», «готово».
   Future<WorldResult> setOnboardingStep(int step);
+
+  // ───────────── C3 (28.09): план против факта, история ─────────────
+
+  /// Все начатые недели по порядку, с первой; последняя — текущая (может
+  /// ещё идти). Выводится из журнала: итоги S11 (ТЗ 2.5.5.3) и история S12
+  /// (ТЗ 2.5.11.1). До первой недели — пусто.
+  List<WeekPlanFact> get weekHistory;
 }
