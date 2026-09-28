@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "hires" / "finni" / "finni-a2-1@4x.png"
 RES = ROOT / "app" / "finlit" / "android" / "app" / "src" / "main" / "res"
 STORE = ROOT / "app" / "finlit" / "assets" / "store" / "icon-512.png"
+WEB = ROOT / "app" / "finlit" / "web"
 NIGHT = (0x15, 0x18, 0x33, 255)
 GOLD = (0xF4, 0xC5, 0x42, 255)
 DENS = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
@@ -70,6 +71,13 @@ def main() -> None:
     store.alpha_composite(clipped)
     ImageDraw.Draw(store).ellipse((56, 56, 456, 456), outline=GOLD, width=10)
     store.convert("RGB").save(STORE, optimize=True)
+    # Web demo: regular icons = the medallion; maskable = bust on full night (browsers apply their mask)
+    for n in (192, 512):
+        store.resize((n, n), Image.LANCZOS).convert("RGB").save(WEB / "icons" / f"Icon-{n}.png", optimize=True)
+        m = Image.new("RGBA", (n, n), NIGHT)
+        m.alpha_composite(place(n, 0.74, b).transform((n, n), Image.AFFINE, (1, 0, 0, 0, 1, -round(n * 0.13))))
+        m.convert("RGB").save(WEB / "icons" / f"Icon-maskable-{n}.png", optimize=True)
+    store.resize((32, 32), Image.LANCZOS).convert("RGB").save(WEB / "favicon.png", optimize=True)
     print("icons written:", STORE)
 
 
