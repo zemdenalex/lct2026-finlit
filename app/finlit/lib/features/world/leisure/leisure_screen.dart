@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_help.dart';
 import '../shop/shop_kit.dart' show catalogOf, isPhaseBlock, requirementMet;
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -75,27 +76,17 @@ class _LeisureScreenState extends State<LeisureScreen> {
   }
 
   void _help() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Здесь Финни отдыхает. Отдых тратит силы, но поднимает '
-              'настроение.\n\n'
-              '💰 — сколько монет стоит. Платим из ХОЧУ, потом из заработка. '
-              'Парк — бесплатно.\n'
-              '⚡ — сколько сил уйдёт, вместе с «на жизнь». С плохим '
-              'настроением сил уходит больше — на карточке уже с этим.\n'
-              '😊 — насколько станет веселее. Если за неделю отдыхать много, '
-              'радость бывает меньше — точно покажем после выбора.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Здесь Финни отдыхает. Отдых тратит силы, но поднимает '
+            'настроение.\n\n'
+            '💰 — сколько монет стоит. Платим из ХОЧУ, потом из заработка. '
+            'Парк — бесплатно.\n'
+            '⚡ — сколько сил уйдёт, вместе с «на жизнь». С плохим '
+            'настроением сил уходит больше — на карточке уже с этим.\n'
+            '😊 — насколько станет веселее. Если за неделю отдыхать много, '
+            'радость бывает меньше — точно покажем после выбора.');
   }
 
   void _go(String kind) {
@@ -189,12 +180,9 @@ class _LeisureScreenState extends State<LeisureScreen> {
         automaticallyImplyLeading: false,
         title: Text(LeisureScreen.titleFor(place)),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('leisure:help'),
-            tooltip: 'Что здесь?',
             onPressed: _help,
-            icon: const Text('?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

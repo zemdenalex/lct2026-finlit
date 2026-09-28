@@ -5,6 +5,7 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -70,18 +71,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   }
 
   void _help(MiniGame game) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Как играть'),
-        content: SingleChildScrollView(child: Text(game.help)),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(context, 'Как играть', game.help);
   }
 
   void _start(JobOffer offer, WorldState ws) => setState(() {

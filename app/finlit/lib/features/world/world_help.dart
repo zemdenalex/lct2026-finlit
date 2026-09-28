@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/icons.dart';
 import '../../core/world_theme.dart';
+import 'world_routes.dart';
 
 /// Подсказка «Что здесь?» (ТЗ 2.5.1.3) — одна на все экраны мира.
+///
+/// Внизу — «Словарик» (ТЗ 2.5.11.2): из любой подсказки один тап до
+/// объяснения слов «бюджет», «конверт», «подушка безопасности».
 void showHelp(BuildContext context, String title, String text) {
   showDialog<void>(
     context: context,
@@ -14,6 +19,17 @@ void showHelp(BuildContext context, String title, String text) {
                 fontSize: 18, height: 1.3, color: WorldColors.text)),
       ),
       actions: <Widget>[
+        TextButton.icon(
+          key: const ValueKey<String>('help:glossary'),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () {
+            Navigator.of(c).pop();
+            Navigator.of(context).pushNamed(WorldRoutes.glossary);
+          },
+          icon: const Pictogram(Pic.dictionary,
+              size: 22, color: WorldColors.gold),
+          label: const Text('Словарик'),
+        ),
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => Navigator.of(c).pop(),

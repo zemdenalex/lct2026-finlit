@@ -5,6 +5,7 @@ import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -46,22 +47,12 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   void _help() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Это событие недели — случай из жизни Финни.\n\n'
-              'Правильного ответа нет: выбери, как поступил бы ты. После '
-              'выбора Финни расскажет, что из этого вышло.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Это событие недели — случай из жизни Финни.\n\n'
+            'Правильного ответа нет: выбери, как поступил бы ты. После '
+            'выбора Финни расскажет, что из этого вышло.');
   }
 
   void _choose(PendingEvent ev, PendingEventChoice c) {
@@ -141,12 +132,9 @@ class _EventScreenState extends State<EventScreen> {
         automaticallyImplyLeading: false,
         title: const Text('Событие'),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('event:help'),
-            tooltip: 'Что здесь?',
             onPressed: _help,
-            icon: const Text('?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

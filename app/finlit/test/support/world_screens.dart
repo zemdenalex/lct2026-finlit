@@ -14,6 +14,7 @@ import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
+import 'package:finlit/features/glossary/glossary_screen.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
@@ -76,6 +77,7 @@ Map<String, (Widget, World Function())> worldScreens(WorldKind kind) {
     'S11 итоги · оплачено': (const WeekReviewScreen(), () => paidWorld(kind)),
     'S12 прогресс': (const HistoryScreen(), () => twoWeeksWorld(kind)),
     'S12 прогресс · пусто': (const HistoryScreen(), kind.make),
+    'S13 словарик': (const GlossaryScreen(allOpen: true), living),
     'S14 взрослым': (const WorldAdultScreen(), living),
     'S15 настройки': (const WorldSettingsScreen(), living),
     'S16 проверка': (const WorldDemoScreen(), living),
@@ -83,7 +85,10 @@ Map<String, (Widget, World Function())> worldScreens(WorldKind kind) {
 }
 
 /// Экраны, которым нужен профиль с настройками (AppState).
-const Set<String> screensWithProfile = <String>{'S15 настройки'};
+const Set<String> screensWithProfile = <String>{
+  'S13 словарик',
+  'S15 настройки',
+};
 
 /// Экран из [worldScreens] на [size] и масштабе шрифта [textScale]: профиль
 /// с настройками, если экрану он нужен, и несколько кадров, чтобы отработали

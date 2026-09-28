@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -127,27 +128,17 @@ class _RoomScreenState extends State<RoomScreen> {
   void _tapFinni() => _say(_state.snapshot.moodReason.text);
 
   void _help() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Это дом Финни.\n\n'
-              '💰 — монеты, которые можно тратить. 🐷 — копилка на цель.\n'
-              '⚡ — силы на неделю, 😊 — настроение.\n\n'
-              '«Сейчас» подсказывает следующий шаг. «В город» — работа, '
-              'покупки и отдых. «Спать» — закончить неделю пораньше и '
-              'получить бонус.\n\n'
-              'Нажми на Финни — он скажет, как себя чувствует.\n\n'
-              '⚙ — звук и анимации. 🔒 — раздел для взрослого.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Это дом Финни.\n\n'
+            '💰 — монеты, которые можно тратить. 🐷 — копилка на цель.\n'
+            '⚡ — силы на неделю, 😊 — настроение.\n\n'
+            '«Сейчас» подсказывает следующий шаг. «В город» — работа, '
+            'покупки и отдых. «Спать» — закончить неделю пораньше и '
+            'получить бонус.\n\n'
+            'Нажми на Финни — он скажет, как себя чувствует.\n\n'
+            '⚙ — звук и анимации. 🔒 — раздел для взрослого.');
   }
 
   _NextStep _nextStep(WorldState s) {
@@ -215,12 +206,9 @@ class _RoomScreenState extends State<RoomScreen> {
             onPressed: () => _go(WorldRoutes.settings),
             icon: const Icon(Icons.settings_rounded),
           ),
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('room:help'),
-            tooltip: 'Что здесь?',
             onPressed: _help,
-            icon: const Text('?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

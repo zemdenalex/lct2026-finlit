@@ -10,6 +10,7 @@ import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
 import '../shop/shop_kit.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -113,9 +114,8 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
           ),
           title: const Text('Взрослым'),
           actions: <Widget>[
-            IconButton(
+            HelpButton(
               key: const ValueKey<String>('adult:help'),
-              tooltip: 'Что здесь?',
               onPressed: () => showHelp(
                   context,
                   'Раздел для взрослого',
@@ -123,8 +123,6 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
                       'оценок, вопросы для разговора дома и управление '
                       'данными.\n\nВход — через пример на умножение, чтобы '
                       'ребёнок случайно не сбросил игру.'),
-              icon: const Text('?',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             ),
           ],
         ),

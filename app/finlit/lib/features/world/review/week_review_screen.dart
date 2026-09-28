@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -86,28 +87,18 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   }
 
   void _help() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Итоги недели.\n\n'
-              '🧾 Сначала платим обязательные счета: еда, корм питомцам, '
-              'жильё. Если своих монет не хватает, можно взять из копилки — '
-              'или семья поможет, но Финни станет грустнее.\n'
-              '📊 Потом сверяем план с тем, что вышло на деле: сколько '
-              'положили в каждый конверт и сколько потратили или отложили.\n'
-              '⭐ Очки роста дают за счета своими деньгами, неделю без '
-              'нехватки и отложенные монеты. Наберёшь больше — Финни '
-              'переедет дальше.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Итоги недели.\n\n'
+            '🧾 Сначала платим обязательные счета: еда, корм питомцам, '
+            'жильё. Если своих монет не хватает, можно взять из копилки — '
+            'или семья поможет, но Финни станет грустнее.\n'
+            '📊 Потом сверяем план с тем, что вышло на деле: сколько '
+            'положили в каждый конверт и сколько потратили или отложили.\n'
+            '⭐ Очки роста дают за счета своими деньгами, неделю без '
+            'нехватки и отложенные монеты. Наберёшь больше — Финни '
+            'переедет дальше.');
   }
 
   void _pay({required bool fromGoal}) {
@@ -364,12 +355,9 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
                   Navigator.of(context).pushNamed(WorldRoutes.history),
               icon: const Icon(Icons.timeline_rounded),
             ),
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('review:help'),
-            tooltip: 'Что здесь?',
             onPressed: _help,
-            icon: const Text('?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
+import '../../core/world_theme.dart';
 import '../../domain/content.dart';
 
 /// Словарик (§2.5.11.2) — «короткий справочный раздел с объяснением
@@ -13,8 +14,16 @@ import '../../domain/content.dart';
 /// открывается по тапу так же, как у остальных. Прятать знание от ребёнка
 /// незачем: подпись «откроется, когда встретится в игре» объясняет, почему
 /// карточка выглядит иначе, и не превращает справочник в награду.
+///
+/// В новом мире (S13, маршрут `/w/glossary`) открыт [allOpen]: мир не
+/// отмечает встреченные термины, и без флага весь словарик стоял бы под
+/// замком. Цвета берутся по яркости темы — на тёмной теме мира тёмный
+/// текст старой игры не читался бы.
 class GlossaryScreen extends StatelessWidget {
-  const GlossaryScreen({super.key});
+  const GlossaryScreen({super.key, this.allOpen = false});
+
+  /// Все термины показаны как встреченные.
+  final bool allOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +31,9 @@ class GlossaryScreen extends StatelessWidget {
     if (!app.ready) {
       return const Scaffold(body: Center(child: Text('Словарик')));
     }
-    final Set<String> unlocked = app.game.profile.unlockedTerms;
+    final Set<String> unlocked = allOpen
+        ? <String>{for (final GlossaryTerm t in app.content.glossary) t.id}
+        : app.game.profile.unlockedTerms;
     // Встреченные — сверху, в прежнем порядке; невстреченные — группой
     // ниже. Вперемешку «замки» разрывали список знакомых слов.
     final List<GlossaryTerm> terms = <GlossaryTerm>[
@@ -48,6 +59,22 @@ class GlossaryScreen extends StatelessWidget {
   }
 }
 
+/// Цвета карточки: светлая тема старой игры или тёмная тема мира.
+typedef _Ink = ({Color accent, Color ink, Color soft});
+
+_Ink _inkOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? (
+            accent: WorldColors.gold,
+            ink: WorldColors.text,
+            soft: WorldColors.textSoft
+          )
+        : (
+            accent: AppColors.primary,
+            ink: AppColors.ink,
+            soft: AppColors.inkSoft
+          );
+
 class _TermCard extends StatefulWidget {
   const _TermCard({required this.term, required this.met});
 
@@ -67,6 +94,7 @@ class _TermCardState extends State<_TermCard> {
   Widget build(BuildContext context) {
     final GlossaryTerm term = widget.term;
     final bool met = widget.met;
+    final _Ink c = _inkOf(context);
     return Card(
       child: Theme(
         // Убираем разделители ExpansionTile: карточка уже в рамке, и две
@@ -81,33 +109,32 @@ class _TermCardState extends State<_TermCard> {
           // 🔴 Своя стрелка вместо системной: у ExpansionTile по умолчанию
           // Material-иконка, а их в продукте нет ни одной (см. icons.dart).
           trailing: Pictogram(_open ? Pic.caretUp : Pic.caretDown,
-              size: 26, color: AppColors.primary),
+              size: 26, color: c.accent),
           onExpansionChanged: (bool v) => setState(() => _open = v),
           // Иконка, а не только цвет (§3.6.5).
           leading: Pictogram(
             met ? Pic.dictionary : Pic.lock,
             size: 28,
-            color: met ? AppColors.primary : AppColors.inkSoft,
+            color: met ? c.accent : c.soft,
           ),
           title: Text(
             term.term,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: met ? AppColors.ink : AppColors.inkSoft,
+              color: met ? c.ink : c.soft,
             ),
           ),
           subtitle: met
               ? null
-              : const Text(
+              : Text(
                   'откроется, когда встретится в игре',
-                  style: TextStyle(fontSize: 16, color: AppColors.inkSoft),
+                  style: TextStyle(fontSize: 16, color: c.soft),
                 ),
           children: <Widget>[
             Text(
               term.text,
-              style: const TextStyle(
-                  fontSize: 17, height: 1.35, color: AppColors.ink),
+              style: TextStyle(fontSize: 17, height: 1.35, color: c.ink),
             ),
           ],
         ),

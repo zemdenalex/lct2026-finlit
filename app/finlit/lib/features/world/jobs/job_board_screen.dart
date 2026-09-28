@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
+import '../world_help.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -58,28 +59,18 @@ class JobBoardScreen extends StatelessWidget {
   }
 
   void _help(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Это доска «Требуется…» — здесь берут смены.\n\n'
-              '«Заплатят» — сколько монет дадут за смену. Число известно '
-              'заранее и не уменьшится от ошибок или времени.\n'
-              '⭐ — можно получить ещё немного сверху, если сделать хорошо.\n'
-              '⚡ — сколько сил уйдёт. Силы тратятся только в конце смены: '
-              'вышел раньше — ничего не потрачено.\n'
-              '📈 — чем больше смен сделано, тем выше оплата.\n'
-              '📅 — сколько раз эту работу ещё можно взять на неделе.\n\n'
-              'Если смену сейчас не взять, на карточке написано почему.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Это доска «Требуется…» — здесь берут смены.\n\n'
+            '«Заплатят» — сколько монет дадут за смену. Число известно '
+            'заранее и не уменьшится от ошибок или времени.\n'
+            '⭐ — можно получить ещё немного сверху, если сделать хорошо.\n'
+            '⚡ — сколько сил уйдёт. Силы тратятся только в конце смены: '
+            'вышел раньше — ничего не потрачено.\n'
+            '📈 — чем больше смен сделано, тем выше оплата.\n'
+            '📅 — сколько раз эту работу ещё можно взять на неделе.\n\n'
+            'Если смену сейчас не взять, на карточке написано почему.');
   }
 
   @override
@@ -151,12 +142,9 @@ class JobBoardScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: const Text('Требуется…'),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('jobs:help'),
-            tooltip: 'Что здесь?',
             onPressed: () => _help(context),
-            icon: const Text('?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

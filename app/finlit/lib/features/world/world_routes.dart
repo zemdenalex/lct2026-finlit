@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/world_theme.dart';
+import '../glossary/glossary_screen.dart';
 
 import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
@@ -44,6 +45,9 @@ abstract final class WorldRoutes {
 
   /// Звук и анимации (ТЗ 3.6.7) — открывается из комнаты без барьера.
   static const String settings = '/w/settings'; // S15
+
+  /// Словарик (ТЗ 2.5.11.2) — из «Словарик» в каждой подсказке «?».
+  static const String glossary = '/w/glossary'; // S13
 }
 
 /// Аргумент маршрута [WorldRoutes.job]: какую смену играть.
@@ -72,4 +76,6 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
+  WorldRoutes.glossary: (_) =>
+      const WorldTheme(child: GlossaryScreen(allOpen: true)),
 };

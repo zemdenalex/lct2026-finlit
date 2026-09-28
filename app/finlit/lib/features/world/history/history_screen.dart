@@ -7,6 +7,7 @@ import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../review/plan_fact_view.dart';
 import '../review/week_review_screen.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -32,25 +33,15 @@ class HistoryScreen extends StatelessWidget {
   }
 
   void _help(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Прогресс Финни и все недели.\n\n'
-              '⭐ Очки роста копятся каждую неделю — за счета своими '
-              'деньгами, неделю без нехватки и отложенные монеты.\n'
-              '📦🎈🐷 По каждой неделе видно, сколько мы положили в конверты '
-              'по плану и сколько вышло на деле.\n'
-              '💼 Смены, 🛍 покупки и ❗ события — тоже здесь.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Прогресс Финни и все недели.\n\n'
+            '⭐ Очки роста копятся каждую неделю — за счета своими '
+            'деньгами, неделю без нехватки и отложенные монеты.\n'
+            '📦🎈🐷 По каждой неделе видно, сколько мы положили в конверты '
+            'по плану и сколько вышло на деле.\n'
+            '💼 Смены, 🛍 покупки и ❗ события — тоже здесь.');
   }
 
   @override
@@ -136,12 +127,9 @@ class HistoryScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: const Text('Прогресс'),
         actions: <Widget>[
-          IconButton(
+          HelpButton(
             key: const ValueKey<String>('history:help'),
-            tooltip: 'Что здесь?',
             onPressed: () => _help(context),
-            icon: const Text('?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

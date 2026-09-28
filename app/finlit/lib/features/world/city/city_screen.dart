@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
+import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
@@ -117,32 +118,19 @@ class _CityScreenState extends State<CityScreen> {
   }
 
   void _help() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        title: const Text('Что здесь?'),
-        content: const SingleChildScrollView(
-          child: Text('Это город. Нажми на здание — и Финни пойдёт туда.\n\n'
-              'Дом работы — смены и монеты. Магазин и Зоомагазин — покупки. '
-              'Парк и Кино — отдых для 😊. Копилка — цель.\n\n'
-              '«!» над зданием — там что-то ждёт. Здания есть и кнопками '
-              'в списке мест.'),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('Понятно')),
-        ],
-      ),
-    );
+    showHelp(
+        context,
+        'Что здесь?',
+        'Это город. Нажми на здание — и Финни пойдёт туда.\n\n'
+            'Дом работы — смены и монеты. Магазин и Зоомагазин — покупки. '
+            'Парк и Кино — отдых для 😊. Копилка — цель.\n\n'
+            '«!» над зданием — там что-то ждёт. Здания есть и кнопками '
+            'в списке мест.');
   }
 
-  Widget _helpButton() => IconButton(
+  Widget _helpButton() => HelpButton(
         key: const ValueKey<String>('city:help'),
-        tooltip: 'Что здесь?',
         onPressed: _help,
-        icon: const Text('?',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       );
 
   Widget _backButton() => IconButton(
