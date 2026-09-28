@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:finlit/app.dart' show BootScreen;
+
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
 import 'package:finlit/domain/world/world_game.dart';
@@ -7,6 +9,7 @@ import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
+import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +108,13 @@ void main() {
     expect(ws.snapshot.weekNo, 0);
     expect(ws.snapshot.growthPoints, 0);
     expect(WorldDemoSession.resetDone, isTrue);
+
+    // Приложение А, шаг 11: после сброса эксперт гоняет автопилот и
+    // перезапускает приложение — заставка обязана вести в комнату недели 6,
+    // а не на шаг цели недоигранного онбординга.
+    await _tap(tester, 'demo:auto5');
+    expect(ws.snapshot.weekNo, 6);
+    expect(BootScreen.targetFor(ws.onboarding), WorldRoutes.room);
   });
 
   // Ловит: взрослый (или ребёнок) сбрасывает игру одним тапом.
