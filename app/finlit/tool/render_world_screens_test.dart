@@ -6,6 +6,8 @@ import 'package:finlit/core/theme.dart';
 import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_autopilot.dart';
+import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/glossary/glossary_screen.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
@@ -52,6 +54,14 @@ World _living() {
 
 World _review() => _living()..sleep();
 
+/// Стадия «В Москве»: автопилот демо доигрывает до неё настоящими неделями —
+/// за городом встают башни Москва-Сити.
+World _moscow() {
+  final WorldGame w = contentWorld();
+  WorldAutopilot(w).playToStage(WorldStage.moscow);
+  return w;
+}
+
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
 
@@ -69,6 +79,7 @@ final Map<String, (Widget, World Function())> _screens =
   's00-onboarding': (const WorldOnboardingScreen(), contentWorld),
   's01-room': (const RoomScreen(), _living),
   's02-city': (const CityScreen(), _living),
+  's02-city-moscow': (const CityScreen(), _moscow),
   's04-shop': (const WorldShopScreen(), _living),
   's04-shop-want': (const WorldShopScreen(initialTab: 1), _living),
   's04-shop-clothes': (const WorldShopScreen(initialTab: 2), _living),

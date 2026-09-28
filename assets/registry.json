@@ -121,7 +121,7 @@
         117
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "registered for the Moscow stage; the city map has no slot for it yet",
+      "status": "ready: city map skyline at the Moscow stage (behind job-centre and cinema, decoration only)",
       "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     },
     "moscow-city-b": {
@@ -132,7 +132,7 @@
         124
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "registered for the Moscow stage; the city map has no slot for it yet",
+      "status": "ready: city map skyline at the Moscow stage (behind job-centre and cinema, decoration only)",
       "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     }
   },

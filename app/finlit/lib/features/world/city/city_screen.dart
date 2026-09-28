@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
+import '../../../domain/world/contract.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -57,11 +58,25 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
   CityBuilding('piggy-bank', 'Копилка', Icons.savings_rounded, 2, 2),
 ];
 
+/// Башни Москва-Сити за городом: декор стадии «В Москве», не место.
+///
+/// id в группе `buildings` реестра и низ-центр башни в пикселях карты при 1×.
+/// Стоят в дальних углах — за «Домом работы» и «Кино»: рисуются раньше
+/// зданий, поэтому ни одно здание не закрывают, и в [_CityMapState._hit]
+/// их нет — тап по башне попадает в здание перед ней или никуда.
+const List<(String, Offset)> citySkyline = <(String, Offset)>[
+  ('moscow-city-a', Offset(62, 124)),
+  ('moscow-city-b', Offset(198, 126)),
+];
+
 /// S2 · Город: 7 зданий в изометрии, тап по силуэту ведёт в экран здания,
 /// «!» — над зданием, где ждёт событие. Под картой — те же здания кнопками
 /// (доступность и слабые устройства).
 ///
 /// Здание с «!» — `World.eventBuildingId` (A10): событие недели ждёт выбора.
+///
+/// Город растёт вместе с Финни: на стадии «В Москве» за домами встают башни
+/// Москва-Сити ([citySkyline]). Деревня и город — те же семь зданий.
 class CityScreen extends StatefulWidget {
   const CityScreen({super.key});
 
@@ -109,6 +124,10 @@ class _CityScreenState extends State<CityScreen> {
   /// Здание, где ждёт событие недели, — из мира; без [WorldState] — нет.
   String? get _eventId => maybeWorldState(context)?.world.eventBuildingId;
 
+  /// Стадия роста — из мира; без [WorldState] — деревня.
+  WorldStage get _stage =>
+      maybeWorldState(context)?.snapshot.stage ?? WorldStage.village;
+
   CityBuilding? get _eventBuilding {
     final String? id = _eventId;
     for (final CityBuilding b in cityBuildings) {
@@ -147,6 +166,7 @@ class _CityScreenState extends State<CityScreen> {
   Widget _map(CityBuilding? ev) => _CityMap(
         registry: _reg,
         eventBuildingId: ev?.id,
+        stage: _stage,
         onOpen: _open,
         onEvent: _openEvent,
       );
@@ -281,12 +301,14 @@ class _CityMap extends StatefulWidget {
   const _CityMap({
     required this.registry,
     required this.eventBuildingId,
+    required this.stage,
     required this.onOpen,
     required this.onEvent,
   });
 
   final AssetRegistry? registry;
   final String? eventBuildingId;
+  final WorldStage stage;
   final ValueChanged<CityBuilding> onOpen;
   final ValueChanged<CityBuilding> onEvent;
 
@@ -332,11 +354,14 @@ class _CityMapState extends State<_CityMap> {
     final AssetRegistry? reg = widget.registry;
     if (reg == null || identical(reg, _loadedFor)) return;
     _loadedFor = reg;
-    for (final CityBuilding b in cityBuildings) {
-      final String? path = reg.building(b.id);
+    for (final String id in <String>[
+      for (final CityBuilding b in cityBuildings) b.id,
+      for (final (String id, Offset _) in citySkyline) id,
+    ]) {
+      final String? path = reg.building(id);
       if (path == null) continue;
       _Alpha.load(path).then((_Alpha a) {
-        if (mounted) setState(() => _alpha[b.id] = a);
+        if (mounted) setState(() => _alpha[id] = a);
       }, onError: (Object _) {});
     }
   }
@@ -411,6 +436,35 @@ class _CityMapState extends State<_CityMap> {
               ),
             ),
           ];
+          // Башни — за зданиями, без подписи и касания: это вид, не место.
+          // Размер известен только после чтения картинки — до того башни нет.
+          if (widget.stage == WorldStage.moscow) {
+            for (final (String id, Offset bottom) in citySkyline) {
+              final Size? s = _alpha[id]?.size;
+              if (s == null) continue;
+              layers.add(Positioned(
+                key: ValueKey<String>('city:skyline:$id'),
+                left: (bottom.dx - s.width / 2) * k,
+                top: (bottom.dy - s.height) * k,
+                width: s.width * k,
+                height: s.height * k,
+                // Верх картинки срезан по кадру — растворяем его в небе,
+                // чтобы башня уходила вверх, а не обрывалась.
+                child: IgnorePointer(
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (Rect r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[Color(0x00000000), Color(0xFF000000)],
+                      stops: <double>[0, 0.3],
+                    ).createShader(r),
+                    child: PixelImage(reg?.building(id), scale: k.toDouble()),
+                  ),
+                ),
+              ));
+            }
+          }
           for (final CityBuilding b in _backToFront) {
             final Rect r = _rect(b);
             layers.add(Positioned(
