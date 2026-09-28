@@ -4,6 +4,7 @@ import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
 import '../../../../domain/world/contract.dart';
+import '../../pic_text.dart';
 import '../../world_layout.dart';
 import '../../../../core/world_theme.dart';
 
@@ -229,7 +230,7 @@ class _Fact extends StatelessWidget {
               Pictogram(pic, size: 18, color: WorldColors.textSoft),
               const SizedBox(width: Gap.xs),
               Flexible(
-                child: Text(text,
+                child: PicText(text,
                     style:
                         const TextStyle(fontSize: 16, color: WorldColors.text)),
               ),

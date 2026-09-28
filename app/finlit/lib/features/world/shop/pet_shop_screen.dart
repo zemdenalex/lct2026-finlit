@@ -8,6 +8,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import '../pic_text.dart';
 import 'shop_kit.dart';
 import '../../../core/world_theme.dart';
 
@@ -186,10 +187,10 @@ class _PetCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Gap.xs),
-                Text('🍽 Корм ${pet.weeklyCost} в неделю',
+                Text('Корм ${pet.weeklyCost} в неделю',
                     style: kitBody(context)),
                 if (effectText(pet) case final String fx)
-                  Text(fx, style: kitBody(context)),
+                  PicText(fx, style: kitBody(context)),
               ],
             ),
             Padding(

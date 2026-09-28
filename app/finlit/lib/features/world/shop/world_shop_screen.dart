@@ -7,6 +7,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import '../pic_text.dart';
 import 'shop_kit.dart';
 import '../../../core/world_theme.dart';
 
@@ -323,7 +324,7 @@ class _Card extends StatelessWidget {
                   if (effectText(entry) case final String fx)
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.xs),
-                      child: Text(fx, style: kitBody(context)),
+                      child: PicText(fx, style: kitBody(context)),
                     ),
                   if (locked != null)
                     Padding(

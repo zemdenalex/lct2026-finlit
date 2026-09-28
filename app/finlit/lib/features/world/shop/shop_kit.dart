@@ -7,6 +7,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_layout.dart';
+import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
 import '../../../core/world_theme.dart';
@@ -232,7 +233,7 @@ Future<bool> confirmAction(
             for (final String l in lines)
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.sm),
-                child: Text(l, style: kitText),
+                child: PicText(l, style: kitText),
               ),
             if (preview != null) preview,
           ],

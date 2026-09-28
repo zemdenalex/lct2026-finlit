@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/jobs/board/job_offer_card.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -59,10 +60,19 @@ void main() {
       return ws;
     }
 
+    /// Строка под ключом: у фактов карточки — исходная строка [PicText]
+    /// (значки ⚡ 😊 рисуются вектором), у остальных — текст [Text].
     String textOf(WidgetTester tester, String key) {
-      final Finder f = find.descendant(
-          of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text));
-      return tester.widget<Text>(f.first).data!;
+      final Finder of = find.byKey(ValueKey<String>(key));
+      final Finder pic =
+          find.descendant(of: of, matching: find.byType(PicText));
+      if (pic.evaluate().isNotEmpty) {
+        return tester.widget<PicText>(pic.first).text;
+      }
+      return tester
+          .widget<Text>(
+              find.descendant(of: of, matching: find.byType(Text)).first)
+          .data!;
     }
 
     testWidgets('числа каждой карточки — ровно из world.jobBoard',
