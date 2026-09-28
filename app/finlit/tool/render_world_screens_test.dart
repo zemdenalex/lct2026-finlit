@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:finlit/app_state.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/core/world_theme.dart';
+import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/glossary/glossary_screen.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
@@ -20,6 +23,7 @@ import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
+import 'package:finlit/features/world/settings/world_settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -77,12 +81,18 @@ final Map<String, (Widget, World Function())> _screens =
   's11-review': (const WeekReviewScreen(), _review),
   's11-review-paid': (const WeekReviewScreen(), _paid),
   's12-history': (const HistoryScreen(), _history),
+  's13-glossary': (const GlossaryScreen(allOpen: true), _living),
   's14-adult': (const WorldAdultScreen(), _living),
+  's15-settings': (const WorldSettingsScreen(), _living),
   's16-demo': (const WorldDemoScreen(), _living),
 };
 
+/// Экраны, которым нужен профиль старой игры (AppState): настройки, словарик.
+const Set<String> _withProfile = <String>{'s13-glossary', 's15-settings'};
+
 void main() {
   setUpAll(loadAppFonts);
+  setUp(rootBundle.clear);
   final String only = Platform.environment['ONLY'] ?? '';
   for (final MapEntry<String, (Widget, World Function())> s
       in _screens.entries) {
@@ -99,17 +109,24 @@ void main() {
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.runAsync(() async {
+          final AppState? app =
+              _withProfile.contains(s.key) ? AppState(MemoryStorage()) : null;
+          await app?.boot();
+          final Widget screen = ChangeNotifierProvider<WorldState>.value(
+            value: WorldState(s.value.$2()),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildAppTheme(),
+              routes: worldRoutes,
+              home: WorldTheme(child: s.value.$1),
+            ),
+          );
           await tester.pumpWidget(RepaintBoundary(
             key: key,
-            child: ChangeNotifierProvider<WorldState>.value(
-              value: WorldState(s.value.$2()),
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: buildAppTheme(),
-                routes: worldRoutes,
-                home: WorldTheme(child: s.value.$1),
-              ),
-            ),
+            child: app == null
+                ? screen
+                : ChangeNotifierProvider<AppState>.value(
+                    value: app, child: screen),
           ));
           for (int i = 0; i < 8; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 40));
