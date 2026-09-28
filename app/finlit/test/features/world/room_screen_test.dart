@@ -3,6 +3,7 @@ import 'package:finlit/core/feel.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
@@ -44,6 +45,15 @@ String _textIn(WidgetTester tester, String key) => tester
 Future<void> _step(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Фейк, у которого самое дешёвое дело стоит ровно столько ⚡, сколько
+/// есть, плюс [over]: граница «сил хватает на дело» ставится точно.
+class _CostWorld extends FakeWorld {
+  double over = 0;
+
+  @override
+  double get cheapestActionEnergy => snapshot.energy + over;
 }
 
 void main() {
@@ -263,4 +273,35 @@ void main() {
       expect(find.byType(WeekReviewScreen), findsOneWidget);
     });
   });
+  // Ловит: посреди недели золотая кнопка — «Спать», хотя «Сейчас» зовёт
+  // в город или на смену (одна золотая кнопка — главное действие,
+  // design-system §1 п. 6), или «Спать» не становится главной, когда
+  // сил на дело уже нет. Граница — ровно цена самого дешёвого дела.
+  for (final (double over, bool cityGold) in <(double, bool)>[
+    (0, true),
+    (0.5, false),
+  ]) {
+    testWidgets(
+        'золотая кнопка: ⚡ = цена дела ${over == 0 ? '' : '− 0,5 '}→ '
+        '${cityGold ? '«В город»' : '«Спать»'}', (WidgetTester tester) async {
+      final _CostWorld w = _CostWorld()..over = over;
+      ok(w.startWeek());
+      ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+      await pumpWorldScreen(tester, const RoomScreen(), world: w);
+      await _settle(tester);
+      final Widget city =
+          tester.widget(find.byKey(const ValueKey<String>('room:city')));
+      final Widget main =
+          tester.widget(find.byKey(const ValueKey<String>('room:main')));
+      expect(city, cityGold ? isA<FilledButton>() : isA<OutlinedButton>());
+      expect(main, cityGold ? isA<OutlinedButton>() : isA<FilledButton>());
+      expect(_textIn(tester, 'room:main'), contains('Спать'));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey<String>('room:now')),
+              matching: find.textContaining('пора спать', findRichText: true)),
+          cityGold ? findsNothing : findsOneWidget,
+          reason: '«Сейчас» и золотая кнопка говорят об одном');
+    });
+  }
 }

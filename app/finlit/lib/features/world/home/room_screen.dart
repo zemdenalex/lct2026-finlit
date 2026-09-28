@@ -144,6 +144,16 @@ class _RoomScreenState extends State<RoomScreen> {
             'взрослого.');
   }
 
+  /// Неделя идёт, и сил хватает хотя бы на одно дело (смену или досуг).
+  ///
+  /// Одно условие на подсказку «Сейчас» и на выбор золотой кнопки: пока
+  /// можно действовать, главное действие — «В город», а «Спать» тихая;
+  /// когда нельзя — золотой становится «Спать» (`docs/design-system.md`
+  /// §1 п. 6: одна золотая кнопка — главное действие).
+  static bool canAct(WorldState s) =>
+      s.phase == WeekPhase.living &&
+      s.snapshot.energy + 1e-9 >= s.world.cheapestActionEnergy;
+
   _NextStep _nextStep(WorldState s) {
     final ResourceSnapshot snap = s.snapshot;
     final int money = snap.need + snap.want + snap.free;
@@ -156,12 +166,12 @@ class _RoomScreenState extends State<RoomScreen> {
           'Составь план недели: разложи ${snap.unallocated}', 'План', _plan),
       WeekPhase.review => _NextStep('Неделя кончилась — посмотри итоги',
           'Итоги', () => _go(WorldRoutes.review)),
+      WeekPhase.living when !canAct(s) =>
+        _NextStep('Сил на дела не осталось — пора спать', 'Спать', _sleep),
       WeekPhase.living when money < snap.weeklyBill => _NextStep(
           'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
           'Задания',
           () => _go(WorldRoutes.jobs)),
-      WeekPhase.living when snap.energy < 1 =>
-        _NextStep('⚡ почти не осталось — пора спать', 'Спать', _sleep),
       WeekPhase.living => _NextStep('Сходи в город: работа, покупки, отдых',
           'В город', () => _go(WorldRoutes.city)),
     };
@@ -178,7 +188,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final _NextStep next = _nextStep(s);
     final List<String> decor = decorToShow(snap.owned);
 
-    // Правая кнопка — главное действие фазы: план, спать, итоги.
+    // Правая кнопка — действие фазы: начать, план, спать, итоги.
     final (String, VoidCallback) main = switch (phase) {
       WeekPhase.onboarding => ('Начать', () => _go(WorldRoutes.onboarding)),
       WeekPhase.weekStart => ('Неделя', _startWeek),
@@ -261,21 +271,37 @@ class _RoomScreenState extends State<RoomScreen> {
       text: next.text,
       onTap: next.onTap,
     );
+    // Золотая — одна: «В город», пока неделя идёт и есть силы на дело;
+    // иначе действие фазы («Спать», «План», «Итоги»).
+    final bool cityFirst = canAct(s);
+    Widget button(
+            {required Key key,
+            required bool gold,
+            required VoidCallback onPressed,
+            required Widget child}) =>
+        gold
+            ? FilledButton(
+                key: key,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, TapSize.min)),
+                onPressed: onPressed,
+                child: child)
+            : OutlinedButton(key: key, onPressed: onPressed, child: child);
     final Widget buttons = Row(
       children: <Widget>[
         Expanded(
-          child: OutlinedButton(
+          child: button(
             key: const ValueKey<String>('room:city'),
+            gold: cityFirst,
             onPressed: () => _go(WorldRoutes.city),
             child: const _OneLine('В город', pic: Pic.city),
           ),
         ),
         const SizedBox(width: Gap.sm),
         Expanded(
-          child: FilledButton(
+          child: button(
             key: const ValueKey<String>('room:main'),
-            style:
-                FilledButton.styleFrom(minimumSize: const Size(0, TapSize.min)),
+            gold: !cityFirst,
             onPressed: main.$2,
             child: _OneLine(main.$1, pic: main.$1 == 'Спать' ? Pic.moon : null),
           ),
@@ -562,7 +588,7 @@ class _BottomBar extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(label,
                                   style: const TextStyle(
-                                      fontSize: 15,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color: WorldColors.text)),
                             ],

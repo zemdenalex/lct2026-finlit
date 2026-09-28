@@ -195,8 +195,11 @@ class _Cell extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.chip),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Align(
+            child: Container(
               alignment: Alignment.centerLeft,
+              // Зазор до соседней ячейки: подпись «есть» не упирается
+              // в значок копилки.
+              padding: const EdgeInsets.only(right: Gap.sm),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,

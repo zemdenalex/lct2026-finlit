@@ -427,6 +427,9 @@ class FakeWorld implements World {
     return null;
   }
 
+  @override
+  double get cheapestActionEnergy => _cheapestAction;
+
   /// Самое дешёвое по ⚡ действие, доступное сейчас.
   double get _cheapestAction {
     double best = double.infinity;

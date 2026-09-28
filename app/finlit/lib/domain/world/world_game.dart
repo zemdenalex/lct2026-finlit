@@ -281,7 +281,7 @@ class WorldGame implements World {
     return job == null ? null : _offerFor(job);
   }
 
-  /// Самое дешёвое по ⚡ действие, доступное сейчас.
+  @override
   double get cheapestActionEnergy {
     double best = double.infinity;
     for (final WorldLeisure l in config.leisure) {
