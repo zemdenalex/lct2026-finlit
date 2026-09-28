@@ -262,7 +262,9 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
             id: 'jobs',
             icon: Icons.work_rounded,
             title: 'Открыть все профессии',
-            text: 'Пока нет: курьер без транспорта — только в домене.',
+            text: 'Пока нет: в мире нет действия «демо» с записью в '
+                'журнал. Курьер открывается покупкой транспорта, выгульщик '
+                '— собакой: обе покупки есть в магазине.',
           ),
           _Action(
             id: 'events',
