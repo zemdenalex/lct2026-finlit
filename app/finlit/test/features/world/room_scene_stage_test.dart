@@ -53,4 +53,41 @@ void main() {
       }
     });
   }
+
+  // Ревью 28.09: знакомство рисует комнату без обработчиков — дверь, кровать
+  // и холодильник были кнопками TalkBack без действия. Без обработчика это
+  // просто картинка.
+  for (final WorldStage stage in WorldStage.values) {
+    testWidgets(
+        'без обработчиков предметы — картинки, не кнопки · ${stage.name}',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      await tester.pumpWidget(MaterialApp(
+        home: SizedBox(
+          width: 800,
+          height: 360,
+          child: RoomScene(
+            art: art,
+            stage: stage,
+            species: 'finni-a2',
+            idleTag: 'idle-1',
+            finniName: 'Финни',
+            happiness: 60,
+          ),
+        ),
+      ));
+      await tester.pump();
+      final List<String> paths = tester
+          .widgetList<PixelImage>(find.byType(PixelImage))
+          .map((PixelImage p) => p.path ?? '')
+          .toList();
+      expect(paths.any((String p) => p.contains('door')), isTrue,
+          reason: 'дверь нарисована — иначе проверка пустая: $paths');
+      expect(
+          find.bySemanticsLabel(
+              RegExp(r'^(Холодильник|Дверь — в город|Кровать — лечь спать)')),
+          findsNothing);
+      sem.dispose();
+    });
+  }
 }

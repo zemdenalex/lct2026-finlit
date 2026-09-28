@@ -242,30 +242,4 @@ void main() {
     await saved.flush();
     expect((await loadOnboarding(storage)).nickname, 'Тест');
   });
-
-  // Ревью 28.09: знакомство рисует ту же комнату без обработчиков — дверь,
-  // холодильник и кровать были кнопками TalkBack, которые ничего не делают.
-  forEachWorld((WorldKind kind) {
-    testWidgets(
-        'знакомство: предметы комнаты — картинки, не пустые кнопки · ${kind.name}',
-        (WidgetTester tester) async {
-      final SemanticsHandle sem = tester.ensureSemantics();
-      await tester.runAsync(() async {
-        await pumpWorldScreen(tester, const WorldOnboardingScreen(),
-            world: kind.make(), size: const Size(800, 360));
-        for (int i = 0; i < 10; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 30));
-          await tester.pump();
-        }
-      });
-      await tester.pump();
-      expect(find.byKey(const ValueKey<String>('room:fridge')), findsOneWidget,
-          reason: 'комната с предметами нарисована — иначе проверка пустая');
-      expect(
-          find.bySemanticsLabel(
-              RegExp(r'^(Холодильник|Дверь — в город|Кровать — лечь спать)')),
-          findsNothing);
-      sem.dispose();
-    });
-  });
 }
