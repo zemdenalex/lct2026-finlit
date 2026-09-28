@@ -12,6 +12,15 @@ wake = the same pose (one drawing per pet).
 Shop items (food, clothes, room decor) come from the same model, one picture per catalog id in
 assets/gen-sdxl/items/. They are single images, not sheets: background off, trimmed, longest side
 ITEM_SIDE logical px at @4x → assets/hires/items/<id>@4x.png, registered under `items`.
+
+Room objects (stage 2 of the designer feedback 28.09: tap the bed, the door, the piggy bank) come
+from the same model too, sources in assets/gen-sdxl/room/. Only this step:
+
+    python tools/hires_generated.py room        # then: python tools/sync_app_art.py
+
+It also cuts the «front» layer of each stage room (bed, mattress, boxes): a copy of
+the room with everything else transparent, drawn over the door and the dresser, so they read as
+standing behind the furniture when a narrow screen pushes them into the room.
 """
 import json
 import sys
@@ -171,9 +180,90 @@ def buildings(reg: dict) -> None:
         print(bid, png, old["size_px"])
 
 
+ROOM_SRC = ROOT / "assets" / "gen-sdxl" / "room"
+ROOM_DENSITY = 4
+# id: (prompt head, seed, logical height, mirror). Finni stands ~114 logical px tall in the room:
+# the door is ~1.1 of that, the dresser (with the piggy bank on top) about the height of the bed.
+# The door is mirrored: it stands at the left edge, so the handle faces the room.
+ROOM_OBJECTS = {
+    "door": ("a closed wooden interior room door with a brass handle, warm brown wood panels, full height, "
+             "straight front view", 42, 125, True, ", front view"),
+    "dresser": ("a small wooden chest of drawers with a cute pink piggy bank standing on top, front view", 31, 62,
+                False, ""),
+}
+# Front layer: polygons in logical px of the 209 × 371 room (points traced on the @3x art, 28.09).
+# Painted posters are NOT in it: behind a poster the door almost vanished on narrow screens, so the
+# door covers the poster instead (it stays readable as a door — the point of the tap target).
+ROOM_FRONT = {
+    "village": [
+        # mattress with pillows
+        [(0, 216.5), (4, 213.5), (10, 211.5), (20, 209), (26, 207.5), (36, 207.5), (40, 210), (43, 212),
+         (51, 212), (53, 215), (60, 218), (76, 218), (79, 220), (80, 232), (80, 272), (0, 272)],
+        # moving boxes by the right wall
+        [(176.5, 205), (185, 205), (185, 196.5), (205.5, 196.5), (205.5, 209.5), (209, 209.5), (209, 243),
+         (176.5, 243)],
+    ],
+    "town": [
+        [(0, 176), (41, 176), (41, 169.5), (49.5, 169.5), (49.5, 300), (0, 300)],  # bed
+    ],
+    "moscow": [
+        [(0, 189), (8, 183), (10, 176.5), (64.5, 176.5), (64.5, 236), (47, 262), (0, 262)],  # bed
+    ],
+}
+
+
+def room(reg: dict) -> None:
+    """Door and dresser sprites (@4x, `room_objects`) and the front layer of each stage room."""
+    import tempfile
+
+    from PIL import ImageDraw, ImageOps
+
+    out = reg.setdefault("room_objects", {})
+    out["_note"] = ("Room objects you can tap (designer feedback 28.09, stage 2). Logical size in size_px, "
+                    f"@{ROOM_DENSITY}x. Where they stand: 'objects' in the stage slots file. "
+                    "tools/hires_generated.py room")
+    with tempfile.TemporaryDirectory() as work:
+        for oid, (prompt, seed, height, mirror, extra) in ROOM_OBJECTS.items():
+            tmp = Path(work) / f"{oid}.png"
+            Image.open(ROOM_SRC / f"{oid}.png").save(tmp)
+            clean_hires(tmp, 60, False, 4000)
+            im = Image.open(tmp.with_name(f"{oid}_hi.png")).convert("RGBA")
+            if mirror:
+                im = ImageOps.mirror(im)
+            k = height * ROOM_DENSITY / im.height
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            png = save(im, f"room/{oid}@{ROOM_DENSITY}x.png")
+            out[oid] = {
+                "image": png,
+                "size_px": [round(im.width / ROOM_DENSITY), round(im.height / ROOM_DENSITY)],
+                "source": f"SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, prompt «{prompt}, {TAIL}{extra}» "
+                          f"(28.09, source assets/gen-sdxl/room/{oid}, tools/hires_generated.py room"
+                          f"{', mirrored' if mirror else ''})",
+                "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M "
+                           "(docs/sdacha/12-storonnie-komponenty.md)",
+                "status": "ready",
+            }
+            print(oid, png, out[oid]["size_px"])
+    for stage, polys in ROOM_FRONT.items():
+        bg = Image.open(ROOT / "assets" / "hires" / "room" / f"room-{stage}@3x.png").convert("RGBA")
+        mask = Image.new("L", bg.size, 0)
+        d = ImageDraw.Draw(mask)
+        for poly in polys:
+            d.polygon([(x * 3, y * 3) for x, y in poly], fill=255)
+        front = Image.new("RGBA", bg.size, (0, 0, 0, 0))
+        front.paste(bg, (0, 0), mask)
+        png = save(front, f"room/front-{stage}@3x.png")
+        reg["room"][stage]["front"] = png
+        print(stage, png)
+
+
 def main() -> None:
     reg_path = ROOT / "assets" / "registry.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
+    if sys.argv[1:] == ["room"]:
+        room(reg)
+        reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return
     items(reg)
     buildings(reg)
     for pid, (name, prompt, seed, width) in PETS.items():

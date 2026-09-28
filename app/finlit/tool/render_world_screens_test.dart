@@ -62,6 +62,19 @@ World _moscow() {
   return w;
 }
 
+/// Комната стадии посреди недели: автопилот доигрывает до [stage], потом
+/// неделя начата и спланирована — кровать, дверь и копилка в деле.
+World _livingAt(WorldStage stage) {
+  final WorldGame w = contentWorld();
+  WorldAutopilot(w).playToStage(stage);
+  if (w.phase == WeekPhase.review) w.payBills();
+  if (w.phase == WeekPhase.weekStart) w.startWeek();
+  if (w.phase == WeekPhase.planning) {
+    w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+  }
+  return w;
+}
+
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
 
@@ -78,6 +91,8 @@ final Map<String, (Widget, World Function())> _screens =
     <String, (Widget, World Function())>{
   's00-onboarding': (const WorldOnboardingScreen(), contentWorld),
   's01-room': (const RoomScreen(), _living),
+  's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
+  's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   's04-shop': (const WorldShopScreen(), _living),

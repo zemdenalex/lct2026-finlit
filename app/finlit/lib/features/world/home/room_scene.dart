@@ -15,7 +15,11 @@ import '../../../domain/world/contract.dart';
 /// Точка слота — низ по центру: ноги Финни, лежанка питомца, подоконник.
 class RoomSlots {
   const RoomSlots(this.size, this.points,
-      {this.floorY, this.edgeWall, this.edgeFloor});
+      {this.floorY,
+      this.edgeWall,
+      this.edgeFloor,
+      this.taps = const <String, Rect>{},
+      this.objects = const <String, RoomObjectSlot>{}});
 
   factory RoomSlots.parse(String json) {
     final Object? root = jsonDecode(json);
@@ -26,10 +30,41 @@ class RoomSlots {
       return fallback;
     }
     final Object? floor = root['floor_y'];
+    final Object? taps = root['taps'];
+    final Object? objects = root['objects'];
     return RoomSlots(
       floorY: floor is num ? floor.toDouble() : null,
       edgeWall: _hex(root['edge_wall']),
       edgeFloor: _hex(root['edge_floor']),
+      taps: <String, Rect>{
+        if (taps is Map)
+          for (final MapEntry<Object?, Object?> e in taps.entries)
+            if (e.value
+                case {
+                  'x': final num x,
+                  'y': final num y,
+                  'w': final num w,
+                  'h': final num h
+                })
+              e.key! as String: Rect.fromLTWH(
+                  x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+      },
+      objects: <String, RoomObjectSlot>{
+        if (objects is Map)
+          for (final MapEntry<Object?, Object?> e in objects.entries)
+            if (e.value
+                case {
+                  'side': final String side,
+                  'order': final num order,
+                  'bottom': final num bottom,
+                  'limit': final num limit,
+                } when side == 'left' || side == 'right')
+              e.key! as String: RoomObjectSlot(
+                  left: side == 'left',
+                  order: order.toInt(),
+                  bottom: bottom.toDouble(),
+                  limit: limit.toDouble()),
+      },
       Size((size[0]! as num).toDouble(), (size[1]! as num).toDouble()),
       <String, Offset>{
         for (final MapEntry<Object?, Object?> e in slots.entries)
@@ -57,12 +92,86 @@ class RoomSlots {
   final Color? edgeWall;
   final Color? edgeFloor;
 
+  /// Зоны касания в арте фона (`bed`, `piggy`): прямоугольники в px фона.
+  final Map<String, Rect> taps;
+
+  /// Где стоят предметы-спрайты (`door`, `dresser`, `fridge`).
+  final Map<String, RoomObjectSlot> objects;
+
   static Color? _hex(Object? v) {
     if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
     return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
   }
 
   Offset slot(String id) => points[id] ?? fallback.points[id] ?? Offset.zero;
+}
+
+/// Место предмета-спрайта у края сцены (фидбек дизайнера 28.09, п. 4).
+///
+/// Предмет стоит на полу ([bottom]) у левого или правого края сцены:
+/// широкий экран — целиком в поле сбоку от комнаты, узкий — вдвинут в
+/// комнату, за передний план (кровать, коробки), но не дальше [limit]
+/// (окно, край стены). [order] 0 — самый внешний, у края экрана.
+class RoomObjectSlot {
+  const RoomObjectSlot({
+    required this.left,
+    required this.order,
+    required this.bottom,
+    required this.limit,
+  });
+
+  final bool left;
+  final int order;
+  final double bottom;
+  final double limit;
+}
+
+/// Прямоугольники предметов в px фона.
+///
+/// [sizes] — предметы, у которых есть арт; прочие места пропускаются (слот
+/// холодильника ждёт спрайта). [sceneLeft] и [sceneRight] — края сцены в px
+/// фона: поле сбоку — отрицательный x слева и больше ширины фона справа.
+Map<String, Rect> placeRoomObjects(
+  RoomSlots slots,
+  Map<String, Size> sizes, {
+  required double sceneLeft,
+  required double sceneRight,
+}) {
+  final Map<String, Rect> out = <String, Rect>{};
+  for (final bool left in <bool>[true, false]) {
+    final List<MapEntry<String, RoomObjectSlot>> row =
+        <MapEntry<String, RoomObjectSlot>>[
+      for (final MapEntry<String, RoomObjectSlot> e in slots.objects.entries)
+        if (e.value.left == left && sizes.containsKey(e.key)) e,
+    ]..sort((MapEntry<String, RoomObjectSlot> a,
+                MapEntry<String, RoomObjectSlot> b) =>
+            a.value.order.compareTo(b.value.order));
+    if (row.isEmpty) continue;
+    final double total = row.fold(
+        0,
+        (double w, MapEntry<String, RoomObjectSlot> e) =>
+            w + sizes[e.key]!.width);
+    if (left) {
+      final double limit = row.map((e) => e.value.limit).reduce(math.min);
+      double x = math.min(sceneLeft + total, limit) - total;
+      for (final MapEntry<String, RoomObjectSlot> e in row) {
+        final Size s = sizes[e.key]!;
+        out[e.key] =
+            Rect.fromLTWH(x, e.value.bottom - s.height, s.width, s.height);
+        x += s.width;
+      }
+    } else {
+      final double limit = row.map((e) => e.value.limit).reduce(math.max);
+      double x = math.max(sceneRight - total, limit) + total;
+      for (final MapEntry<String, RoomObjectSlot> e in row) {
+        final Size s = sizes[e.key]!;
+        x -= s.width;
+        out[e.key] =
+            Rect.fromLTWH(x, e.value.bottom - s.height, s.width, s.height);
+      }
+    }
+  }
+  return out;
 }
 
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
@@ -174,6 +283,9 @@ class RoomScene extends StatelessWidget {
     this.decorIds = const <String>[],
     this.onFinniTap,
     this.onPetTap,
+    this.onBedTap,
+    this.onDoorTap,
+    this.onPiggyTap,
   });
 
   final RoomArt? art;
@@ -190,6 +302,12 @@ class RoomScene extends StatelessWidget {
   final List<String> decorIds;
   final VoidCallback? onFinniTap;
   final VoidCallback? onPetTap;
+
+  /// Предметы комнаты (фидбек дизайнера 28.09, п. 4): кровать — «Спать»,
+  /// дверь — «В город», копилка — S9. Кнопки внизу остаются.
+  final VoidCallback? onBedTap;
+  final VoidCallback? onDoorTap;
+  final VoidCallback? onPiggyTap;
 
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
@@ -208,6 +326,11 @@ class RoomScene extends StatelessWidget {
         ? art?.slots ?? RoomSlots.fallback
         : art!.slotsFor(roomId);
     final bool hires = bg != null && artDensity(bg) > 1;
+    final String? front = stagePath == null ? null : reg?.roomFront(roomId);
+    final Map<String, RoomObjectArt> things = <String, RoomObjectArt>{
+      for (final String id in slots.objects.keys)
+        if (reg?.roomObject(id) case final RoomObjectArt o) id: o,
+    };
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
       final double w = box.maxWidth;
       final double h = box.maxHeight;
@@ -233,11 +356,16 @@ class RoomScene extends StatelessWidget {
           ? (h - (f.dy * k + h * 0.12)).clamp(h - rh, 0.0).toDouble()
           : h - rh;
 
+      // Всё — в одном стеке размером со сцену: касание доходит только до
+      // детей внутри границ стека, а дверь и комод стоят в полях сбоку.
+      Rect onScreen(Rect r) => Rect.fromLTWH(
+          left + r.left * k, top + r.top * k, r.width * k, r.height * k);
+
       Widget at(String slot, Widget child) {
         final Offset o = slots.slot(slot);
         return Positioned(
-          left: o.dx * k,
-          top: o.dy * k,
+          left: left + o.dx * k,
+          top: top + o.dy * k,
           child: FractionalTranslation(
               translation: const Offset(-0.5, -1), child: child),
         );
@@ -245,6 +373,42 @@ class RoomScene extends StatelessWidget {
 
       final SpriteRef? finni = reg?.finni(species);
       final SpriteRef? pet = petId == null ? null : reg?.pet(petId!);
+
+      final Map<String, Rect> placed = placeRoomObjects(
+        slots,
+        <String, Size>{
+          for (final MapEntry<String, RoomObjectArt> e in things.entries)
+            e.key: Size(e.value.width, e.value.height),
+        },
+        sceneLeft: -left / k,
+        sceneRight: (w - left) / k,
+      );
+      // Копилка: в арте города и Москвы она на полке; в деревне — на комоде.
+      final bool piggyOnDresser =
+          !slots.taps.containsKey('piggy') && placed.containsKey('dresser');
+
+      Widget thing(String id, String key, String label, VoidCallback? onTap) =>
+          Positioned.fromRect(
+            rect: onScreen(placed[id]!),
+            child: _RoomTap(
+              key: ValueKey<String>(key),
+              label: label,
+              onTap: onTap,
+              child: PixelImage(things[id]!.path, scale: k),
+            ),
+          );
+
+      Widget zone(String id, String key, String label, VoidCallback? onTap) =>
+          Positioned.fromRect(
+            rect: _atLeast(onScreen(slots.taps[id]!), TapSize.min),
+            child: _RoomTap(
+              key: ValueKey<String>(key),
+              label: label,
+              onTap: onTap,
+              highlight: true,
+              child: const SizedBox.expand(),
+            ),
+          );
 
       final double? floorY = slots.floorY;
       return ClipRect(
@@ -270,55 +434,66 @@ class RoomScene extends StatelessWidget {
                 top: top,
                 width: rw,
                 height: rh,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: PixelImage(
-                        bg,
-                        scale: k,
-                        fallback: const _RoomStub(),
-                      ),
-                    ),
-                    for (final String id in decorIds)
-                      _decor(id, slots, k, at, reg?.item(id)),
-                    if (petId != null)
-                      at(
-                        petAwake ? 'pet_floor' : 'pet_bed',
-                        GestureDetector(
-                          key: ValueKey<String>('room:pet:$petId'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onPetTap,
-                          child: pet == null
-                              ? _SpriteStub(label: '🐾', size: 24.0 * k)
-                              : SpriteAnim(
-                                  sprite: pet,
-                                  tag: petAwake ? 'wake' : 'sleep',
-                                  scale: k,
-                                  semanticLabel: 'Питомец',
-                                ),
-                        ),
-                      ),
-                    at(
-                      'finni',
-                      Semantics(
-                        button: true,
-                        label: '$finniName. Настроение $happiness',
-                        excludeSemantics: true,
-                        onTap:
-                            onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-                        child: GestureDetector(
-                          key: const ValueKey<String>('room:finni'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onFinniTap,
-                          child: finni == null
-                              ? _SpriteStub(label: '🙂', size: 60.0 * k)
-                              : SpriteAnim(
-                                  sprite: finni, tag: idleTag, scale: k),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: PixelImage(
+                  bg,
+                  scale: k,
+                  fallback: const _RoomStub(),
+                ),
+              ),
+              if (placed.containsKey('door'))
+                thing('door', 'room:door', 'Дверь — в город', onDoorTap),
+              if (placed.containsKey('dresser'))
+                thing('dresser', piggyOnDresser ? 'room:piggy' : 'room:dresser',
+                    'Копилка', onPiggyTap),
+              // Передний план: кровать, коробки, картина — поверх двери и
+              // комода, когда узкий экран вдвинул их в комнату.
+              if (front != null && placed.isNotEmpty)
+                Positioned(
+                  left: left,
+                  top: top,
+                  width: rw,
+                  height: rh,
+                  child: IgnorePointer(child: PixelImage(front, scale: k)),
+                ),
+              for (final String id in decorIds)
+                _decor(id, slots, k, at, reg?.item(id)),
+              if (slots.taps.containsKey('bed'))
+                zone('bed', 'room:bed', 'Кровать — лечь спать', onBedTap),
+              if (slots.taps.containsKey('piggy'))
+                zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
+              if (petId != null)
+                at(
+                  petAwake ? 'pet_floor' : 'pet_bed',
+                  GestureDetector(
+                    key: ValueKey<String>('room:pet:$petId'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onPetTap,
+                    child: pet == null
+                        ? _SpriteStub(label: '🐾', size: 24.0 * k)
+                        : SpriteAnim(
+                            sprite: pet,
+                            tag: petAwake ? 'wake' : 'sleep',
+                            scale: k,
+                            semanticLabel: 'Питомец',
+                          ),
+                  ),
+                ),
+              at(
+                'finni',
+                Semantics(
+                  button: true,
+                  label: '$finniName. Настроение $happiness',
+                  excludeSemantics: true,
+                  onTap:
+                      onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
+                  child: GestureDetector(
+                    key: const ValueKey<String>('room:finni'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onFinniTap,
+                    child: finni == null
+                        ? _SpriteStub(label: '🙂', size: 60.0 * k)
+                        : SpriteAnim(sprite: finni, tag: idleTag, scale: k),
+                  ),
                 ),
               ),
               // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
@@ -342,6 +517,78 @@ class RoomScene extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// Зона не меньше пальца: растёт от центра до [min] по каждой стороне.
+Rect _atLeast(Rect r, double min) => Rect.fromCenter(
+    center: r.center,
+    width: math.max(r.width, min),
+    height: math.max(r.height, min));
+
+/// Предмет комнаты, который можно нажать: кнопка для TalkBack и короткий
+/// отклик под пальцем — предмет чуть проседает, зона в арте подсвечивается.
+class _RoomTap extends StatefulWidget {
+  const _RoomTap({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.highlight = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  /// Зона поверх арта фона: подсветка вместо проседания.
+  final bool highlight;
+
+  @override
+  State<_RoomTap> createState() => _RoomTapState();
+}
+
+class _RoomTapState extends State<_RoomTap> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Duration d = MediaQuery.maybeDisableAnimationsOf(context) ?? false
+        ? Duration.zero
+        : const Duration(milliseconds: 90);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap, // иначе excludeSemantics отсекает касание
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        onTap: widget.onTap,
+        child: widget.highlight
+            ? AnimatedContainer(
+                duration: d,
+                decoration: BoxDecoration(
+                  color:
+                      _down ? const Color(0x33FFFFFF) : const Color(0x00FFFFFF),
+                  borderRadius: BorderRadius.circular(Radii.chip),
+                ),
+                child: widget.child,
+              )
+            : AnimatedScale(
+                duration: d,
+                scale: _down ? 0.96 : 1,
+                alignment: Alignment.bottomCenter,
+                child: widget.child,
+              ),
+      ),
+    );
   }
 }
 

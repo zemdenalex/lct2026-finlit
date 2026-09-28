@@ -131,6 +131,17 @@ class _RoomScreenState extends State<RoomScreen> {
     _sayResult(_state.act((World w) => w.petTap(petId)));
   }
 
+  /// Кровать — то же, что «Спать», пока неделя идёт; в другой фазе спать
+  /// нельзя, и кровать подсказывает ближайший шаг.
+  void _tapBed() {
+    final WorldState s = _state;
+    if (s.phase == WeekPhase.living) {
+      _sleep();
+    } else {
+      _say('Спать пока рано. ${_nextStep(s).text}.');
+    }
+  }
+
   /// Тап по Финни — причина настроения одной фразой от мира (ТЗ 2.5.10.3).
   void _tapFinni() => _say(_state.snapshot.moodReason.text);
 
@@ -149,6 +160,7 @@ class _RoomScreenState extends State<RoomScreen> {
             'кино и кафе. «Спать» — закончить неделю пораньше и получить '
             'бонус.\n\n'
             'Нажми на Финни — он скажет, как себя чувствует.\n\n'
+            'Кровать, дверь и копилку в комнате тоже можно нажимать.\n\n'
             'Ползунки вверху — звук и анимации. Замок — раздел для '
             'взрослого.');
   }
@@ -247,6 +259,9 @@ class _RoomScreenState extends State<RoomScreen> {
         onFinniTap: _tapFinni,
         onPetTap:
             snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
+        onBedTap: _tapBed,
+        onDoorTap: () => _go(WorldRoutes.city),
+        onPiggyTap: () => _go(WorldRoutes.piggy),
       ),
     );
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).

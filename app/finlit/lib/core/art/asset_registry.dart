@@ -42,7 +42,8 @@ class AssetRegistry {
 
   static String? _path(Object? rel) => rel is String ? '$base$rel' : null;
 
-  /// id в группе (`buildings`, `pets`, `finni`, `room`, `items`).
+  /// id в группе (`buildings`, `pets`, `finni`, `room`, `items`,
+  /// `room_objects`).
   List<String> ids(String group) {
     final Object? g = _root[group];
     if (g is! Map<String, Object?>) return const <String>[];
@@ -100,6 +101,31 @@ class AssetRegistry {
   String? roomSlots({String id = 'home'}) =>
       _path(_entry('room', id)?['slots']);
 
+  /// Передний план комнаты стадии (кровать, коробки, картина): тот же фон,
+  /// всё прочее прозрачно. Рисуется поверх двери и комода — они стоят за
+  /// мебелью, когда узкий экран вдвигает их в комнату.
+  String? roomFront(String id) => _path(_entry('room', id)?['front']);
+
+  /// Предмет комнаты, который можно нажать (`door`, `dresser`, `fridge`):
+  /// картинка и размер в логических px. Нет арта — null, предмета нет.
+  RoomObjectArt? roomObject(String id) {
+    final Map<String, Object?>? e = _entry('room_objects', id);
+    final String? path = _path(e?['image']);
+    final Object? size = e?['size_px'];
+    if (path == null ||
+        size is! List<Object?> ||
+        size.length != 2 ||
+        size[0] is! num ||
+        size[1] is! num) {
+      return null;
+    }
+    return (
+      path: path,
+      width: (size[0]! as num).toDouble(),
+      height: (size[1]! as num).toDouble(),
+    );
+  }
+
   /// Все пути к файлам, на которые ссылается реестр, — для теста «копия
   /// арта в сборке полная».
   Iterable<String> get allPaths sync* {
@@ -135,6 +161,9 @@ class AssetRegistry {
     return SpriteRef(sheet: sheet, data: data);
   }
 }
+
+/// Картинка предмета комнаты и его размер в логических px.
+typedef RoomObjectArt = ({String path, double width, double height});
 
 /// Спрайт-лист: картинка-лента и её `.json` с кадрами и тегами.
 class SpriteRef {

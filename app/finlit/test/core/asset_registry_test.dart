@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/core/art/sprite_sheet.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/world_harness.dart' show contentWorld;
@@ -75,6 +76,36 @@ void main() {
         if (reg.item(id) == null) id
     ], isEmpty);
     expect(reg.item('nope'), isNull);
+  });
+
+  // Ловит: дверь, комод с копилкой или передний план комнаты не доехали
+  // до сборки (забыли sync_app_art.py) — предмет молча пропадает из комнаты,
+  // и нажать на него нечем; слот холодильника этапа 4 потерян.
+  test('предметы комнаты: дверь, комод, передний план и слоты', () {
+    for (final String id in <String>['door', 'dresser']) {
+      final RoomObjectArt? o = reg.roomObject(id);
+      expect(o, isNotNull, reason: id);
+      expect(File(o!.path).existsSync(), isTrue, reason: o.path);
+      expect(o.width, greaterThan(0), reason: id);
+    }
+    // Дверь ≈ 1,1 роста Финни (~114 px), комод с копилкой — с кровать.
+    expect(reg.roomObject('door')!.height, inInclusiveRange(115, 135));
+    expect(reg.roomObject('dresser')!.height, inInclusiveRange(50, 75));
+    expect(reg.roomObject('nope'), isNull);
+    for (final String stage in <String>['village', 'town', 'moscow']) {
+      expect(File(reg.roomFront(stage)!).existsSync(), isTrue, reason: stage);
+      final RoomSlots s =
+          RoomSlots.parse(File(reg.roomSlots(id: stage)!).readAsStringSync());
+      expect(s.taps.keys, contains('bed'), reason: stage);
+      expect(s.objects.keys, containsAll(<String>['door', 'fridge']),
+          reason: stage);
+      // Копилка: в арте города и Москвы — зона, в деревне — комод.
+      expect(s.taps.containsKey('piggy') || s.objects.containsKey('dresser'),
+          isTrue,
+          reason: stage);
+      // Зоны не попали в точки слотов (у них тоже есть x и y).
+      expect(s.points.keys, isNot(contains('bed')), reason: stage);
+    }
   });
 
   test('pingpong не повторяет крайние кадры', () {

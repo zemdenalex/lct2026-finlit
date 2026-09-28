@@ -300,7 +300,8 @@
       ],
       "slots": "hires/room/slots-village.json",
       "source": "ChatGPT upload #30 left half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
-      "status": "ready"
+      "status": "ready",
+      "front": "hires/room/front-village@3x.png"
     },
     "town": {
       "screen": "S1",
@@ -312,7 +313,8 @@
       ],
       "slots": "hires/room/slots-town.json",
       "source": "ChatGPT upload #30 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
-      "status": "ready"
+      "status": "ready",
+      "front": "hires/room/front-town@3x.png"
     },
     "moscow": {
       "screen": "S1",
@@ -324,7 +326,8 @@
       ],
       "slots": "hires/room/slots-moscow.json",
       "source": "ChatGPT upload #31 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
-      "status": "ready"
+      "status": "ready",
+      "front": "hires/room/front-moscow@3x.png"
     }
   },
   "finni_code_draft": {
@@ -619,6 +622,29 @@
         61
       ],
       "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a long string of colorful fairy lights garland, wavy, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
+      "status": "ready"
+    }
+  },
+  "room_objects": {
+    "_note": "Room objects you can tap (designer feedback 28.09, stage 2). Logical size in size_px, @4x. Where they stand: 'objects' in the stage slots file. tools/hires_generated.py room",
+    "door": {
+      "image": "hires/room/door@4x.png",
+      "size_px": [
+        68,
+        125
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 42, prompt «a closed wooden interior room door with a brass handle, warm brown wood panels, full height, straight front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, front view» (28.09, source assets/gen-sdxl/room/door, tools/hires_generated.py room, mirrored)",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "ready"
+    },
+    "dresser": {
+      "image": "hires/room/dresser@4x.png",
+      "size_px": [
+        47,
+        62
+      ],
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «a small wooden chest of drawers with a cute pink piggy bank standing on top, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, source assets/gen-sdxl/room/dresser, tools/hires_generated.py room)",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "ready"
     }
   }
