@@ -107,6 +107,9 @@ class WorldState {
   int day = 0;
   int lastTapDay = -1;
 
+  /// [day] в начале этой недели: игровых дней недели = [day] − это.
+  int dayAtWeekStart = 0;
+
   // ── события недели (A10) ──
 
   /// Событие, которое ждёт выбора (показано и ещё не решено).
@@ -204,6 +207,9 @@ class WorldState {
           causeCode: moodCauseCode,
           causeDelta: moodCauseDelta,
         ),
+        foodId: foodId,
+        daysThisWeek: day - dayAtWeekStart,
+        snacksThisWeek: snacksThisWeek,
       );
 
   /// Свернуть журнал с нуля.
@@ -264,6 +270,7 @@ class WorldState {
       pendingEventId = null;
       eventsShownThisWeek = 0;
       extraBill = 0;
+      dayAtWeekStart = day;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
     } else if (k == LedgerKind.planConfirmed) {

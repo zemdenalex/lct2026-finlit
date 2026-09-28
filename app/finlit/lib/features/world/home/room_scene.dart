@@ -8,7 +8,9 @@ import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/fridge_stock.dart';
 
 /// Слоты комнаты из `room/slots.json`: точки в пикселях фона.
 ///
@@ -63,7 +65,8 @@ class RoomSlots {
                   left: side == 'left',
                   order: order.toInt(),
                   bottom: bottom.toDouble(),
-                  limit: limit.toDouble()),
+                  limit: limit.toDouble(),
+                  shelves: _rects((e.value! as Map)['shelves'])),
       },
       Size((size[0]! as num).toDouble(), (size[1]! as num).toDouble()),
       <String, Offset>{
@@ -98,6 +101,21 @@ class RoomSlots {
   /// Где стоят предметы-спрайты (`door`, `dresser`, `fridge`).
   final Map<String, RoomObjectSlot> objects;
 
+  /// Список `{x, y, w, h}` → прямоугольники; кривые элементы пропускаются.
+  static List<Rect> _rects(Object? v) => <Rect>[
+        if (v is List)
+          for (final Object? r in v)
+            if (r
+                case {
+                  'x': final num x,
+                  'y': final num y,
+                  'w': final num w,
+                  'h': final num h
+                })
+              Rect.fromLTWH(
+                  x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+      ];
+
   static Color? _hex(Object? v) {
     if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
     return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
@@ -111,19 +129,26 @@ class RoomSlots {
 /// Предмет стоит на полу ([bottom]) у левого или правого края сцены:
 /// широкий экран — целиком в поле сбоку от комнаты, узкий — вдвинут в
 /// комнату, за передний план (кровать, коробки), но не дальше [limit]
-/// (окно, край стены). [order] 0 — самый внешний, у края экрана.
+/// (окно, край стены). [order] 0 — самый внешний, у края экрана. Ряд — одна
+/// сторона и одна линия пола: предмет с другим [bottom] (холодильник у
+/// камеры в деревне) встаёт к краю сам по себе.
 class RoomObjectSlot {
   const RoomObjectSlot({
     required this.left,
     required this.order,
     required this.bottom,
     required this.limit,
+    this.shelves = const <Rect>[],
   });
 
   final bool left;
   final int order;
   final double bottom;
   final double limit;
+
+  /// Полки холодильника: прямоугольники в px его спрайта, сверху вниз; еда
+  /// стоит на нижнем крае.
+  final List<Rect> shelves;
 }
 
 /// Прямоугольники предметов в px фона.
@@ -138,15 +163,21 @@ Map<String, Rect> placeRoomObjects(
   required double sceneRight,
 }) {
   final Map<String, Rect> out = <String, Rect>{};
-  for (final bool left in <bool>[true, false]) {
+  final Set<(bool, double)> rows = <(bool, double)>{
+    for (final MapEntry<String, RoomObjectSlot> e in slots.objects.entries)
+      if (sizes.containsKey(e.key)) (e.value.left, e.value.bottom),
+  };
+  for (final (bool left, double bottom) in rows) {
     final List<MapEntry<String, RoomObjectSlot>> row =
         <MapEntry<String, RoomObjectSlot>>[
       for (final MapEntry<String, RoomObjectSlot> e in slots.objects.entries)
-        if (e.value.left == left && sizes.containsKey(e.key)) e,
+        if (e.value.left == left &&
+            e.value.bottom == bottom &&
+            sizes.containsKey(e.key))
+          e,
     ]..sort((MapEntry<String, RoomObjectSlot> a,
                 MapEntry<String, RoomObjectSlot> b) =>
             a.value.order.compareTo(b.value.order));
-    if (row.isEmpty) continue;
     final double total = row.fold(
         0,
         (double w, MapEntry<String, RoomObjectSlot> e) =>
@@ -173,6 +204,66 @@ Map<String, Rect> placeRoomObjects(
   }
   return out;
 }
+
+/// Масштаб и сдвиг фона в сцене: [k] — px сцены на px фона, [left] и
+/// [top] — где на сцене левый верхний угол фона.
+typedef RoomFrame = ({double k, double left, double top});
+
+/// Кадр комнаты в сцене [box] (логика [RoomScene], вынесена для проверки
+/// раскладки без виджетов).
+///
+/// Прежний фон — в целом масштабе; потолок можно срезать до
+/// [RoomScene.maxCeilingCrop]. Hi-res — в дробном: закрывает ширину, пока
+/// срез по высоте не больше [RoomScene.maxHiresCrop]. По горизонтали — центр
+/// между Финни и питомцем, по вертикали у hi-res под ногами Финни полоса
+/// пола.
+RoomFrame roomFrame(RoomSlots slots,
+    {required Size box,
+    required bool hires,
+    bool hasPet = false,
+    bool petAwake = false}) {
+  final double w = box.width, h = box.height;
+  final double sw = slots.size.width, sh = slots.size.height;
+  final double k = hires
+      ? math.max(
+          h / sh, math.min(w / sw, h / (sh * (1 - RoomScene.maxHiresCrop))))
+      : pixelScaleFor(sh * (1 - RoomScene.maxCeilingCrop), h).toDouble();
+  final double rw = sw * k;
+  final double rh = sh * k;
+  final Offset f = slots.slot('finni');
+  final Offset p = slots.slot(petAwake ? 'pet_floor' : 'pet_bed');
+  final double focus = (hasPet ? (f.dx + p.dx) / 2 : f.dx) * k;
+  final double left =
+      rw <= w ? (w - rw) / 2 : (w / 2 - focus).clamp(w - rw, 0.0).toDouble();
+  final double top = hires
+      ? (h - (f.dy * k + h * 0.12)).clamp(h - rh, 0.0).toDouble()
+      : h - rh;
+  return (k: k, left: left, top: top);
+}
+
+/// Где на полках холодильника стоят [count] порций: прямоугольники в px
+/// спрайта. Две порции на полку, с нижней полки вверх — неделя съедает
+/// сверху, и пустеет холодильник с верхних полок. Порций больше мест —
+/// лишние не рисуются.
+List<Rect> fridgeSpots(List<Rect> shelves, int count, {int perShelf = 2}) {
+  final List<Rect> out = <Rect>[];
+  for (final Rect shelf in shelves.reversed) {
+    final double cell = shelf.width / perShelf;
+    // Картинка еды чуть шире высоты (64 × 58): по высоте полки, не шире места.
+    final double ih = math.min(shelf.height * 0.95, cell / 1.1);
+    final double iw = math.min(ih * 1.1, cell);
+    for (int i = 0; i < perShelf; i++) {
+      if (out.length >= count) return out;
+      out.add(Rect.fromLTWH(
+          shelf.left + cell * i + (cell - iw) / 2, shelf.bottom - ih, iw, ih));
+    }
+  }
+  return out;
+}
+
+/// Подпись холодильника для TalkBack: сколько дней ещё есть что поесть.
+String fridgeLabel(FridgeStock f) =>
+    'Холодильник: еды на ${f.portions} ${Phrases.dayWord(f.portions)}';
 
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
 class RoomArt {
@@ -286,6 +377,8 @@ class RoomScene extends StatelessWidget {
     this.onBedTap,
     this.onDoorTap,
     this.onPiggyTap,
+    this.fridge = FridgeStock.empty,
+    this.onFridgeTap,
   });
 
   final RoomArt? art;
@@ -308,6 +401,11 @@ class RoomScene extends StatelessWidget {
   final VoidCallback? onBedTap;
   final VoidCallback? onDoorTap;
   final VoidCallback? onPiggyTap;
+
+  /// Холодильник (этап 4, п. 7 фидбека): еда недели на полках, пустеет по
+  /// ходу недели ([fridgeOf]). Касание — магазин на вкладке «Еда».
+  final FridgeStock fridge;
+  final VoidCallback? onFridgeTap;
 
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
@@ -334,27 +432,18 @@ class RoomScene extends StatelessWidget {
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
       final double w = box.maxWidth;
       final double h = box.maxHeight;
-      final double sw = slots.size.width, sh = slots.size.height;
       // Прежний фон: целый масштаб; потолок можно срезать до четверти высоты —
       // иначе на телефоне комната 1× висит маленькой полоской посреди стены.
-      final double k = hires
-          ? math.max(h / sh, math.min(w / sw, h / (sh * (1 - maxHiresCrop))))
-          : pixelScaleFor(sh * (1 - maxCeilingCrop), h).toDouble();
-      final double rw = sw * k;
-      final double rh = sh * k;
-
-      // Кадр по горизонтали: центр между Финни и питомцем.
-      final Offset f = slots.slot('finni');
-      final Offset p = slots.slot(petAwake ? 'pet_floor' : 'pet_bed');
-      final double focus = (petId == null ? f.dx : (f.dx + p.dx) / 2) * k;
-      final double left = rw <= w
-          ? (w - rw) / 2
-          : (w / 2 - focus).clamp(w - rw, 0.0).toDouble();
-      // Прежний: низ по низу — срезается потолок, не пол. Hi-res: под ногами
-      // Финни остаётся полоса пола, остальное срезается сверху.
-      final double top = hires
-          ? (h - (f.dy * k + h * 0.12)).clamp(h - rh, 0.0).toDouble()
-          : h - rh;
+      // Hi-res: под ногами Финни остаётся полоса пола, остальное срезается
+      // сверху. По горизонтали — центр между Финни и питомцем.
+      final RoomFrame frame = roomFrame(slots,
+          box: Size(w, h),
+          hires: hires,
+          hasPet: petId != null,
+          petAwake: petAwake);
+      final double k = frame.k, left = frame.left, top = frame.top;
+      final double rw = slots.size.width * k;
+      final double rh = slots.size.height * k;
 
       // Всё — в одном стеке размером со сцену: касание доходит только до
       // детей внутри границ стека, а дверь и комод стоят в полях сбоку.
@@ -455,6 +544,27 @@ class RoomScene extends StatelessWidget {
                   width: rw,
                   height: rh,
                   child: IgnorePointer(child: PixelImage(front, scale: k)),
+                ),
+              // Холодильник — поверх переднего плана: коробки деревни не
+              // закрывают полки; под декором, питомцем и Финни.
+              if (placed.containsKey('fridge'))
+                Positioned.fromRect(
+                  rect: onScreen(placed['fridge']!),
+                  child: _RoomTap(
+                    key: const ValueKey<String>('room:fridge'),
+                    label: fridgeLabel(fridge),
+                    onTap: onFridgeTap,
+                    child: _Fridge(
+                      sprite: things['fridge']!.path,
+                      k: k,
+                      shelves: slots.objects['fridge']!.shelves,
+                      stock: fridge,
+                      food: fridge.foodId == null
+                          ? null
+                          : reg?.item(fridge.foodId!),
+                      snack: reg?.item('snack'),
+                    ),
+                  ),
                 ),
               for (final String id in decorIds)
                 _decor(id, slots, k, at, reg?.item(id)),
@@ -604,6 +714,56 @@ class _RoomTapState extends State<_RoomTap> {
                 child: widget.child,
               ),
       ),
+    );
+  }
+}
+
+/// Открытый холодильник с едой недели на полках ([fridgeSpots]): сначала
+/// еда недели ([food]), за ней перекусы ([snack]). Картинки — только вид:
+/// число порций TalkBack слышит в подписи кнопки.
+class _Fridge extends StatelessWidget {
+  const _Fridge({
+    required this.sprite,
+    required this.k,
+    required this.shelves,
+    required this.stock,
+    this.food,
+    this.snack,
+  });
+
+  final String sprite;
+  final double k;
+  final List<Rect> shelves;
+  final FridgeStock stock;
+  final String? food;
+  final String? snack;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Rect> spots = fridgeSpots(shelves, stock.portions);
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        PixelImage(sprite, scale: k),
+        for (int i = 0; i < spots.length; i++)
+          if ((i < stock.food ? food : snack) case final String path)
+            Positioned(
+              left: spots[i].left * k,
+              top: spots[i].top * k,
+              width: spots[i].width * k,
+              height: spots[i].height * k,
+              child: IgnorePointer(
+                child: Image.asset(
+                  path,
+                  key: ValueKey<String>('room:fridge:portion:$i'),
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+      ],
     );
   }
 }

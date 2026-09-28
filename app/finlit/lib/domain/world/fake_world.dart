@@ -189,6 +189,7 @@ class FakeWorld implements World {
   int _goalsBoughtThisWeek = 0;
   int _flatWeeks = 0;
   int _day = 0;
+  int _dayAtWeekStart = 0;
   int _lastTapDay = -1;
 
   // Переходит на следующую неделю.
@@ -315,6 +316,9 @@ class FakeWorld implements World {
           causeCode: _moodCode,
           causeDelta: _moodDelta,
         ),
+        foodId: _foodId,
+        daysThisWeek: _day - _dayAtWeekStart,
+        snacksThisWeek: _snacksThisWeek,
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -1164,6 +1168,7 @@ class FakeWorld implements World {
     _parentBonusThisWeek = false;
     _leisureHappinessThisWeek = 0;
     _snacksThisWeek = 0;
+    _dayAtWeekStart = _day;
     _depositsThisWeek = 0;
     _endedBy = null;
     _billsPaid = false;
