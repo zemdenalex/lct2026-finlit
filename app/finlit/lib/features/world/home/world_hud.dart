@@ -212,7 +212,7 @@ class _Cell extends StatelessWidget {
                     const SizedBox(width: Gap.xs),
                     Text(caption,
                         style: const TextStyle(
-                            fontSize: 13, color: WorldColors.textSoft)),
+                            fontSize: 15, color: WorldColors.textSoft)),
                   ],
                 ),
               ),

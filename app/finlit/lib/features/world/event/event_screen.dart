@@ -337,7 +337,7 @@ class _ChoiceButton extends StatelessWidget {
                 Text(c.preview.text,
                     key: ValueKey<String>('event:preview:${c.id}'),
                     style: const TextStyle(
-                        fontSize: 14, color: WorldColors.textSoft)),
+                        fontSize: 15, color: WorldColors.textSoft)),
                 if (block != null)
                   Text(
                       block.nextStep == null
@@ -345,7 +345,7 @@ class _ChoiceButton extends StatelessWidget {
                           : '${block.text} ${block.nextStep}',
                       key: ValueKey<String>('event:blocked:${c.id}'),
                       style:
-                          const TextStyle(fontSize: 14, color: WorldColors.text)),
+                          const TextStyle(fontSize: 16, color: WorldColors.text)),
               ],
             ),
           ),

@@ -547,7 +547,7 @@ class _BottomBar extends StatelessWidget {
                               Text(icon, style: const TextStyle(fontSize: 18)),
                               Text(label,
                                   style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: WorldColors.text)),
                             ],
