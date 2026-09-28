@@ -344,4 +344,35 @@ void main() {
           reason: '«Сейчас» и золотая кнопка говорят об одном');
     });
   }
+
+  // ТЗ 2.5.2.2: имя, которое выбрал ребёнок, видно на главном — табличкой
+  // в комнате, а не только в подписи для TalkBack. Самое длинное допустимое
+  // имя (16 символов) видно целиком в обеих ориентациях.
+  for (final WorldKind kind in worldKinds) {
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      testWidgets('$kind · ${o.key}: имя Финни видно на табличке в комнате',
+          (WidgetTester tester) async {
+        const String name = 'Пончик-Бубликоff';
+        expect(name.length, OnboardingProgress.maxNameLength);
+        final World w = kind.make(
+            onboarding: const OnboardingProgress(
+                step: OnboardingProgress.stepDone, finniName: name));
+        ok(w.startWeek());
+        ok(w.plan(needs: 250, wants: 100, goal: 50));
+        await pumpWorldScreen(tester, const RoomScreen(),
+            world: w, size: o.value);
+        await _settle(tester);
+        final Finder plate = find.byKey(const ValueKey<String>('room:name'));
+        expect(_textIn(tester, 'room:name'), name);
+        final RenderParagraph p = tester.renderObject<RenderParagraph>(
+            find.descendant(of: plate, matching: find.byType(RichText)));
+        expect(p.didExceedMaxLines, isFalse, reason: 'имя обрезано');
+        // Табличка — внутри сцены, а не поверх карточек и кнопок.
+        final Rect scene = tester.getRect(find.byType(RoomScene));
+        final Rect r = tester.getRect(plate);
+        expect(
+            scene.contains(r.topLeft) && scene.contains(r.bottomRight), isTrue);
+      });
+    }
+  }
 }

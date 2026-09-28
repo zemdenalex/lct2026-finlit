@@ -322,12 +322,57 @@ class RoomScene extends StatelessWidget {
                   ],
                 ),
               ),
+              // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
+              // комнаты. TalkBack его не читает второй раз: имя уже в
+              // подписи самого Финни.
+              Positioned(
+                left: Gap.sm,
+                top: Gap.sm,
+                right: Gap.sm,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ExcludeSemantics(
+                    child: _NamePlate(
+                        key: const ValueKey<String>('room:name'),
+                        name: finniName),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       );
     });
   }
+}
+
+/// Табличка с именем Финни: имя целиком, одной строкой (до 16 символов).
+class _NamePlate extends StatelessWidget {
+  const _NamePlate({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: WorldColors.panel,
+          borderRadius: BorderRadius.circular(Radii.chip),
+          border: Border.all(color: WorldColors.line, width: 1.5),
+        ),
+        child: Padding(
+          padding:
+              const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: WorldColors.text),
+          ),
+        ),
+      );
 }
 
 /// Вещь на своём месте: картинка в коробке по долям высоты фона.
