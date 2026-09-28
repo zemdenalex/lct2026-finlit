@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/goal_eta.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -13,10 +15,8 @@ import '../../../core/world_theme.dart';
 
 /// S9 — копилка: активная цель, накоплено / цена / осталось, выбор цели,
 /// «отложить из кошелька», «снять» с превью «было / станет» и отдельным
-/// подтверждением, покупка цели (`docs/game/goals-savings.md`).
-///
-/// 🟡 Срока до цели нет: контракт не отдаёт историю взносов для
-/// `SavingsRules.forecast` — вместо срока подсказка.
+/// подтверждением, покупка цели (`docs/game/goals-savings.md`), примерный
+/// срок до цели по среднему пополнению закрытых недель ([goalEta]).
 class PiggyScreen extends StatefulWidget {
   const PiggyScreen({super.key});
 
@@ -89,6 +89,9 @@ class _PiggyScreenState extends State<PiggyScreen> {
     final Widget goalPanel = _GoalPanel(
       goal: goal,
       snapshot: s,
+      eta: goal == null
+          ? null
+          : goalEta(w.weekHistory, math.max(0, goal.price - s.goal)),
       buyBlock: goal == null ? null : w.canDo(WorldAction.buy, id: goal.id),
       onBuy: _buy,
     );
@@ -232,12 +235,16 @@ class _GoalPanel extends StatelessWidget {
   const _GoalPanel({
     required this.goal,
     required this.snapshot,
+    required this.eta,
     required this.buyBlock,
     required this.onBuy,
   });
 
   final WorldCatalogItem? goal;
   final ResourceSnapshot snapshot;
+
+  /// Срок до цели; null — цель не выбрана или уже хватает.
+  final GoalEta? eta;
 
   /// Почему цель сейчас не купить — ответ мира ([World.canDo]).
   final BlockReason? buyBlock;
@@ -300,6 +307,11 @@ class _GoalPanel extends StatelessWidget {
               ],
             ),
           ),
+          if (eta case final GoalEta e) ...<Widget>[
+            const SizedBox(height: Gap.xs),
+            Text(_etaLine(e),
+                key: const ValueKey<String>('piggy:eta'), style: kitSoft),
+          ],
           const SizedBox(height: Gap.xs),
           if (buyBlock case final BlockReason b)
             BlockNote(b, key: const ValueKey<String>('piggy:block'))
@@ -315,6 +327,22 @@ class _GoalPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Строка срока до цели на S9 — без давления: «как сейчас», «примерно».
+String _etaLine(GoalEta e) {
+  final int? weeks = e.weeks;
+  if (weeks != null) {
+    return 'Если откладывать как сейчас (~${e.perWeek} в неделю) — '
+        'примерно $weeks ${Phrases.weekWord(weeks)}.';
+  }
+  return switch (e.reason!) {
+    GoalEtaGap.noClosedWeeks =>
+      'Срок посчитаем, когда закончится неделя: посмотрим, сколько '
+          'получается откладывать.',
+    GoalEtaGap.notGrowing =>
+      'Пока не с чего посчитать — отложи что-нибудь в эту неделю.',
+  };
 }
 
 /// Перенос монет: сумма ползунком и кнопками −/+, затем действие.

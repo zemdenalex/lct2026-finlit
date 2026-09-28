@@ -1,8 +1,10 @@
 import 'package:finlit/core/art/sprite_anim.dart';
+import 'package:finlit/domain/phrases.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,17 +22,19 @@ World _savedWorld(WorldKind kind) {
 /// Экран с настоящим реестром арта. 🔴 Всегда через runAsync: реестр
 /// кешируется на весь запуск, и загрузка, начатая в фейковом времени,
 /// не завершится и в следующих тестах.
-Future<void> _pump(WidgetTester tester, Widget screen, World w,
+Future<WorldState> _pump(WidgetTester tester, Widget screen, World w,
     {double textScale = 1, Size size = portrait}) async {
-  await tester.runAsync(() async {
-    await pumpWorldScreen(tester, screen,
+  final WorldState st = (await tester.runAsync(() async {
+    final WorldState st = await pumpWorldScreen(tester, screen,
         world: w, textScale: textScale, size: size);
     for (int i = 0; i < 10; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await tester.pump();
     }
-  });
+    return st;
+  }))!;
   await _step(tester);
+  return st;
 }
 
 /// Спрайты анимируются бесконечно — pumpAndSettle не дождётся покоя.
@@ -166,6 +170,39 @@ void main() {
           find.byKey(const ValueKey<String>('piggy:buy')), -200,
           scrollable: _list.first);
       expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
+    });
+
+    // Ловит (ТЗ 2.5.7.4): срока до цели на S9 нет, он не обновляется, когда
+    // неделя закрылась, или считается по идущей неделе.
+    testWidgets('срок до цели: после закрытой недели — по среднему',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: 0, wants: 0, goal: 100));
+      ok(w.chooseGoal('pet_dog'));
+      final WorldState st = await _pump(tester, const PiggyScreen(), w);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey<String>('piggy:eta')))
+              .data,
+          'Срок посчитаем, когда закончится неделя: посмотрим, сколько '
+          'получается откладывать.');
+
+      ok(st.act((World w) => w.sleep()));
+      ok(st.act((World w) => w.payBills()));
+      await _step(tester);
+      expect(w.weekHistory.single.goal.actual, 100,
+          reason: 'настройка: за неделю отложено ровно 100');
+      final int left = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
+      expect(left, greaterThan(100),
+          reason: 'настройка: копить ещё не одну неделю');
+      final int weeks = (left / 100).ceil();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey<String>('piggy:eta')))
+              .data,
+          'Если откладывать как сейчас (~100 в неделю) — примерно $weeks '
+          '${Phrases.weekWord(weeks)}.');
     });
 
     // Ловит: снятие без отдельного подтверждения (ТЗ 2.5.7.5).
