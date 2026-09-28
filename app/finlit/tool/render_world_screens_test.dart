@@ -53,6 +53,8 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room': (const RoomScreen(), _living),
   's02-city': (const CityScreen(), _living),
   's04-shop': (const WorldShopScreen(), _living),
+  's04-shop-want': (const WorldShopScreen(initialTab: 1), _living),
+  's04-shop-clothes': (const WorldShopScreen(initialTab: 2), _living),
   's05-petshop': (const PetShopScreen(), _living),
   's06-jobs': (const JobBoardScreen(), _living),
   's07-job': (const JobPlayScreen(args: JobPlayArgs('cashier')), _living),

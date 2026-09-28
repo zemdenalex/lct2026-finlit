@@ -115,11 +115,45 @@ const Map<WorldStage, String> roomIdByStage = <WorldStage, String>{
   WorldStage.moscow: 'moscow',
 };
 
-/// Декор, который ставится на подоконник, — по префиксу id вещи.
+/// Декор комнаты — по префиксу id вещи.
 bool isDecorId(String id) =>
     id.startsWith('poster_') ||
     id.startsWith('plant_') ||
     id.startsWith('light_');
+
+/// Где в комнате стоит декор и какого он размера.
+///
+/// [slot] — точка в файле слотов (низ по центру); нет её в файле — вещь
+/// встаёт на подоконник. [width] и [height] — коробка в долях высоты фона:
+/// картинка вписывается в неё, так размер не зависит от плотности файла.
+typedef DecorPlace = ({String slot, double width, double height});
+
+/// Постеры — на стену, большое растение — на пол, маленькие — на
+/// подоконник, свет — на окне (потолок на экране срезан).
+DecorPlace decorPlace(String id) {
+  if (id.startsWith('poster_')) {
+    return (slot: 'decor_wall', width: 0.13, height: 0.13);
+  }
+  if (id == 'plant_floor') {
+    return (slot: 'decor_floor', width: 0.1, height: 0.15);
+  }
+  if (id.startsWith('light_')) {
+    return id == 'light_bulb'
+        ? (slot: 'decor_ceiling', width: 0.09, height: 0.13)
+        : (slot: 'decor_ceiling', width: 0.24, height: 0.22);
+  }
+  return (slot: 'item_sill', width: 0.06, height: 0.07);
+}
+
+/// Что из купленного показать в комнате: на каждое место — последняя
+/// купленная вещь (иначе постеры лягут друг на друга).
+List<String> decorToShow(Iterable<String> owned) {
+  final Map<String, String> bySlot = <String, String>{};
+  for (final String id in owned) {
+    if (isDecorId(id)) bySlot[decorPlace(id).slot] = id;
+  }
+  return bySlot.values.toList();
+}
 
 /// Комната сбоку: фон и слоты с Финни, питомцем и вещью.
 ///
@@ -138,7 +172,7 @@ class RoomScene extends StatelessWidget {
     required this.happiness,
     this.petId,
     this.petAwake = false,
-    this.decorId,
+    this.decorIds = const <String>[],
     this.onFinniTap,
     this.onPetTap,
   });
@@ -151,7 +185,10 @@ class RoomScene extends StatelessWidget {
   final int happiness;
   final String? petId;
   final bool petAwake;
-  final String? decorId;
+
+  /// Декор в комнате ([decorToShow]): картинка из реестра, нет арта —
+  /// значок-заглушка на подоконнике.
+  final List<String> decorIds;
   final VoidCallback? onFinniTap;
   final VoidCallback? onPetTap;
 
@@ -244,11 +281,8 @@ class RoomScene extends StatelessWidget {
                         fallback: const _RoomStub(),
                       ),
                     ),
-                    if (decorId != null)
-                      at(
-                          'item_sill',
-                          _DecorStub(
-                              key: const ValueKey<String>('room:decor'), k: k)),
+                    for (final String id in decorIds)
+                      _decor(id, slots, k, at, reg?.item(id)),
                     if (petId != null)
                       at(
                         petAwake ? 'pet_floor' : 'pet_bed',
@@ -296,6 +330,34 @@ class RoomScene extends StatelessWidget {
   }
 }
 
+/// Вещь на своём месте: картинка в коробке по долям высоты фона.
+Widget _decor(String id, RoomSlots slots, double k,
+    Widget Function(String slot, Widget child) at, String? path) {
+  final DecorPlace place = decorPlace(id);
+  final String slot =
+      slots.points.containsKey(place.slot) ? place.slot : 'item_sill';
+  final Key key = ValueKey<String>('room:decor:$id');
+  if (path == null) return at('item_sill', _DecorStub(key: key, k: k));
+  final double h = slots.size.height * k;
+  return at(
+    slot,
+    ExcludeSemantics(
+      key: key,
+      child: SizedBox(
+        width: place.width * h,
+        height: place.height * h,
+        child: Image.asset(
+          path,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+}
+
 class _RoomStub extends StatelessWidget {
   const _RoomStub();
 
@@ -322,7 +384,7 @@ class _SpriteStub extends StatelessWidget {
       );
 }
 
-/// Купленная вещь на подоконнике. 🟡 Арта вещей нет — значок-заглушка.
+/// Купленная вещь без арта в реестре — значок-заглушка на подоконнике.
 class _DecorStub extends StatelessWidget {
   const _DecorStub({super.key, required this.k});
 

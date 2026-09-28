@@ -182,7 +182,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final WorldProfile profile = s.profile;
     final WeekPhase phase = s.phase;
     final _NextStep next = _nextStep(s);
-    final String? decor = snap.owned.where(isDecorId).firstOrNull;
+    final List<String> decor = decorToShow(snap.owned);
 
     // Правая кнопка — главное действие фазы: план, спать, итоги.
     final (String, VoidCallback) main = switch (phase) {
@@ -236,7 +236,7 @@ class _RoomScreenState extends State<RoomScreen> {
         happiness: snap.happiness,
         petId: snap.activePetId,
         petAwake: _petAwake,
-        decorId: decor,
+        decorIds: decor,
         onFinniTap: _tapFinni,
         onPetTap:
             snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),

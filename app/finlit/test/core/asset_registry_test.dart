@@ -2,7 +2,10 @@ import 'dart:io';
 
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/core/art/sprite_sheet.dart';
+import 'package:finlit/domain/world/contract.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/world_harness.dart' show contentWorld;
 
 /// Ловит: реестр в `assets/art/` разошёлся с файлами (забыли
 /// `tools/sync_app_art.py` после правки арта) — в сборке была бы дыра на
@@ -51,6 +54,27 @@ void main() {
       expect(reg.building(id), isNotNull, reason: id);
     }
     expect(reg.building('nope'), isNull);
+  });
+
+  test('у каждой вещи магазина и декора есть картинка', () {
+    // Новая вещь в каталоге без арта — карточка без картинки, комната без
+    // вещи: ловим расхождение каталога мира и реестра здесь.
+    const Set<WorldCatalogCategory> shop = <WorldCatalogCategory>{
+      WorldCatalogCategory.food,
+      WorldCatalogCategory.snack,
+      WorldCatalogCategory.clothes,
+      WorldCatalogCategory.decor,
+    };
+    final List<String> ids = <String>[
+      for (final WorldCatalogItem i in contentWorld().catalog)
+        if (shop.contains(i.category)) i.id,
+    ];
+    expect(ids, hasLength(greaterThan(10)));
+    expect(<String>[
+      for (final String id in ids)
+        if (reg.item(id) == null) id
+    ], isEmpty);
+    expect(reg.item('nope'), isNull);
   });
 
   test('pingpong не повторяет крайние кадры', () {

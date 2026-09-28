@@ -87,7 +87,12 @@ void main() {
                           happiness: 5,
                           petId: pet,
                           petAwake: awake,
-                          decorId: 'plant_small',
+                          decorIds: decorToShow(<String>[
+                            'poster_city',
+                            'plant_floor',
+                            'plant_cactus',
+                            'light_garland_long',
+                          ]),
                         ),
                       ),
                 ],
