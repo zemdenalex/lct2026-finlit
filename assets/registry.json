@@ -134,18 +134,23 @@
   },
   "pets": {
     "pet_hamster": {
-      "sheet": "pets/hamster_sheet.png",
-      "data": "pets/hamster_sheet.json",
+      "sheet": "hires/pets/hamster_sheet@8x.png",
+      "data": "hires/pets/hamster_sheet@8x.json",
       "frame_px": [
-        37,
-        34
+        44,
+        53
       ],
       "tags": [
         "sleep",
         "wake"
       ],
-      "variant": "pets/hamster_variant.png",
-      "status": "draft"
+      "lowres": {
+        "sheet": "pets/hamster_sheet.png",
+        "data": "pets/hamster_sheet.json",
+        "variant": "pets/hamster_variant.png"
+      },
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «cute fluffy orange and white hamster sitting, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     },
     "pet_kitten": {
       "sheet": "hires/pets/cat_sheet@8x.png",
@@ -167,46 +172,59 @@
       "status": "ready"
     },
     "pet_dog": {
-      "sheet": "pets/dog_sheet.png",
-      "data": "pets/dog_sheet.json",
+      "sheet": "hires/pets/dog_sheet@8x.png",
+      "data": "hires/pets/dog_sheet@8x.json",
       "frame_px": [
-        45,
-        33
+        50,
+        73
       ],
       "tags": [
         "sleep",
         "wake"
       ],
-      "variant": "pets/dog_variant.png",
-      "status": "draft"
+      "lowres": {
+        "sheet": "pets/dog_sheet.png",
+        "data": "pets/dog_sheet.json",
+        "variant": "pets/dog_variant.png"
+      },
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «cute small corgi puppy sitting, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     },
     "pet_fish": {
-      "sheet": "pets/fish_sheet.png",
-      "data": "pets/fish_sheet.json",
+      "sheet": "hires/pets/fish_sheet@8x.png",
+      "data": "hires/pets/fish_sheet@8x.json",
       "frame_px": [
-        36,
-        30
+        44,
+        50
       ],
       "tags": [
         "sleep",
         "wake"
       ],
-      "source": "ChatGPT batch 26.09-2, tools/pet_frames.py",
-      "status": "draft"
+      "lowres": {
+        "sheet": "pets/fish_sheet.png",
+        "data": "pets/fish_sheet.json"
+      },
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, prompt «cute orange goldfish in a small round glass fishbowl, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     },
     "pet_turtle": {
-      "sheet": "pets/turtle_sheet.png",
-      "data": "pets/turtle_sheet.json",
+      "sheet": "hires/pets/turtle_sheet@8x.png",
+      "data": "hires/pets/turtle_sheet@8x.json",
       "frame_px": [
-        37,
-        25
+        52,
+        42
       ],
       "tags": [
         "sleep",
         "wake"
       ],
-      "source": "ChatGPT batch 26.09-2, tools/pet_frames.py",
-      "status": "draft"
+      "lowres": {
+        "sheet": "pets/turtle_sheet.png",
+        "data": "pets/turtle_sheet.json"
+      },
+      "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 42, prompt «cute cartoon baby turtle with big shiny eyes, smiling, round green shell, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (28.09, tools/hires_generated.py)",
+      "status": "ready"
     },
     "pet_frog": {
       "sheet": "hires/pets/frog_sheet@8x.png",
