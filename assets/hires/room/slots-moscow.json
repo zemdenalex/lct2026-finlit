@@ -27,6 +27,21 @@
       "x": 136,
       "y": 182,
       "note": "small purchased item on the window sill"
+    },
+    "decor_wall": {
+      "x": 37,
+      "y": 164,
+      "note": "bought poster over the painted one"
+    },
+    "decor_floor": {
+      "x": 80,
+      "y": 226,
+      "note": "tall floor plant by the bed foot"
+    },
+    "decor_ceiling": {
+      "x": 102,
+      "y": 172,
+      "note": "fairy lights / bulb hanging over the window glass (the ceiling is cropped on screen)"
     }
   }
 }
