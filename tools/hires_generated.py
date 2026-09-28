@@ -140,10 +140,42 @@ def items(reg: dict) -> None:
             print(iid, png, im.size)
 
 
+CITY_TAIL = ("isometric view, detailed pixel art, cozy modern indie city builder game building sprite, soft shading, "
+             "warm evening light, clean outline, small square ground tile under it, plain light beige background, "
+             "centered, single building")
+BUILDINGS = {  # registry id: (prompt head, seed) — the three map buildings the uploads lacked (28.09)
+    "park": ("a small city park with green trees, a pond, benches and a flower bed", 71),
+    "cinema": ("a small cozy cinema building with a red awning, marquee lights and film posters", 71),
+    "piggy-bank": ("a small classic bank building with white columns and a golden coin emblem on the roof", 72),
+}
+
+
+def buildings(reg: dict) -> None:
+    """Same box as tools/hires_art.py buildings: within 120 × 84 logical px at @4x, so the map does not move."""
+    for bid, (prompt, seed) in BUILDINGS.items():
+        src = ROOT / "assets" / "gen-sdxl" / "city" / f"{bid}.png"
+        clean_hires(src, 60, False, 4000)
+        hi = src.with_name(f"{bid}_hi.png")
+        im = Image.open(hi).convert("RGBA")
+        hi.unlink()
+        k = min(480 / im.width, 336 / im.height)
+        im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        png = save(im, f"city/{bid}@4x.png")
+        old = reg["buildings"][bid]
+        variants = dict(old.get("variants", {}))
+        if not str(old.get("default", "")).startswith("hires/"):
+            variants["lowres"] = old["default"]
+        old.update({"default": png, "variants": variants, "size_px": [round(im.width / 4), round(im.height / 4)],
+                    "source": f"SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, prompt «{prompt}, {CITY_TAIL}» "
+                              f"(28.09, tools/hires_generated.py)", "status": "ready"})
+        print(bid, png, old["size_px"])
+
+
 def main() -> None:
     reg_path = ROOT / "assets" / "registry.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
     items(reg)
+    buildings(reg)
     for pid, (name, prompt, seed, width) in PETS.items():
         src = SRC / f"{name}.png"
         hi = src.with_name(f"{name}_hi.png")

@@ -73,10 +73,11 @@ void main() {
           (WidgetTester tester) async {
         await pumpCity(tester, size: size);
         // Спрайт прочитан: зона касания — размер картинки, а не коробка-заглушка.
-        expect(
-            tester.getSize(
-                find.byKey(const ValueKey<String>('city:building:park'))),
-            const Size(106, 62));
+        // Парк высокого разрешения (@4x, в коробке 120 × 84): 86,8 × 84.
+        final Size park = tester
+            .getSize(find.byKey(const ValueKey<String>('city:building:park')));
+        expect(park.width, closeTo(86.8, 0.5));
+        expect(park.height, 84);
         for (final CityBuilding b in cityBuildings) {
           await pumpCity(tester, size: size);
           final Rect r = tester
