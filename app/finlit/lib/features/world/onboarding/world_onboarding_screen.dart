@@ -224,6 +224,11 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // ТЗ 3.6.7: с выключенными анимациями лист не выезжает, а появляется.
+      sheetAnimationStyle: AnimationStyle(
+        duration: context.motion(const Duration(milliseconds: 250)),
+        reverseDuration: context.motion(const Duration(milliseconds: 200)),
+      ),
       builder: (BuildContext c) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.lg),
