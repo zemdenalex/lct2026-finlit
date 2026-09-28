@@ -48,6 +48,10 @@ flutter:
     - assets/art/finni/gpt/
     - assets/art/pets/
     - assets/art/room/
+    - assets/art/hires/city/
+    - assets/art/hires/finni/
+    - assets/art/hires/pets/
+    - assets/art/hires/room/
     # Контент нового мира (копия content/*.json из корня репозитория). Папки в
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.

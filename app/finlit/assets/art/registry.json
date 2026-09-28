@@ -1,61 +1,69 @@
 {
-  "_note": "id -> file. Buildings: d072 chosen by Denis 26.09 (d045 kept for comparison). Sprite sheets: horizontal strips, frame rects and tags in the .json next to them (Aseprite json-array). Finni: ChatGPT-based looks (4 per species) replace the code-drawn draft (Denis 26.09: closer to ChatGPT). Room sprites are sized so Finni (~110 px) stands at 'finni' slot. Pets are cleaned on a coarser grid (--px 13/15) so their pixels match Finni's.",
+  "_note": "id -> file. Buildings: d072 chosen by Denis 26.09 (d045 kept for comparison). Sprite sheets: horizontal strips, frame rects and tags in the .json next to them (Aseprite json-array). Finni: ChatGPT-based looks (4 per species) replace the code-drawn draft (Denis 26.09: closer to ChatGPT). Room sprites are sized so Finni (~110 px) stands at 'finni' slot. Pets are cleaned on a coarser grid (--px 13/15) so their pixels match Finni's. HI-RES (28.09, 'not pixel-y — hard on their eyes'): defaults now point to assets/hires/, built by tools/hires_art.py from the 27.09 ChatGPT uploads. Density is in the file name: name@4x.png = 4 source px per logical px; the app shows it at px/density and downscales with FilterQuality.medium. size_px / frame_px of hi-res entries are LOGICAL px. Old low-res files stay as 'lowres'/'variants' for fallback. Rooms by growth stage: village = upload #30 left half (empty room: mattress, boxes — Finni just moved in), town = #30 right half (the same room furnished: bed, desk, rug — so the progress reads as 'same room, furnished'), moscow = #31 right half (furnished room with a bigger city behind the window). Still low-res: finni-a3 (hamster, no hi-res upload), pets hamster/dog/fish/turtle, buildings park/cinema/piggy-bank, room 'home' (old horizontal room, kept for onboarding fallback).",
   "buildings": {
     "home": {
       "screen": "S1",
-      "default": "city/d072/home.png",
+      "default": "hires/city/khrushchyovka@4x.png",
       "variants": {
         "d045": "city/d045/home.png",
-        "d072": "city/d072/home.png"
+        "d072": "city/d072/home.png",
+        "hires": "hires/city/khrushchyovka@4x.png"
       },
       "size_px": [
-        112,
-        71
+        90,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "ready"
+      "status": "ready",
+      "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     },
     "grocery": {
       "screen": "S4",
-      "default": "city/d072/grocery.png",
+      "default": "hires/city/market@4x.png",
       "variants": {
         "d045": "city/d045/grocery.png",
-        "d072": "city/d072/grocery.png"
+        "d072": "city/d072/grocery.png",
+        "hires": "hires/city/market@4x.png"
       },
       "size_px": [
-        107,
-        72
+        111,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "ready"
+      "status": "ready",
+      "source": "ChatGPT upload #17 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     },
     "job-centre": {
       "screen": "S6",
-      "default": "city/d072/job-centre.png",
+      "default": "hires/city/stalinka@4x.png",
       "variants": {
         "d045": "city/d045/job-centre.png",
-        "d072": "city/d072/job-centre.png"
+        "d072": "city/d072/job-centre.png",
+        "hires": "hires/city/stalinka@4x.png"
       },
       "size_px": [
-        118,
-        82
+        84,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "ready"
+      "status": "ready",
+      "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     },
     "pet-shop": {
       "screen": "S5",
-      "default": "city/d072/pet-shop.png",
+      "default": "hires/city/shop@4x.png",
       "variants": {
         "d045": "city/d045/pet-shop.png",
-        "d072": "city/d072/pet-shop.png"
+        "d072": "city/d072/pet-shop.png",
+        "hires": "hires/city/shop@4x.png"
       },
       "size_px": [
-        115,
-        74
+        110,
+        84
       ],
       "anchor": "bottom-centre of the ground tile",
-      "status": "ready"
+      "status": "ready",
+      "source": "ChatGPT upload #17 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     },
     "park": {
       "screen": "S8",
@@ -100,6 +108,28 @@
       ],
       "anchor": "bottom-centre of the ground tile",
       "status": "ready"
+    },
+    "moscow-city-a": {
+      "screen": "—",
+      "default": "hires/city/city-tower-a@4x.png",
+      "size_px": [
+        90,
+        117
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "registered for the Moscow stage; the city map has no slot for it yet",
+      "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
+    },
+    "moscow-city-b": {
+      "screen": "—",
+      "default": "hires/city/city-tower-b@4x.png",
+      "size_px": [
+        90,
+        124
+      ],
+      "anchor": "bottom-centre of the ground tile",
+      "status": "registered for the Moscow stage; the city map has no slot for it yet",
+      "source": "ChatGPT upload #28 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py"
     }
   },
   "pets": {
@@ -118,18 +148,23 @@
       "status": "draft"
     },
     "pet_kitten": {
-      "sheet": "pets/cat_sheet.png",
-      "data": "pets/cat_sheet.json",
+      "sheet": "hires/pets/cat_sheet@8x.png",
+      "data": "hires/pets/cat_sheet@8x.json",
       "frame_px": [
-        42,
-        38
+        58,
+        54
       ],
       "tags": [
         "sleep",
         "wake"
       ],
-      "variant": "pets/cat_variant.png",
-      "status": "draft"
+      "lowres": {
+        "sheet": "pets/cat_sheet.png",
+        "data": "pets/cat_sheet.json",
+        "variant": "pets/cat_variant.png"
+      },
+      "source": "ChatGPT upload #7 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py, sleep = tile 1 + breathing frame, wake = tile 3",
+      "status": "ready"
     },
     "pet_dog": {
       "sheet": "pets/dog_sheet.png",
@@ -172,6 +207,20 @@
       ],
       "source": "ChatGPT batch 26.09-2, tools/pet_frames.py",
       "status": "draft"
+    },
+    "pet_frog": {
+      "sheet": "hires/pets/frog_sheet@8x.png",
+      "data": "hires/pets/frog_sheet@8x.json",
+      "frame_px": [
+        58,
+        48
+      ],
+      "tags": [
+        "sleep",
+        "wake"
+      ],
+      "source": "ChatGPT upload #12 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py, sleep = tile 1 + breathing frame, wake = tile 3",
+      "status": "ready"
     }
   },
   "room": {
@@ -190,6 +239,42 @@
       ],
       "slots": "room/slots.json",
       "status": "draft: Denis picks the variant"
+    },
+    "village": {
+      "screen": "S1",
+      "stage": "village",
+      "default": "hires/room/room-village@3x.png",
+      "size_px": [
+        209,
+        371
+      ],
+      "slots": "hires/room/slots-village.json",
+      "source": "ChatGPT upload #30 left half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
+      "status": "ready"
+    },
+    "town": {
+      "screen": "S1",
+      "stage": "town",
+      "default": "hires/room/room-town@3x.png",
+      "size_px": [
+        209,
+        371
+      ],
+      "slots": "hires/room/slots-town.json",
+      "source": "ChatGPT upload #30 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
+      "status": "ready"
+    },
+    "moscow": {
+      "screen": "S1",
+      "stage": "moscow",
+      "default": "hires/room/room-moscow@3x.png",
+      "size_px": [
+        209,
+        371
+      ],
+      "slots": "hires/room/slots-moscow.json",
+      "source": "ChatGPT upload #31 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
+      "status": "ready"
     }
   },
   "finni_code_draft": {
@@ -242,15 +327,15 @@
   "finni": {
     "finni-a1": {
       "looks": [
-        "finni/gpt/finni-a1-1.png",
-        "finni/gpt/finni-a1-2.png",
-        "finni/gpt/finni-a1-3.png",
-        "finni/gpt/finni-a1-4.png"
+        "hires/finni/finni-a1-1@4x.png",
+        "hires/finni/finni-a1-2@4x.png",
+        "hires/finni/finni-a1-3@4x.png",
+        "hires/finni/finni-a1-4@4x.png"
       ],
-      "sheet": "finni/gpt/finni-a1_sheet.png",
-      "data": "finni/gpt/finni-a1_sheet.json",
+      "sheet": "hires/finni/finni-a1_sheet@4x.png",
+      "data": "hires/finni/finni-a1_sheet@4x.json",
       "frame_px": [
-        81,
+        86,
         117
       ],
       "tags": [
@@ -260,30 +345,53 @@
         "idle-4",
         "walk"
       ],
-      "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
-      "status": "draft"
+      "lowres": {
+        "looks": [
+          "finni/gpt/finni-a1-1.png",
+          "finni/gpt/finni-a1-2.png",
+          "finni/gpt/finni-a1-3.png",
+          "finni/gpt/finni-a1-4.png"
+        ],
+        "sheet": "finni/gpt/finni-a1_sheet.png",
+        "data": "finni/gpt/finni-a1_sheet.json"
+      },
+      "source": "ChatGPT uploads #22, 24, 19, 25 (looks 1-4: leaf, grey, pink, white), walk from #22 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
+      "status": "ready"
     },
     "finni-a2": {
       "looks": [
-        "finni/gpt/finni-a2-1.png",
-        "finni/gpt/finni-a2-2.png",
-        "finni/gpt/finni-a2-3.png",
-        "finni/gpt/finni-a2-4.png"
+        "hires/finni/finni-a2-1@4x.png",
+        "hires/finni/finni-a2-2@4x.png",
+        "hires/finni/finni-a2-3@4x.png",
+        "hires/finni/finni-a2-4@4x.png"
       ],
-      "sheet": "finni/gpt/finni-a2_sheet.png",
-      "data": "finni/gpt/finni-a2_sheet.json",
+      "sheet": "hires/finni/finni-a2_sheet@4x.png",
+      "data": "hires/finni/finni-a2_sheet@4x.json",
       "frame_px": [
-        81,
-        111
+        88,
+        117
       ],
       "tags": [
         "idle-1",
         "idle-2",
         "idle-3",
-        "idle-4"
+        "idle-4",
+        "wave",
+        "walk",
+        "jump"
       ],
-      "source": "ChatGPT batch 26.09-2, cleaned by tools/finni_gpt.py",
-      "status": "draft"
+      "lowres": {
+        "looks": [
+          "finni/gpt/finni-a2-1.png",
+          "finni/gpt/finni-a2-2.png",
+          "finni/gpt/finni-a2-3.png",
+          "finni/gpt/finni-a2-4.png"
+        ],
+        "sheet": "finni/gpt/finni-a2_sheet.png",
+        "data": "finni/gpt/finni-a2_sheet.json"
+      },
+      "source": "ChatGPT uploads #0-3 (looks 1-4 = idle tile of each), wave/walk/jump from #0 of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
+      "status": "ready"
     },
     "finni-a3": {
       "looks": [
