@@ -19,12 +19,13 @@ import '../../../core/world_theme.dart';
 ///
 /// Барьер (пример на умножение; неверно — раздел просто закрывается), чему
 /// учит игра, общий прогресс из снимка, вопросы для разговора дома, правило
-/// бонуса, сброс профиля с подтверждением → онбординг, вход в «Проверку».
+/// бонуса, «Начать игру заново» с подтверждением → онбординг, настройки
+/// звука и анимаций, вход в «Проверку».
 ///
 /// 🔴 Без оценок ребёнка: ни процентов, ни «ошибок», ни рейтингов.
 ///
 /// 🟡 Чего нет в контракте: журнал (темы по событиям и сменам «платежи»,
-/// «дождался / передумал»), настройки (звук, анимации, крупные числа),
+/// «дождался / передумал»), крупные числа (числа мира — из контента),
 /// действие бонуса взрослого (К4 не решён). Показано то, что есть.
 class WorldAdultScreen extends StatefulWidget {
   const WorldAdultScreen({super.key, this.random});
@@ -381,10 +382,18 @@ class _Content extends StatelessWidget {
         icon: Icons.tune_rounded,
         title: 'Управление',
         children: <Widget>[
-          const Text(
-              'Настройки звука, анимаций и крупных чисел появятся здесь '
-              'позже.',
-              style: kitSoft),
+          // Те же настройки, что у ребёнка по ⚙ в комнате, — без барьера
+          // там, здесь просто второй путь для взрослого.
+          OutlinedButton.icon(
+            key: const ValueKey<String>('adult:settings'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48)),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(WorldRoutes.settings),
+            icon: const Icon(Icons.settings_rounded),
+            label:
+                const Text('Звук и анимации', style: TextStyle(fontSize: 16)),
+          ),
           const SizedBox(height: Gap.sm),
           OutlinedButton.icon(
             key: const ValueKey<String>('adult:demo'),
@@ -414,8 +423,8 @@ class _Content extends StatelessWidget {
             ),
             onPressed: () => _reset(context),
             icon: const Icon(Icons.delete_outline_rounded),
-            label:
-                const Text('Сбросить профиль', style: TextStyle(fontSize: 16)),
+            label: const Text('Начать игру заново',
+                style: TextStyle(fontSize: 16)),
           ),
           const SizedBox(height: Gap.sm),
           const Text(
@@ -479,12 +488,12 @@ class _Content extends StatelessWidget {
     final bool yes = await showDialog<bool>(
           context: context,
           builder: (BuildContext c) => AlertDialog(
-            title: const Text('Сбросить профиль?'),
+            title: const Text('Начать игру заново?'),
             content: const SingleChildScrollView(
               child: Text(
-                'Удалится всё: недели, монеты, копилка, цель, покупки, '
-                'питомцы, очки роста, имя и облик Финни. Игра начнётся со '
-                'знакомства. Отменить нельзя.',
+                'Весь прогресс будет стёрт: недели, монеты, копилка, цель, '
+                'покупки, питомцы, очки роста, имя и облик Финни. Игра '
+                'начнётся со знакомства. Отменить нельзя.',
                 style: kitText,
               ),
             ),
@@ -502,7 +511,7 @@ class _Content extends StatelessWidget {
                   minimumSize: kitButton,
                 ),
                 onPressed: () => Navigator.of(c).pop(true),
-                child: const Text('Сбросить'),
+                child: const Text('Стереть и начать'),
               ),
             ],
           ),
