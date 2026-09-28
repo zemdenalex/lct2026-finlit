@@ -97,7 +97,7 @@
 |---|---|---|
 | `pocket_money` | `base`, `index_curve` | 400 в неделю; индексация выключена (все 1,0) |
 | `start_gift` | `amount`, `to` | 200 в ЦЕЛЬ при первом запуске |
-| `week` | `max_shifts_per_week`, `max_shifts_per_job_per_week`, `required_charged_at` | 4 смены (P8), 2 на одну работу; обязательное списывается в конце недели |
+| `week` | `max_shifts_per_week`, `max_shifts_per_job_per_week`, `required_charged_at` | 3 смены (Денис 28.09), 2 на одну работу; обязательное списывается в конце недели |
 | `energy` | `base_per_week`, `max_per_week`, `living_drain_per_action`, `sleep`, `exhausted`, `snack` | 10, 14, 1; сон +1 ⚡ и +3 😊; перекус 120 → +1 ⚡, до 2 в неделю |
 | `happiness` | `start`, `pay_mult`, `energy_cost_mult`, `weekly_decay`, `day_drain`, `week_growth`, `leisure_weekly_cap`, `goal_reached_bonus` | 50; ±0,004 и ±0,005 на пункт от 😊 на начало недели; остывание 6 + 0,7 × (😊₀ − 50); −1 за игровой день; рост недели +2, без роста −3 × недель подряд (до −9), рост дохода от 10 %; досуг ≤ 16 в неделю; цель +10 |
 | `food.options[]` | `price`, `happiness`, `energy_next_week` | простая 200 / +1 / 0 · обычная 300 / +3 / +1 · вкусная 450 / +7 / +2 |

@@ -32,7 +32,7 @@ code: ["keep: app/finlit/lib/domain/models/pet.dart (PetStage)", "keep: app/finl
 
 | Черновик | Стадии | Пороги |
 |---|---|---|
-| `content/economy.json → growth.stages[]` | «Новосёл / Хозяин / Знаток» | `min_points`: **0 / 4 / 9** ✅ решено 26.09 |
+| `content/economy.json → growth.stages[]` | «В деревне / В городе / В Москве» ✅ 28.09 | `min_points`: **0 / 4 / 9** ✅ решено 26.09 |
 | Код Саши `PetStage` + `PeriodRules` | «Новичок → Копилкин → Хранитель копилки» | 0 / 4 / 9 |
 
 ✅ **Пороги 0 / 4 / 9** (Денис, 26.09): при 3 очках в неделю 2-я стадия на 2-й неделе, 3-я на 3-й —

@@ -180,7 +180,7 @@ class WorldConfig {
     this.simpleFoodId = 'food_simple',
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
-    this.maxShiftsPerWeek = 4,
+    this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.02,
     this.goodScoreMin = 0.75,

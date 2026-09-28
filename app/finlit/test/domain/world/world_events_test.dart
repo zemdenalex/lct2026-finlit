@@ -473,20 +473,19 @@ void main() {
           text: 'На этой неделе смен здесь больше нет.');
     });
 
-    // P8 (Денис 28.09): не больше 4 смен в неделю — пятая отказывает общим
+    // Денис 28.09: не больше 3 смен в неделю — четвёртая отказывает общим
     // лимитом, хотя ⚡ на неё хватает. ⚡ 14, чтобы упереться в лимит, а не в
     // силы; лимит — по умолчанию конфига, тот же, что в файле.
-    test('пятая смена недели — общий лимит (P8: 4), раньше нехватки ⚡', () {
+    test('четвёртая смена недели — общий лимит (3), раньше нехватки ⚡', () {
       final WorldGame w =
           WorldGame(config: const WorldConfig(energyBasePerWeek: 14));
       _nextWeek(w);
       w.completeJob('gardener', score: 0); // 14 → 12
       w.completeJob('gardener', score: 0); // 12 → 10
       w.completeJob('consultant', score: 0); // 10 → 7
-      w.completeJob('consultant', score: 0); // 7 → 4
       expect(w.phase, WeekPhase.living);
       const String text = 'На этой неделе смен больше нет — хватит работать.';
-      expectBlocked(w, 'cashier', 'job.limit', text: text); // ⚡ 3 из 4 есть
+      expectBlocked(w, 'cashier', 'job.limit', text: text); // ⚡ 3 из 7 есть
       expectBlocked(w, 'programmer', 'job.limit', variant: 'hard', text: text);
     });
 
