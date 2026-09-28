@@ -33,12 +33,17 @@ class AutopilotMove {
       '${id == null ? '' : ' $id'}${variant == null ? '' : '/$variant'})';
 }
 
-/// Одно действие автопилота: что сделано и что ответил мир.
+/// Одно действие автопилота: что сделано, что ответил мир и каким мир
+/// стал после него.
 class AutopilotStep {
-  const AutopilotStep(this.move, this.result);
+  const AutopilotStep(this.move, this.result, this.after);
 
   final AutopilotMove move;
   final WorldResult result;
+
+  /// Снимок мира сразу после действия — для журнала демо по неделям и
+  /// проверки, что баланс ни на одном шаге не ушёл в минус.
+  final ResourceSnapshot after;
 
   AutopilotAction get action => move.action;
 
@@ -171,7 +176,7 @@ class WorldAutopilot {
       AutopilotAction.sleep => world.sleep(),
       AutopilotAction.payBills => world.payBills(),
     };
-    return AutopilotStep(move, result);
+    return AutopilotStep(move, result, world.snapshot);
   }
 
   /// Проиграть [weeks] недель: до [weeks] закрытых счетов, затем открыть
@@ -187,10 +192,12 @@ class WorldAutopilot {
       if (st.action == AutopilotAction.payBills && st.result.ok) closed++;
     }
     if (world.canDo(WorldAction.startWeek) == null) {
+      final WorldResult r = world.startWeek();
       steps.add(
         AutopilotStep(
           const AutopilotMove(AutopilotAction.startWeek),
-          world.startWeek(),
+          r,
+          world.snapshot,
         ),
       );
     }

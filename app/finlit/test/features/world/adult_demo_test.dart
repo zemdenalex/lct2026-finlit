@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/domain/world/world_autopilot.dart';
+import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
-import 'package:finlit/features/world/demo/world_autopilot.dart';
 import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
@@ -22,9 +22,10 @@ Future<void> _step(WidgetTester tester) async {
 Future<void> _tap(WidgetTester tester, String key) async {
   final Finder f = find.byKey(ValueKey<String>(key));
   if (f.evaluate().isEmpty) {
-    // Сначала к началу списка, потом вниз до кнопки.
+    // Сначала к началу списка, потом вниз до кнопки. Прыжком, а не
+    // броском: журнал автопилота за 5 недель длиннее любого броска.
     final Finder list = find.byType(Scrollable).last;
-    await tester.fling(list, const Offset(0, 5000), 5000);
+    tester.state<ScrollableState>(list).position.jumpTo(0);
     await _step(tester);
     await tester.scrollUntilVisible(f, 200, scrollable: list);
   }
@@ -57,46 +58,45 @@ Future<void> _unlockAdult(WidgetTester tester) async {
 void main() {
   setUp(WorldDemoSession.clear);
 
-  // Ловит: автопилот зовёт действия не в той фазе, уводит баланс в минус
-  // или молча встаёт — демо «5 недель подряд» (ТЗ 2.5.13.2) не проходится.
-  test('автопилот: 5 недель на фейке, баланс не в минусе, стадия растёт', () {
-    final FakeWorld w = FakeWorld();
-    final AutopilotReport r = const WorldAutopilot().run(w, 5);
-
-    expect(r.stoppedBecause, isNull);
-    expect(r.weeks, hasLength(5));
-    expect(w.snapshot.weekNo, greaterThanOrEqualTo(5));
-    expect(r.balanceNeverNegative, isTrue);
-    for (final AutopilotWeek wk in r.weeks) {
-      expect(wk.minAvailable, greaterThanOrEqualTo(0));
-      expect(wk.minGoal, greaterThanOrEqualTo(0));
-      expect(wk.lines, isNotEmpty);
-    }
-    // Фейк: +3 очка в неделю (без нехватки, своими, отложено ≥ 10 %),
-    // пороги 4 / 9 — Москва на 3-й неделе, 15 очков к 5-й.
-    expect(r.weeks[2].stage, WorldStage.moscow);
-    expect(r.stage, WorldStage.moscow);
-    expect(r.growthPoints, 15);
-    expect(r.growthPoints, w.snapshot.growthPoints);
-
-    // Второй прогон продолжает с того же места.
-    const WorldAutopilot().run(w, 1);
-    expect(w.snapshot.weekNo, 6);
-  });
-
-  // Ловит: сброс в демо не возвращает мир к первому запуску.
-  testWidgets('демо: 5 недель, затем сброс с подтверждением → неделя 0',
+  // Ловит: панель не доводит настоящий мир до 5 закрытых недель, журнал
+  // автопилота не делится на недели, чек-лист не видит журнал движка
+  // (имена видов записей разошлись) или сброс не возвращает мир к первому
+  // запуску.
+  testWidgets('демо: 5 недель на движке, чек-лист по журналу, сброс → неделя 0',
       (WidgetTester tester) async {
     final WorldState ws =
         await pumpWorldScreen(tester, const WorldDemoScreen());
+    expect(ws.world, isA<WorldGame>());
     await _tap(tester, 'demo:auto5');
-    expect(ws.snapshot.weekNo, 5);
+    // Пять недель закрыты, шестая открыта с карманными, но без плана —
+    // как её увидит ребёнок.
+    expect(ws.snapshot.weekNo, 6);
+    expect(ws.phase, WeekPhase.planning);
     expect(find.byKey(const ValueKey<String>('demo:report')), findsOneWidget);
+    for (int week = 1; week <= 5; week++) {
+      expect(find.textContaining('Неделя $week: +'), findsOneWidget,
+          reason: 'неделя $week в журнале автопилота');
+    }
+    expect(find.textContaining('Неделя 6: +'), findsNothing);
+    expect(
+        find.textContaining('Баланс ни разу не ушёл в минус.'), findsOneWidget);
+    // Шаги «по журналу» отмечены журналом движка: план (5), смена (6),
+    // цель и копилка (8).
+    for (final int no in <int>[5, 6, 8]) {
+      final Finder step = find.byKey(ValueKey<String>('demo:step:$no'));
+      await tester.scrollUntilVisible(step, 200,
+          scrollable: find.byType(Scrollable).last);
+      expect(
+          find.descendant(
+              of: step, matching: find.text('Выполнено · по журналу')),
+          findsOneWidget,
+          reason: 'шаг $no');
+    }
 
     await _tap(tester, 'demo:reset');
     await tester.tap(find.byKey(const ValueKey<String>('demo:confirm:no')));
     await _step(tester);
-    expect(ws.snapshot.weekNo, 5, reason: 'отмена ничего не сбрасывает');
+    expect(ws.snapshot.weekNo, 6, reason: 'отмена ничего не сбрасывает');
 
     await _tap(tester, 'demo:reset');
     await tester.tap(find.byKey(const ValueKey<String>('demo:confirm:yes')));
@@ -110,8 +110,8 @@ void main() {
   // Ловит: взрослый (или ребёнок) сбрасывает игру одним тапом.
   testWidgets('взрослым: сброс только после подтверждения → онбординг',
       (WidgetTester tester) async {
-    final FakeWorld w = FakeWorld();
-    const WorldAutopilot().run(w, 2);
+    final WorldGame w = contentWorld();
+    WorldAutopilot(w).playWeeks(2);
     final WorldState ws = await pumpWorldScreen(
         tester, WorldAdultScreen(random: Random(1)),
         world: w);
@@ -123,13 +123,14 @@ void main() {
             .widget<Text>(find.byKey(const ValueKey<String>('adult:weeks'),
                 skipOffstage: false))
             .data,
-        'Игровых недель: 2');
+        'Игровых недель: 3',
+        reason: 'две недели закрыты, третья уже идёт');
 
     await _tap(tester, 'adult:reset');
-    expect(ws.snapshot.weekNo, 2, reason: 'один тап не сбрасывает');
+    expect(ws.snapshot.weekNo, 3, reason: 'один тап не сбрасывает');
     await tester.tap(find.byKey(const ValueKey<String>('adult:confirm:no')));
     await _step(tester);
-    expect(ws.snapshot.weekNo, 2);
+    expect(ws.snapshot.weekNo, 3);
 
     await _tap(tester, 'adult:reset');
     await tester.runAsync(() async {
@@ -143,6 +144,18 @@ void main() {
     expect(ws.phase, WeekPhase.onboarding);
     expect(ws.snapshot.weekNo, 0);
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
+  });
+
+  // Ловит: из нового мира не добраться до лицензий шрифтов (OFL 1.1 —
+  // текст лицензии идёт вместе со шрифтом, §3.3); раньше экран был только
+  // в настройках старой игры.
+  testWidgets('взрослым: «Лицензии» открывают экран лицензий',
+      (WidgetTester tester) async {
+    await pumpWorldScreen(tester, WorldAdultScreen(random: Random(5)));
+    await _unlockAdult(tester);
+    await _tap(tester, 'adult:licenses');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 
   // Ловит: неверный ответ на барьере открывает раздел.
@@ -163,7 +176,7 @@ void main() {
         of: find.byKey(ValueKey<String>(listKey)),
         matching: find.byType(Scrollable));
     // Сначала к началу списка, потом вниз до кнопки.
-    await tester.fling(list.first, const Offset(0, 5000), 5000);
+    tester.state<ScrollableState>(list.first).position.jumpTo(0);
     await _step(tester);
     await tester.scrollUntilVisible(f, 120, scrollable: list.first);
     await tester.pump();
@@ -176,8 +189,8 @@ void main() {
   // подтверждения.
   testWidgets('взрослым, альбомная 640×360, шрифт 1,3: барьер цифрами, сброс',
       (WidgetTester tester) async {
-    final FakeWorld w = FakeWorld();
-    const WorldAutopilot().run(w, 2);
+    final WorldGame w = contentWorld();
+    WorldAutopilot(w).playWeeks(2);
     final WorldState ws = await pumpWorldScreen(
         tester, WorldAdultScreen(random: Random(4)),
         world: w, size: landscape, textScale: 1.3);
@@ -231,7 +244,7 @@ void main() {
     await tapIn(tester, 'adult:list', 'adult:reset');
     await tester.tap(find.byKey(const ValueKey<String>('adult:confirm:no')));
     await _step(tester);
-    expect(ws.snapshot.weekNo, 2, reason: 'отмена ничего не сбрасывает');
+    expect(ws.snapshot.weekNo, 3, reason: 'отмена ничего не сбрасывает');
 
     await tapIn(tester, 'adult:list', 'adult:reset');
     await tester.runAsync(() async {
@@ -255,7 +268,7 @@ void main() {
         size: landscape, textScale: 1.3);
     expect(tester.takeException(), isNull);
     await tapIn(tester, 'demo:list', 'demo:auto5');
-    expect(ws.snapshot.weekNo, 5);
+    expect(ws.snapshot.weekNo, 6);
     expect(tester.takeException(), isNull);
     // Итог и журнал — в правой колонке, рядом с кнопками.
     final Finder report = find.byKey(const ValueKey<String>('demo:report'));
@@ -278,7 +291,7 @@ void main() {
   // Ловит: панель или раздел не помещаются на 360×640 при крупном шрифте.
   testWidgets('оба экрана помещаются на 360×640 при шрифте 1,3',
       (WidgetTester tester) async {
-    final FakeWorld w = FakeWorld();
+    final WorldGame w = contentWorld();
     await pumpWorldScreen(tester, const WorldDemoScreen(),
         world: w, textScale: 1.3);
     await _tap(tester, 'demo:auto1');
