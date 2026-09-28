@@ -12,11 +12,31 @@ import 'sprite_sheet.dart';
 ///
 /// 🔴 Только целые шаги (1× / 2× / 3×) и `FilterQuality.none` — иначе
 /// пиксели плывут (`assets/README.md`, `docs/game/ui-sound-style.md`).
+/// Для арта низкого разрешения; hi-res арт ([artDensity] > 1) масштабируется
+/// дробно.
 int pixelScaleFor(double frameHeight, double box) {
   if (frameHeight <= 0 || !box.isFinite) return 1;
   final int k = (box / frameHeight).floor();
   return k < 1 ? 1 : k;
 }
+
+final RegExp _density = RegExp(r'@(\d+(?:\.\d+)?)x\.png$');
+
+/// Плотность арта из имени файла: `stalinka@4x.png` — 4 пикселя исходника на
+/// логический пиксель. Без суффикса — 1 (прежний арт низкого разрешения).
+///
+/// Hi-res арт показывается в размере «пиксели / плотность» и уменьшается с
+/// `FilterQuality.medium` — крупных квадратов нет (`docs/design-system.md` §6).
+double artDensity(String path) {
+  final Match? m = _density.firstMatch(path);
+  final double d = m == null ? 1 : double.parse(m.group(1)!);
+  return d > 0 ? d : 1;
+}
+
+/// Как рисовать арт плотности [density]: hi-res — сглаженное уменьшение,
+/// низкое разрешение — чёткие пиксели.
+FilterQuality artFilter(double density) =>
+    density > 1 ? FilterQuality.medium : FilterQuality.none;
 
 /// Проигрывает тег спрайт-листа из реестра.
 ///
@@ -38,9 +58,11 @@ class SpriteAnim extends StatefulWidget {
   /// Тег анимации (`idle-1`, `walk`, `sleep`, `wake`). null — все кадры.
   final String? tag;
 
-  /// Целый масштаб. Не задан — наибольший, при котором кадр не выше [height];
-  /// нет и [height] — 1×.
-  final int? scale;
+  /// Масштаб в логических пикселях кадра. Не задан — hi-res кадр вписывается
+  /// в [height] (и в ширину родителя), прежний — наибольший целый, при котором
+  /// кадр не выше [height]; нет и [height] — 1×. Прежний арт округляет
+  /// масштаб до целого.
+  final double? scale;
   final double? height;
 
   final bool play;
@@ -176,26 +198,47 @@ class _SpriteAnimState extends State<SpriteAnim>
       return SizedBox(height: widget.height);
     }
     final Rect src = sheet.frames[_seq[_step]].rect;
-    final int k = widget.scale ??
-        (widget.height == null ? 1 : pixelScaleFor(src.height, widget.height!));
-    final Widget paint = CustomPaint(
-      size: Size(src.width * k, src.height * k),
-      painter: _FramePainter(image, src),
-    );
-    return Semantics(
-      label: widget.semanticLabel,
-      image: widget.semanticLabel != null,
-      excludeSemantics: true,
-      child: paint,
-    );
+    final double d = artDensity(widget.sprite.sheet);
+    final Size logical = src.size / d;
+    Widget paintAt(double k) => Semantics(
+          label: widget.semanticLabel,
+          image: widget.semanticLabel != null,
+          excludeSemantics: true,
+          child: CustomPaint(
+            size: logical * k,
+            painter: _FramePainter(image, src, artFilter(d)),
+          ),
+        );
+    if (d <= 1) {
+      final double? s = widget.scale;
+      final int k = s != null
+          ? (s.round() < 1 ? 1 : s.round())
+          : (widget.height == null
+              ? 1
+              : pixelScaleFor(src.height, widget.height!));
+      return paintAt(k.toDouble());
+    }
+    final double? s = widget.scale;
+    if (s != null) return paintAt(s);
+    final double? h = widget.height;
+    if (h == null) return paintAt(1);
+    // Вписать и по ширине: широкий питомец в узкой карточке не сплющивается.
+    return LayoutBuilder(builder: (BuildContext context, BoxConstraints c) {
+      double k = h / logical.height;
+      if (c.maxWidth.isFinite && logical.width * k > c.maxWidth) {
+        k = c.maxWidth / logical.width;
+      }
+      return paintAt(k);
+    });
   }
 }
 
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.image, this.src);
+  _FramePainter(this.image, this.src, this.filter);
 
   final ui.Image image;
   final Rect src;
+  final FilterQuality filter;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -204,22 +247,28 @@ class _FramePainter extends CustomPainter {
       src,
       Offset.zero & size,
       Paint()
-        ..filterQuality = FilterQuality.none
-        ..isAntiAlias = false,
+        ..filterQuality = filter
+        ..isAntiAlias = filter != FilterQuality.none,
     );
   }
 
   @override
-  bool shouldRepaint(_FramePainter old) => old.image != image || old.src != src;
+  bool shouldRepaint(_FramePainter old) =>
+      old.image != image || old.src != src || old.filter != filter;
 }
 
-/// Статичная пиксельная картинка (здание, фон комнаты) в целом масштабе.
+/// Статичная картинка мира (здание, фон комнаты).
+///
+/// Прежний арт — в целом масштабе с чёткими пикселями; hi-res ([artDensity]
+/// > 1) — в размере «пиксели / плотность × [scale]», сглаженное уменьшение.
 class PixelImage extends StatelessWidget {
   const PixelImage(this.path,
       {super.key, this.scale = 1, this.semanticLabel, this.fallback});
 
   final String? path;
-  final int scale;
+
+  /// Масштаб в логических пикселях. Прежний арт округляет его до целого.
+  final double scale;
   final String? semanticLabel;
 
   /// Что показать, если арта нет в реестре или файл не открылся.
@@ -230,11 +279,13 @@ class PixelImage extends StatelessWidget {
     final String? p = path;
     final Widget stub = fallback ?? const SizedBox.shrink();
     if (p == null) return stub;
+    final double d = artDensity(p);
+    final int whole = scale.round() < 1 ? 1 : scale.round();
     return Image.asset(
       p,
-      scale: 1 / scale,
-      filterQuality: FilterQuality.none,
-      isAntiAlias: false,
+      scale: d > 1 ? d / scale : 1 / whole,
+      filterQuality: artFilter(d),
+      isAntiAlias: d > 1,
       semanticLabel: semanticLabel,
       excludeFromSemantics: semanticLabel == null,
       errorBuilder: (_, __, ___) => stub,

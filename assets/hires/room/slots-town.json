@@ -1,0 +1,32 @@
+{
+  "_note": "Logical px of room-town@3x.png (source px / 3). Point = bottom-centre. Upload #30 right half. edge_* = colours of the side margins when the screen is wider than the room.",
+  "size": [
+    209,
+    371
+  ],
+  "floor_y": 226,
+  "edge_wall": "#b08a6a",
+  "edge_floor": "#7a4430",
+  "slots": {
+    "finni": {
+      "x": 100,
+      "y": 300,
+      "note": "feet on the floor"
+    },
+    "pet_bed": {
+      "x": 32,
+      "y": 228,
+      "note": "sleeping pet on the bed / mattress"
+    },
+    "pet_floor": {
+      "x": 165,
+      "y": 285,
+      "note": "pet by the desk when awake"
+    },
+    "item_sill": {
+      "x": 142,
+      "y": 184,
+      "note": "small purchased item on the window sill"
+    }
+  }
+}

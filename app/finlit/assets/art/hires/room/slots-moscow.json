@@ -1,0 +1,32 @@
+{
+  "_note": "Logical px of room-moscow@3x.png (source px / 3). Point = bottom-centre. Upload #31 right half. edge_* = colours of the side margins when the screen is wider than the room.",
+  "size": [
+    209,
+    371
+  ],
+  "floor_y": 222,
+  "edge_wall": "#a8805f",
+  "edge_floor": "#6e3c30",
+  "slots": {
+    "finni": {
+      "x": 108,
+      "y": 290,
+      "note": "feet on the floor"
+    },
+    "pet_bed": {
+      "x": 32,
+      "y": 212,
+      "note": "sleeping pet on the bed / mattress"
+    },
+    "pet_floor": {
+      "x": 165,
+      "y": 282,
+      "note": "pet by the desk when awake"
+    },
+    "item_sill": {
+      "x": 136,
+      "y": 182,
+      "note": "small purchased item on the window sill"
+    }
+  }
+}

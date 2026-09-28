@@ -376,9 +376,7 @@ class _CityMapState extends State<_CityMap> {
 
   Size _spriteSize(CityBuilding b) {
     final _Alpha? a = _alpha[b.id];
-    return a == null
-        ? _CityMap.box
-        : Size(a.width.toDouble(), a.height.toDouble());
+    return a == null ? _CityMap.box : a.size;
   }
 
   /// Прямоугольник спрайта при 1×: якорь — низ-центр.
@@ -443,7 +441,7 @@ class _CityMapState extends State<_CityMap> {
                     alignment: Alignment.bottomCenter,
                     child: PixelImage(
                       reg?.building(b.id),
-                      scale: k,
+                      scale: k.toDouble(),
                       fallback: _NoArt(b),
                     ),
                   ),
@@ -642,11 +640,17 @@ class _BuildingButton extends StatelessWidget {
 
 /// Альфа-канал спрайта здания: попадание тапа в силуэт, а не в коробку.
 class _Alpha {
-  _Alpha(this.width, this.height, this._rgba);
+  _Alpha(this.width, this.height, this._rgba, this.density);
 
   final int width;
   final int height;
   final Uint8List _rgba;
+
+  /// Пикселей картинки на логический пиксель (`@4x` в имени файла).
+  final double density;
+
+  /// Размер на карте при 1×, в логических пикселях.
+  Size get size => Size(width / density, height / density);
 
   static final Map<String, Future<_Alpha>> _cache = <String, Future<_Alpha>>{};
 
@@ -661,14 +665,15 @@ class _Alpha {
           img.width,
           img.height,
           px?.buffer.asUint8List() ?? Uint8List(0),
+          artDensity(path),
         );
         img.dispose();
         return a;
       }();
 
-  /// Непрозрачен ли пиксель в точке [p] (в пикселях спрайта).
+  /// Непрозрачен ли пиксель в точке [p] (в логических пикселях спрайта).
   bool opaqueAt(Offset p) {
-    final int x = p.dx.floor(), y = p.dy.floor();
+    final int x = (p.dx * density).floor(), y = (p.dy * density).floor();
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     final int i = (y * width + x) * 4 + 3;
     return i < _rgba.length && _rgba[i] > 16;
