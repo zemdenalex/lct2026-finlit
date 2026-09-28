@@ -104,7 +104,7 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 | Параметр | Значение |
 |---|---|
 | Размер `app-release.apk` | 72 380 584 байт (69,0 МБ) |
-| Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team, OU=H004, O=lct2026-finlit, L=Moscow, C=RU` |
+| Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`) |
 | `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 1`, `versionName 0.1.0`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
 Рост с 50,5 МБ (19.09, старый интерфейс) — пиксель-арт высокого разрешения (~13 МБ, `assets/art/hires/`) и три ABI в одном файле.
