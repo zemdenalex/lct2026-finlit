@@ -25,10 +25,10 @@ class AssetRegistry {
   /// Каталог копии арта внутри сборки.
   static const String base = 'assets/art/';
 
-  static Future<AssetRegistry>? _shared;
-
-  /// Реестр из бандла приложения; читается один раз за запуск.
-  static Future<AssetRegistry> load() => _shared ??=
+  /// Реестр из бандла приложения. Строку кеширует сам `rootBundle`, поэтому
+  /// своего статического кеша нет: будущее, созданное в зоне одного теста,
+  /// не должно оставаться «вечно ждущим» для следующего (комната без арта).
+  static Future<AssetRegistry> load() =>
       rootBundle.loadString('${base}registry.json').then(AssetRegistry.parse);
 
   final Map<String, Object?> _root;

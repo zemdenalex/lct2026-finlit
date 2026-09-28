@@ -74,9 +74,6 @@ class SpriteAnim extends StatefulWidget {
 
 class _SpriteAnimState extends State<SpriteAnim>
     with SingleTickerProviderStateMixin {
-  static final Map<String, Future<SpriteSheet>> _sheets =
-      <String, Future<SpriteSheet>>{};
-
   SpriteSheet? _sheet;
   ui.Image? _image;
   ImageStream? _stream;
@@ -116,8 +113,10 @@ class _SpriteAnimState extends State<SpriteAnim>
 
   Future<void> _load() async {
     final SpriteRef ref = widget.sprite;
-    final SpriteSheet sheet = await (_sheets[ref.data] ??=
-        rootBundle.loadString(ref.data).then(SpriteSheet.parse));
+    // Строку кеширует rootBundle; своего статического кеша нет (см.
+    // AssetRegistry.load).
+    final SpriteSheet sheet =
+        await rootBundle.loadString(ref.data).then(SpriteSheet.parse);
     if (!mounted || widget.sprite != ref) return;
     _sheet = sheet;
     _resolveImage(ref.sheet);

@@ -81,9 +81,8 @@ class RoomArt {
   /// Слоты комнаты [id]; своих нет — прежние.
   RoomSlots slotsFor(String? id) => byRoom[id] ?? slots;
 
-  static Future<RoomArt>? _shared;
-
-  static Future<RoomArt> load() => _shared ??= () async {
+  /// Без статического кеша — см. [AssetRegistry.load].
+  static Future<RoomArt> load() => () async {
         final AssetRegistry reg = await AssetRegistry.load();
         Future<RoomSlots?> read(String id) async {
           final String? path = reg.roomSlots(id: id);
