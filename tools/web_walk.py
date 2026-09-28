@@ -5,7 +5,7 @@
 Each step clicks the first button whose label contains the text ('=' prefix: exact label),
 'type:TEXT' types into the focused field, 'wait:N' waits N ms. After every step: a screenshot
 out/NN.png and the list of buttons on screen. A step whose button is missing stops the walk —
-that is either a changed screen or a button TalkBack cannot press (tests/features/world/semantics_tap_test.dart).
+that is either a changed screen or a button TalkBack cannot press (app/finlit/test/features/world/semantics_tap_test.dart).
 Viewport: VP=800x360 (default). Needs `pip install playwright` and Microsoft Edge.
 
 Clicks go to the semantics DOM node (element.click()), not the canvas: Flutter's canvas swallows
