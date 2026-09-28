@@ -50,6 +50,7 @@ class WorldDemoScreen extends StatefulWidget {
     (WorldRoutes.event, 'S10 · Событие'),
     (WorldRoutes.review, 'S11 · Итоги недели'),
     (WorldRoutes.adult, 'S14 · Взрослым'),
+    (WorldRoutes.settings, 'S15 · Настройки'),
     (WorldRoutes.sprites, 'Спрайты (разработка)'),
   ];
 

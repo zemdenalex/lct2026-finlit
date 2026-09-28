@@ -84,10 +84,12 @@ class _Body extends StatelessWidget {
         _Toggle(
           key: WorldSettingsScreen.soundKey,
           title: 'Звуки',
-          // По факту: в мире звучит только системный щелчок с вибрацией,
-          // когда смена сделана верно. Музыки и озвучки нет.
-          text: 'Щелчок и вибрация, когда смена получилась. '
-              'Выключено — тишина.',
+          // По факту: игра сама звучит только щелчком с вибрацией, когда
+          // смена сделана верно (`context.cue`). Музыки и озвучки нет.
+          // 🔴 Щелчок на каждое касание кнопки на Android играет система
+          // («Звук касаний»), а не игра, — тумблер его не гасит, и подпись
+          // не обещает «полную тишину»: об этом сказано в блоке ниже.
+          text: 'Щелчок и вибрация, когда смена получилась.',
           value: s.soundOn,
           onChanged: (bool v) => apply(s.copyWith(soundOn: v)),
         ),
@@ -108,8 +110,8 @@ class _Body extends StatelessWidget {
       children: <Widget>[
         Text(
             'Монеты, цель и что изменилось всегда написаны на экране. '
-            '«Убрать анимацию» в настройках телефона тоже выключает '
-            'движение.',
+            'Щелчок при нажатии кнопок — звук телефона, он выключается '
+            'в настройках телефона, как и «Убрать анимацию».',
             style: kitSoft),
       ],
     );
@@ -159,14 +161,14 @@ class _Body extends StatelessWidget {
           child: ListView(
             key: const ValueKey<String>('settings:list'),
             padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.sm, Gap.md),
-            children: <Widget>[feel, note],
+            children: <Widget>[feel],
           ),
         ),
         Expanded(
           child: ListView(
             key: const ValueKey<String>('settings:list:more'),
             padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.md),
-            children: <Widget>[about],
+            children: <Widget>[about, note],
           ),
         ),
       ],

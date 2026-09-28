@@ -29,6 +29,9 @@ class FinniApp extends StatelessWidget {
       title: 'Финни',
       debugShowCheckedModeBanner: false,
       theme: motion ? buildAppTheme() : _stillTheme,
+      // Смена темы при переключении — тоже анимация (AnimatedTheme): с
+      // выключенными анимациями она мгновенная.
+      themeAnimationDuration: motion ? kThemeAnimationDuration : Duration.zero,
       // Приложение только на русском: TalkBack должен говорить «Назад»,
       // а не «Back».
       locale: const Locale('ru'),
