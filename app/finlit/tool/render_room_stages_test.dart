@@ -64,23 +64,28 @@ void main() {
       await shoot(
           tester,
           'stages-${box.key}',
-          Size(b.width * 3 + 16, b.height * 2 + 8),
+          Size(b.width * 3 + 16, b.height * 3 + 16),
           (RoomArt art, AssetRegistry reg) => Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  for (final bool awake in <bool>[false, true])
+                  for (final (String sp, String? pet, bool awake)
+                      in <(String, String?, bool)>[
+                    ('finni-a1', 'pet_kitten', false),
+                    ('finni-a2', 'pet_frog', true),
+                    ('finni-a3', 'pet_dog', true),
+                  ])
                     for (final WorldStage st in WorldStage.values)
                       SizedBox.fromSize(
                         size: b,
                         child: RoomScene(
                           art: art,
                           stage: st,
-                          species: awake ? 'finni-a2' : 'finni-a1',
+                          species: sp,
                           idleTag: 'idle-1',
                           finniName: 'Финни',
                           happiness: 5,
-                          petId: awake ? 'pet_frog' : 'pet_kitten',
+                          petId: pet,
                           petAwake: awake,
                           decorId: 'plant_small',
                         ),
