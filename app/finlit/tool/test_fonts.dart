@@ -32,4 +32,19 @@ Future<void> loadAppFonts() async {
               ByteData.sublistView(f.readAsBytesSync()))))
         .load();
   }
+  // Material-иконки тоже шрифт: без него каждая `Icon` на скриншоте —
+  // пустой квадрат. Файл лежит в кеше Flutter SDK рядом с flutter_tester
+  // (…/bin/cache/artifacts/engine/<платформа>/flutter_tester).
+  final File icons = File.fromUri(File(Platform.resolvedExecutable)
+      .parent
+      .parent
+      .parent
+      .uri
+      .resolve('material_fonts/materialicons-regular.otf'));
+  if (icons.existsSync()) {
+    await (FontLoader('MaterialIcons')
+          ..addFont(Future<ByteData>.value(
+              ByteData.sublistView(icons.readAsBytesSync()))))
+        .load();
+  }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/world_theme.dart';
+
 import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
 import 'demo/world_demo_screen.dart';
@@ -47,18 +49,19 @@ class JobPlayArgs {
 }
 
 final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
-  WorldRoutes.onboarding: (_) => const WorldOnboardingScreen(),
-  WorldRoutes.room: (_) => const RoomScreen(),
-  WorldRoutes.city: (_) => const CityScreen(),
-  WorldRoutes.shop: (_) => const WorldShopScreen(),
-  WorldRoutes.petShop: (_) => const PetShopScreen(),
-  WorldRoutes.jobs: (_) => const JobBoardScreen(),
-  WorldRoutes.job: (_) => const JobPlayScreen(),
-  WorldRoutes.leisure: (_) => const LeisureScreen(),
-  WorldRoutes.piggy: (_) => const PiggyScreen(),
-  WorldRoutes.event: (_) => const EventScreen(),
-  WorldRoutes.review: (_) => const WeekReviewScreen(),
-  WorldRoutes.sprites: (_) => const SpriteTestScreen(),
-  WorldRoutes.adult: (_) => const WorldAdultScreen(),
-  WorldRoutes.demo: (_) => const WorldDemoScreen(),
+  WorldRoutes.onboarding: (_) =>
+      const WorldTheme(child: WorldOnboardingScreen()),
+  WorldRoutes.room: (_) => const WorldTheme(child: RoomScreen()),
+  WorldRoutes.city: (_) => const WorldTheme(child: CityScreen()),
+  WorldRoutes.shop: (_) => const WorldTheme(child: WorldShopScreen()),
+  WorldRoutes.petShop: (_) => const WorldTheme(child: PetShopScreen()),
+  WorldRoutes.jobs: (_) => const WorldTheme(child: JobBoardScreen()),
+  WorldRoutes.job: (_) => const WorldTheme(child: JobPlayScreen()),
+  WorldRoutes.leisure: (_) => const WorldTheme(child: LeisureScreen()),
+  WorldRoutes.piggy: (_) => const WorldTheme(child: PiggyScreen()),
+  WorldRoutes.event: (_) => const WorldTheme(child: EventScreen()),
+  WorldRoutes.review: (_) => const WorldTheme(child: WeekReviewScreen()),
+  WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
+  WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
+  WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
 };

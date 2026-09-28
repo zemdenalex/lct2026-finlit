@@ -8,6 +8,12 @@ the background transparent.
     python tools/pixel_clean.py in.png --px 16 --colors 24
     python tools/pixel_clean.py folder/                # every png in a folder
     python tools/pixel_clean.py grid.png --grid 2      # a 2x2 batch answer -> 4 tiles
+    python tools/pixel_clean.py grid.png --grid 2 --hires          # keep the resolution (see below)
+    python tools/pixel_clean.py pair.png --grid 1 --cols 2 --hires --keep-bg   # two rooms side by side
+
+--hires keeps GPT's resolution instead of snapping to the true grid: the grid-snapped sprite is ~60 px
+wide and turns into big squares when shown at phone size, which the team found hard on children's eyes
+(28.09). Output: <name>_hi.png — background removed (unless --keep-bg), trimmed, longest side <= --max.
 
 Writes next to the input: <name>_px.png (true size) and <name>_px4.png (x4 preview).
 Needs Pillow (pip install pillow).
@@ -98,14 +104,18 @@ def remove_bg(im: Image.Image, tol: int) -> Image.Image:
     return im
 
 
-def split_grid(path: Path, n: int) -> list[Path]:
-    """ChatGPT answers the batch prompts with an n x n grid; cut it into tiles first."""
+def split_grid(path: Path, n: int, cols: int | None = None) -> list[Path]:
+    """ChatGPT answers the batch prompts with an n x n grid; cut it into tiles first.
+
+    `cols` overrides the column count for non-square answers (two rooms side by side: n=1, cols=2).
+    """
     im = Image.open(path).convert("RGBA")
-    tw, th = im.width // n, im.height // n
+    nc = cols or n
+    tw, th = im.width // nc, im.height // n
     out = []
     for r in range(n):
-        for c in range(n):
-            tile = path.with_name(f"{path.stem}-{r * n + c + 1}.png")
+        for c in range(nc):
+            tile = path.with_name(f"{path.stem}-{r * nc + c + 1}.png")
             # a 3% inset drops the thin frame GPT draws between tiles
             ix, iy = int(tw * 0.03), int(th * 0.03)
             im.crop((c * tw + ix, r * th + iy, (c + 1) * tw - ix, (r + 1) * th - iy)).save(tile)
@@ -177,6 +187,41 @@ def clean(path: Path, px: float | None, colors: int, tol: int, keep_bg: bool) ->
     print(f"{path.name}: grid {n:g}px -> {out.width}x{out.height}, {ncol} colours")
 
 
+def drop_strays(im: Image.Image, keep: float = 0.08) -> Image.Image:
+    """Erase opaque islands smaller than `keep` x the largest one.
+
+    A grid cell of a GPT batch answer often catches the tip of the neighbouring tile (a spire, a roof
+    edge) at its border; the trim would then keep that sliver and shrink the real sprite.
+    """
+    import numpy as np
+    from scipy import ndimage
+
+    a = np.array(im)
+    labels, n = ndimage.label(a[:, :, 3] > 0)
+    if n < 2:
+        return im
+    sizes = ndimage.sum(np.ones_like(labels), labels, range(1, n + 1))
+    small = [i + 1 for i, sz in enumerate(sizes) if sz < keep * sizes.max()]
+    a[np.isin(labels, small)] = 0
+    return Image.fromarray(a)
+
+
+def clean_hires(path: Path, tol: int, keep_bg: bool, max_side: int) -> None:
+    """Background off, trimmed, full resolution kept (no grid snap, no palette cut)."""
+    im = Image.open(path).convert("RGBA")
+    if not keep_bg:
+        im = drop_strays(remove_bg(im, tol))
+        bbox = im.getchannel("A").point(lambda a: 255 if a > 0 else 0).getbbox()
+        if bbox:
+            im = im.crop(bbox)
+    if max(im.size) > max_side:
+        k = max_side / max(im.size)
+        im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    out = path.with_name(f"{path.stem}_hi.png")
+    im.save(out, optimize=True)
+    print(f"{path.name}: -> {out.name} {im.width}x{im.height}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
@@ -185,14 +230,21 @@ def main() -> None:
     ap.add_argument("--tol", type=int, default=60, help="background colour tolerance")
     ap.add_argument("--keep-bg", action="store_true", help="for rooms and scenes")
     ap.add_argument("--grid", type=int, default=1, help="cut an N x N grid into tiles first (batch prompts give 2)")
+    ap.add_argument("--cols", type=int, help="columns when the grid is not square (rows = --grid)")
+    ap.add_argument("--hires", action="store_true", help="keep resolution: no grid snap, no palette cut")
+    ap.add_argument("--max", type=int, default=512, help="--hires: longest side of the output")
     a = ap.parse_args()
     src = Path(a.src)
-    files = sorted(p for p in src.glob("*.png") if not p.stem.endswith(("_px", "_px4")) and not p.stem[-2:-1] == "-") if src.is_dir() else [src]
+    files = sorted(p for p in src.glob("*.png") if not p.stem.endswith(("_px", "_px4", "_hi")) and not p.stem[-2:-1] == "-") if src.is_dir() else [src]
     if not files:
         sys.exit("no png files")
     for f in files:
-        for tile in split_grid(f, a.grid) if a.grid > 1 else [f]:
-            clean(tile, a.px, a.colors, a.tol, a.keep_bg)
+        split = a.grid > 1 or (a.cols or 1) > 1
+        for tile in split_grid(f, a.grid, a.cols) if split else [f]:
+            if a.hires:
+                clean_hires(tile, a.tol, a.keep_bg, a.max)
+            else:
+                clean(tile, a.px, a.colors, a.tol, a.keep_bg)
 
 
 if __name__ == "__main__":
