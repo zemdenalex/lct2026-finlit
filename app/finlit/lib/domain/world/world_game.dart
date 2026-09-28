@@ -295,6 +295,37 @@ class WorldGame implements World {
   }
 
   @override
+  List<({String id, String title})> get demoEvents =>
+      <({String id, String title})>[
+        for (final WorldEventSpec e in config.events)
+          (id: e.id, title: e.title),
+      ];
+
+  @override
+  WorldResult demoShowEvent(String eventId) {
+    if (_state.phase != WeekPhase.living) {
+      return _phaseBlock('event').refusal;
+    }
+    final WorldEventSpec? e = config.event(eventId);
+    if (e == null) {
+      return WorldResult.refused(
+          'demo.event.unknown', 'Такого события нет: $eventId.');
+    }
+    if (_state.pendingEventId == e.id) {
+      return WorldResult.refused(
+          'demo.event.pending', '«${e.title}» уже ждёт выбора.');
+    }
+    _write(WorldDemoKind.showEvent, 'demo.event',
+        args: <String, Object?>{'eventId': e.id});
+    return WorldResult(
+      ok: true,
+      reasonCode: 'demo.event',
+      reason: 'Событие недели: «${e.title}». Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Событие (S10)',
+    );
+  }
+
+  @override
   JobOffer? offer(String jobId, {String? variant}) {
     final WorldJob? job = config.job(jobId, variant);
     return job == null ? null : _offerFor(job);

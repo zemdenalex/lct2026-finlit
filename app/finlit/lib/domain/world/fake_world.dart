@@ -444,6 +444,39 @@ class FakeWorld implements World {
   }
 
   @override
+  List<({String id, String title})> get demoEvents =>
+      <({String id, String title})>[
+        for (final _FakeEvent e in _events) (id: e.id, title: e.title),
+      ];
+
+  /// Демо «Показать событие» (ТЗ 2.5.8.5) — у фейка событие недели
+  /// подменяется, у домена запись `demo.showEvent`.
+  @override
+  WorldResult demoShowEvent(String eventId) {
+    if (_phase != WeekPhase.living) return _phaseBlock('event').refusal;
+    _FakeEvent? e;
+    for (final _FakeEvent x in _events) {
+      if (x.id == eventId) e = x;
+    }
+    if (e == null) {
+      return WorldResult.refused(
+          'demo.event.unknown', 'Такого события нет: $eventId.');
+    }
+    if (_pending?.id == e.id) {
+      return WorldResult.refused(
+          'demo.event.pending', '«${e.title}» уже ждёт выбора.');
+    }
+    _weekEventId = e.id;
+    _eventResolved = false;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'demo.event',
+      reason: 'Событие недели: «${e.title}». Монеты, ⚡ и 😊 не менялись.',
+      nextStep: 'Событие (S10)',
+    );
+  }
+
+  @override
   JobOffer? offer(String jobId, {String? variant}) {
     for (final _Job j in _jobs) {
       if (j.id == jobId && j.variant == variant) return _offerFor(j);

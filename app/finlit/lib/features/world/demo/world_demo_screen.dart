@@ -31,6 +31,11 @@ import '../../../core/world_theme.dart';
 /// `demo.unlockAllJobs` в журнале: переживает перезапуск, стирается сбросом.
 /// Второй раз кнопка выключена — эффект один.
 ///
+/// «Показать событие» (ТЗ 2.5.8.5) — список всех событий мира
+/// ([World.demoEvents]); выбранное становится событием недели
+/// ([World.demoShowEvent], запись `demo.showEvent`) и открывается S10, где
+/// выбор идёт обычным путём. Только пока неделя идёт.
+///
 /// 🟡 Чего нет в контракте — кнопка видна, но выключена с объяснением:
 /// «Полная ⚡».
 ///
@@ -113,6 +118,46 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
   void _unlockJobs() {
     final WorldResult r = _state.act((World w) => w.demoUnlockAllJobs());
     setState(() => _last = r);
+  }
+
+  /// Список всех событий → выбранное становится событием недели → S10.
+  Future<void> _pickEvent() async {
+    final List<({String id, String title})> all = _state.world.demoEvents;
+    final String? id = await showDialog<String>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('Какое событие показать?'),
+        contentPadding: const EdgeInsets.fromLTRB(0, Gap.sm, 0, 0),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            key: const ValueKey<String>('demo:events:list'),
+            shrinkWrap: true,
+            children: <Widget>[
+              for (final ({String id, String title}) e in all)
+                ListTile(
+                  key: ValueKey<String>('demo:event:${e.id}'),
+                  minTileHeight: 48,
+                  title: Text(e.title, style: kitText),
+                  onTap: () => Navigator.of(c).pop(e.id),
+                ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            key: const ValueKey<String>('demo:events:cancel'),
+            style: TextButton.styleFrom(minimumSize: kitButton),
+            onPressed: () => Navigator.of(c).pop(),
+            child: const Text('Отмена'),
+          ),
+        ],
+      ),
+    );
+    if (id == null || !mounted) return;
+    final WorldResult r = _state.act((World w) => w.demoShowEvent(id));
+    setState(() => _last = r);
+    if (r.ok) _go(WorldRoutes.event);
   }
 
   void _endWeek() {
@@ -290,6 +335,17 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
                     'на неделю, и уходит после выбора.'
                 : 'Ждёт выбора — в городе над зданием «!».',
             onPressed: event == null ? null : () => _go(WorldRoutes.event),
+          ),
+          _Action(
+            id: 'showEvent',
+            icon: Icons.list_alt_rounded,
+            title: 'Показать событие',
+            text: st.phase == WeekPhase.living
+                ? 'Любое из ${w.demoEvents.length} событий — сразу, без '
+                    'условий и расписания. Монеты, ⚡ и 😊 не меняются, '
+                    'выбор — как обычно.'
+                : 'Доступно, когда неделя идёт: после плана недели.',
+            onPressed: st.phase == WeekPhase.living ? _pickEvent : null,
           ),
         ],
       ),

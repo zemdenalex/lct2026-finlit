@@ -335,6 +335,10 @@ class WorldState {
       foodId = a['foodId']! as String;
     } else if (k == WorldDemoKind.unlockAllJobs) {
       allJobsUnlocked = true;
+    } else if (k == WorldDemoKind.showEvent) {
+      // Демо «Показать событие»: ждёт выбора, как показанное по расписанию,
+      // но расписание (последний показ, лимит недели) не трогается.
+      pendingEventId = a['eventId']! as String;
     } else if (k == WorldLedgerKind.sleep) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.sleep;

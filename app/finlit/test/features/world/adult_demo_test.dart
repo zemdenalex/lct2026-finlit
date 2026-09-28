@@ -8,6 +8,7 @@ import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
+import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -156,6 +157,28 @@ void main() {
         find.byKey(const ValueKey<String>('demo:jobs')), 200,
         scrollable: find.byType(Scrollable).last);
     expect(jobsButton(), isNotNull, reason: 'сброс снимает демо-запись');
+  });
+
+  // Ловит: «Показать событие» (ТЗ 2.5.8.5) не даёт выбрать событие вне
+  // расписания или S10 после выбора показывает не его (пусто или событие по
+  // расписанию).
+  testWidgets('демо: «Показать событие» → любое событие открывается в S10',
+      (WidgetTester tester) async {
+    final WorldGame w = contentWorld();
+    ok(w.startWeek());
+    ok(w.plan(needs: 250, wants: 0, goal: 0));
+    const String id = 'grandma_gift'; // min_week 2: в неделю 1 не придёт
+    expect(w.pendingEvent?.id, isNot(id));
+    final String title = contentConfig.event(id)!.title;
+    await pumpWorldScreen(tester, const WorldDemoScreen(), world: w);
+
+    await _tap(tester, 'demo:showEvent');
+    await _tap(tester, 'demo:event:$id');
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        find.descendant(
+            of: find.byType(EventScreen), matching: find.text(title)),
+        findsOneWidget);
   });
 
   // Ловит: взрослый (или ребёнок) сбрасывает игру одним тапом.
