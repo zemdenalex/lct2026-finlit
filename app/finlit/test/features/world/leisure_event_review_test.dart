@@ -243,6 +243,54 @@ void main() {
         expect(find.text('room probe'), findsOneWidget);
       });
 
+      // Ловит (ТЗ 2.5.5.3): итоги показывают «было / стало» вместо плана
+      // против факта, или числа не те, что ребёнок разложил и что вышло.
+      testWidgets('после счетов: план против факта по НУЖНО / ХОЧУ / ЦЕЛЬ',
+          (WidgetTester tester) async {
+        final World w = livingWorld(); // план: 250 / 0 / 0
+        ok(w.sleep());
+        await pumpReview(tester, w);
+        await tap(tester, 'review:pay');
+
+        String row(String env) {
+          final Finder f = find.byKey(ValueKey<String>('review:planfact:$env'));
+          expect(f, findsOneWidget, reason: env);
+          return tester
+              .widget<Text>(find.descendant(of: f, matching: find.byType(Text)))
+              .textSpan!
+              .toPlainText()
+              .replaceAll(' ', ' ');
+        }
+
+        final WeekPlanFact fact = w.weekHistory.last;
+        expect(fact.need.actual, greaterThan(250), reason: 'счёт больше плана');
+        expect(
+            row('need'),
+            allOf(contains('НУЖНО'), contains('план 250'),
+                contains('счета ${fact.need.actual}')));
+        expect(row('want'), allOf(contains('ХОЧУ'), contains('план 0')));
+        expect(row('goal'), allOf(contains('ЦЕЛЬ'), contains('план 0')));
+        expect(find.byKey(const ValueKey<String>('review:takeaway')),
+            findsOneWidget);
+      });
+
+      // Ловит: итоги, открытые второй раз, снова предлагают оплатить счета
+      // (флага «оплачено» раньше не было) и не показывают план и факт.
+      testWidgets('открыты после оплаты — сразу итог, без кнопок оплаты',
+          (WidgetTester tester) async {
+        final World w = livingWorld();
+        ok(w.sleep());
+        ok(w.payBills());
+        await pumpReview(tester, w);
+        expect(find.byKey(const ValueKey<String>('review:pay')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('review:bills_result')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('review:planfact:need')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('review:new_week')),
+            findsOneWidget);
+      });
+
       testWidgets('из копилки — с подтверждением, баланс не в минусе',
           (WidgetTester tester) async {
         final World w = livingWorld();
