@@ -1,5 +1,12 @@
+import 'dart:io';
+
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/data/world_config_from_content.dart';
+import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/fake_world.dart';
+import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -15,9 +22,80 @@ const Map<String, Size> bothOrientations = <String, Size>{
   'портрет 360×640': portrait,
 };
 
+/// Числа мира из `assets/content/world/*.json` — те же файлы, что едут в
+/// сборку. Читаются синхронно и один раз: так конфиг доступен и в теле
+/// `testWidgets`, где настоящий асинхронный ввод-вывод не завершается.
+final WorldConfig contentConfig = worldConfigFromContent(WorldContent.parse(
+  economy: _readContent('economy.json'),
+  jobs: _readContent('jobs.json'),
+  events: _readContent('events.json'),
+));
+
+String _readContent(String file) =>
+    File('${WorldContentLoader.base}/$file').readAsStringSync();
+
+/// Настоящий движок на числах из контента — как в приложении
+/// (`openSavedWorld`), только без диска.
+WorldGame contentWorld({
+  OnboardingProgress onboarding = const OnboardingProgress(),
+  OnboardingSave? saveOnboarding,
+}) =>
+    WorldGame(
+        config: contentConfig,
+        onboarding: onboarding,
+        saveOnboarding: saveOnboarding);
+
+/// На каком мире гоняется экран.
+class WorldKind {
+  const WorldKind._(this.name, this._make);
+
+  final String name;
+  final World Function(OnboardingProgress, OnboardingSave?) _make;
+
+  World make({
+    OnboardingProgress onboarding = const OnboardingProgress(),
+    OnboardingSave? saveOnboarding,
+  }) =>
+      _make(onboarding, saveOnboarding);
+
+  @override
+  String toString() => name;
+}
+
+/// Фейк (`FakeWorld`) и настоящий движок (`WorldGame` из контента).
+///
+/// 🔴 Экран, который работает на фейке и ломается на движке, — это дыра в
+/// контракте, а не повод убрать движок из теста.
+final List<WorldKind> worldKinds = <WorldKind>[
+  WorldKind._(
+      'FakeWorld',
+      (OnboardingProgress o, OnboardingSave? s) =>
+          FakeWorld(onboarding: o, saveOnboarding: s)),
+  WorldKind._(
+      'WorldGame',
+      (OnboardingProgress o, OnboardingSave? s) =>
+          contentWorld(onboarding: o, saveOnboarding: s)),
+];
+
+/// Каждый тест из [body] — на обоих мирах, в группах `FakeWorld` и
+/// `WorldGame`.
+void forEachWorld(void Function(WorldKind kind) body) {
+  for (final WorldKind k in worldKinds) {
+    group(k.name, () => body(k));
+  }
+}
+
+/// Действие настройки теста обязано пройти: отказ здесь — это дыра в
+/// контракте, а не будущая загадочная ошибка ниже по тесту.
+WorldResult ok(WorldResult r) {
+  expect(r.ok, isTrue, reason: 'настройка теста: $r');
+  return r;
+}
+
 /// Экран нового мира с [WorldState] над ним — без AppState и диска.
 ///
-/// [world] по умолчанию — FakeWorld. Маршруты нового мира подключены,
+/// [world] по умолчанию — настоящий движок из контента ([contentWorld]).
+/// Сброс собирает новый мир того же вида. Маршруты нового мира подключены,
 /// так что переходы между экранами тоже проверяются.
 Future<WorldState> pumpWorldScreen(
   WidgetTester tester,
@@ -27,7 +105,10 @@ Future<WorldState> pumpWorldScreen(
   Size size = const Size(360, 640),
   double textScale = 1,
 }) async {
-  final WorldState ws = state ?? WorldState(world);
+  final World w = world ?? contentWorld();
+  final WorldState ws = state ??
+      WorldState.persistent(w,
+          freshWorld: w is FakeWorld ? FakeWorld.new : contentWorld);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

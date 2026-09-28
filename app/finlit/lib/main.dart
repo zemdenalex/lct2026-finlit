@@ -8,22 +8,24 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'app_state.dart';
 import 'core/speaker.dart';
-import 'data/onboarding_store.dart';
 import 'data/storage.dart';
-import 'domain/world/contract.dart';
-import 'domain/world/fake_world.dart';
+import 'data/world_save.dart';
 import 'features/world/world_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicenses);
   final Storage storage = await openDefaultStorage();
-  // Новый мир (поток B): пока FakeWorld. Онбординг продолжается после
-  // перезапуска (A14); сброс стирает сохранённый прогресс.
-  final OnboardingSave saveOnboarding = saveOnboardingTo(storage);
-  final World world = FakeWorld(
-    onboarding: await loadOnboarding(storage),
-    saveOnboarding: saveOnboarding,
+  // Новый мир: журнал и онбординг — оба у SavedWorld (A16). Он сам
+  // сохраняет после каждого действия, [SavedWorld.freshWorld] даёт мир для
+  // сброса, [SavedWorld.forget] стирает сохранённое.
+  //
+  // До первого кадра здесь читаются три файла контента мира и сохранённый
+  // журнал (свёртка). Испорченное сохранение не бросает — мир начинается
+  // заново.
+  final SavedWorld saved = await openSavedWorld(
+    read: rootBundle.loadString,
+    storage: storage,
   );
   runApp(
     MultiProvider(
@@ -31,9 +33,9 @@ Future<void> main() async {
         ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
         ChangeNotifierProvider<WorldState>(
           create: (_) => WorldState.persistent(
-            world,
-            freshWorld: () => FakeWorld(saveOnboarding: saveOnboarding),
-            onReset: () => clearOnboarding(storage),
+            saved.world,
+            freshWorld: saved.freshWorld,
+            onReset: saved.forget,
           ),
         ),
       ],

@@ -4,19 +4,24 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
-import '../../../domain/world/fake_world.dart';
+import '../../../domain/world/world_autopilot.dart';
+import '../../../domain/world/world_entry.dart';
+import '../../../domain/world/world_game.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
-import 'world_autopilot.dart';
 import 'world_checklist.dart';
 
 /// S16 — панель «Проверка» нового мира (`docs/game/demo-mode.md`, ТЗ 2.5.13.2).
 ///
 /// Сброс тестового профиля, автопилот на 1 / 5 недель и «до 3-й стадии»
-/// (только действия [World], [WorldAutopilot]), «Закончить неделю», переход
-/// на любой экран нового мира и чек-лист Приложения А.
+/// (доменный [WorldAutopilot]: только действия мира, журнал пишет сам
+/// [WorldGame]), «Закончить неделю», переход на любой экран нового мира и
+/// чек-лист Приложения А по журналу.
+///
+/// Автопилот и отметки «по журналу» есть только у [WorldGame]: на другом
+/// [World] (тестовый фейк) кнопки автопилота выключены с объяснением.
 ///
 /// Событие недели — из мира (`World.pendingEvent`, A10): кнопка ведёт в S10,
 /// когда событие ждёт выбора.
@@ -53,31 +58,26 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
   AutopilotReport? _report;
   WorldResult? _last;
 
-  static const WorldAutopilot _autopilot = WorldAutopilot();
-
   WorldState get _state => context.read<WorldState>();
 
-  void _runWeeks(int n) {
-    AutopilotReport? report;
-    final WorldResult r = _state.act((World w) {
-      report = _autopilot.run(w, n);
-      return _summary(report!, 'Сыграно недель: ${report!.weeks.length}.');
-    });
-    setState(() {
-      _report = report;
-      _last = r;
-    });
-  }
+  void _runWeeks(int n) => _autopilot((WorldAutopilot a) => a.playWeeks(n),
+      (AutopilotReport r) => 'Сыграно недель: ${r.weeks.length}.');
 
-  void _toStage3() {
+  void _toStage3() => _autopilot(
+      (WorldAutopilot a) => a.playToStage(WorldStage.moscow),
+      (AutopilotReport r) => r.weeks.isEmpty
+          ? 'Финни уже на 3-й стадии.'
+          : 'До 3-й стадии — недель: ${r.weeks.length}.');
+
+  /// Кнопки автопилота включены только на [WorldGame] — см. [build].
+  void _autopilot(List<AutopilotStep> Function(WorldAutopilot a) play,
+      String Function(AutopilotReport r) head) {
     AutopilotReport? report;
     final WorldResult r = _state.act((World w) {
-      report = _autopilot.playToStage(w, WorldStage.moscow);
-      return _summary(
-          report!,
-          report!.weeks.isEmpty
-              ? 'Финни уже на 3-й стадии.'
-              : 'До 3-й стадии — недель: ${report!.weeks.length}.');
+      final int before = w.snapshot.growthPoints;
+      report = AutopilotReport.of(play(WorldAutopilot(w as WorldGame)),
+          pointsBefore: before, now: w.snapshot);
+      return _summary(report!, head(report!));
     });
     setState(() {
       _report = report;
@@ -158,9 +158,11 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final ResourceSnapshot s = st.snapshot;
     final World w = st.world;
     final PendingEvent? event = w.pendingEvent;
-    final Set<String>? kinds = w is FakeWorld
-        ? w.log.map((({String kind, String reason}) e) => e.kind).toSet()
+    final bool engine = w is WorldGame;
+    final Set<String>? kinds = w is WorldGame
+        ? w.journal.map((WorldEntry e) => e.kind.name).toSet()
         : null;
+    VoidCallback? auto(VoidCallback run) => engine ? run : null;
     final List<WorldCheckStep> steps = WorldChecklist.of(
       snapshot: s,
       phase: st.phase,
@@ -193,28 +195,30 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
       _Section(
         title: 'Автопилот',
         children: <Widget>[
-          const Text(
-              'Действия ребёнка подряд: план → смена → в копилку → '
-              '«Спать» → счета.',
+          Text(
+              engine
+                  ? 'Действия ребёнка подряд: план → смены → в копилку → '
+                      'досуг → «Спать» → счета.'
+                  : 'Недоступно: автопилот играет только на настоящем мире.',
               style: kitSoft),
           _Action(
             id: 'auto1',
             icon: Icons.skip_next_rounded,
             title: 'Сыграть 1 неделю',
-            onPressed: () => _runWeeks(1),
+            onPressed: auto(() => _runWeeks(1)),
           ),
           _Action(
             id: 'auto5',
             icon: Icons.fast_forward_rounded,
             title: 'Сыграть 5 недель',
-            onPressed: () => _runWeeks(5),
+            onPressed: auto(() => _runWeeks(5)),
           ),
           _Action(
             id: 'stage3',
             icon: Icons.trending_up_rounded,
             title: 'Дойти до 3-й стадии',
             text: 'Играет недели, пока Финни не переедет в Москву.',
-            onPressed: _toStage3,
+            onPressed: auto(_toStage3),
           ),
           if (!land && _report != null) _ReportView(report: _report!),
         ],
@@ -277,8 +281,9 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
         'Панель для эксперта (ТЗ 2.5.13.2): обязательные этапы подряд '
         'без ожидания.\n\n'
         'Автопилот играет недели теми же действиями, что ребёнок: план, '
-        'одна самая дешёвая смена, остальное в копилку, «Спать», счета. '
-        'Под ним — что случилось каждую неделю.\n\n'
+        'хорошие смены, остальное в копилку, досуг, «Спать», счета — и '
+        'открывает следующую неделю. Под ним — что случилось каждую '
+        'неделю.\n\n'
         'Чек-лист отмечает шаги Приложения А сам, по журналу и ресурсам.';
 
     if (!land) {
@@ -521,4 +526,106 @@ class _Checklist extends StatelessWidget {
             ),
         ],
       );
+}
+
+/// Одна неделя прогона автопилота — для журнала на панели.
+class AutopilotWeek {
+  const AutopilotWeek({
+    required this.weekNo,
+    required this.lines,
+    required this.stage,
+    required this.growthPoints,
+    required this.pointsGained,
+  });
+
+  final int weekNo;
+
+  /// Что произошло, по шагам — `reason` каждого действия.
+  final List<String> lines;
+
+  final WorldStage stage;
+  final int growthPoints;
+  final int pointsGained;
+}
+
+/// Прогон автопилота по неделям: шаги доменного [WorldAutopilot],
+/// разрезанные по оплаченным счетам.
+class AutopilotReport {
+  const AutopilotReport({
+    required this.weeks,
+    required this.stage,
+    required this.growthPoints,
+    required this.balanceNeverNegative,
+    this.stoppedBecause,
+  });
+
+  /// Разрезать [steps] на недели: неделя кончается оплаченными счетами.
+  /// Шаги после последних счетов (открытие следующей недели) дописываются
+  /// к последней неделе. [pointsBefore] — очки роста до прогона, [now] —
+  /// мир после него.
+  factory AutopilotReport.of(
+    List<AutopilotStep> steps, {
+    required int pointsBefore,
+    required ResourceSnapshot now,
+  }) {
+    final List<AutopilotWeek> weeks = <AutopilotWeek>[];
+    List<String> lines = <String>[];
+    int points = pointsBefore;
+    bool nonNegative = true;
+    String? stopped;
+    for (final AutopilotStep st in steps) {
+      final ResourceSnapshot a = st.after;
+      if (a.need < 0 ||
+          a.want < 0 ||
+          a.free < 0 ||
+          a.goal < 0 ||
+          a.unallocated < 0) {
+        nonNegative = false;
+      }
+      if (st.result.ok) {
+        lines.add(st.result.reason);
+      } else {
+        stopped ??= st.result.reason;
+        lines.add('Не вышло: ${st.result.reason}');
+      }
+      if (st.action == AutopilotAction.payBills && st.result.ok) {
+        weeks.add(AutopilotWeek(
+          weekNo: a.weekNo,
+          lines: List<String>.unmodifiable(lines),
+          stage: a.stage,
+          growthPoints: a.growthPoints,
+          pointsGained: a.growthPoints - points,
+        ));
+        points = a.growthPoints;
+        lines = <String>[];
+      }
+    }
+    if (lines.isNotEmpty && weeks.isNotEmpty) {
+      final AutopilotWeek last = weeks.removeLast();
+      weeks.add(AutopilotWeek(
+        weekNo: last.weekNo,
+        lines: List<String>.unmodifiable(<String>[...last.lines, ...lines]),
+        stage: last.stage,
+        growthPoints: last.growthPoints,
+        pointsGained: last.pointsGained,
+      ));
+    }
+    return AutopilotReport(
+      weeks: List<AutopilotWeek>.unmodifiable(weeks),
+      stage: now.stage,
+      growthPoints: now.growthPoints,
+      balanceNeverNegative: nonNegative,
+      stoppedBecause: stopped,
+    );
+  }
+
+  final List<AutopilotWeek> weeks;
+  final WorldStage stage;
+  final int growthPoints;
+
+  /// Ни один конверт, кошелёк и копилка ни на одном шаге не ушли в минус.
+  final bool balanceNeverNegative;
+
+  /// Первый отказ мира за прогон; null — отказов не было.
+  final String? stoppedBecause;
 }

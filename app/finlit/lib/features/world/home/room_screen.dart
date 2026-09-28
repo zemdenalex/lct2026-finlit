@@ -137,7 +137,8 @@ class _RoomScreenState extends State<RoomScreen> {
               '«Сейчас» подсказывает следующий шаг. «В город» — работа, '
               'покупки и отдых. «Спать» — закончить неделю пораньше и '
               'получить бонус.\n\n'
-              'Нажми на Финни — он скажет, как себя чувствует.'),
+              'Нажми на Финни — он скажет, как себя чувствует.\n\n'
+              '🔒 — раздел для взрослого.'),
         ),
         actions: <Widget>[
           TextButton(
@@ -193,12 +194,25 @@ class _RoomScreenState extends State<RoomScreen> {
 
     final Widget hud = WorldHud(
       snapshot: snap,
-      trailing: IconButton(
-        key: const ValueKey<String>('room:help'),
-        tooltip: 'Что здесь?',
-        onPressed: _help,
-        icon: const Text('?',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // Раздел взрослого (S14, ТЗ 2.5.12) — за барьером на самом
+          // экране; оттуда же режим проверки (S16).
+          IconButton(
+            key: const ValueKey<String>('room:adult'),
+            tooltip: 'Взрослым',
+            onPressed: () => _go(WorldRoutes.adult),
+            icon: const Icon(Icons.lock_outline_rounded),
+          ),
+          IconButton(
+            key: const ValueKey<String>('room:help'),
+            tooltip: 'Что здесь?',
+            onPressed: _help,
+            icon: const Text('?',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+        ],
       ),
     );
     final Widget scene = FutureBuilder<RoomArt>(
@@ -445,8 +459,8 @@ class _InfoCard extends StatelessWidget {
 
 /// Нижняя панель: один тап до плана, заданий, покупок и копилки (ТЗ 2.5.3.2).
 ///
-/// 🟡 «Прогресс» и «Взрослым» из спеки не показаны: в маршрутах нового
-/// мира таких экранов нет.
+/// 🟡 «Прогресс» из спеки не показан: в маршрутах нового мира такого
+/// экрана нет. «Взрослым» — значок 🔒 в HUD.
 ///
 /// [compact] — альбомная: значок и подпись в строку, высота ровно 48 dp,
 /// чтобы комнате над панелью хватило высоты на масштаб ×2.

@@ -2,7 +2,6 @@ import 'dart:collection';
 
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/jobs/games/courier_game.dart';
 import 'package:finlit/features/world/jobs/games/gardener_game.dart';
 import 'package:finlit/features/world/jobs/games/programmer_game.dart';
@@ -13,18 +12,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
-FakeWorld _living() => FakeWorld()
-  ..startWeek()
-  ..plan(needs: 100, wants: 100, goal: 0);
+World _living(WorldKind kind) {
+  final World w = kind.make();
+  ok(w.startWeek());
+  ok(w.plan(needs: 100, wants: 100, goal: 0));
+  return w;
+}
 
 /// Мир с купленным транспортом: копим стипендию, пока не хватит на велосипед.
-FakeWorld _withTransport() {
-  final FakeWorld w = FakeWorld();
+World _withTransport(WorldKind kind) {
+  final World w = kind.make();
   for (int week = 0; week < 20; week++) {
-    w.startWeek();
+    ok(w.startWeek());
     final ResourceSnapshot s = w.snapshot;
-    w.plan(needs: 0, wants: 0, goal: s.unallocated);
-    if (w.snapshot.goal >= 1800) break;
+    ok(w.plan(needs: 0, wants: 0, goal: s.unallocated));
+    if (w.snapshot.goal >= w.catalogItem('transport_bike')!.price) break;
     w.sleep();
     w.payBills();
   }
@@ -259,30 +261,33 @@ void main() {
       expect(scores, <double>[1]);
     });
 
-    testWidgets('в экране смены: ставка не зависит от политых, 360×640 при 1,3',
-        (WidgetTester tester) async {
-      final FakeWorld world = _living();
-      final JobOffer offer = world.offer('gardener')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(
-          tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
-          world: world, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      // Крупный шрифт — спокойный темп. Ничего не поливаем.
-      for (int t = 0; t < gardenerCalmTurns; t++) {
-        await _tap(tester, 'gardener:next');
-      }
-      expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineLow));
-      await _tap(tester, 'gardener:done');
-      expect(world.snapshot.free - free, offer.pay);
-      expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey<String>('job:result:pay')))
-              .data,
-          '+${offer.pay}');
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'в экране смены: ставка не зависит от политых, 360×640 при 1,3 · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('gardener')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
+            world: world, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        // Крупный шрифт — спокойный темп. Ничего не поливаем.
+        for (int t = 0; t < gardenerCalmTurns; t++) {
+          await _tap(tester, 'gardener:next');
+        }
+        expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineLow));
+        await _tap(tester, 'gardener:done');
+        expect(world.snapshot.free - free, offer.pay);
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(const ValueKey<String>('job:result:pay')))
+                .data,
+            '+${offer.pay}');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('курьер', () {
@@ -318,27 +323,30 @@ void main() {
       expect(scores, <double>[1]);
     });
 
-    testWidgets('в экране смены: с ошибками платит ставку; 360×640 при 1,3',
-        (WidgetTester tester) async {
-      final FakeWorld world = _withTransport();
-      final JobOffer offer = world.offer('courier', variant: 'near')!;
-      expect(offer.locked, isFalse);
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(tester,
-          const JobPlayScreen(args: JobPlayArgs('courier', variant: 'near')),
-          world: world, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      await _playCourierNearWithMistakes(tester);
-      expect(world.snapshot.free - free,
-          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
-      expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey<String>('job:result:pay')))
-              .data,
-          '+${offer.pay}');
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'в экране смены: с ошибками платит ставку; 360×640 при 1,3 · $kind',
+          (WidgetTester tester) async {
+        final World world = _withTransport(kind);
+        final JobOffer offer = world.offer('courier', variant: 'near')!;
+        expect(offer.locked, isFalse);
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(tester,
+            const JobPlayScreen(args: JobPlayArgs('courier', variant: 'near')),
+            world: world, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _playCourierNearWithMistakes(tester);
+        expect(world.snapshot.free - free,
+            inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(const ValueKey<String>('job:result:pay')))
+                .data,
+            '+${offer.pay}');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('программист', () {
@@ -395,148 +403,172 @@ void main() {
       }
     });
 
-    testWidgets('в экране смены: с ошибкой платит ставку; 360×640 при 1,3',
-        (WidgetTester tester) async {
-      final FakeWorld world = _living();
-      final JobOffer offer = world.offer('programmer', variant: 'medium')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(
-          tester,
-          const JobPlayScreen(
-              args: JobPlayArgs('programmer', variant: 'medium')),
-          world: world,
-          textScale: 1.3);
-      await _tap(tester, 'job:start');
-      await _playRobotWithMistake(tester);
-      expect(world.snapshot.free - free,
-          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
-      expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey<String>('job:result:pay')))
-              .data,
-          '+${offer.pay}');
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'в экране смены: с ошибкой платит ставку; 360×640 при 1,3 · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('programmer', variant: 'medium')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester,
+            const JobPlayScreen(
+                args: JobPlayArgs('programmer', variant: 'medium')),
+            world: world,
+            textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _playRobotWithMistake(tester);
+        expect(world.snapshot.free - free,
+            inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(const ValueKey<String>('job:result:pay')))
+                .data,
+            '+${offer.pay}');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   // Ловит: в основной, альбомной ориентации игра не влезает в 360 dp высоты
   // (переполнение) или поле уезжает так, что смену не пройти.
   group('альбомная 640×360 при шрифте 1,3', () {
-    testWidgets('садовник: огород 3 × 2 во всю высоту, ходы до итога',
-        (WidgetTester tester) async {
-      final FakeWorld world = _living();
-      final JobOffer offer = world.offer('gardener')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(
-          tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
-          world: world, size: landscape, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      // Все шесть грядок видны сразу, кнопка хода — справа от них.
-      for (int i = 0; i < gardenerBeds; i++) {
-        final Rect bed =
-            tester.getRect(find.byKey(ValueKey<String>('gardener:bed:$i')));
-        expect(bed.bottom, lessThanOrEqualTo(landscape.height));
-        expect(bed.height, greaterThanOrEqualTo(48));
-      }
-      expect(
-          tester
-              .getRect(find.byKey(const ValueKey<String>('gardener:next')))
-              .left,
-          greaterThan(tester
-              .getRect(find.byKey(const ValueKey<String>('gardener:bed:2')))
-              .right));
-      await _playGardenerCalm(tester, tapGreenOnce: true);
-      expect(_textIn(tester, 'gardener:summary'), contains(gardenerLineGreat));
-      await _tap(tester, 'gardener:done');
-      expect(world.snapshot.free - free, offer.pay + offer.efficiencyBonusMax);
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets('садовник: огород 3 × 2 во всю высоту, ходы до итога · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('gardener')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
+            world: world, size: landscape, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        // Все шесть грядок видны сразу, кнопка хода — справа от них.
+        for (int i = 0; i < gardenerBeds; i++) {
+          final Rect bed =
+              tester.getRect(find.byKey(ValueKey<String>('gardener:bed:$i')));
+          expect(bed.bottom, lessThanOrEqualTo(landscape.height));
+          expect(bed.height, greaterThanOrEqualTo(48));
+        }
+        expect(
+            tester
+                .getRect(find.byKey(const ValueKey<String>('gardener:next')))
+                .left,
+            greaterThan(tester
+                .getRect(find.byKey(const ValueKey<String>('gardener:bed:2')))
+                .right));
+        await _playGardenerCalm(tester, tapGreenOnce: true);
+        expect(
+            _textIn(tester, 'gardener:summary'), contains(gardenerLineGreat));
+        await _tap(tester, 'gardener:done');
+        expect(
+            world.snapshot.free - free, offer.pay + offer.efficiencyBonusMax);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
-    testWidgets('курьер: карта слева, стрелки справа; ошибки и доставка',
-        (WidgetTester tester) async {
-      final FakeWorld world = _withTransport();
-      final JobOffer offer = world.offer('courier', variant: 'near')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(tester,
-          const JobPlayScreen(args: JobPlayArgs('courier', variant: 'near')),
-          world: world, size: landscape, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      await _playCourierNearWithMistakes(tester);
-      expect(world.snapshot.free - free,
-          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
-      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'курьер: карта слева, стрелки справа; ошибки и доставка · $kind',
+          (WidgetTester tester) async {
+        final World world = _withTransport(kind);
+        final JobOffer offer = world.offer('courier', variant: 'near')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(tester,
+            const JobPlayScreen(args: JobPlayArgs('courier', variant: 'near')),
+            world: world, size: landscape, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _playCourierNearWithMistakes(tester);
+        expect(world.snapshot.free - free,
+            inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+        expect(
+            find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-      // Дальний заказ, 9 × 9: карта целиком на экране и левее стрелок.
-      await tester.pumpWidget(const SizedBox());
-      await pumpWorldScreen(tester,
-          const JobPlayScreen(args: JobPlayArgs('courier', variant: 'far')),
-          world: _withTransport(), size: landscape, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      await _tap(tester, 'courier:parcel:p3');
-      await _tap(tester, 'courier:toRoute');
-      final Rect goal = tester
-          .getRect(find.byKey(const ValueKey<String>('courier:cell:8:8')));
-      expect(goal.bottom, lessThanOrEqualTo(landscape.height));
-      final Rect down = tester
-          .getRect(find.byKey(const ValueKey<String>('courier:move:down')));
-      expect(
-          tester
-              .getRect(find.byKey(const ValueKey<String>('courier:move:left')))
-              .left,
-          greaterThan(goal.right));
-      expect(down.bottom, lessThanOrEqualTo(landscape.height));
-      for (final String m in _route(courierOrderFor('far'))) {
-        await _tap(tester, 'courier:move:$m');
-      }
-      await _tap(tester, 'courier:done');
-      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // Дальний заказ, 9 × 9: карта целиком на экране и левее стрелок.
+        await tester.pumpWidget(const SizedBox());
+        await pumpWorldScreen(tester,
+            const JobPlayScreen(args: JobPlayArgs('courier', variant: 'far')),
+            world: _withTransport(kind), size: landscape, textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _tap(tester, 'courier:parcel:p3');
+        await _tap(tester, 'courier:toRoute');
+        final Rect goal = tester
+            .getRect(find.byKey(const ValueKey<String>('courier:cell:8:8')));
+        expect(goal.bottom, lessThanOrEqualTo(landscape.height));
+        final Rect down = tester
+            .getRect(find.byKey(const ValueKey<String>('courier:move:down')));
+        expect(
+            tester
+                .getRect(
+                    find.byKey(const ValueKey<String>('courier:move:left')))
+                .left,
+            greaterThan(goal.right));
+        expect(down.bottom, lessThanOrEqualTo(landscape.height));
+        for (final String m in _route(courierOrderFor('far'))) {
+          await _tap(tester, 'courier:move:$m');
+        }
+        await _tap(tester, 'courier:done');
+        expect(
+            find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
-    testWidgets('программист: три панели, ошибка на шаге и исправление',
-        (WidgetTester tester) async {
-      final FakeWorld world = _living();
-      final JobOffer offer = world.offer('programmer', variant: 'medium')!;
-      final int free = world.snapshot.free;
-      await pumpWorldScreen(
-          tester,
-          const JobPlayScreen(
-              args: JobPlayArgs('programmer', variant: 'medium')),
-          world: world,
-          size: landscape,
-          textScale: 1.3);
-      await _tap(tester, 'job:start');
-      // Устройство, программа и блоки — рядом, слева направо.
-      final Rect device = tester
-          .getRect(find.byKey(const ValueKey<String>('programmer:device')));
-      final Rect slot = tester
-          .getRect(find.byKey(const ValueKey<String>('programmer:slot:0')));
-      final Rect run =
-          tester.getRect(find.byKey(const ValueKey<String>('programmer:run')));
-      expect(device.right, lessThan(slot.left));
-      expect(slot.right, lessThan(run.left));
-      expect(run.bottom, lessThanOrEqualTo(landscape.height));
-      await _playRobotWithMistake(tester);
-      expect(world.snapshot.free - free,
-          inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
-      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets(
+          'программист: три панели, ошибка на шаге и исправление · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        final JobOffer offer = world.offer('programmer', variant: 'medium')!;
+        final int free = world.snapshot.free;
+        await pumpWorldScreen(
+            tester,
+            const JobPlayScreen(
+                args: JobPlayArgs('programmer', variant: 'medium')),
+            world: world,
+            size: landscape,
+            textScale: 1.3);
+        await _tap(tester, 'job:start');
+        // Устройство, программа и блоки — рядом, слева направо.
+        final Rect device = tester
+            .getRect(find.byKey(const ValueKey<String>('programmer:device')));
+        final Rect slot = tester
+            .getRect(find.byKey(const ValueKey<String>('programmer:slot:0')));
+        final Rect run = tester
+            .getRect(find.byKey(const ValueKey<String>('programmer:run')));
+        expect(device.right, lessThan(slot.left));
+        expect(slot.right, lessThan(run.left));
+        expect(run.bottom, lessThanOrEqualTo(landscape.height));
+        await _playRobotWithMistake(tester);
+        expect(world.snapshot.free - free,
+            inInclusiveRange(offer.pay, offer.pay + offer.efficiencyBonusMax));
+        expect(
+            find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
-    testWidgets('программист: полив (6 шагов, 7 блоков) проходится',
-        (WidgetTester tester) async {
-      final FakeWorld world = _living();
-      await pumpWorldScreen(tester,
-          const JobPlayScreen(args: JobPlayArgs('programmer', variant: 'hard')),
-          world: world, size: landscape, textScale: 1.3);
-      await _tap(tester, 'job:start');
-      await _addBlocks(tester, programmerTaskFor('hard').solution);
-      await _tap(tester, 'programmer:run');
-      await _tap(tester, 'programmer:done');
-      expect(find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    for (final WorldKind kind in worldKinds) {
+      testWidgets('программист: полив (6 шагов, 7 блоков) проходится · $kind',
+          (WidgetTester tester) async {
+        final World world = _living(kind);
+        await pumpWorldScreen(
+            tester,
+            const JobPlayScreen(
+                args: JobPlayArgs('programmer', variant: 'hard')),
+            world: world,
+            size: landscape,
+            textScale: 1.3);
+        await _tap(tester, 'job:start');
+        await _addBlocks(tester, programmerTaskFor('hard').solution);
+        await _tap(tester, 'programmer:run');
+        await _tap(tester, 'programmer:done');
+        expect(
+            find.byKey(const ValueKey<String>('job:result')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

@@ -1,6 +1,5 @@
 import 'package:finlit/core/art/sprite_anim.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
@@ -9,10 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
-/// Неделя идёт, все карманные в копилке: 600 накоплено, тратить нечего.
-FakeWorld _savedWorld() {
-  final FakeWorld w = FakeWorld()..startWeek();
-  expect(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated).ok, isTrue);
+/// Неделя идёт, все карманные в копилке (и стартовый подарок), тратить
+/// нечего.
+World _savedWorld(WorldKind kind) {
+  final World w = kind.make();
+  ok(w.startWeek());
+  ok(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated));
   return w;
 }
 
@@ -60,236 +61,150 @@ String _text(WidgetTester tester, String key) => tester
     .join(' ');
 
 void main() {
-  // Ловит: превью счёта врёт — ребёнок покупает питомца, а со следующей
-  // недели счёт другой, чем ему показали до покупки.
-  testWidgets('превью счёта недели = счёт мира через неделю после питомца',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    await _pump(tester, const PetShopScreen(), w);
-
-    await _tap(tester, 'buy:pet_fish');
-    final RegExpMatch m =
-        RegExp(r'(\d+) → (\d+)').firstMatch(_text(tester, 'bill:preview'))!;
-    expect(int.parse(m[1]!), w.snapshot.weeklyBill);
-    final int promised = int.parse(m[2]!);
-    expect(promised, greaterThan(w.snapshot.weeklyBill));
-
-    await _tap(tester, 'confirm:yes');
-    expect(w.snapshot.owned, contains('pet_fish'));
-    // На этой неделе рыбка ещё не ест.
-    expect(w.snapshot.weeklyBill, int.parse(m[1]!));
-
-    expect(w.sleep().ok, isTrue);
-    expect(w.payBills().ok, isTrue);
-    expect(w.startWeek().ok, isTrue);
-    expect(w.snapshot.weeklyBill, promised);
-  });
-
-  // Ловит: при нехватке экран молчит, даёт нажать или что-то списывает.
-  // Причина — та, что вернул бы мир (`canDo`), с суммой из каталога мира.
-  testWidgets('покупка без денег: кнопка погашена, причина мира на карточке',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    await _pump(tester, const WorldShopScreen(), w);
-    final ResourceSnapshot before = w.snapshot;
-    final int price = w.catalogItem('poster_city')!.price;
-
-    await tester.tap(find.text('Хочу'));
-    await _step(tester);
-    final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
-    await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
-    expect(tester.widget<FilledButton>(buy).onPressed, isNull);
-    final BlockReason block = w.canDo(WorldAction.buy, id: 'poster_city')!;
-    expect(block.text, contains('Не хватает $price'));
-    expect(_text(tester, 'block:poster_city'), contains(block.text));
-    expect(_text(tester, 'block:poster_city'), contains(block.nextStep!));
-
-    await tester.tap(buy, warnIfMissed: false);
-    await _step(tester);
-    expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
-    final ResourceSnapshot after = w.snapshot;
-    expect(after.available, before.available);
-    expect(after.goal, before.goal);
-    expect(after.owned, before.owned);
-  });
-
-  testWidgets('питомец дороже копилки: причина мира, копилка цела',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    await _pump(tester, const PetShopScreen(), w);
-    final int short = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
-
-    final Finder buy = find.byKey(const ValueKey<String>('buy:pet_dog'));
-    await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
-    expect(_text(tester, 'block:pet_dog'), contains('Не хватает $short'));
-    await tester.tap(buy, warnIfMissed: false);
-    await _step(tester);
-
-    expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
-    expect(w.snapshot.goal, 600);
-    expect(w.snapshot.owned, isNot(contains('pet_dog')));
-  });
-
-  // Ловит: цена на карточке разошлась с каталогом мира.
-  testWidgets('карточки зоомагазина: цена и корм из каталога мира',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    await _pump(tester, const PetShopScreen(), w);
-    final WorldCatalogItem fish = w.catalogItem('pet_fish')!;
-    final String card = _text(tester, 'card:pet_fish');
-    expect(card, contains(fish.title));
-    expect(card, contains('Корм ${fish.weeklyCost} в неделю'));
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey<String>('card:pet_fish')),
-            matching: find.textContaining('${fish.price}')),
-        findsWidgets);
-  });
-
-  // Ловит: в копилке кнопка «Купить» есть, хотя мир откажет, или причина
-  // своя, а не мира.
-  testWidgets('копилка: цель не по карману — причина мира вместо покупки',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    w.chooseGoal('pet_dog');
-    await _pump(tester, const PiggyScreen(), w);
-    expect(find.byKey(const ValueKey<String>('piggy:buy')), findsNothing);
-    expect(_text(tester, 'piggy:block'),
-        contains(w.canDo(WorldAction.buy, id: 'pet_dog')!.text));
-
-    // Цель по карману — выбрана через экран, кнопка появилась.
-    await _tap(tester, 'goal:pet_fish');
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey<String>('piggy:buy')), -200,
-        scrollable: _list.first);
-    expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
-  });
-
-  // Ловит: снятие без отдельного подтверждения (ТЗ 2.5.7.5).
-  testWidgets('снять из копилки — только после подтверждения',
-      (WidgetTester tester) async {
-    final FakeWorld w = _savedWorld();
-    await _pump(tester, const PiggyScreen(), w);
-
-    for (int i = 0; i < 5; i++) {
-      await _tap(tester, 'withdraw:plus');
-    }
-    await _tap(tester, 'withdraw:go');
-    expect(find.textContaining('было 600 → станет 550'), findsOneWidget);
-    await _tap(tester, 'confirm:no');
-    expect(w.snapshot.goal, 600);
-
-    await _tap(tester, 'withdraw:go');
-    await _tap(tester, 'confirm:yes');
-    expect(w.snapshot.goal, 550);
-    expect(w.snapshot.free, 50);
-  });
-
-  // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.
-  for (final (String name, Widget screen) in <(String, Widget)>[
-    ('магазин', const WorldShopScreen()),
-    ('зоомагазин', const PetShopScreen()),
-    ('копилка', const PiggyScreen()),
-  ]) {
-    testWidgets('$name влезает в 360×640 при шрифте 1,3',
+  forEachWorld((WorldKind kind) {
+    // Ловит: превью счёта врёт — ребёнок покупает питомца, а со следующей
+    // недели счёт другой, чем ему показали до покупки.
+    testWidgets('превью счёта недели = счёт мира через неделю после питомца',
         (WidgetTester tester) async {
-      final FakeWorld w = _savedWorld();
-      w.chooseGoal('pet_fish');
-      await _pump(tester, screen, w, textScale: 1.3);
-      expect(tester.takeException(), isNull);
-      if (screen is PetShopScreen) {
-        expect(find.byType(SpriteAnim), findsWidgets);
-      }
-      if (screen is WorldShopScreen) {
-        for (final String tab in <String>['Хочу', 'Одежда']) {
-          await tester.tap(find.text(tab));
-          await _step(tester);
-          expect(tester.takeException(), isNull);
-        }
-      }
-      await tester.drag(_list.first, const Offset(0, -2000));
-      await _step(tester);
-      expect(tester.takeException(), isNull);
-    });
-  }
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PetShopScreen(), w);
 
-  group('альбомная 640×360', () {
-    // Ловит: в основной ориентации список — растянутый портретный столбик,
-    // и на экране высотой 360 dp видна одна карточка.
-    testWidgets('магазин: еда тремя карточками в ряд, вкладки в шапке',
-        (WidgetTester tester) async {
-      await _pump(tester, const WorldShopScreen(), _savedWorld(),
-          size: landscape);
-      final Rect a = tester
-          .getRect(find.byKey(const ValueKey<String>('card:food_simple')));
-      final Rect b = tester
-          .getRect(find.byKey(const ValueKey<String>('card:food_regular')));
-      expect(a.top, b.top);
-      expect(a.right, lessThan(b.left));
-      // Вкладки — в строке заголовка, над HUD.
-      expect(
-          tester.getRect(find.byKey(const ValueKey<String>('tab:want'))).bottom,
-          lessThanOrEqualTo(48));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('зоомагазин: питомцы по два в ряд, покупка работает',
-        (WidgetTester tester) async {
-      final FakeWorld w = _savedWorld();
-      await _pump(tester, const PetShopScreen(), w, size: landscape);
-      final Rect fish =
-          tester.getRect(find.byKey(const ValueKey<String>('card:pet_fish')));
-      final Rect hamster = tester
-          .getRect(find.byKey(const ValueKey<String>('card:pet_hamster')));
-      expect(fish.top, hamster.top);
       await _tap(tester, 'buy:pet_fish');
+      final RegExpMatch m =
+          RegExp(r'(\d+) → (\d+)').firstMatch(_text(tester, 'bill:preview'))!;
+      expect(int.parse(m[1]!), w.snapshot.weeklyBill);
+      final int promised = int.parse(m[2]!);
+      expect(promised, greaterThan(w.snapshot.weeklyBill));
+
       await _tap(tester, 'confirm:yes');
       expect(w.snapshot.owned, contains('pet_fish'));
-      // Итог справа от сетки, не над ней.
-      expect(
-          tester
-              .getRect(find.byKey(const ValueKey<String>('result:card')))
-              .left,
-          greaterThan(320));
-      expect(tester.takeException(), isNull);
+      // На этой неделе рыбка ещё не ест.
+      expect(w.snapshot.weeklyBill, int.parse(m[1]!));
+
+      expect(w.sleep().ok, isTrue);
+      expect(w.payBills().ok, isTrue);
+      expect(w.startWeek().ok, isTrue);
+      expect(w.snapshot.weeklyBill, promised);
     });
 
-    testWidgets('копилка: цель слева, перенос справа; снятие с подтверждением',
+    // Ловит: при нехватке экран молчит, даёт нажать или что-то списывает.
+    // Причина — та, что вернул бы мир (`canDo`), с суммой из каталога мира.
+    testWidgets('покупка без денег: кнопка погашена, причина мира на карточке',
         (WidgetTester tester) async {
-      final FakeWorld w = _savedWorld();
-      w.chooseGoal('pet_fish');
-      await _pump(tester, const PiggyScreen(), w, size: landscape);
-      final Rect goal =
-          tester.getRect(find.byKey(const ValueKey<String>('piggy:goal')));
-      final Rect deposit =
-          tester.getRect(find.byKey(const ValueKey<String>('piggy:deposit')));
-      expect(goal.right, lessThan(deposit.left));
-      expect(goal.top, deposit.top);
+      final World w = _savedWorld(kind);
+      await _pump(tester, const WorldShopScreen(), w);
+      final ResourceSnapshot before = w.snapshot;
+      final int price = w.catalogItem('poster_city')!.price;
+
+      await tester.tap(find.text('Хочу'));
+      await _step(tester);
+      final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
+      await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
+      expect(tester.widget<FilledButton>(buy).onPressed, isNull);
+      final BlockReason block = w.canDo(WorldAction.buy, id: 'poster_city')!;
+      expect(block.text, contains('Не хватает $price'));
+      expect(_text(tester, 'block:poster_city'), contains(block.text));
+      expect(_text(tester, 'block:poster_city'), contains(block.nextStep!));
+
+      await tester.tap(buy, warnIfMissed: false);
+      await _step(tester);
+      expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
+      final ResourceSnapshot after = w.snapshot;
+      expect(after.available, before.available);
+      expect(after.goal, before.goal);
+      expect(after.owned, before.owned);
+    });
+
+    testWidgets('питомец дороже копилки: причина мира, копилка цела',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PetShopScreen(), w);
+      final int saved = w.snapshot.goal;
+      final int short = w.catalogItem('pet_dog')!.price - saved;
+
+      final Finder buy = find.byKey(const ValueKey<String>('buy:pet_dog'));
+      await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
+      expect(_text(tester, 'block:pet_dog'), contains('Не хватает $short'));
+      await tester.tap(buy, warnIfMissed: false);
+      await _step(tester);
+
+      expect(find.byKey(const ValueKey<String>('confirm:yes')), findsNothing);
+      expect(w.snapshot.goal, saved);
+      expect(w.snapshot.owned, isNot(contains('pet_dog')));
+    });
+
+    // Ловит: цена на карточке разошлась с каталогом мира.
+    testWidgets('карточки зоомагазина: цена и корм из каталога мира',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PetShopScreen(), w);
+      final WorldCatalogItem fish = w.catalogItem('pet_fish')!;
+      final String card = _text(tester, 'card:pet_fish');
+      expect(card, contains(fish.title));
+      expect(card, contains('Корм ${fish.weeklyCost} в неделю'));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey<String>('card:pet_fish')),
+              matching: find.textContaining('${fish.price}')),
+          findsWidgets);
+    });
+
+    // Ловит: в копилке кнопка «Купить» есть, хотя мир откажет, или причина
+    // своя, а не мира.
+    testWidgets('копилка: цель не по карману — причина мира вместо покупки',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      ok(w.chooseGoal('pet_dog'));
+      await _pump(tester, const PiggyScreen(), w);
+      expect(find.byKey(const ValueKey<String>('piggy:buy')), findsNothing);
+      expect(_text(tester, 'piggy:block'),
+          contains(w.canDo(WorldAction.buy, id: 'pet_dog')!.text));
+
+      // Цель по карману — выбрана через экран, кнопка появилась.
+      await _tap(tester, 'goal:pet_fish');
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey<String>('piggy:buy')), -200,
+          scrollable: _list.first);
+      expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
+    });
+
+    // Ловит: снятие без отдельного подтверждения (ТЗ 2.5.7.5).
+    testWidgets('снять из копилки — только после подтверждения',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PiggyScreen(), w);
+      final int saved = w.snapshot.goal;
+
       for (int i = 0; i < 5; i++) {
         await _tap(tester, 'withdraw:plus');
       }
       await _tap(tester, 'withdraw:go');
+      expect(find.textContaining('было $saved → станет ${saved - 50}'),
+          findsOneWidget);
+      await _tap(tester, 'confirm:no');
+      expect(w.snapshot.goal, saved);
+
+      await _tap(tester, 'withdraw:go');
       await _tap(tester, 'confirm:yes');
-      expect(w.snapshot.goal, 550);
-      // Итог — в правой панели над переносом.
-      expect(
-          tester
-              .getRect(find.byKey(const ValueKey<String>('result:card')))
-              .left,
-          greaterThanOrEqualTo(deposit.left));
-      expect(tester.takeException(), isNull);
+      expect(w.snapshot.goal, saved - 50);
+      expect(w.snapshot.free, 50);
     });
 
+    // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.
     for (final (String name, Widget screen) in <(String, Widget)>[
       ('магазин', const WorldShopScreen()),
       ('зоомагазин', const PetShopScreen()),
       ('копилка', const PiggyScreen()),
     ]) {
-      testWidgets('$name влезает при шрифте 1,3', (WidgetTester tester) async {
-        final FakeWorld w = _savedWorld();
-        w.chooseGoal('pet_fish');
-        await _pump(tester, screen, w, textScale: 1.3, size: landscape);
+      testWidgets('$name влезает в 360×640 при шрифте 1,3',
+          (WidgetTester tester) async {
+        final World w = _savedWorld(kind);
+        ok(w.chooseGoal('pet_fish'));
+        await _pump(tester, screen, w, textScale: 1.3);
         expect(tester.takeException(), isNull);
+        if (screen is PetShopScreen) {
+          expect(find.byType(SpriteAnim), findsWidgets);
+        }
         if (screen is WorldShopScreen) {
           for (final String tab in <String>['Хочу', 'Одежда']) {
             await tester.tap(find.text(tab));
@@ -297,14 +212,110 @@ void main() {
             expect(tester.takeException(), isNull);
           }
         }
-        for (final Element e in _list.evaluate().toList()) {
-          await tester.drag(
-              find.byWidget(e.widget).first, const Offset(0, -2000),
-              warnIfMissed: false);
-          await _step(tester);
-        }
+        await tester.drag(_list.first, const Offset(0, -2000));
+        await _step(tester);
         expect(tester.takeException(), isNull);
       });
     }
+
+    group('альбомная 640×360', () {
+      // Ловит: в основной ориентации список — растянутый портретный столбик,
+      // и на экране высотой 360 dp видна одна карточка.
+      testWidgets('магазин: еда тремя карточками в ряд, вкладки в шапке',
+          (WidgetTester tester) async {
+        await _pump(tester, const WorldShopScreen(), _savedWorld(kind),
+            size: landscape);
+        final Rect a = tester
+            .getRect(find.byKey(const ValueKey<String>('card:food_simple')));
+        final Rect b = tester
+            .getRect(find.byKey(const ValueKey<String>('card:food_regular')));
+        expect(a.top, b.top);
+        expect(a.right, lessThan(b.left));
+        // Вкладки — в строке заголовка, над HUD.
+        expect(
+            tester
+                .getRect(find.byKey(const ValueKey<String>('tab:want')))
+                .bottom,
+            lessThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('зоомагазин: питомцы по два в ряд, покупка работает',
+          (WidgetTester tester) async {
+        final World w = _savedWorld(kind);
+        await _pump(tester, const PetShopScreen(), w, size: landscape);
+        final Rect fish =
+            tester.getRect(find.byKey(const ValueKey<String>('card:pet_fish')));
+        final Rect hamster = tester
+            .getRect(find.byKey(const ValueKey<String>('card:pet_hamster')));
+        expect(fish.top, hamster.top);
+        await _tap(tester, 'buy:pet_fish');
+        await _tap(tester, 'confirm:yes');
+        expect(w.snapshot.owned, contains('pet_fish'));
+        // Итог справа от сетки, не над ней.
+        expect(
+            tester
+                .getRect(find.byKey(const ValueKey<String>('result:card')))
+                .left,
+            greaterThan(320));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          'копилка: цель слева, перенос справа; снятие с подтверждением',
+          (WidgetTester tester) async {
+        final World w = _savedWorld(kind);
+        ok(w.chooseGoal('pet_fish'));
+        await _pump(tester, const PiggyScreen(), w, size: landscape);
+        final int saved = w.snapshot.goal;
+        final Rect goal =
+            tester.getRect(find.byKey(const ValueKey<String>('piggy:goal')));
+        final Rect deposit =
+            tester.getRect(find.byKey(const ValueKey<String>('piggy:deposit')));
+        expect(goal.right, lessThan(deposit.left));
+        expect(goal.top, deposit.top);
+        for (int i = 0; i < 5; i++) {
+          await _tap(tester, 'withdraw:plus');
+        }
+        await _tap(tester, 'withdraw:go');
+        await _tap(tester, 'confirm:yes');
+        expect(w.snapshot.goal, saved - 50);
+        // Итог — в правой панели над переносом.
+        expect(
+            tester
+                .getRect(find.byKey(const ValueKey<String>('result:card')))
+                .left,
+            greaterThanOrEqualTo(deposit.left));
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final (String name, Widget screen) in <(String, Widget)>[
+        ('магазин', const WorldShopScreen()),
+        ('зоомагазин', const PetShopScreen()),
+        ('копилка', const PiggyScreen()),
+      ]) {
+        testWidgets('$name влезает при шрифте 1,3',
+            (WidgetTester tester) async {
+          final World w = _savedWorld(kind);
+          ok(w.chooseGoal('pet_fish'));
+          await _pump(tester, screen, w, textScale: 1.3, size: landscape);
+          expect(tester.takeException(), isNull);
+          if (screen is WorldShopScreen) {
+            for (final String tab in <String>['Хочу', 'Одежда']) {
+              await tester.tap(find.text(tab));
+              await _step(tester);
+              expect(tester.takeException(), isNull);
+            }
+          }
+          for (final Element e in _list.evaluate().toList()) {
+            await tester.drag(
+                find.byWidget(e.widget).first, const Offset(0, -2000),
+                warnIfMissed: false);
+            await _step(tester);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
   });
 }

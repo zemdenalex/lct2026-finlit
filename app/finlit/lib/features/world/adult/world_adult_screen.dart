@@ -382,7 +382,7 @@ class _Content extends StatelessWidget {
         children: <Widget>[
           const Text(
               'Настройки звука, анимаций и крупных чисел появятся здесь '
-              'вместе с сохранением нового мира.',
+              'позже.',
               style: kitSoft),
           const SizedBox(height: Gap.sm),
           OutlinedButton.icon(
@@ -392,6 +392,17 @@ class _Content extends StatelessWidget {
             onPressed: () => Navigator.of(context).pushNamed(WorldRoutes.demo),
             icon: const Icon(Icons.science_rounded),
             label: const Text('Режим проверки', style: TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(height: Gap.sm),
+          // Шрифты (OFL) и библиотеки: тексты лицензий регистрирует main.dart.
+          OutlinedButton.icon(
+            key: const ValueKey<String>('adult:licenses'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48)),
+            onPressed: () =>
+                showLicensePage(context: context, applicationName: 'Финни'),
+            icon: const Icon(Icons.description_outlined),
+            label: const Text('Лицензии', style: TextStyle(fontSize: 16)),
           ),
           const SizedBox(height: Gap.sm),
           OutlinedButton.icon(

@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
@@ -25,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import '../test/support/world_harness.dart' show contentWorld;
 import 'test_fonts.dart';
 
 /// Стенд экранов нового мира в обеих ориентациях:
@@ -32,8 +32,11 @@ import 'test_fonts.dart';
 ///     flutter test tool/render_world_screens_test.dart  →  build/world/*.png
 ///
 /// `*-land.png` — 640×360 (основная), `*-port.png` — 360×640. На CI не гоняется.
+///
+/// Мир — настоящий движок на числах из контента (`contentWorld`), как в
+/// приложении.
 World _living() {
-  final World w = FakeWorld()..startWeek();
+  final World w = contentWorld()..startWeek();
   w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
   w.chooseGoal('pet_fish');
   w.completeJob('consultant', score: 1);
@@ -44,7 +47,7 @@ World _review() => _living()..sleep();
 
 final Map<String, (Widget, World Function())> _screens =
     <String, (Widget, World Function())>{
-  's00-onboarding': (const WorldOnboardingScreen(), FakeWorld.new),
+  's00-onboarding': (const WorldOnboardingScreen(), contentWorld),
   's01-room': (const RoomScreen(), _living),
   's02-city': (const CityScreen(), _living),
   's04-shop': (const WorldShopScreen(), _living),
