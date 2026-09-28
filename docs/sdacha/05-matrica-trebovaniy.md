@@ -17,8 +17,8 @@
 **Где что лежит.** Пути модулей и тестов даны от `app/finlit/`. Тест назван файлом и, где
 возможно, названием теста в «ёлочках». Приложение стартует в новом мире: `lib/main.dart`
 открывает сохранённый мир (`openSavedWorld` → настоящий `WorldGame`), заставка ведёт в S0 или
-в комнату (`test/app_boot_test.dart`). Тесты экранов гоняются на обоих мирах — `FakeWorld` и
-`WorldGame` из `assets/content/world/*.json` (`test/support/world_harness.dart`, `forEachWorld`).
+в комнату (`test/app_boot_test.dart`). Тесты экранов гоняются на двух реализациях контракта — тестовом мире
+(`domain/world/fake_world.dart`) и настоящем `WorldGame` из `assets/content/world/*.json` (`test/support/world_harness.dart`, `forEachWorld`).
 
 **Коды экранов** (файлы в `lib/features/world/`):
 

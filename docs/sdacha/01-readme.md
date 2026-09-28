@@ -109,8 +109,8 @@ python content/sim/economy_sim.py --weeks 5
 | 11 | Известные ограничения и план до финала | [11-ogranicheniya-i-plan.md](11-ogranicheniya-i-plan.md) |
 | 12 | Сторонние библиотеки, шрифты, изображения, звуки | [12-storonnie-komponenty.md](12-storonnie-komponenty.md) |
 
-§5 требует ещё отдельный документ DOCX или PDF. 🟡 заполнить: Настя — собрать его из этих
-двенадцати файлов.
+§5 требует ещё отдельный документ DOCX или PDF: `docs/Питомец-Финни-сопроводительная-документация.docx`.
+Он собирается из этих двенадцати файлов скриптом `python3 tool/build_docs.py` (нужен pandoc).
 
 ## Команда
 
