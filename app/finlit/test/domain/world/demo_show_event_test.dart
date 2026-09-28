@@ -82,6 +82,10 @@ void main() {
         final int length = w is WorldGame ? w.journal.length : 0;
         ok(w.resolveEvent(c.id));
         expect(w.pendingEvent?.id, isNot(ev.id), reason: ev.id);
+        // Уже отвеченное показывается снова — так же открывается и событие,
+        // пришедшее по расписанию.
+        ok(w.demoShowEvent(ev.id));
+        expect(w.pendingEvent?.id, ev.id);
         if (w is WorldGame) {
           final WorldEntry choice = w.journal.skip(length).firstWhere(
               (WorldEntry e) => e.kind == WorldLedgerKind.eventChoice);

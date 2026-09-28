@@ -157,7 +157,8 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     if (id == null || !mounted) return;
     final WorldResult r = _state.act((World w) => w.demoShowEvent(id));
     setState(() => _last = r);
-    if (r.ok) _go(WorldRoutes.event);
+    // Уже ждёт выбора (отказ `demo.event.pending`) — тоже в S10.
+    if (_state.world.pendingEvent?.id == id) _go(WorldRoutes.event);
   }
 
   void _endWeek() {
