@@ -87,11 +87,21 @@ cd app/finlit && flutter pub deps --style=compact
 
 Обе лицензии из семейства OpenRAIL: они разрешают использование модели и её результатов, но
 ограничивают назначение использования (список ограничений — приложение к тексту лицензии).
-🟡 заполнить: Денис — сверить с текстом обеих лицензий и процитировать пункт о праве на
-результаты генерации и об ограничениях.
+**SDXL base 1.0, CreativeML Open RAIL++-M** ([текст](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md),
+сверено 28.09), раздел «The Output You Generate»: *«Except as set forth herein, Licensor claims no rights in the Output
+You generate using the Model. You are accountable for the Output you generate and its subsequent uses.»* Ограничения
+назначения — Attachment A «Use Restrictions»; детская образовательная игра под них не подпадает.
 
-🟡 заполнить: Денис — условия использования изображений ChatGPT (ссылка на действующие Terms
-of Use OpenAI и дата), подтвердить, что права на результат генерации у команды.
+**Pixel Art XL, CreativeML Open RAIL-M** — лицензия указана на [карточке модели](https://huggingface.co/nerijs/pixel-art-xl).
+🟡 заполнить: Денис — процитировать пункт о результатах из текста RAIL-M (страница лицензии на Hugging Face 28.09 не
+открылась без браузера; в семействе OpenRAIL это тот же раздел «The Output You Generate»).
+
+**ChatGPT (генерация изображений OpenAI)** — [Terms of Use](https://openai.com/policies/terms-of-use/), сверено 28.09,
+раздел «Content»: *«As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership
+rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to
+Output.»* Права на изображения из генераций — у команды. Там же: результат может быть похож на результаты других
+пользователей (assignment «does not extend to other users’ output»); мы не выдаём результат за нарисованный человеком —
+происхождение каждого файла указано в этом разделе.
 
 **Референсы для промптов.** Фотографии зданий и животных с Wikimedia Commons (CC BY, CC BY-SA,
 public domain) использовались только как референс формы и цвета в запросах к генератору. В
