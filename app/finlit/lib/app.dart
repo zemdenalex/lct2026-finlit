@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 
 import 'app_state.dart';
 import 'core/theme.dart';
+import 'domain/world/contract.dart';
+import 'features/world/world_routes.dart';
+import 'features/world/world_state.dart';
 import 'routes.dart';
 
 class FinniApp extends StatelessWidget {
@@ -59,9 +62,20 @@ class FinniApp extends StatelessWidget {
   }
 }
 
-/// Экран загрузки: читает профиль с диска и решает, куда вести.
+/// Экран загрузки: решает, куда вести.
+///
+/// Вход — новый мир: знакомство (S0), пока онбординг не пройден, иначе
+/// комната (S1). Мир уже прочитан с диска в `main.dart` (`openSavedWorld`).
+///
+/// Старый профиль ([AppState]) по-прежнему читается: из него берутся
+/// настройки звука и движения (`core/feel.dart`). Экраны старой игры
+/// остаются в маршрутах, но с заставки туда больше не ведут.
 class BootScreen extends StatefulWidget {
   const BootScreen({super.key});
+
+  /// Куда вести с заставки: знакомство или комната нового мира.
+  static String targetFor(OnboardingProgress onboarding) =>
+      onboarding.done ? WorldRoutes.room : WorldRoutes.onboarding;
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -78,11 +92,9 @@ class _BootScreenState extends State<BootScreen> {
     final AppState app = context.read<AppState>();
     await app.boot();
     if (!mounted) return;
-    final bool hasPet = app.game.ledger.isNotEmpty ||
-        app.game.profile.plans.isNotEmpty;
-    await Navigator.of(context).pushReplacementNamed<void, void>(
-      hasPet ? AppRoutes.home : AppRoutes.onboarding,
-    );
+    final String target =
+        BootScreen.targetFor(context.read<WorldState>().onboarding);
+    await Navigator.of(context).pushReplacementNamed<void, void>(target);
   }
 
   @override
