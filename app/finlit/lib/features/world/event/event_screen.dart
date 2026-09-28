@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/art/asset_registry.dart';
+import '../../../core/art/sprite_anim.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
@@ -285,7 +286,7 @@ class _BuildingArt extends StatelessWidget {
                   }
                   return Image.asset(path,
                       fit: BoxFit.contain,
-                      filterQuality: FilterQuality.none,
+                      filterQuality: artFilter(artDensity(path)),
                       errorBuilder: (_, __, ___) => const SizedBox.shrink());
                 },
               ),

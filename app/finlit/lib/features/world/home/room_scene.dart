@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +13,8 @@ import '../../../domain/world/contract.dart';
 ///
 /// Точка слота — низ по центру: ноги Финни, лежанка питомца, подоконник.
 class RoomSlots {
-  const RoomSlots(this.size, this.points);
+  const RoomSlots(this.size, this.points,
+      {this.floorY, this.edgeWall, this.edgeFloor});
 
   factory RoomSlots.parse(String json) {
     final Object? root = jsonDecode(json);
@@ -22,7 +24,11 @@ class RoomSlots {
     if (size is! List<Object?> || size.length != 2 || slots is! Map) {
       return fallback;
     }
+    final Object? floor = root['floor_y'];
     return RoomSlots(
+      floorY: floor is num ? floor.toDouble() : null,
+      edgeWall: _hex(root['edge_wall']),
+      edgeFloor: _hex(root['edge_floor']),
       Size((size[0]! as num).toDouble(), (size[1]! as num).toDouble()),
       <String, Offset>{
         for (final MapEntry<Object?, Object?> e in slots.entries)
@@ -43,42 +49,69 @@ class RoomSlots {
   final Size size;
   final Map<String, Offset> points;
 
+  /// Линия пола (низ плинтуса) — по ней делятся поля по бокам узкого фона.
+  final double? floorY;
+
+  /// Цвета полей по бокам узкого фона: стена и пол в тени.
+  final Color? edgeWall;
+  final Color? edgeFloor;
+
+  static Color? _hex(Object? v) {
+    if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
+    return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
+  }
+
   Offset slot(String id) => points[id] ?? fallback.points[id] ?? Offset.zero;
 }
 
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
 class RoomArt {
-  const RoomArt(this.registry, this.slots);
+  const RoomArt(this.registry, this.slots,
+      {this.byRoom = const <String, RoomSlots>{}});
 
   final AssetRegistry registry;
+
+  /// Слоты комнаты `home` (прежней, горизонтальной).
   final RoomSlots slots;
+
+  /// Слоты комнат стадий по id реестра (`village`, `town`, `moscow`).
+  final Map<String, RoomSlots> byRoom;
+
+  /// Слоты комнаты [id]; своих нет — прежние.
+  RoomSlots slotsFor(String? id) => byRoom[id] ?? slots;
 
   static Future<RoomArt>? _shared;
 
   static Future<RoomArt> load() => _shared ??= () async {
         final AssetRegistry reg = await AssetRegistry.load();
-        RoomSlots slots = RoomSlots.fallback;
-        final String? path = reg.roomSlots();
-        if (path != null) {
+        Future<RoomSlots?> read(String id) async {
+          final String? path = reg.roomSlots(id: id);
+          if (path == null) return null;
           try {
-            slots = RoomSlots.parse(await rootBundle.loadString(path));
+            return RoomSlots.parse(await rootBundle.loadString(path));
           } on Object {
-            slots = RoomSlots.fallback;
+            return null;
           }
         }
-        return RoomArt(reg, slots);
+
+        final Map<String, RoomSlots> byRoom = <String, RoomSlots>{};
+        for (final String id in roomIdByStage.values) {
+          final RoomSlots? s = await read(id);
+          if (s != null) byRoom[id] = s;
+        }
+        return RoomArt(reg, await read('home') ?? RoomSlots.fallback,
+            byRoom: byRoom);
       }();
 }
 
-/// Фон комнаты по стадии.
-///
-/// 🟡 Вертикальных фонов по стадиям ещё нет — стоят варианты горизонтальной
-/// комнаты 272×168 как заглушка. Когда появится арт, правится реестр
-/// (`room` → свои id), а здесь — только эта таблица.
-const Map<WorldStage, String> roomVariantByStage = <WorldStage, String>{
-  WorldStage.village: 's7',
-  WorldStage.town: 's23',
-  WorldStage.moscow: 's42',
+/// Комната по стадии: id в группе `room` реестра. Какая картинка за id —
+/// решает реестр (`assets/registry.json`, `_note`): деревня — пустая комната,
+/// город — та же с мебелью, Москва — обставленная, за окном город побольше.
+/// Нет id в реестре — прежняя комната `home`.
+const Map<WorldStage, String> roomIdByStage = <WorldStage, String>{
+  WorldStage.village: 'village',
+  WorldStage.town: 'town',
+  WorldStage.moscow: 'moscow',
 };
 
 /// Декор, который ставится на подоконник, — по префиксу id вещи.
@@ -87,10 +120,12 @@ bool isDecorId(String id) =>
     id.startsWith('plant_') ||
     id.startsWith('light_');
 
-/// Комната сбоку: фон в целом масштабе и слоты с Финни, питомцем и вещью.
+/// Комната сбоку: фон и слоты с Финни, питомцем и вещью.
 ///
-/// Масштаб — наибольший целый, при котором фон влезает по высоте; лишняя
-/// ширина обрезается так, чтобы Финни и питомец остались в кадре.
+/// Прежний фон — в целом масштабе. Hi-res фон (вертикальный, `@3x`) — в
+/// дробном: закрывает ширину, пока срез по высоте не больше [maxHiresCrop],
+/// дальше по бокам поля «стена / пол». Лишнее обрезается так, чтобы Финни и
+/// питомец остались в кадре.
 class RoomScene extends StatelessWidget {
   const RoomScene({
     super.key,
@@ -122,18 +157,31 @@ class RoomScene extends StatelessWidget {
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
 
+  /// Hi-res фон: какую долю высоты можно не показать (потолок и пол под
+  /// ногами вместе). Больше — Финни занимает почти всю сцену.
+  static const double maxHiresCrop = 0.45;
+
   @override
   Widget build(BuildContext context) {
-    final RoomSlots slots = art?.slots ?? RoomSlots.fallback;
     final AssetRegistry? reg = art?.registry;
+    final String roomId = roomIdByStage[stage]!;
+    final String? stagePath = reg?.room(id: roomId);
+    final String? bg = stagePath ?? reg?.room();
+    final RoomSlots slots = stagePath == null
+        ? art?.slots ?? RoomSlots.fallback
+        : art!.slotsFor(roomId);
+    final bool hires = bg != null && artDensity(bg) > 1;
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
       final double w = box.maxWidth;
       final double h = box.maxHeight;
-      // Целый масштаб; потолок можно срезать до четверти высоты — иначе на
-      // телефоне комната 1× висит маленькой полоской посреди стены.
-      final int k = pixelScaleFor(slots.size.height * (1 - maxCeilingCrop), h);
-      final double rw = slots.size.width * k;
-      final double rh = slots.size.height * k;
+      final double sw = slots.size.width, sh = slots.size.height;
+      // Прежний фон: целый масштаб; потолок можно срезать до четверти высоты —
+      // иначе на телефоне комната 1× висит маленькой полоской посреди стены.
+      final double k = hires
+          ? math.max(h / sh, math.min(w / sw, h / (sh * (1 - maxHiresCrop))))
+          : pixelScaleFor(sh * (1 - maxCeilingCrop), h).toDouble();
+      final double rw = sw * k;
+      final double rh = sh * k;
 
       // Кадр по горизонтали: центр между Финни и питомцем.
       final Offset f = slots.slot('finni');
@@ -142,8 +190,11 @@ class RoomScene extends StatelessWidget {
       final double left = rw <= w
           ? (w - rw) / 2
           : (w / 2 - focus).clamp(w - rw, 0.0).toDouble();
-      // Низ по низу: не влезло по высоте — срезается потолок, не пол.
-      final double top = h - rh;
+      // Прежний: низ по низу — срезается потолок, не пол. Hi-res: под ногами
+      // Финни остаётся полоса пола, остальное срезается сверху.
+      final double top = hires
+          ? (h - (f.dy * k + h * 0.12)).clamp(h - rh, 0.0).toDouble()
+          : h - rh;
 
       Widget at(String slot, Widget child) {
         final Offset o = slots.slot(slot);
@@ -158,12 +209,22 @@ class RoomScene extends StatelessWidget {
       final SpriteRef? finni = reg?.finni(species);
       final SpriteRef? pet = petId == null ? null : reg?.pet(petId!);
 
+      final double? floorY = slots.floorY;
       return ClipRect(
         child: ColoredBox(
-          color: SceneColors.wall,
+          color: hires ? slots.edgeWall ?? SceneColors.wall : SceneColors.wall,
           child: Stack(
             clipBehavior: Clip.hardEdge,
             children: <Widget>[
+              if (hires && floorY != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: top + floorY * k,
+                  bottom: 0,
+                  child: ColoredBox(
+                      color: slots.edgeFloor ?? SceneColors.floorLine),
+                ),
               Positioned(
                 left: left,
                 top: top,
@@ -174,7 +235,7 @@ class RoomScene extends StatelessWidget {
                   children: <Widget>[
                     Positioned.fill(
                       child: PixelImage(
-                        reg?.room(variant: roomVariantByStage[stage]),
+                        bg,
                         scale: k,
                         fallback: const _RoomStub(),
                       ),
@@ -259,7 +320,7 @@ class _SpriteStub extends StatelessWidget {
 class _DecorStub extends StatelessWidget {
   const _DecorStub({super.key, required this.k});
 
-  final int k;
+  final double k;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(

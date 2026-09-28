@@ -28,8 +28,8 @@ void main() {
 
     CustomPaint paintOf(Finder f) => tester.widget<CustomPaint>(
         find.descendant(of: f, matching: find.byType(CustomPaint)).first);
-    // Кадр загрузился: у картинки есть размер (81×117 → 1× в 120 px).
-    expect(tester.getSize(finni).height, 117);
+    // Кадр загрузился: у картинки есть размер (hi-res кадр вписан в 120 px).
+    expect(tester.getSize(finni).height, closeTo(120, 0.01));
 
     final CustomPainter before = paintOf(kitten).painter!;
     await tester.pump(const Duration(milliseconds: 700));
