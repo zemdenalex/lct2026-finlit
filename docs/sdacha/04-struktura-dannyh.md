@@ -121,10 +121,13 @@
 | Работа | Что в файле |
 |---|---|
 | `consultant` | `sets[]` — 4 набора по 3 товара (`items[]` с характеристиками), покупатель (`customer.line`, `budget`, `best_fit`, реплики `feedback_*`) |
-| `cashier` | `coins[]`, `bills[]`, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`, `change`), `feedback` |
-| `gardener` | `duration_sec` 30, `beds` 6, интервалы засыхания, пороги `great_share` / `ok_share`, строки итога |
-| `courier` | `orders[]` — 3 заказа (`tier`, `maze`, `dead_ends`, `obstacles`, `order_card`, `parcels[]`), `wrong_turn_rule` |
-| `programmer` | `tasks[]` — 3 задачи (`tier`, `device`, `goal`, `blocks[]`, `solution[]`, `hint_on_error`) |
+| `cashier` | `coins[]`, `bills[]`, `customers_per_shift` 2, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`; `change` — для людей, сдачу считает код), `feedback` (`{diff}` — на сколько ошибся) |
+| `gardener` | `duration_sec` 30, `beds` 6, `grid` [столбцы, строки], интервалы засыхания, пороги `great_share` / `ok_share`, строки итога, спокойный темп `calm_turns` / `calm_wilt_turns` |
+| `courier` | `orders[]` — 3 заказа (`tier`, `maze`, `map` — карта строками: `S` старт, `G` клиент, `.` дорога, буквы — стены; `order_card`, `parcels[]` с `why` у неверных), `walls` — буква → название стены, `wrong_turn_rule` |
+| `programmer` | `tasks[]` — 3 задачи (`tier`, `device`, `goal`, `blocks[]` — палитра, `solution[]` — id блоков, могут повторяться, `hint_on_error`). Id задачи выбирает устройство в коде |
+
+Игра читает эти поля при запуске (`WorldContent` → `JobGames`); ошибка в файле — сообщение с путём
+до поля (`jobs.json → jobs.courier.orders[0].map: нужен ровно один S и один G`) до первого кадра.
 
 ## 5. Задания-события — `content/events.json`
 
