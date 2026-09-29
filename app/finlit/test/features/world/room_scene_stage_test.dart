@@ -82,10 +82,10 @@ void main() {
           .widgetList<PixelImage>(find.byType(PixelImage))
           .map((PixelImage p) => p.path ?? '')
           .toList();
-      // Мебель в готовом фоне; холодильник со своей едой рисуется всегда.
-      expect(find.byKey(const ValueKey<String>('room:furniture:fridge')),
+      // Мебель в готовом фоне: кровать — его вырезка поверх Финни.
+      expect(find.byKey(const ValueKey<String>('room:furniture:bed')),
           findsOneWidget,
-          reason: 'холодильник нарисован — иначе проверка пустая: $paths');
+          reason: 'кровать нарисована — иначе проверка пустая: $paths');
       expect(
           find.bySemanticsLabel(
               RegExp(r'^(Холодильник|Дверь — в город|Кровать — лечь спать)')),

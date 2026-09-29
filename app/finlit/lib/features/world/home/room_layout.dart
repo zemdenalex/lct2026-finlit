@@ -250,12 +250,17 @@ class DepthScale {
       {required this.yBack,
       required this.back,
       required this.yFront,
-      required this.front});
+      required this.front,
+      this.finni = 1});
 
   static const DepthScale none =
       DepthScale(yBack: 0, back: 1, yFront: 1, front: 1);
 
   final double yBack, back, yFront, front;
+
+  /// Во сколько раз Финни крупнее своего спрайта в комнате (питомец — нет).
+  /// Денис 29.09: в готовых фонах команды он вышел слишком маленьким.
+  final double finni;
 
   /// Масштаб при ногах на [y] (доля кадра).
   double at(double y) {
@@ -269,11 +274,13 @@ class DepthScale {
     final Object? yb = v['y_back'], b = v['scale_back'];
     final Object? yf = v['y_front'], f = v['scale_front'];
     if (yb is! num || b is! num || yf is! num || f is! num) return null;
+    final Object? fi = v['finni'];
     return DepthScale(
         yBack: yb.toDouble(),
         back: b.toDouble(),
         yFront: yf.toDouble(),
-        front: f.toDouble());
+        front: f.toDouble(),
+        finni: fi is num && fi > 0 ? fi.toDouble() : 1);
   }
 }
 

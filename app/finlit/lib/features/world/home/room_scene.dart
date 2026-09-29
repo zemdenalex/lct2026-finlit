@@ -927,7 +927,7 @@ class RoomScene extends StatelessWidget {
       final bool behindFront =
           lay != null ? behindLayout : frontLine != null && feet.dy < frontLine;
       // Перспектива: в глубине Финни и питомец чуть меньше.
-      final double fk = k * slots.depthAt(feet.dy);
+      final double fk = k * slots.depthAt(feet.dy) * (slots.depth?.finni ?? 1);
       final double pk =
           k * slots.depthAt(slots.slot(petAwake ? 'pet_floor' : 'pet_bed').dy);
       final bool behindFridge = fridgeLine != null && feet.dy < fridgeLine;
@@ -1134,7 +1134,11 @@ class RoomScene extends StatelessWidget {
                 ])
                   if (sprite(id) case final String path)
                     _furniture(id, path, onScreen(slots.furniture[id]!)),
-              if (lay != null && slots.furniture['fridge'] != null)
+              // Готовый фон: холодильник уже нарисован — второй поверх не
+              // рисуется; касание и еда — по зоне холодильника, как прежде.
+              if (lay != null &&
+                  !lay.backgroundHasFurniture &&
+                  slots.furniture['fridge'] != null)
                 if (reg?.roomObject(lay.furniture['fridge'] ?? 'fridge')
                     case final RoomObjectArt f)
                   _layoutFridge(onScreen(slots.furniture['fridge']!), f,
