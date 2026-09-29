@@ -621,6 +621,7 @@ class RoomScene extends StatelessWidget {
     this.onDoorTap,
     this.onPiggyTap,
     this.onDeskTap,
+    this.piggySaved,
     this.fridge = FridgeStock.empty,
     this.onFridgeTap,
     this.focus,
@@ -661,6 +662,10 @@ class RoomScene extends StatelessWidget {
 
   /// Стол (общая раскладка): работа — доска смен.
   final VoidCallback? onDeskTap;
+
+  /// Сколько в копилке: табличка над копилкой (общая раскладка) и подпись
+  /// копилки для TalkBack. null — без суммы (знакомство, старая комната).
+  final int? piggySaved;
 
   /// Холодильник (этап 4, п. 7 фидбека): еда недели на полках, пустеет по
   /// ходу недели ([fridgeOf]). Касание — магазин на вкладке «Еда».
@@ -1098,7 +1103,11 @@ class RoomScene extends StatelessWidget {
                     zone(
                         id,
                         key,
-                        id == 'fridge' ? fridgeLabel(fridge) : label,
+                        id == 'fridge'
+                            ? fridgeLabel(fridge)
+                            : id == 'piggy' && piggySaved != null
+                                ? 'Копилка: $piggySaved монет'
+                                : label,
                         switch (slots.actions[id]) {
                           'city' => onDoorTap,
                           'sleep' => onBedTap,
@@ -1113,6 +1122,25 @@ class RoomScene extends StatelessWidget {
                 if (slots.taps.containsKey('piggy'))
                   zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
               ],
+              // Сумма копилки — над копилкой, всегда видна (Денис 29.09:
+              // «сколько в копилке лучше показать над копилкой»).
+              if (lay != null &&
+                  piggySaved != null &&
+                  slots.furniture['piggy'] != null)
+                Positioned(
+                  left: onScreen(slots.furniture['piggy']!).center.dx - 60,
+                  width: 120,
+                  bottom: h - onScreen(slots.furniture['piggy']!).top + 2,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Center(
+                        child: _PiggyAmount(
+                            key: const ValueKey<String>('room:piggy:amount'),
+                            amount: piggySaved!),
+                      ),
+                    ),
+                  ),
+                ),
               if (petId != null)
                 at(
                   petAwake ? 'pet_floor' : 'pet_bed',
@@ -1612,4 +1640,30 @@ double followCameraX({
     if (focus.right + x > viewport) x = viewport - focus.right;
   }
   return x.clamp(math.min(0.0, viewport - world), 0.0).toDouble();
+}
+
+/// Табличка суммы над копилкой: крупно, на тёмной подложке — читается на
+/// любом фоне при 360 dp.
+class _PiggyAmount extends StatelessWidget {
+  const _PiggyAmount({super.key, required this.amount});
+
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: WorldColors.night.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(Radii.chip),
+          border: Border.all(color: WorldColors.needs, width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: Text('$amount',
+              maxLines: 1,
+              style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: WorldColors.text)),
+        ),
+      );
 }

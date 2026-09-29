@@ -6,7 +6,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import 'world_hud.dart';
 
-/// Показатели поверх сцены (комнаты, города): 💰 · 🐷 · ⚡ · 😊 — фишками на
+/// Показатели поверх сцены (комнаты, города): 💰 · ⚡ · 😊 — фишками на
 /// сплошной подложке, а не отдельной полосой интерфейса. Денис, 29.09
 /// (вариант В): «монеты, энергию и счастье лучше сделать поверх комнаты и
 /// других фонов, просто более выделяющимися».
@@ -49,19 +49,13 @@ class HudChips extends StatelessWidget {
         iconColor: WorldColors.gold,
         value: '${s.available}',
         semantic: 'Монет доступно: ${s.available}',
-        onTap: () => WorldHud.hintCoins(context),
+        onTap: () => WorldHud.hintCoins(context, coins: s.available),
       ),
-      HudChip(
-        key: const ValueKey<String>('hud:saved'),
-        icon: Pic.jar,
-        iconColor: WorldColors.needs,
-        value: '${s.saved}',
-        semantic: 'Накоплено на цель: ${s.saved}',
-        onTap: () => WorldHud.hintSaved(context),
-      ),
+      // Копилки в ряду нет (Денис 29.09): её сумма — табличкой над копилкой
+      // в комнате.
       HudChip(
         key: const ValueKey<String>('hud:energy'),
-        icon: Pic.spark,
+        icon: Pic.bolt,
         iconColor: WorldColors.energy,
         value: energy,
         semantic: 'Энергия: $energy из 14',
@@ -87,16 +81,16 @@ class HudChips extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Wrap(spacing: gap, runSpacing: gap, children: chips.sublist(0, 2)),
+          Wrap(spacing: gap, runSpacing: gap, children: chips.sublist(0, 1)),
           const SizedBox(height: gap),
           Wrap(
               spacing: gap,
               runSpacing: gap,
-              children: <Widget>[...chips.sublist(2), ...after]),
+              children: <Widget>[...chips.sublist(1), ...after]),
         ],
       );
     } else {
-      // Один ряд: [Назад] 💰 🐷 ⚡ 😊 … [?] [⋮]. Ряд не переносится
+      // Один ряд: [Назад] 💰 ⚡ 😊 … [?] [⋮]. Ряд не переносится
       // никогда: фишки делят место по длине числа, а число, которому тесно
       // (4 знака денег на 360 dp), чуть ужимается внутри фишки — высота
       // фишки остаётся 48 dp.

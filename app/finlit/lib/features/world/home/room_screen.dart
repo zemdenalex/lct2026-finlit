@@ -560,6 +560,8 @@ class _RoomScreenState extends State<RoomScreen>
             onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
             // Стол (общая раскладка комнаты) — работа: доска смен.
             onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+            // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
+            piggySaved: snap.saved,
             fridge: fridgeOf(snap),
             // Магазин открывается на вкладке «Еда» (initialTab 0).
             onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),

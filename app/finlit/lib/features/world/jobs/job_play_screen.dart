@@ -288,7 +288,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           value: 'до ${offer.efficiencyBonusMax}',
         ),
         _Row(
-          icon: Pic.spark,
+          icon: Pic.bolt,
           label: 'Потратишь энергии',
           value: WorldHud.energyText(offer.energyCost),
           valueKey: 'job:offer:energy',
@@ -404,7 +404,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             value: '+$bonus',
             valueKey: 'job:result:bonus'),
         _Row(
-            icon: Pic.spark,
+            icon: Pic.bolt,
             label: good
                 ? 'Энергии потрачено (с хорошей сменой)'
                 : 'Энергии потрачено',

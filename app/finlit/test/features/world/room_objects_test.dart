@@ -302,7 +302,6 @@ void main() {
         expect(anyZone(finni), isFalse, reason: 'зона под центром Финни');
         for (final String hud in <String>[
           'hud:coins',
-          'hud:saved',
           'hud:energy',
           'hud:happiness',
           'room:goal',
@@ -340,9 +339,12 @@ void main() {
         ('Копилка', PiggyScreen),
       ]) {
         await _pumpRoom(tester, _livingAt(stage), landscape);
-        // «Копилка» есть и в нижней панели — берём ту, что в комнате.
+        // «Копилка» есть и в нижней панели — берём ту, что в комнате; у
+        // копилки в подписи ещё сумма («Копилка: 200 монет»).
         final Finder f = find.descendant(
-            of: find.byType(RoomScene), matching: find.bySemanticsLabel(label));
+            of: find.byType(RoomScene),
+            matching:
+                find.bySemanticsLabel(RegExp('^${RegExp.escape(label)}')));
         expect(f, findsOneWidget, reason: label);
         final SemanticsNode n = tester.getSemantics(f);
         expect(n.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,

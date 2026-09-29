@@ -86,11 +86,7 @@ void main() {
       ));
       final double top =
           tester.getRect(find.byKey(const ValueKey<String>('hud:coins'))).top;
-      for (final String k in <String>[
-        'hud:saved',
-        'hud:energy',
-        'hud:happiness'
-      ]) {
+      for (final String k in <String>['hud:energy', 'hud:happiness']) {
         expect(tester.getRect(find.byKey(ValueKey<String>(k))).top,
             closeTo(top, 0.5),
             reason: '$k в одном ряду с монетами');
@@ -123,7 +119,6 @@ void main() {
       expect(scene.bottom, closeTo(dock.top, 0.5));
       for (final String k in <String>[
         'hud:coins',
-        'hud:saved',
         'hud:energy',
         'hud:happiness',
         'room:help',
@@ -150,7 +145,6 @@ void main() {
         goal,
         for (final String k in <String>[
           'hud:coins',
-          'hud:saved',
           'hud:energy',
           'hud:happiness',
           'room:help',
@@ -192,7 +186,6 @@ void main() {
           .dy;
       for (final String k in <String>[
         'hud:coins',
-        'hud:saved',
         'hud:energy',
         'hud:happiness',
         'city:help',
