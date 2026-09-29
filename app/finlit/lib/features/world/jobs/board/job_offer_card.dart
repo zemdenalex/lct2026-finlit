@@ -287,8 +287,26 @@ class _JobPictureState extends State<_JobPicture> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  // Карточки доски без ключей: состояние переходит к другой работе —
+  // картинку ищем заново.
+  @override
+  void didUpdateWidget(_JobPicture old) {
+    super.didUpdateWidget(old);
+    if (old.jobId != widget.jobId) {
+      _path = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    final String id = widget.jobId;
     AssetRegistry.load().then((AssetRegistry r) {
-      if (mounted) setState(() => _path = r.jobPicture(widget.jobId));
+      if (mounted && widget.jobId == id) {
+        setState(() => _path = r.jobPicture(id));
+      }
     }, onError: (Object _) {});
   }
 

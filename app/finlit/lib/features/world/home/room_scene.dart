@@ -1070,7 +1070,7 @@ class RoomScene extends StatelessWidget {
                 _decor(id, slots, k, at, reg?.item(id), onScreen),
               // Раскладка: каждый предмет с действием — зона касания; порядок
               // слотов — от младшего к старшему (копилка поверх тумбы).
-              if (lay != null)
+              if (lay != null) ...<Widget>[
                 for (final String id in slots.taps.keys)
                   if (layoutTap(id) case (final String label, final String key))
                     zone(
@@ -1084,13 +1084,13 @@ class RoomScene extends StatelessWidget {
                           'food' => onFridgeTap,
                           'piggy' => onPiggyTap,
                           _ => null,
-                        })
-                  else ...<Widget>[
-                    if (slots.taps.containsKey('bed'))
-                      zone('bed', 'room:bed', 'Кровать — лечь спать', onBedTap),
-                    if (slots.taps.containsKey('piggy'))
-                      zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
-                  ],
+                        }),
+              ] else ...<Widget>[
+                if (slots.taps.containsKey('bed'))
+                  zone('bed', 'room:bed', 'Кровать — лечь спать', onBedTap),
+                if (slots.taps.containsKey('piggy'))
+                  zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
+              ],
               if (petId != null)
                 at(
                   petAwake ? 'pet_floor' : 'pet_bed',
@@ -1146,6 +1146,18 @@ class RoomScene extends StatelessWidget {
                 focus: nearRect == null ? null : onScreen(nearRect),
                 deadZone: cam.deadZone,
                 ease: context.motion(cam.ease),
+                // Геометрия для кнопки у предмета — в px экрана: со
+                // сдвигом камеры.
+                onMoved: onGeometry == null
+                    ? null
+                    : (double x) => onGeometry!(RoomGeometry(
+                          walk: geometry.walk,
+                          objects: geometry.objects,
+                          feet: geometry.feet,
+                          unit: geometry.unit,
+                          k: geometry.k,
+                          origin: geometry.origin.translate(x, 0),
+                        )),
                 child: SizedBox(width: rw, height: h, child: world),
               ),
             ),
@@ -1483,7 +1495,11 @@ class _FollowCamera extends StatefulWidget {
     required this.ease,
     required this.child,
     this.focus,
+    this.onMoved,
   });
+
+  /// Куда встала камера (сдвиг, px экрана) — после кадра.
+  final ValueChanged<double>? onMoved;
 
   final double viewport;
   final double world;
@@ -1500,6 +1516,21 @@ class _FollowCamera extends StatefulWidget {
 class _FollowCameraState extends State<_FollowCamera> {
   late double _x = _next(null);
 
+  void _report() {
+    final ValueChanged<double>? f = widget.onMoved;
+    if (f == null) return;
+    final double x = _x;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) f(x);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _report();
+  }
+
   double _next(double? prev) => followCameraX(
       prev: prev,
       viewport: widget.viewport,
@@ -1512,6 +1543,7 @@ class _FollowCameraState extends State<_FollowCamera> {
   void didUpdateWidget(_FollowCamera old) {
     super.didUpdateWidget(old);
     _x = _next(_x);
+    _report();
   }
 
   @override

@@ -115,8 +115,8 @@ void main() {
       () {
     final RoomSlots s = RoomSlots.fromLayout(
         layout, layout.stages['town']!, const Size(368, 368));
-    final RoomFrame f = roomFrame(s,
-        box: const Size(360, 560), hires: true, topInset: 120);
+    final RoomFrame f =
+        roomFrame(s, box: const Size(360, 560), hires: true, topInset: 120);
     expect(f.top, 120);
     expect(f.k * 368, closeTo(440, 1e-6));
   });
@@ -203,6 +203,53 @@ void main() {
       await tester.pump();
       expect(fired, <String>[e.value.action!], reason: e.key);
     }
+  });
+
+  // Ловит (ревью 29.09): `else` прежних зон прилип к внутреннему `if`, и
+  // без раскладки у комнаты пропадали кровать и копилка.
+  testWidgets('без файла раскладки — прежние зоны кровати и копилки',
+      (WidgetTester tester) async {
+    await pumpRoom(
+        tester,
+        RoomScene(
+          art: RoomArt(art.registry, art.slots, byRoom: art.byRoom),
+          stage: WorldStage.town,
+          species: 'finni-a2',
+          idleTag: 'idle-1',
+          finniName: 'Финни',
+          happiness: 60,
+          onBedTap: () {},
+          onPiggyTap: () {},
+        ),
+        noMotion: true);
+    expect(find.byKey(const ValueKey<String>('room:bed')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('room:piggy')), findsOneWidget);
+  });
+
+  testWidgets('с камерой геометрия сцены — в px экрана',
+      (WidgetTester tester) async {
+    RoomGeometry? g;
+    await pumpRoom(
+        tester,
+        RoomScene(
+          art: art,
+          stage: WorldStage.town,
+          species: 'finni-a2',
+          idleTag: 'idle-1',
+          finniName: 'Финни',
+          happiness: 60,
+          finniNear: 'fridge',
+          onGeometry: (RoomGeometry x) => g = x,
+        ),
+        noMotion: true);
+    await tester.pump();
+    // Ноги Финни на экране — центр его места (FinniWalker) по x.
+    final double onScreen = tester
+        .getCenter(find.byKey(const ValueKey<String>('room:finni:spot')))
+        .dx;
+    final Rect byGeo = g!.finniOnScreen(g!.feet);
+    expect((byGeo.center.dx - onScreen).abs(), lessThan(8),
+        reason: 'без сдвига камеры геометрия уезжала на весь сдвиг');
   });
 
   testWidgets('купленный глобус стоит на своём месте раскладки',
