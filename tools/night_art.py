@@ -39,8 +39,63 @@ DISHES = {
     "food_fish": ("a baked fish fillet on a plate with steamed broccoli, carrots and a lemon slice", 51,
                   ", no frame, no tray", {}),
 }
+
+NT = ", no frame, no tray"
+DISHES.update({  # proposed dishes: price / happiness / energy_now in docs/night-2909/kontent-predlozheniya.md
+    "food_bread_tea": ("a sandwich with butter and cheese and a cup of tea", 51, NT, {}),
+    "food_oatmeal": ("a bowl of oatmeal porridge with sliced banana and a few raisins", 51, NT, {}),
+    "food_pasta": ("a plate of pasta with a sausage cut in slices and a little tomato sauce", 51, NT, {}),
+    "food_omelet": ("a fluffy omelette with tomato and green pepper slices on a plate", 51, NT, {}),
+    "food_icecream": ("two scoops of ice cream, one pink and one cream, in a waffle cone", 51, NT, {}),
+    "food_sushi": ("one round plate with six sushi rolls and two salmon nigiri, close up, filling the picture", 53, NT, {}),
+    # decor in the three existing groups (posters -> wall, plants -> floor, light -> ceiling)
+    "poster_space": ("a framed poster of a rocket flying among planets and stars", 51, "", {}),
+    "poster_sea": ("a framed poster of a sailing boat on the sea with a big sun", 51, "", {}),
+    "poster_dino": ("a framed poster with a friendly green dinosaur, the frame alone", 53, ", nothing beside the frame", {}),
+    "plant_lemon": ("a small lemon tree with yellow lemons in a large pot", 53, ", no table, no shelf, no floor", {}),
+    "plant_fern": ("a leafy green fern in a round ceramic pot", 53, ", no table, no shelf, no floor", {}),
+    "light_lava": ("a purple lava lamp with glowing bubbles", 53, ", no table, no shelf, no floor", {}),
+    "light_star": ("a small star-shaped night light glowing warm yellow", 51, "", {}),
+    # new groups: need a slot from the screens track
+    "decor_globe": ("a desk globe on a wooden stand", 53, ", no table, no shelf, no floor", {}),
+    "decor_books": ("a short stack of colourful books with a small mug on top", 53, ", no table, no shelf, no floor", {}),
+    "decor_rug": ("a round colourful braided rug with concentric rings of red, yellow and blue, seen from above", 53, "", {}),
+    "decor_bear": ("a soft brown teddy bear sitting", 51, "", {}),
+})
+
+# City props and buildings (isometric, hg.CITY_TAIL) and room objects (side view, hg.TAIL): the map/room have room
+# for them, the screens track places them. META: id -> (folder, mode, size). mode "side": longest side in logical px;
+# "box": fits w x h logical px (a building); "height": logical px tall (room object, Finni stands ~114 tall).
+META = {}
+CITY_NT = ", no frame"
+for _id, (_head, _kind, _size) in {
+    "city_tree": ("a round leafy green tree with a brown trunk", "side", 40),
+    "city_lamp": ("a vintage black street lamp with a warm glowing light", "side", 44),
+    "city_bench": ("a wooden park bench with a small green bin beside it", "side", 40),
+    "city_fountain": ("a small round stone fountain with sparkling water", "side", 56),
+    "city_busstop": ("a bus stop shelter with a blue sign and a bench", "side", 56),
+    "city_kiosk": ("a small ice cream kiosk with a red and white striped awning", "side", 48),
+    "city_flowerbed": ("a square wooden flower bed full of red and yellow tulips", "side", 44),
+    "city_cafe": ("a small cozy cafe with outdoor tables, umbrellas and a coffee cup sign", "box", (120, 84)),
+    "city_school": ("a small brick school building with a flag and a big clock", "box", (120, 84)),
+}.items():
+    DISHES[_id] = (_head, 71, CITY_NT, {})
+    META[_id] = ("city", _kind, _size)
+for _id, (_head, _h) in {
+    "room_desk": ("a small wooden desk with a laptop and a desk lamp, side view", 62),
+    "room_bookshelf": ("a tall wooden bookshelf full of colourful books and a small plant, front view", 92),
+    "room_armchair": ("a cozy red armchair with a striped blanket, front view", 56),
+    "room_clock": ("a round wall clock with a wooden frame, front view", 26),
+    "room_toybox": ("an open wooden toy box with a ball, blocks and a toy car, front view", 34),
+}.items():
+    DISHES[_id] = (_head, 31, "", {})
+    META[_id] = ("room", "height", _h)
 EXISTING = {"food_soup", "food_syrniki", "food_burger", "food_fish"}
-OUT_DIR = "night/items"
+
+
+def tail_for(iid: str) -> str:
+    kind = META.get(iid, ("items",))[0]
+    return {"city": hg.CITY_TAIL, "room": hg.TAIL}.get(kind, hg.ITEM_TAIL)
 
 
 def free_mb() -> int:
@@ -59,7 +114,7 @@ def gen(ids: list[str], force: bool) -> None:
         if free < MIN_FREE_MB:
             sys.exit(f"STOP: free VRAM {free} MB < {MIN_FREE_MB} MB — not generating {iid}")
         head, seed, extra, _ = DISHES[iid]
-        prompt = f"{head}, {hg.ITEM_TAIL}{extra}"
+        prompt = f"{head}, {tail_for(iid)}{extra}"
         print(f"[{iid}] free VRAM {free} MB", flush=True)
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "sdxl_pixel.py"), "--prompt", prompt,
                             "--seed", str(seed), "--size", SIZE, "--lora-strength", "0.6", "--out", str(out),
@@ -82,16 +137,22 @@ def build(ids: list[str]) -> None:
                 print("skip (no source):", iid)
                 continue
             head, seed, extra, fixes = DISHES[iid]
+            folder, mode, size = META.get(iid, ("items", "side", hg.ITEM_SIDE))
             hg.FIXES[iid] = fixes
             im = hg.item_image(iid, Path(work))
-            k = hg.ITEM_SIDE * hg.ITEM_DENSITY / max(im.size)
+            if mode == "side":
+                k = size * hg.ITEM_DENSITY / max(im.size)
+            elif mode == "box":
+                k = min(size[0] * 4 / im.width, size[1] * 4 / im.height)
+            else:
+                k = size * hg.ITEM_DENSITY / im.height
             im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-            png = save(im, f"{OUT_DIR}/{iid}@{hg.ITEM_DENSITY}x.png")
+            png = save(im, f"night/{folder}/{iid}@{hg.ITEM_DENSITY}x.png")
             entry = {
                 "image": png,
                 "size_px": [round(im.width / hg.ITEM_DENSITY), round(im.height / hg.ITEM_DENSITY)],
                 "source": f"PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, "
-                          f"{SIZE}, prompt «{head}, {hg.ITEM_TAIL}{extra}» (tools/night_art.py, source "
+                          f"{SIZE}, prompt «{head}, {tail_for(iid)}{extra}» (tools/night_art.py, source "
                           f"assets/gen-sdxl/night/{iid}.png). Final asset comes from Denis.",
                 "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M "
                            "(docs/sdacha/12-storonnie-komponenty.md)",

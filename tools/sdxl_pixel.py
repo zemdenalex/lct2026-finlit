@@ -229,7 +229,7 @@ def download_image(host, port, img, out_path):
     url = f"http://{host}:{port}/view?{qs}"
     req = urllib.request.Request(url)
     try:
-        with _OPENER.open(req, timeout=60) as resp:
+        with _OPENER.open(req, timeout=8) as resp:
             data = resp.read()
     except OSError:
         # ComfyUI 0.37 sometimes never answers /view (29.09 night): read the file from its output folder.
