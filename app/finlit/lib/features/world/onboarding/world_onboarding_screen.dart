@@ -584,21 +584,26 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         ),
       );
 
-  /// Комната: Финни подходит к предмету сцены. Касание комнаты в разговоре —
-  /// то же, что «Дальше».
+  /// Комната: Финни подходит к предмету сцены. В разговоре касание комнаты,
+  /// Финни или предмета, к которому он подошёл, — то же, что «Дальше»;
+  /// для TalkBack это кнопки «Финни» и, например, «Копилка».
   Widget _room(WorldState ws) {
     final OnboardingScene? sc = _current;
-    final bool talk = sc?.kind == SceneKind.talk;
+    final VoidCallback? next =
+        sc?.kind == SceneKind.talk && _canGoOn ? _next : null;
+    VoidCallback? on(String object) => sc?.focus == object ? next : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: talk && _canGoOn ? _next : null,
-      child: ExcludeSemantics(
-        // Для TalkBack комната здесь — картинка: действие одно, «Дальше».
-        child: _SceneRoom(
-          profile: _profile.copyWith(finniName: _finniName),
-          snapshot: ws.snapshot,
-          focus: sc?.focus,
-        ),
+      onTap: next,
+      child: _SceneRoom(
+        profile: _profile.copyWith(finniName: _finniName),
+        snapshot: ws.snapshot,
+        focus: sc?.focus,
+        onFinniTap: next,
+        onPiggyTap: on('piggy'),
+        onFridgeTap: on('fridge'),
+        onDoorTap: on('door'),
+        onBedTap: on('bed'),
       ),
     );
   }
@@ -751,11 +756,21 @@ class _SceneRoom extends StatefulWidget {
     required this.profile,
     required this.snapshot,
     required this.focus,
+    this.onFinniTap,
+    this.onPiggyTap,
+    this.onFridgeTap,
+    this.onDoorTap,
+    this.onBedTap,
   });
 
   final WorldProfile profile;
   final ResourceSnapshot snapshot;
   final String? focus;
+  final VoidCallback? onFinniTap;
+  final VoidCallback? onPiggyTap;
+  final VoidCallback? onFridgeTap;
+  final VoidCallback? onDoorTap;
+  final VoidCallback? onBedTap;
 
   @override
   State<_SceneRoom> createState() => _SceneRoomState();
@@ -777,6 +792,11 @@ class _SceneRoomState extends State<_SceneRoom> {
           happiness: widget.snapshot.happiness,
           fridge: fridgeOf(widget.snapshot),
           focus: widget.focus,
+          onFinniTap: widget.onFinniTap,
+          onPiggyTap: widget.onPiggyTap,
+          onFridgeTap: widget.onFridgeTap,
+          onDoorTap: widget.onDoorTap,
+          onBedTap: widget.onBedTap,
         ),
       );
 }

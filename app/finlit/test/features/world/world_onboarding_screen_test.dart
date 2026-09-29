@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:finlit/app_state.dart';
 import 'package:finlit/data/onboarding_store.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/data/world_save.dart';
+import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
@@ -328,6 +330,32 @@ void main() {
           findsOneWidget);
     });
 
+    // Ловит: план и цель не доходят до хранилища — после перезапуска
+    // знакомство снова с начала, а конверты недели уже разложены.
+    testWidgets('план и цель тоже сохраняются: шаг цели, потом «готово»',
+        (WidgetTester tester) async {
+      final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make(
+              saveOnboarding: (Map<String, Object?> json) async =>
+                  saved.add(json)));
+      await _register(tester, customise: false);
+      await tester.tap(_skip);
+      await _settle(tester);
+      await _tapNext(tester); // план
+      expect(saved.last['step'], OnboardingProgress.stepGoal);
+      final Finder goal = find.byKey(const ValueKey<String>('goal:pet_fish'));
+      await tester.ensureVisible(goal);
+      await tester.tap(goal);
+      await _settle(tester);
+      for (int i = 0;
+          i < 10 && find.byType(WorldOnboardingScreen).evaluate().isNotEmpty;
+          i++) {
+        await _tapNext(tester);
+      }
+      expect(saved.last['step'], OnboardingProgress.stepDone);
+    });
+
     // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни
     // и управление шага должны стоять рядом, «Дальше» — в правой панели.
     testWidgets('альбомная: Финни слева, шаг и «Дальше» справа',
@@ -354,20 +382,26 @@ void main() {
     });
   });
 
-  // Ловит: Финни стоит на месте, пока рассказывает про копилку, — первые
-  // шаги по комнате он делает сам (Денис, 941), а предмет подсвечен.
-  testWidgets('сценка копилки: Финни сам подходит к ней, копилка подсвечена',
-      (WidgetTester tester) async {
+  /// Сценки открыты сразу (арт комнаты читается под runAsync); «Дальше»
+  /// до сценки копилки. Возвращает, где Финни стоял до неё.
+  Future<({Finder spot, double homeX})> toPiggyScene(WidgetTester tester,
+      {bool animations = true}) async {
     // rootBundle кеширует Future из зоны прошлого теста — арт бы не пришёл.
     rootBundle.clear();
-    // Сценки открыты сразу: арт комнаты читается под runAsync.
     final World world = contentWorld(
         onboarding: const OnboardingProgress(
             step: OnboardingProgress.stepMoney, nickname: 'Кот'));
     ok(world.startWeek());
     await tester.runAsync(() async {
+      AppState? app;
+      if (!animations) {
+        app = AppState(MemoryStorage());
+        await app.boot();
+        await app.updateProfile(app.game.profile
+            .copyWith(settings: const GameSettings(animationsOn: false)));
+      }
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
-          world: world);
+          world: world, app: app);
       for (int i = 0; i < 12; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 30));
         await tester.pump();
@@ -379,23 +413,65 @@ void main() {
     expect(find.byKey(const ValueKey<String>('room:piggy')), findsOneWidget,
         reason: 'арт комнаты загрузился: копилка на месте');
     final double homeX = tester.getRect(spot).center.dx;
-    final int piggy = contentScript.scenes
-        .indexWhere((OnboardingScene s) => s.focus == 'piggy');
-    for (int i = 0;
-        i < 30 &&
-            find
-                .byKey(const ValueKey<String>('room:focus:piggy'))
-                .evaluate()
-                .isEmpty;
-        i++) {
-      await _tapNext(tester);
+    expect(contentScript.scenes.any((OnboardingScene s) => s.focus == 'piggy'),
+        isTrue);
+    final Finder focus = find.byKey(const ValueKey<String>('room:focus:piggy'));
+    for (int i = 0; i < 30 && focus.evaluate().isEmpty; i++) {
+      await tester.tap(_next);
+      await tester.pump(); // без хода часов: только перестройка
     }
-    expect(piggy, greaterThanOrEqualTo(0));
-    expect(
-        find.byKey(const ValueKey<String>('room:focus:piggy')), findsOneWidget);
+    expect(focus, findsOneWidget);
+    return (spot: spot, homeX: homeX);
+  }
+
+  // Ловит: Финни стоит на месте, пока рассказывает про копилку, — первые
+  // шаги по комнате он делает сам (Денис, 941), а предмет подсвечен и
+  // нажимается (для TalkBack — кнопка «Копилка»).
+  testWidgets('сценка копилки: Финни сам подходит к ней, копилка подсвечена',
+      (WidgetTester tester) async {
+    final (:Finder spot, :double homeX) = await toPiggyScene(tester);
     await tester.pump(const Duration(seconds: 3)); // дошёл
     expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
         reason: 'Финни переместился к копилке');
+    final String line = find
+        .byWidgetPredicate((Widget w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('onboarding:line:'))
+        .evaluate()
+        .single
+        .widget
+        .key
+        .toString();
+    await tester.tap(find.byKey(const ValueKey<String>('room:piggy')));
+    await _settle(tester);
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w.key is ValueKey<String> && w.key.toString() == line),
+        findsNothing,
+        reason: 'касание копилки — следующая реплика');
+  });
+
+  // ТЗ 3.6.7. Ловит: с выключенными «Анимациями» Финни всё равно едет по
+  // комнате — должен сразу стоять у копилки.
+  testWidgets('«Анимации» выкл.: Финни у копилки сразу, без хода',
+      (WidgetTester tester) async {
+    final (:Finder spot, :double homeX) =
+        await toPiggyScene(tester, animations: false);
+    expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
+        reason: 'в том же кадре, без хода часов');
+  });
+
+  // Ловит: реплика растянулась в монолог (Денис, 938: «не одним текстом,
+  // а мини-сценками и монологом коротким»).
+  test('в каждой реплике сценок не больше двух фраз', () {
+    for (final OnboardingScene sc in contentScript.scenes) {
+      for (final String line in sc.lines) {
+        final int sentences = RegExp(r'[.!?…]+(\s|$)')
+            .allMatches(line.replaceAll('«?»', ''))
+            .length;
+        expect(sentences, lessThanOrEqualTo(2), reason: '${sc.id}: $line');
+      }
+    }
   });
 
   // Ловит: сброс оставляет сохранённый онбординг — после перезапуска
