@@ -124,4 +124,27 @@ void main() {
     ok(w.plan(needs: 400, wants: 0, goal: 0));
     expect(w.pendingLesson, isNull);
   });
+
+  // Ловит (критерии ночи §8 п. 4): темы ТЗ и слова не собираются из
+  // решений — прогресс «чему учит» пустой, хотя уроки пройдены.
+  for (final (String name, World Function() make)
+      in <(String, World Function())>[
+    ('FakeWorld', () => FakeWorld(config: contentConfig)),
+    ('WorldGame', contentWorld),
+  ]) {
+    test('$name: чему научились — темы и слова из уроков', () {
+      final World w = make();
+      ok(w.startWeek());
+      ok(w.plan(needs: 400, wants: 0, goal: 0));
+      expect(w.learning.topics, isEmpty);
+      ok(w.completeJob('accountant', score: 0.5));
+      ok(w.resolveLesson('keep'));
+      ok(w.completeJob('cashier', score: 0.5));
+      ok(w.resolveLesson('recount'));
+      final LearningSummary l = w.learning;
+      expect(l.topics, <String, int>{'budget': 1, 'payments': 1});
+      expect(l.words.map((({String id, String term}) x) => x.term),
+          <String>['Смета', 'Чек']);
+    });
+  }
 }

@@ -20,10 +20,15 @@ import '../../domain/content.dart';
 /// замком. Цвета берутся по яркости темы — на тёмной теме мира тёмный
 /// текст старой игры не читался бы.
 class GlossaryScreen extends StatelessWidget {
-  const GlossaryScreen({super.key, this.allOpen = false});
+  const GlossaryScreen(
+      {super.key, this.allOpen = false, this.learned = const <String>{}});
 
   /// Все термины показаны как встреченные.
   final bool allOpen;
+
+  /// id слов, которые ребёнок встретил в уроках нового мира: они наверху
+  /// и с пометкой «изучено в уроке» (критерии ночи §8 п. 3).
+  final Set<String> learned;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +42,9 @@ class GlossaryScreen extends StatelessWidget {
     // Встреченные — сверху, в прежнем порядке; невстреченные — группой
     // ниже. Вперемешку «замки» разрывали список знакомых слов.
     final List<GlossaryTerm> terms = <GlossaryTerm>[
-      ...app.content.glossary.where((GlossaryTerm t) => unlocked.contains(t.id)),
+      ...app.content.glossary.where((GlossaryTerm t) => learned.contains(t.id)),
+      ...app.content.glossary.where((GlossaryTerm t) =>
+          unlocked.contains(t.id) && !learned.contains(t.id)),
       ...app.content.glossary
           .where((GlossaryTerm t) => !unlocked.contains(t.id)),
     ];
@@ -52,6 +59,7 @@ class GlossaryScreen extends StatelessWidget {
           itemBuilder: (BuildContext context, int i) => _TermCard(
             term: terms[i],
             met: unlocked.contains(terms[i].id),
+            learned: learned.contains(terms[i].id),
           ),
         ),
       ),
@@ -76,9 +84,13 @@ _Ink _inkOf(BuildContext context) =>
           );
 
 class _TermCard extends StatefulWidget {
-  const _TermCard({required this.term, required this.met});
+  const _TermCard(
+      {required this.term, required this.met, this.learned = false});
 
   final GlossaryTerm term;
+
+  /// Слово встретилось в уроке после смены.
+  final bool learned;
 
   /// Термин уже встречался в игре.
   final bool met;
@@ -101,10 +113,9 @@ class _TermCardState extends State<_TermCard> {
         // линии подряд читаются как две карточки.
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(
-              horizontal: Gap.md, vertical: Gap.sm),
-          childrenPadding:
-              const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.md),
+          tilePadding:
+              const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.sm),
+          childrenPadding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.md),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           // 🔴 Своя стрелка вместо системной: у ExpansionTile по умолчанию
           // Material-иконка, а их в продукте нет ни одной (см. icons.dart).
@@ -125,12 +136,18 @@ class _TermCardState extends State<_TermCard> {
               color: met ? c.ink : c.soft,
             ),
           ),
-          subtitle: met
-              ? null
-              : Text(
-                  'откроется, когда встретится в игре',
-                  style: TextStyle(fontSize: 16, color: c.soft),
-                ),
+          subtitle: widget.learned
+              ? Text(
+                  'изучено в уроке',
+                  key: ValueKey<String>('glossary:learned:${term.id}'),
+                  style: TextStyle(fontSize: 16, color: c.accent),
+                )
+              : met
+                  ? null
+                  : Text(
+                      'откроется, когда встретится в игре',
+                      style: TextStyle(fontSize: 16, color: c.soft),
+                    ),
           children: <Widget>[
             Text(
               term.text,

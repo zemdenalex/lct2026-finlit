@@ -114,6 +114,15 @@ class _Row extends StatelessWidget {
             : d > 0
                 ? ' · на\u00A0$d\u00A0больше'
                 : ' · на\u00A0${-d}\u00A0меньше';
+    // Знак «чека» (критерии ночи §8 п. 2): ▲ больше плана, ▼ меньше, = ровно
+    // — значком (в шрифте игры нет ▲▼), вместе со словами, не только цветом.
+    final IconData? sign = d == null
+        ? null
+        : d == 0
+            ? Icons.drag_handle_rounded
+            : d > 0
+                ? Icons.arrow_upward_rounded
+                : Icons.arrow_downward_rounded;
     return Container(
       decoration: BoxDecoration(
         color: WorldColors.raised,
@@ -138,6 +147,14 @@ class _Row extends StatelessWidget {
               text: planMade
                   ? 'план\u00A0$planned → $fact$mark'
                   : 'без плана · $fact'),
+          if (sign != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(sign,
+                  key: ValueKey<String>('planfact:sign:${envelope.name}'),
+                  size: 20,
+                  color: WorldColors.text),
+            ),
         ]),
         style: const TextStyle(fontSize: 16, color: WorldColors.text),
       ),
