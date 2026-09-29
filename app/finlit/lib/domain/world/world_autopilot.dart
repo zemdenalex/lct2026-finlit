@@ -8,6 +8,7 @@ enum AutopilotAction {
   plan,
   chooseGoal,
   resolveEvent,
+  eat,
   shift,
   depositToGoal,
   buy,
@@ -69,6 +70,9 @@ class AutopilotStep {
 /// 2. цель: самая дешёвая из тех, что ещё нет (сначала рыбка);
 /// 3. событие недели — вариант, который не берёт из копилки, не добавляет к
 ///    счёту, не тратит монеты и не съедает ⚡, нужные на отдых и сон;
+/// 3а. поесть: домашнее меню, пока приёмы недели не кончились. Стоит столько
+///    же, сколько в счёте недели, но ⚡ приходит сейчас, а не на следующую
+///    неделю;
 /// 4. до [maxShifts] **хороших** смен (оценка = порог «хорошо» работы) там,
 ///    где больше монет за ⚡, — пока после них остаются силы на досуг и сон;
 /// 5. свободный заработок сверх счёта — в ЦЕЛЬ, цель по карману — купить;
@@ -136,6 +140,12 @@ class WorldAutopilot {
         return AutopilotMove(AutopilotAction.chooseGoal, id: goal);
       }
     }
+    final String? meal = s.foodId;
+    if (meal != null &&
+        s.mealsLeft > 0 &&
+        world.canDo(WorldAction.eat, id: meal) == null) {
+      return AutopilotMove(AutopilotAction.eat, id: meal);
+    }
     if (s.shiftsThisWeek < maxShifts) {
       final JobOffer? job = _pickJob(s);
       if (job != null) {
@@ -167,6 +177,7 @@ class WorldAutopilot {
       AutopilotAction.plan => _plan(),
       AutopilotAction.chooseGoal => world.chooseGoal(id!),
       AutopilotAction.resolveEvent => world.resolveEvent(id!),
+      AutopilotAction.eat => world.eat(id!),
       AutopilotAction.shift => _shift(id!, move.variant),
       AutopilotAction.depositToGoal => world.depositToGoal(
           _spare(world.snapshot),

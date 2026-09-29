@@ -41,6 +41,9 @@ List<Map<String, Object?>> _items(Object? list) => (list! as List<Object?>)
     price[p['id']! as String] = p['price']! as int;
     weekly[p['id']! as String] = p['food_per_week']! as int;
   }
+  for (final Map<String, Object?> t in _items(sec('tech')['options'])) {
+    price[t['id']! as String] = t['price']! as int;
+  }
   final Map<String, Object?> transport = sec('transport');
   for (final Map<String, Object?> t in _items(transport['options'])) {
     price[t['id']! as String] = transport['price']! as int;

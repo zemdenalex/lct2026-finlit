@@ -17,7 +17,7 @@ List<WorldCatalogItem> catalogFromConfig(
   final String transportPerk = transportJobs.isEmpty
       ? 'Смены на ⚡ легче'
       : 'Открывает работу «${_baseTitle(transportJobs.first.title)}», '
-          'смены на ⚡ легче';
+          'смены на ⚡ легче. ${_payback(c, c.transportPrice, transportJobs)}';
 
   return <WorldCatalogItem>[
     for (final WorldPet p in c.pets)
@@ -37,6 +37,14 @@ List<WorldCatalogItem> catalogFromConfig(
         category: WorldCatalogCategory.transport,
         price: c.transportPrice,
         perk: transportPerk,
+      ),
+    for (final WorldTech t in c.techs)
+      WorldCatalogItem(
+        id: t.id,
+        title: t.title,
+        category: WorldCatalogCategory.tech,
+        price: t.price,
+        perk: _techPerk(c, t),
       ),
     for (final WorldHome h in c.homes)
       if (h.isGoal)
@@ -80,9 +88,10 @@ List<WorldCatalogItem> catalogFromConfig(
         title: f.title,
         category: WorldCatalogCategory.food,
         price: f.price,
-        weeklyCost: f.price,
+        weeklyCost: f.price * c.mealsPerWeek,
         happiness: f.happiness,
-        energy: f.energyNextWeek,
+        energy: f.energyNow,
+        weeklyLimit: c.mealsPerWeek,
       ),
     for (final WorldLeisure l in c.leisure)
       WorldCatalogItem(
@@ -108,6 +117,61 @@ WorldCatalogItem? findCatalogItem(List<WorldCatalogItem> catalog, String id) {
 
 /// «Курьер · близко» → «Курьер».
 String _baseTitle(String title) => title.split(' · ').first;
+
+/// Что открывает техника — из замков работ конфига, которые исполняет мир:
+/// «Открывает работу «Программист»: лёгкая, средняя».
+String? _techPerk(WorldConfig c, WorldTech t) {
+  final Map<String, List<String>> byJob = <String, List<String>>{};
+  for (final WorldJob j in c.jobs) {
+    if (j.needs == null || !t.unlocks.contains(j.needs)) continue;
+    final List<String> parts = j.title.split(' · ');
+    final List<String> levels = byJob[parts.first] ??= <String>[];
+    if (parts.length > 1) levels.add(parts[1]);
+  }
+  if (byJob.isEmpty) return null;
+  final List<WorldJob> opened = <WorldJob>[
+    for (final WorldJob j in c.jobs)
+      if (j.needs != null && t.unlocks.contains(j.needs)) j,
+  ];
+  return '${byJob.entries.map((MapEntry<String, List<String>> e) => e.value.isEmpty ? 'Открывает работу «${e.key}»' : 'Открывает работу «${e.key}»: ${e.value.join(', ')}').join('. ')}. '
+      '${_payback(c, t.price, opened)}';
+}
+
+/// Инструмент — вложение (критерии ночи 29.09, §3 п. 4; ревью 28d9a1f).
+/// Честно: окупает вещь только **прибавка** к тому, что Финни и так
+/// зарабатывает, — лучшая открытая ею ставка минус лучшая ставка работы,
+/// открытой с первого дня. Ставки базовые (без опыта и 😊), округление
+/// вверх — не обещать раньше, чем получится. Прибавки нет — так и сказать.
+String _payback(WorldConfig c, int price, List<WorldJob> opened) {
+  WorldJob? best;
+  for (final WorldJob j in opened) {
+    if (best == null || j.pay > best.pay) best = j;
+  }
+  WorldJob? base;
+  for (final WorldJob j in c.jobs) {
+    if (j.needs != null) continue;
+    if (base == null || j.pay > base.pay) base = j;
+  }
+  if (best == null || base == null) return '';
+  final int gain = best.pay - base.pay;
+  if (gain <= 0) {
+    return 'Только оплатой не окупится: «${_baseTitle(best.title)}» платит не '
+        'больше, чем «${base.title}», — зато работа новая';
+  }
+  final int shifts = (price + gain - 1) ~/ gain;
+  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}: '
+      '«${best.title}» платит на $gain больше, чем «${base.title}»';
+}
+
+/// «смену / смены / смен» после «за N».
+String _shiftWord(int n) {
+  final int m10 = n % 10;
+  final int m100 = n % 100;
+  if (m100 >= 11 && m100 <= 14) return 'смен';
+  if (m10 == 1) return 'смену';
+  if (m10 >= 2 && m10 <= 4) return 'смены';
+  return 'смен';
+}
 
 /// Перк питомца одной фразой — из тех же полей конфига, что исполняет мир.
 String? _petPerk(WorldConfig c, String petId) {

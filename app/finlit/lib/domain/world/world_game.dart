@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
+import '../phrases.dart';
 import 'contract.dart';
 import 'onboarding_keeper.dart';
 import 'week_bills.dart';
@@ -166,6 +167,7 @@ class WorldGame implements World {
             config.job(id, variant)?.title ?? id,
         leisure: (String kind) => config.leisureKind(kind)?.title ?? kind,
         event: (String id) => config.event(id)?.title ?? id,
+        treat: (String id) => config.food(id)?.treat ?? false,
       ));
 
   @override
@@ -214,10 +216,18 @@ class WorldGame implements World {
     if (needs == 'transport') {
       return _state.hasTransport
           ? null
-          : 'Нужен транспорт: велосипед, самокат или скейт';
+          : 'Нужен транспорт: велосипед, самокат или скейт '
+              '(${config.transportPrice}) — копи в копилке';
+    }
+    if (_state.hasAbility(needs)) return null;
+    final WorldTech? tech = cheapestTechFor(config, needs);
+    if (tech != null) {
+      return 'Нужен ${tech.title.toLowerCase()} (${tech.price}) — копи в '
+          'копилке';
     }
     if (_state.owned.containsKey(needs)) return null;
-    return 'Откроется, когда появится ${_titleOf(needs).toLowerCase()}';
+    return 'Откроется, когда появится ${_titleOf(needs).toLowerCase()} '
+        '(${_priceOf(needs)})';
   }
 
   JobOffer _offerFor(WorldJob job) {
@@ -318,8 +328,8 @@ class WorldGame implements World {
     return const WorldResult(
       ok: true,
       reasonCode: 'demo.jobs',
-      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
-          'Монеты, ⚡ и 😊 не менялись.',
+      reason: 'Все профессии открыты: программист, курьер и выгульщик — без '
+          'покупок. Монеты, ⚡ и 😊 не менялись.',
       nextStep: 'Доска «Требуется…» (S6)',
     );
   }
@@ -392,6 +402,7 @@ class WorldGame implements World {
         goal: _state.goal,
         petFood: _state.petFoodBill,
         foodId: _state.foodId,
+        meals: _state.mealsLeft,
         rent: _state.rentBill,
         extra: _state.extraBill,
         takeFromGoal: takeFromGoal,
@@ -884,7 +895,9 @@ class WorldGame implements World {
           ? WorldLedgerKind.petBought
           : config.transports.containsKey(target)
               ? WorldLedgerKind.transportBought
-              : WorldLedgerKind.homeBought;
+              : config.tech(target) != null
+                  ? WorldLedgerKind.techBought
+                  : WorldLedgerKind.homeBought;
       _write(bought, 'event.goal_discount',
           goal: -price,
           happiness: _happinessDelta(config.goalReachedBonus),
@@ -1071,6 +1084,8 @@ class WorldGame implements World {
           return _phaseBlock('chooseFood');
         }
         return null;
+      case WorldAction.eat:
+        return _eatBlock(key);
       case WorldAction.job:
         if (p != WeekPhase.living) return _phaseBlock('job');
         final WorldJob? job = config.job(key, variant);
@@ -1144,6 +1159,38 @@ class WorldGame implements World {
       return BlockReason(
           'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
           nextStep: 'Смена на работе или подождать неделю');
+    }
+    return null;
+  }
+
+  /// Почему сейчас нельзя поесть [foodId]: фаза → блюдо → приёмы недели →
+  /// деньги. Не хватает — называем, что можно подешевле (ТЗ 2.5.6.4).
+  BlockReason? _eatBlock(String foodId) {
+    final WorldFood? f = config.food(foodId);
+    if (f == null) {
+      return BlockReason('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    if (_state.phase != WeekPhase.living) return _phaseBlock('eat');
+    if (_state.mealsLeft == 0) {
+      return BlockReason(
+          'eat.limit',
+          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          nextStep: 'Новая неделя — новые обеды');
+    }
+    final int pockets = _state.pockets;
+    if (pockets < f.price) {
+      WorldFood? cheaper;
+      for (final WorldFood o in config.foods) {
+        if (o.price <= pockets &&
+            (cheaper == null || o.price > cheaper.price)) {
+          cheaper = o;
+        }
+      }
+      return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
+          nextStep: cheaper == null
+              ? 'Смена на работе — или Финни поест дома в конце недели'
+              : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
   }
@@ -1270,11 +1317,17 @@ class WorldGame implements World {
   bool _isGoalItem(String id) =>
       config.pet(id) != null ||
       config.transports.containsKey(id) ||
+      config.tech(id) != null ||
       (config.home(id)?.isGoal ?? false);
 
-  bool _alreadyHas(String id) =>
-      _state.owned.containsKey(id) ||
-      (config.transports.containsKey(id) && _state.hasTransport);
+  /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
+  /// возможности уже даёт купленная (мощный ноутбук вместо простого).
+  bool _alreadyHas(String id) {
+    if (_state.owned.containsKey(id)) return true;
+    if (config.transports.containsKey(id)) return _state.hasTransport;
+    final WorldTech? t = config.tech(id);
+    return t != null && t.unlocks.every(_state.hasAbility);
+  }
 
   @override
   WorldResult chooseGoal(String goalId) {
@@ -1299,7 +1352,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'food.chosen',
-      reason: '${food.title} на неделю — ${food.price}. '
+      reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: ${_state.weeklyBill}.',
     );
   }
@@ -1371,6 +1424,54 @@ class WorldGame implements World {
   }
 
   @override
+  WorldResult eat(String foodId) {
+    final BlockReason? block = canDo(WorldAction.eat, id: foodId);
+    if (block != null) return block.refusal;
+    final WorldFood f = config.food(foodId)!;
+    // Еда — обязательная трата: сначала НУЖНО, потом заработок, потом ХОЧУ
+    // (тот же порядок, что у счетов недели).
+    int left = f.price;
+    final int fromNeed = math.min(_state.need, left);
+    left -= fromNeed;
+    final int fromFree = math.min(_state.free, left);
+    left -= fromFree;
+    final int fromWant = left;
+    final double gain = roundEnergy(math.max(
+        0.0,
+        math.min(config.energyMax, _state.energy + f.energyNow) -
+            _state.energy));
+    final int dh = _happinessDelta(f.happiness);
+    _write(WorldLedgerKind.mealEaten, 'meal.eaten',
+        need: -fromNeed,
+        free: -fromFree,
+        want: -fromWant,
+        energy: gain,
+        happiness: dh,
+        args: <String, Object?>{
+          'foodId': f.id,
+          'price': f.price,
+          'energyNow': f.energyNow,
+        });
+    _maybeShowEvent(weekOpening: false);
+    final int mealsLeft = _state.mealsLeft;
+    final String full =
+        gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
+    return WorldResult(
+      ok: true,
+      reasonCode: 'meal.eaten',
+      reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
+          '😊 ${dh < 0 ? dh : '+$dh'}${f.why.isEmpty ? '' : ' — ${f.why}'}.',
+      nextStep: mealsLeft > 0
+          ? 'Поесть на этой неделе можно ещё $mealsLeft '
+              '${Phrases.timesWord(mealsLeft)}'
+          : 'На этой неделе Финни наелся',
+      coins: -f.price,
+      energy: gain,
+      happiness: dh,
+    );
+  }
+
+  @override
   WorldResult depositToGoal(int amount) {
     if (_state.phase == WeekPhase.onboarding) return _wrongPhase('deposit');
     if (amount <= 0) {
@@ -1395,6 +1496,7 @@ class WorldGame implements World {
   String _titleOf(String id) =>
       config.pet(id)?.title ??
       config.transports[id] ??
+      config.tech(id)?.title ??
       config.home(id)?.title ??
       config.cloth(id)?.title ??
       config.decorItem(id)?.title ??
@@ -1403,6 +1505,7 @@ class WorldGame implements World {
   int _priceOf(String id) =>
       config.pet(id)?.price ??
       (config.transports.containsKey(id) ? config.transportPrice : null) ??
+      config.tech(id)?.price ??
       config.home(id)?.price ??
       config.cloth(id)?.price ??
       config.decorItem(id)?.price ??
@@ -1427,7 +1530,9 @@ class WorldGame implements World {
           ? WorldLedgerKind.petBought
           : config.transports.containsKey(itemId)
               ? WorldLedgerKind.transportBought
-              : WorldLedgerKind.homeBought;
+              : config.tech(itemId) != null
+                  ? WorldLedgerKind.techBought
+                  : WorldLedgerKind.homeBought;
       final int dh = _happinessDelta(config.goalReachedBonus);
       _write(kind, 'buy.goal',
           goal: -price,
@@ -1564,7 +1669,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$dh 😊 и +$carry ⚡ на следующую неделю.'
+          ? 'Финни выспался: +$dh 😊 и +${energyShown(carry)} ⚡ на следующую неделю.'
           : 'Финни лёг спать.',
       nextStep: money < bill
           ? 'На счета не хватает ${bill - money} — посмотрим, что можно сделать'
@@ -1607,6 +1712,7 @@ class WorldGame implements World {
             'fromGoal': p.fromGoal,
             'fromFamily': p.fromFamily,
             if (p.kind == BillKind.food) 'foodId': bills.eatenFood?.id,
+            if (p.kind == BillKind.food) 'meals': bills.homeMeals,
             if (p.kind == BillKind.rent) 'homeId': _state.rentHomeId,
           });
     }
@@ -1638,7 +1744,8 @@ class WorldGame implements World {
       savedRegularly: savedRegularly,
       stageUp: _state.stageAt(_state.growthPoints + points) != stageBefore,
     );
-    final int weekly = _weeklyHappiness(bills.eatenFood) + g.delta;
+    final int weekly =
+        _weeklyHappiness(bills.eatenFood, bills.homeMeals) + g.delta;
     _write(LedgerKind.periodClosed, 'week.closed',
         happiness: _happinessDelta(weekly),
         args: <String, Object?>{
@@ -1655,7 +1762,8 @@ class WorldGame implements World {
           'fromGoal': withdrawn,
           'fromFamily': family,
           'downgraded': bills.downgraded,
-          'foodEnergyNext': bills.eatenFood?.energyNextWeek ?? 0,
+          'foodEnergyNext':
+              roundEnergy((bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
         });
     final bool grew = _state.stage != stageBefore;
     if (grew) {
@@ -1735,8 +1843,8 @@ class WorldGame implements World {
   /// Недельное изменение 😊 в итогах. Остывание — от 😊 на **начало** недели:
   /// так сходится пример Насти «неделя 1 → 😊 64» (v13, слайд 17; с P7 — 61:
   /// три игровых дня по −1).
-  int _weeklyHappiness(WorldFood? eaten) {
-    int weekly = eaten?.happiness ?? 0;
+  int _weeklyHappiness(WorldFood? eaten, int homeMeals) {
+    int weekly = (eaten?.happiness ?? 0) * homeMeals;
     final List<WorldPet> feeding = _state.feedingPets.toList();
     weekly += math.min(config.petsHappinessCap,
         feeding.fold<int>(0, (int a, WorldPet p) => a + p.happinessPerWeek));

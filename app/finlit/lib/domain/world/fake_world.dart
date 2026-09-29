@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
+import '../phrases.dart';
 import 'contract.dart';
 import 'onboarding_keeper.dart';
 import 'week_history.dart';
@@ -49,7 +50,6 @@ class FakeWorld implements World {
   // ─────────── числа v13 (перенос в economy.json — карточка A1) ───────────
 
   static const int _pocketMoney = 400;
-  static const int _startGift = 200;
   static const double _energyWeekStart = 10;
   static const double _energyMax = 14;
   static const double _livingDrain = 1;
@@ -70,11 +70,8 @@ class FakeWorld implements World {
   static const int _decorHappiness = 3;
   static const int _snackMaxPerWeek = 2;
 
-  static const Map<String, _Food> _foods = <String, _Food>{
-    'food_simple': _Food('Простая еда', 200, 1, 0),
-    'food_regular': _Food('Обычная еда', 300, 3, 1),
-    'food_tasty': _Food('Вкусная еда', 450, 7, 2),
-  };
+  /// Блюда — из [config] (`food.options`), как у домена: цена, 😊 и ⚡ за
+  /// приём. Простое блюдо — домашнее меню по умолчанию.
   static const String _simpleFood = 'food_simple';
 
   static const Map<String, _Home> _homes = <String, _Home>{
@@ -136,10 +133,14 @@ class FakeWorld implements World {
   static const List<_Job> _jobs = <_Job>[
     _Job('consultant', null, 'Продавец-консультант', 300, 2),
     _Job('cashier', null, 'Кассир', 260, 2),
+    _Job('accountant', null, 'Помощник бухгалтера', 280, 2),
     _Job('gardener', null, 'Садовник', 180, 1),
-    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2),
-    _Job('programmer', 'medium', 'Программист · средняя', 360, 3),
-    _Job('programmer', 'hard', 'Программист · сложная', 460, 4),
+    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2,
+        needs: 'computer'),
+    _Job('programmer', 'medium', 'Программист · средняя', 360, 3,
+        needs: 'computer'),
+    _Job('programmer', 'hard', 'Программист · сложная', 460, 4,
+        needs: 'computer_pro'),
     _Job('courier', 'near', 'Курьер · близко', 300, 2, needs: 'transport'),
     _Job('courier', 'district', 'Курьер · район', 400, 3, needs: 'transport'),
     _Job('courier', 'far', 'Курьер · далеко', 520, 4, needs: 'transport'),
@@ -180,6 +181,9 @@ class FakeWorld implements World {
   bool _parentBonusThisWeek = false;
   int _leisureHappinessThisWeek = 0;
   int _snacksThisWeek = 0;
+
+  /// Сколько раз Финни поел на этой неделе ([eat]).
+  int _mealsThisWeek = 0;
   int _incomeThisWeek = 0;
   int _depositsThisWeek = 0;
 
@@ -278,6 +282,19 @@ class FakeWorld implements World {
 
   bool get _hasTransport => _transports.keys.any(_owned.containsKey);
 
+  /// Техника с возможностью [ability] уже есть (как `WorldState.hasAbility`).
+  bool _hasAbility(String ability) => config.techs.any(
+      (WorldTech t) => _owned.containsKey(t.id) && t.unlocks.contains(ability));
+
+  /// Уже есть: вещь, транспорт вместо транспорта, техника с теми же
+  /// возможностями (как `WorldGame._alreadyHas`).
+  bool _alreadyHas(String id) {
+    if (_owned.containsKey(id)) return true;
+    if (_transports.containsKey(id)) return _hasTransport;
+    final WorldTech? t = config.tech(id);
+    return t != null && t.unlocks.every(_hasAbility);
+  }
+
   /// Питомцы, которые едят и радуют на этой неделе: купленные раньше неё.
   Iterable<String> get _feedingPets => _pets.keys
       .where((String id) => _owned.containsKey(id) && _owned[id]! < _weekNo);
@@ -285,11 +302,16 @@ class FakeWorld implements World {
   int get _petFoodBill =>
       _feedingPets.fold<int>(0, (int a, String id) => a + _pets[id]!.food);
 
+  WorldFood _food(String id) => config.food(id)!;
+
+  /// Приёмов пищи до конца недели: их Финни съест дома в итогах.
+  int get _mealsLeft => math.max(0, config.mealsPerWeek - _mealsThisWeek);
+
+  /// Еда в счёте: оставшиеся приёмы по цене домашнего меню.
+  int get _foodBill => _food(_foodId).price * _mealsLeft;
+
   int get _weeklyBill =>
-      _petFoodBill +
-      _foods[_foodId]!.price +
-      _homes[_rentHomeId]!.rent +
-      _extraBill;
+      _petFoodBill + _foodBill + _homes[_rentHomeId]!.rent + _extraBill;
 
   @override
   ResourceSnapshot get snapshot => ResourceSnapshot(
@@ -319,6 +341,8 @@ class FakeWorld implements World {
         foodId: _foodId,
         daysThisWeek: _day - _dayAtWeekStart,
         snacksThisWeek: _snacksThisWeek,
+        mealsThisWeek: _mealsThisWeek,
+        mealsPerWeek: config.mealsPerWeek,
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -383,11 +407,18 @@ class FakeWorld implements World {
     if (_allJobsUnlocked) {
       // Демо «Открыть все профессии»: замков нет, владение прежнее.
     } else if (job.needs == 'transport' && !_hasTransport) {
-      locked = 'Нужен транспорт: велосипед, самокат или скейт';
-    } else if (job.needs != null &&
-        job.needs != 'transport' &&
-        !_owned.containsKey(job.needs)) {
-      locked = 'Откроется, когда появится собака';
+      locked = 'Нужен транспорт: велосипед, самокат или скейт '
+          '($_transportPrice) — копи в копилке';
+    } else if (job.needs case final String needs
+        when needs != 'transport' && !_hasAbility(needs)) {
+      final WorldTech? tech = cheapestTechFor(config, needs);
+      if (tech != null) {
+        locked = 'Нужен ${tech.title.toLowerCase()} (${tech.price}) — копи в '
+            'копилке';
+      } else if (!_owned.containsKey(needs)) {
+        locked = 'Откроется, когда появится ${_titleOf(needs).toLowerCase()} '
+            '(${_priceOf(needs)})';
+      }
     }
     final double energyCost = _jobEnergy(job);
     return JobOffer(
@@ -472,7 +503,8 @@ class FakeWorld implements World {
     return const WorldResult(
       ok: true,
       reasonCode: 'demo.jobs',
-      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
+      reason: 'Все профессии открыты: программист, курьер и выгульщик — без '
+          'покупок. '
           'Монеты, ⚡ и 😊 не менялись.',
       nextStep: 'Доска «Требуется…» (S6)',
     );
@@ -524,7 +556,7 @@ class FakeWorld implements World {
 
   @override
   WeekBillParts get weeklyBillParts => (
-        food: _foods[_foodId]!.price,
+        food: _foodBill,
         petFood: _petFoodBill,
         rent: _homes[_rentHomeId]!.rent,
         extra: _extraBill,
@@ -619,13 +651,14 @@ class FakeWorld implements World {
         if (!_isGoalItem(key)) {
           return BlockReason('goal.unknown', 'Такой цели нет: $key.');
         }
-        if (_owned.containsKey(key) ||
-            (_transports.containsKey(key) && _hasTransport)) {
+        if (_alreadyHas(key)) {
           return const BlockReason('goal.owned', 'Это у Финни уже есть.');
         }
         return null;
+      case WorldAction.eat:
+        return _eatBlock(key);
       case WorldAction.chooseFood:
-        if (!_foods.containsKey(key)) {
+        if (config.food(key) == null) {
           return BlockReason('food.unknown', 'Такой еды нет: $key.');
         }
         if (_phase != WeekPhase.planning && _phase != WeekPhase.living) {
@@ -674,8 +707,7 @@ class FakeWorld implements World {
     if (_phase != WeekPhase.living) return _phaseBlock('buy');
     final int price = _priceOf(itemId);
     if (_isGoalItem(itemId)) {
-      if (_owned.containsKey(itemId) ||
-          (_transports.containsKey(itemId) && _hasTransport)) {
+      if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
       if (_goal < price) {
@@ -704,6 +736,37 @@ class FakeWorld implements World {
     if (_want + _free < price) {
       return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.',
           nextStep: 'Смена на работе или подождать неделю');
+    }
+    return null;
+  }
+
+  /// Те же отказы и порядок, что у домена.
+  BlockReason? _eatBlock(String foodId) {
+    final WorldFood? f = config.food(foodId);
+    if (f == null) {
+      return BlockReason('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    if (_phase != WeekPhase.living) return _phaseBlock('eat');
+    if (_mealsLeft == 0) {
+      return BlockReason(
+          'eat.limit',
+          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          nextStep: 'Новая неделя — новые обеды');
+    }
+    final int pockets = _need + _free + _want;
+    if (pockets < f.price) {
+      WorldFood? cheaper;
+      for (final WorldFood o in config.foods) {
+        if (o.price <= pockets &&
+            (cheaper == null || o.price > cheaper.price)) {
+          cheaper = o;
+        }
+      }
+      return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
+          nextStep: cheaper == null
+              ? 'Смена на работе — или Финни поест дома в конце недели'
+              : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
   }
@@ -1168,6 +1231,7 @@ class FakeWorld implements World {
     _parentBonusThisWeek = false;
     _leisureHappinessThisWeek = 0;
     _snacksThisWeek = 0;
+    _mealsThisWeek = 0;
     _dayAtWeekStart = _day;
     _depositsThisWeek = 0;
     _endedBy = null;
@@ -1177,22 +1241,22 @@ class FakeWorld implements World {
     _eventResolved = false;
     int goalDelta = 0;
     if (first) {
-      _goal += _startGift;
-      goalDelta = _startGift;
+      _goal += config.startGift;
+      goalDelta = config.startGift;
       _write(WorldLedgerKind.startGift,
-          'Подарок на новоселье: $_startGift в копилку');
+          'Подарок на новоселье: ${config.startGift} в копилку');
     }
     _unallocated += _pocketMoney;
     _incomeThisWeek = _pocketMoney;
     _write(WorldLedgerKind.weekStarted,
-        'Неделя $_weekNo: стипендия $_pocketMoney, ⚡ $_energy');
+        'Неделя $_weekNo: стипендия $_pocketMoney, ⚡ ${energyShown(_energy)}');
     _phase = WeekPhase.planning;
     return WorldResult(
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
       reason: first
           ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
-              '$_startGift уже в копилке.'
+              '${config.startGift} уже в копилке.'
           : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
       nextStep: 'Счёт недели от $_weeklyBill — разложи монеты по конвертам',
       coins: _pocketMoney,
@@ -1246,6 +1310,7 @@ class FakeWorld implements World {
   bool _isGoalItem(String id) =>
       _pets.containsKey(id) ||
       _transports.containsKey(id) ||
+      config.tech(id) != null ||
       (_homes.containsKey(id) && _homes[id]!.price > 0);
 
   @override
@@ -1264,13 +1329,58 @@ class FakeWorld implements World {
   WorldResult chooseFood(String foodId) {
     final BlockReason? block = canDo(WorldAction.chooseFood, id: foodId);
     if (block != null) return block.refusal;
-    final _Food food = _foods[foodId]!;
+    final WorldFood food = _food(foodId);
     _foodId = foodId;
     return WorldResult(
       ok: true,
       reasonCode: 'food.chosen',
-      reason:
-          '${food.title} на неделю — ${food.price}. Счёт недели: $_weeklyBill.',
+      reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
+          'Счёт недели: $_weeklyBill.',
+    );
+  }
+
+  @override
+  WorldResult eat(String foodId) {
+    final BlockReason? block = canDo(WorldAction.eat, id: foodId);
+    if (block != null) return block.refusal;
+    final WorldFood f = _food(foodId);
+    // НУЖНО → заработок → ХОЧУ, как счета недели.
+    int left = f.price;
+    final int n = math.min(_need, left);
+    _need -= n;
+    left -= n;
+    final int fr = math.min(_free, left);
+    _free -= fr;
+    left -= fr;
+    _want -= left;
+    final double before = _energy;
+    _energy =
+        _r(math.max(_energy, math.min(_energyMax, _energy + f.energyNow)));
+    final double gain = _r(_energy - before);
+    final int hBefore = _happiness;
+    _happiness = (_happiness + f.happiness).clamp(0, 100);
+    final int dh = _happiness - hBefore;
+    _moodCause('meal.eaten', dh);
+    _mealsThisWeek++;
+    _week
+      ?..bills += f.price
+      ..food += f.price
+      ..treats += f.treat ? f.price : 0;
+    _write(WorldLedgerKind.mealEaten, '${f.title} за ${f.price}');
+    final String full =
+        gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
+    return WorldResult(
+      ok: true,
+      reasonCode: 'meal.eaten',
+      reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
+          '😊 ${dh < 0 ? dh : '+$dh'}${f.why.isEmpty ? '' : ' — ${f.why}'}.',
+      nextStep: _mealsLeft > 0
+          ? 'Поесть на этой неделе можно ещё $_mealsLeft '
+              '${Phrases.timesWord(_mealsLeft)}'
+          : 'На этой неделе Финни наелся',
+      coins: -f.price,
+      energy: gain,
+      happiness: dh,
     );
   }
 
@@ -1368,6 +1478,7 @@ class FakeWorld implements World {
   String _titleOf(String id) =>
       _pets[id]?.title ??
       _transports[id] ??
+      config.tech(id)?.title ??
       _homes[id]?.title ??
       _clothes[id]?.title ??
       _decor[id]?.title ??
@@ -1376,6 +1487,7 @@ class FakeWorld implements World {
   int _priceOf(String id) =>
       _pets[id]?.price ??
       (_transports.containsKey(id) ? _transportPrice : null) ??
+      config.tech(id)?.price ??
       _homes[id]?.price ??
       _clothes[id]?.price ??
       _decor[id]?.price ??
@@ -1410,6 +1522,8 @@ class FakeWorld implements World {
         _write(WorldLedgerKind.petBought, '$title за $price');
       } else if (_transports.containsKey(itemId)) {
         _write(WorldLedgerKind.transportBought, '$title за $price');
+      } else if (config.tech(itemId) != null) {
+        _write(WorldLedgerKind.techBought, '$title за $price');
       } else {
         _homeId = itemId;
         _write(WorldLedgerKind.homeBought, '$title за $price');
@@ -1537,7 +1651,7 @@ class FakeWorld implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$gain 😊 и +$_carryEnergy ⚡ на следующую неделю.'
+          ? 'Финни выспался: +$gain 😊 и +${energyShown(_carryEnergy)} ⚡ на следующую неделю.'
           : 'Финни лёг спать.',
       nextStep: money < _weeklyBill
           ? 'На счета не хватает ${_weeklyBill - money} — посмотрим, что можно сделать'
@@ -1571,15 +1685,18 @@ class FakeWorld implements World {
     final int rent = _homes[_rentHomeId]!.rent + _extraBill;
     String eatenFood = _foodId;
     final List<String> steps = <String>[];
+    final int meals = _mealsLeft;
 
     // 1. Корм питомцам — первым: питомцу навредить нельзя (ТЗ §2).
-    // 2. На выбранную еду не хватает — простая еда.
-    if (money < petFood + _foods[eatenFood]!.price + rent &&
+    // 2. На домашнее меню не хватает — простое блюдо.
+    if (meals > 0 &&
+        money < petFood + _food(eatenFood).price * meals + rent &&
         eatenFood != _simpleFood) {
       eatenFood = _simpleFood;
       steps.add('взяли простую еду');
     }
-    final int due = petFood + _foods[eatenFood]!.price + rent;
+    final int foodDue = _food(eatenFood).price * meals;
+    final int due = petFood + foodDue + rent;
     int missing = math.max(0, due - money);
     final int fromPockets = due - missing;
     _spend(fromPockets);
@@ -1603,7 +1720,7 @@ class FakeWorld implements World {
       _write(WorldLedgerKind.familyHelp, 'Семья помогла: $missing');
     }
     _write(WorldLedgerKind.billPaid,
-        'Счета: корм $petFood, еда ${_foods[eatenFood]!.price}, жильё $rent');
+        'Счета: корм $petFood, еда $foodDue, жильё $rent');
 
     // Очки роста (T1) — до 😊: от них зависит «переезд» в проверке роста.
     final WorldStage stageBefore = _stage;
@@ -1651,7 +1768,7 @@ class FakeWorld implements World {
     }
 
     // Недельное 😊: еда, питомцы, дом, одежда, рост, остывание, помощь семьи.
-    int weekly = _foods[eatenFood]!.happiness + growthDelta;
+    int weekly = _food(eatenFood).happiness * meals + growthDelta;
     weekly += math.min(
         _petsHappinessCap,
         _feedingPets.fold<int>(
@@ -1687,10 +1804,12 @@ class FakeWorld implements World {
       _write(WorldLedgerKind.stageChanged, 'Новая стадия: ${_stage.name}');
     }
 
-    _carryEnergy += _foods[eatenFood]!.energyNext;
+    _carryEnergy += _r(_food(eatenFood).energyNow * meals);
     _billsPaid = true;
     _week
-      ?..bills = due
+      ?..bills += due
+      ..food += foodDue
+      ..treats += _food(eatenFood).treat ? foodDue : 0
       ..billsPaid = true;
 
     final String shortfall =
@@ -1730,14 +1849,6 @@ class FakeWorld implements World {
       goal: -amount,
     );
   }
-}
-
-class _Food {
-  const _Food(this.title, this.price, this.happiness, this.energyNext);
-  final String title;
-  final int price;
-  final int happiness;
-  final double energyNext;
 }
 
 class _Home {

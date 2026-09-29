@@ -71,6 +71,9 @@ void _contractC2(NewWorld newWorld) {
     w.completeJob('consultant', score: 0.5);
     w.completeJob('consultant', score: 0.5);
     same('consultant', null, 'job.limit');
+    same('programmer', 'hard', 'job.locked'); // нужен мощный ноутбук
+    // Замок снят (демо) — дальше по порядку ⚡.
+    expect(w.demoUnlockAllJobs().ok, isTrue);
     same('programmer', 'hard', 'job.energy'); // 4 ⚡, смена стоит 5
   });
 
@@ -131,6 +134,17 @@ void _contractC2(NewWorld newWorld) {
     w.sleep();
     w.payBills();
     expect(w.snapshot.moodReason.code, 'mood.family_help');
+  });
+
+  // Ловит (смоук 29.09 после слияния еды): ⚡ «на следующую неделю» после
+  // сна печаталась сырым double — «+1.0 ⚡». Ребёнку — как на полосе: «+1».
+  test('сон: ⚡ на следующую неделю без «.0» и точки', () {
+    final World w = newWorld();
+    w.startWeek();
+    w.plan(needs: 0, wants: 0, goal: 0);
+    final WorldResult r = w.sleep();
+    expect(r.reason, contains('⚡'));
+    expect(r.reason, isNot(contains(RegExp(r'\d\.\d'))), reason: r.reason);
   });
 
   // Защищает: нехватка на счета называется, даже если помощь семьи не

@@ -90,6 +90,57 @@ void main() {
     expect(c.events.length, greaterThanOrEqualTo(8));
   });
 
+  // Защищает: выбор еды — компромисс, а не «правильная кнопка» (ТЗ §8.4,
+  // Денис 29.09, 938): ни одно блюдо не лучше другого сразу по цене, вкусу и
+  // пользе. Уронит: правка economy.json, после которой одно блюдо не хуже
+  // другого по всем трём шкалам и лучше хотя бы по одной; блюд меньше шести.
+  test('еда: ни одно блюдо не лучше другого по всем трём шкалам', () async {
+    final WorldContent c = parse(await realTexts());
+    final List<FoodOption> food = c.economy.food;
+    expect(food.length, greaterThanOrEqualTo(6));
+    expect(c.economy.mealsPerWeek, greaterThan(0));
+    final List<String> dominated = <String>[];
+    for (final FoodOption a in food) {
+      for (final FoodOption b in food) {
+        if (identical(a, b)) continue;
+        final bool noWorse = a.price <= b.price &&
+            a.happiness >= b.happiness &&
+            a.energyNow >= b.energyNow;
+        final bool better = a.price < b.price ||
+            a.happiness > b.happiness ||
+            a.energyNow > b.energyNow;
+        if (noWorse && better) dominated.add('${a.id} лучше ${b.id}');
+      }
+    }
+    expect(dominated, isEmpty);
+  });
+
+  // Защищает: вуз Финни — советы с настоящими источниками из раздела 6 ТЗ,
+  // и ребёнок из игры никуда не уходит: ссылка в карточке — ошибка загрузки
+  // (ТЗ §3.1.5, §3.5). Уронит: карточек меньше пяти, источник не назван,
+  // адрес сайта попал в текст карточки.
+  test('вуз: ≥ 5 советов с источником, ссылок в карточках нет', () async {
+    final WorldContent c = parse(await realTexts());
+    final UniversityContent u = c.university;
+    expect(u.cards.length, greaterThanOrEqualTo(5));
+    expect(u.intro, contains('экономист'));
+    for (final UniversityCard card in u.cards) {
+      expect(card.source,
+          anyOf(contains('Банк России'), contains('Открытый бюджет')),
+          reason: card.id);
+    }
+    expect(u.cards.map((UniversityCard k) => k.source).toSet(), hasLength(2),
+        reason: 'оба источника ТЗ');
+    expect(u.adultNote, allOf(contains('fincult'), contains('budget.mos.ru')),
+        reason: 'адреса — у взрослого');
+    await expectFieldError(
+      'jobs.json',
+      <Object>['university', 'cards', 0, 'text'],
+      (_) => 'Подробнее: https://fincult.info',
+      'university.cards[0].text: ссылок в игре нет',
+    );
+  });
+
   test('копия в assets совпадает с content/ в корне репозитория', () async {
     // Правят content/, а в сборку едет assets/: забытая копия — это игра
     // на старых числах при зелёном симуляторе.

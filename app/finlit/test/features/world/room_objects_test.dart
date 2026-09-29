@@ -168,16 +168,19 @@ void main() {
       });
 
       // Ловит: холодильник не на экране или срезан краем, полки показывают
-      // не запас недели (день не съел порцию, перекус не лёг на полку).
+      // не запас недели (приём пищи не забрал порцию, перекус не лёг на
+      // полку).
       testWidgets(
           '${stage.name} · ${o.key}: холодильник виден, на полках — '
           'запас недели', (WidgetTester tester) async {
         final World w = _livingAt(stage);
-        ok(w.leisure('park'));
-        ok(w.leisure('park'));
+        ok(w.eat('food_simple'));
+        ok(w.eat('food_soup'));
         await _pumpRoom(tester, w, o.value);
         final FridgeStock stock = fridgeOf(w.snapshot);
-        expect(stock.portions, fridgeWeekPortions - 2, reason: 'настройка');
+        expect(stock.portions, w.snapshot.mealsPerWeek - 2,
+            reason: 'настройка');
+        expect(stock.portions, greaterThan(0), reason: 'настройка');
         final Rect scene = tester.getRect(find.byType(RoomScene));
         final Rect fridge =
             tester.getRect(find.byKey(const ValueKey<String>('room:fridge')));
@@ -341,7 +344,7 @@ void main() {
       // Холодильник: число порций — в подписи, касание — магазин с едой.
       await _pumpRoom(tester, _livingAt(stage), landscape);
       final Finder fridge =
-          find.bySemanticsLabel('Холодильник, приёмов пищи осталось: 5');
+          find.bySemanticsLabel('Холодильник, приёмов пищи осталось: 3');
       expect(fridge, findsOneWidget);
       final SemanticsNode fn = tester.getSemantics(fridge);
       expect(fn.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);

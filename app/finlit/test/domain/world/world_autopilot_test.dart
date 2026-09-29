@@ -67,6 +67,28 @@ void main() {
   // у каждой записи автопилота есть код причины, у каждого шага — фраза.
   // Уронит: действие мира, которое пишет запись без reasonCode или
   // возвращает пустую причину.
+  // Защищает: автопилот демо ест посреди недели (Денис 938: еда даёт ⚡
+  // сразу) — каждую неделю все приёмы, домашним меню, и еда идёт в факт
+  // НУЖНО. Уронит: убрали ветку «поесть» из автопилота — тогда приёмов 0 и
+  // вся еда уходит в счёт недели.
+  test('A8: автопилот ест все приёмы недели, еда — в факте НУЖНО', () async {
+    final WorldGame w = await _world();
+    WorldAutopilot(w).playWeeks(5);
+    final int meals = w.snapshot.mealsPerWeek;
+    expect(meals, greaterThan(0));
+    for (int week = 1; week <= 5; week++) {
+      final Iterable<WorldEntry> eaten = w.journal.where((WorldEntry e) =>
+          e.weekNo == week && e.kind == WorldLedgerKind.mealEaten);
+      expect(eaten, hasLength(meals), reason: 'неделя $week');
+      expect(eaten.map((WorldEntry e) => e.args['foodId']).toSet(),
+          <Object?>{'food_simple'},
+          reason: 'домашнее меню по умолчанию — деньги как в счёте');
+    }
+    final WeekPlanFact first = w.weekHistory.first;
+    expect(first.food, meals * w.catalogItem('food_simple')!.price);
+    expect(first.treats, 0);
+  });
+
   test('A8: у каждой записи, созданной автопилотом, есть причина', () async {
     final WorldGame w = await _world();
     final int from = w.journal.length;

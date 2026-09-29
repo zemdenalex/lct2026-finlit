@@ -19,7 +19,10 @@ TextStyle gameText(BuildContext context) => WorldLayout.isLandscape(context)
 /// Подпись узкой кнопки в альбомной. 🔴 Семейство — явно: в стилях
 /// компонентов ThemeData.fontFamily не подставляется.
 const TextStyle gameButtonText = TextStyle(
-    fontFamily: AppType.family, fontSize: 16, fontWeight: FontWeight.w700);
+    fontFamily: AppType.family,
+    fontFamilyFallback: AppType.fallback,
+    fontSize: 16,
+    fontWeight: FontWeight.w700);
 
 /// Высота главной кнопки смены: в альбомной 48 dp (минимум ТЗ), иначе 64.
 double gameButtonHeight(BuildContext context) =>
@@ -126,6 +129,7 @@ class MiniGame {
 const Map<String, MiniGame> miniGames = <String, MiniGame>{
   'cashier': MiniGame(help: cashierHelp, build: buildCashierGame),
   'consultant': MiniGame(help: consultantHelp, build: buildConsultantGame),
+  'accountant': MiniGame(help: accountantHelp, build: buildAccountantGame),
   'gardener': MiniGame(help: gardenerHelp, build: buildGardenerGame),
   'courier': MiniGame(help: courierHelp, build: buildCourierGame),
   'programmer': MiniGame(help: programmerHelp, build: buildProgrammerGame),

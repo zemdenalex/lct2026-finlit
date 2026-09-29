@@ -135,9 +135,14 @@ void main() {
 
     testWidgets('«Взяться» открывает смену с нужной работой и уровнем',
         (WidgetTester tester) async {
-      await pump(tester, livingWorld());
+      // Уровни — у программиста; он закрыт ноутбуком, замки снимает демо
+      // (сами замки — в job_unlocks_test).
+      final World w = livingWorld();
+      ok(w.demoUnlockAllJobs());
+      await pump(tester, w);
       for (final (String job, String? variant) in <(String, String?)>[
         ('consultant', null),
+        ('accountant', null),
         ('programmer', 'medium'),
       ]) {
         pushed.clear();

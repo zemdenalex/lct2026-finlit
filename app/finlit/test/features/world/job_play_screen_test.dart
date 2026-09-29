@@ -284,6 +284,7 @@ void main() {
     testWidgets('ползунок «на цель» переносит выбранную сумму · $kind',
         (WidgetTester tester) async {
       final World world = _living(kind);
+      ok(world.demoUnlockAllJobs()); // программист — без ноутбука
       // Светофор программиста — самая короткая смена.
       await pumpWorldScreen(tester,
           const JobPlayScreen(args: JobPlayArgs('programmer', variant: 'easy')),

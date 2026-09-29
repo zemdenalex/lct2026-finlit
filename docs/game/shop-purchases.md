@@ -20,7 +20,7 @@ code: ["extend: app/finlit/lib/features/shop/shop_screen.dart", "keep: app/finli
 
 | Позиция | Тип | Ключи | Конверт |
 |---|---|---|---|
-| Еда Финни: простая / обычная / вкусная | обязательная | `food.options[]` (`price`, `happiness`, `energy_next_week`) | НУЖНО, списание в конце недели |
+| Еда Финни: 7 блюд за приём (29.09: каша … рыба), 3 приёма в неделю | обязательная | `food.meals_per_week`, `food.options[]` (`price`, `happiness`, `energy_now`) | НУЖНО: «Съесть» — сразу; невыбранные приёмы — домашнее меню в счёте недели (`docs/sdacha/06-formuly.md` §6.2) |
 | Корм питомцам | обязательная | `pets.roster[].food_per_week` | НУЖНО |
 | Плата за дом | обязательная | `homes.options[].weekly_cost` | НУЖНО |
 | Одежда | необязательная | `clothing.items[]` (`price`, `fade` — 😊 угасает за 3 недели) | ХОЧУ, затем по выбору `free` |

@@ -507,6 +507,42 @@
       "source": "SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, prompt «a delicious festive meal: pizza slice, fruit and a cupcake on a tray, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (28.09, tools/hires_generated.py)",
       "status": "ready"
     },
+    "food_soup": {
+      "image": "hires/items/food_regular@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
+      "status": "placeholder"
+    },
+    "food_syrniki": {
+      "image": "hires/items/food_regular@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
+      "status": "placeholder"
+    },
+    "food_burger": {
+      "image": "hires/items/food_tasty@4x.png",
+      "size_px": [
+        63,
+        64
+      ],
+      "source": "Временно картинка food_tasty (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
+      "status": "placeholder"
+    },
+    "food_fish": {
+      "image": "hires/items/food_regular@4x.png",
+      "size_px": [
+        64,
+        58
+      ],
+      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
+      "status": "placeholder"
+    },
     "cloth_cap": {
       "image": "hires/items/cloth_cap@4x.png",
       "size_px": [

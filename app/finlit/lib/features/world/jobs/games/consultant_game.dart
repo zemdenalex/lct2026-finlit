@@ -84,19 +84,64 @@ class ConsultantSet {
       items.firstWhere((ConsultantItem i) => i.id == customer.bestFit);
 }
 
-/// `jobs.json → jobs.consultant`.
+/// Подписи экрана игры «сравни три и выбери под бюджет». У консультанта —
+/// магазин и сканер; у помощника бухгалтера (`jobs.accountant.texts`) —
+/// предложения и смета. `{category}` в [sortIntro] — название набора.
+@immutable
+class ConsultantTexts {
+  const ConsultantTexts({
+    this.sortIntro = '{category}: ценники перепутались. Разложи по полкам — '
+        'от дешёвого к дорогому.',
+    this.check = 'Проверить сканером',
+    this.checkWait = 'Разложи все товары, потом сканер',
+    this.allOk = 'Все ценники на месте!',
+    this.pick = 'Что посоветуешь? Нажми на товар.',
+  });
+
+  /// Поля файла, которых нет, — подписи консультанта.
+  factory ConsultantTexts.fromData(JobData? d) {
+    const ConsultantTexts base = ConsultantTexts();
+    if (d == null) return base;
+    return ConsultantTexts(
+      sortIntro: dStrOrNull(d, 'sort_intro') ?? base.sortIntro,
+      check: dStrOrNull(d, 'check') ?? base.check,
+      checkWait: dStrOrNull(d, 'check_wait') ?? base.checkWait,
+      allOk: dStrOrNull(d, 'all_ok') ?? base.allOk,
+      pick: dStrOrNull(d, 'pick') ?? base.pick,
+    );
+  }
+
+  final String sortIntro;
+  final String check;
+  final String checkWait;
+  final String allOk;
+  final String pick;
+
+  String introFor(String category) =>
+      sortIntro.replaceAll('{category}', category);
+}
+
+/// `jobs.json → jobs.consultant` (и `jobs.accountant` — та же игра).
 @immutable
 class ConsultantContent {
-  const ConsultantContent({required this.tierLabels, required this.sets});
+  const ConsultantContent({
+    required this.tierLabels,
+    required this.sets,
+    this.texts = const ConsultantTexts(),
+  });
 
   factory ConsultantContent.fromData(JobData d) => ConsultantContent(
         tierLabels: dStrs(d, 'tier_labels'),
         sets: dObjs(d, 'sets').map(ConsultantSet.fromData).toList(),
+        texts: ConsultantTexts.fromData(d['texts'] as JobData?),
       );
 
   /// Подписи полок: дешевле → дороже.
   final List<String> tierLabels;
   final List<ConsultantSet> sets;
+
+  /// Подписи экрана.
+  final ConsultantTexts texts;
 
   /// Набор смены [round] — по кругу.
   ConsultantSet setFor(int round) => sets[round % sets.length];
@@ -119,6 +164,19 @@ const List<List<int>> _orders = <List<int>>[
 Widget buildConsultantGame(BuildContext context, MiniGameArgs args) =>
     ConsultantGame(
         content: args.games.consultant, round: args.round, onDone: args.onDone);
+
+/// Помощник бухгалтера студсовета (Денис 29.09, 941 п. 5): та же игра, что у
+/// консультанта, — сравнить три предложения по цене и выбрать под смету.
+/// Содержание — `jobs.json → jobs.accountant`.
+const String accountantHelp = 'Студсовету нужно выбрать одно из трёх '
+    'предложений. Сначала разложи их от дешёвого к дорогому и проверь по '
+    'смете. Потом староста скажет, что нужно и сколько денег в смете: выбери '
+    'подходящее. Дороже — не значит лучше, дешевле — тоже не всегда. '
+    'Ошибка не уменьшает оплату.';
+
+Widget buildAccountantGame(BuildContext context, MiniGameArgs args) =>
+    ConsultantGame(
+        content: args.games.accountant, round: args.round, onDone: args.onDone);
 
 class ConsultantGame extends StatefulWidget {
   const ConsultantGame({
@@ -203,9 +261,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
     // Товар строкой (полки справа) — в альбомной при обычном шрифте; при
     // крупном полкам нужна вся ширина, и они встают под сведения.
     final bool row = land && MediaQuery.textScalerOf(context).scale(1) < 1.15;
-    final Widget intro = Text(
-        '${_set.category}: ценники перепутались. Разложи по полкам — '
-        'от дешёвого к дорогому.',
+    final Widget intro = Text(widget.content.texts.introFor(_set.category),
         style: gameText(context));
     Widget shelves(ConsultantItem item) => Wrap(
           spacing: Gap.xs,
@@ -279,8 +335,8 @@ class _ConsultantGameState extends State<ConsultantGame> {
       onPressed: allPlaced ? _scan : null,
       icon: const Icon(Icons.qr_code_scanner_rounded),
       label: Text(allPlaced
-          ? 'Проверить сканером'
-          : 'Разложи все товары, потом сканер'),
+          ? widget.content.texts.check
+          : widget.content.texts.checkWait),
     );
     if (land) {
       // Товары прокручиваются, сканер всегда внизу на виду.
@@ -311,9 +367,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-            '${_set.category}: ценники перепутались. Разложи по полкам — '
-            'от дешёвого к дорогому.',
+        Text(widget.content.texts.introFor(_set.category),
             style: text.bodyLarge),
         const SizedBox(height: Gap.sm),
         ...cards,
@@ -333,7 +387,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
           const Icon(Icons.check_circle_rounded, color: WorldColors.needs),
           const SizedBox(width: Gap.sm),
           Expanded(
-            child: Text('Все ценники на месте!', style: gameText(context)),
+            child: Text(widget.content.texts.allOk, style: gameText(context)),
           ),
         ],
       ),
@@ -355,7 +409,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       ),
     );
     final List<Widget> goods = <Widget>[
-      Text('Что посоветуешь? Нажми на товар.', style: gameText(context)),
+      Text(widget.content.texts.pick, style: gameText(context)),
       const SizedBox(height: Gap.xs),
       for (final ConsultantItem item in _shown)
         Padding(

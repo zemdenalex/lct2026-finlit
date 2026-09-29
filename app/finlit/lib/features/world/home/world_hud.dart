@@ -309,31 +309,37 @@ class _Meter extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.chip),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              children: <Widget>[
-                Pictogram(icon, size: 18, color: iconColor),
-                const SizedBox(width: Gap.xs),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: fill,
-                      minHeight: 8,
-                      color: color,
-                      backgroundColor: WorldColors.raised,
+            // Число сжимается, а не вылезает: в узкой ячейке альбомной HUD
+            // «12,5» ⚡ (обеды дома дают дробную ⚡ на неделю) шире места.
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints c) => Row(
+                children: <Widget>[
+                  Pictogram(icon, size: 18, color: iconColor),
+                  const SizedBox(width: Gap.xs),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: fill,
+                        minHeight: 8,
+                        color: color,
+                        backgroundColor: WorldColors.raised,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: Gap.xs),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 76),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(value,
-                        style: AppType.number(15, color: WorldColors.text)),
+                  const SizedBox(width: Gap.xs),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: (c.maxWidth - 18 - Gap.xs * 2 - 8)
+                            .clamp(0.0, 76.0)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(value,
+                          style: AppType.number(15, color: WorldColors.text)),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
