@@ -596,7 +596,8 @@ DecorPlace decorPlace(String id) {
   // Вещи (глобус, книги, мишка, ковёр): у каждой своё место в общей
   // раскладке, слот назван её id; в прежней комнате — подоконник.
   if (id.startsWith('decor_')) {
-    return (slot: id, width: 0.08, height: 0.08);
+    // Вариант вещи (`decor_globe__35a`) стоит на месте самой вещи.
+    return (slot: id.split('__').first, width: 0.08, height: 0.08);
   }
   if (id.startsWith('light_')) {
     return id == 'light_bulb'
@@ -634,6 +635,7 @@ class RoomScene extends StatelessWidget {
     this.petId,
     this.petAwake = false,
     this.decorIds = const <String>[],
+    this.furnitureSkins = const <String, String>{},
     this.onFinniTap,
     this.onPetTap,
     this.onBedTap,
@@ -670,6 +672,10 @@ class RoomScene extends StatelessWidget {
   /// Декор в комнате ([decorToShow]): картинка из реестра, нет арта —
   /// значок-заглушка на подоконнике.
   final List<String> decorIds;
+
+  /// Купленный вид мебели по слоту раскладки (`bed` → `skin_bed__4a`):
+  /// рисуется поверх нарисованной в фоне, накрывая её. Пусто — фон как есть.
+  final Map<String, String> furnitureSkins;
   final VoidCallback? onFinniTap;
   final VoidCallback? onPetTap;
 
@@ -770,6 +776,22 @@ class RoomScene extends StatelessWidget {
     }
 
     final bool drawFurniture = lay != null && !lay.backgroundHasFurniture;
+    // Купленный вид мебели: накрывает нарисованный предмет целиком (с запасом
+    // 5 %), низом по центру места.
+    Widget? skinAt(String slot, Rect Function(Rect) onScreen) {
+      final String? id = furnitureSkins[slot];
+      final Rect? place = slots.furniture[slot];
+      final String? path = id == null ? null : reg?.item(id);
+      final Size? size = id == null ? null : reg?.itemSize(id);
+      if (path == null || place == null || size == null) return null;
+      final Rect r = onScreen(place);
+      final double sc =
+          math.max(r.width / size.width, r.height / size.height) * 1.05;
+      final double w = size.width * sc, hh = size.height * sc;
+      return _furniture('skin:$slot', path,
+          Rect.fromLTWH(r.center.dx - w / 2, r.bottom - hh, w, hh));
+    }
+
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
       final double vw = box.maxWidth;
       final double h = box.maxHeight;
@@ -799,6 +821,7 @@ class RoomScene extends StatelessWidget {
       // детей внутри границ стека, а дверь и комод стоят в полях сбоку.
       Rect onScreen(Rect r) => Rect.fromLTWH(
           left + r.left * k, top + r.top * k, r.width * k, r.height * k);
+      Widget? skin(String slot) => skinAt(slot, onScreen);
 
       Widget at(String slot, Widget child) {
         final Offset o = slots.slot(slot);
@@ -1134,6 +1157,16 @@ class RoomScene extends StatelessWidget {
                 ])
                   if (sprite(id) case final String path)
                     _furniture(id, path, onScreen(slots.furniture[id]!)),
+              // Купленная тумбочка — поверх нарисованной; копилка фона
+              // возвращается сверху, чтобы стоять на новой тумбе.
+              if (lay != null)
+                if (skin('bedside_cabinet') case final Widget w) ...<Widget>[
+                  w,
+                  if (lay.backgroundHasFurniture)
+                    if (slots.furniture['piggy'] case final Rect f)
+                      _backgroundCut('piggy', bg!, onScreen(f),
+                          Rect.fromLTWH(left, top, rw, rh), k),
+                ],
               if (lay != null && slots.furniture['fridge'] != null)
                 if (reg?.roomObject(lay.furniture['fridge'] ?? 'fridge')
                     case final RoomObjectArt f)
@@ -1164,9 +1197,14 @@ class RoomScene extends StatelessWidget {
               // на своём месте поверх Финни, когда он за ними (глубина).
               if (lay != null && lay.backgroundHasFurniture)
                 for (final String id in <String>['bed', 'desk_chair'])
-                  if (slots.furniture[id] case final Rect f)
+                  if (skin(id) case final Widget w)
+                    w
+                  else if (slots.furniture[id] case final Rect f)
                     _backgroundCut(id, bg!, onScreen(f),
                         Rect.fromLTWH(left, top, rw, rh), k),
+              if (lay != null && !lay.backgroundHasFurniture)
+                for (final String id in <String>['bed', 'desk_chair'])
+                  if (skin(id) case final Widget w) w,
               if (front != null && placed.isNotEmpty)
                 Positioned(
                   key: const ValueKey<String>('room:front'),

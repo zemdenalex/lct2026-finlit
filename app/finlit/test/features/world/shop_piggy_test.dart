@@ -197,7 +197,7 @@ void main() {
       final ResourceSnapshot before = w.snapshot;
       final int price = w.catalogItem('poster_city')!.price;
 
-      await tester.tap(find.text('Хочу'));
+      await tester.tap(find.text('Уют и декор'));
       await _step(tester);
       final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
       await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
@@ -341,7 +341,11 @@ void main() {
           expect(find.byType(SpriteAnim), findsWidgets);
         }
         if (screen is WorldShopScreen) {
-          for (final String tab in <String>['Хочу', 'Одежда']) {
+          for (final String tab in <String>[
+            'Уют и декор',
+            'Одежда',
+            'Мебель'
+          ]) {
             await tester.tap(find.text(tab));
             await _step(tester);
             expect(tester.takeException(), isNull);
@@ -436,7 +440,11 @@ void main() {
           await _pump(tester, screen, w, textScale: 1.3, size: landscape);
           expect(tester.takeException(), isNull);
           if (screen is WorldShopScreen) {
-            for (final String tab in <String>['Хочу', 'Одежда']) {
+            for (final String tab in <String>[
+              'Уют и декор',
+              'Одежда',
+              'Мебель'
+            ]) {
               await tester.tap(find.text(tab));
               await _step(tester);
               expect(tester.takeException(), isNull);

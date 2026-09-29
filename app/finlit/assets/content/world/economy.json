@@ -530,6 +530,10 @@
       {
         "id": "things",
         "name": "Вещи"
+      },
+      {
+        "id": "furniture",
+        "name": "Мебель"
       }
     ],
     "items": [
@@ -672,8 +676,639 @@
         "name": "Круглый ковёр",
         "price": 500,
         "group": "things"
+      },
+      {
+        "id": "skin_cabinet__19a",
+        "name": "Тумбочка простая",
+        "price": 50,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__19b",
+        "name": "Тумбочка простая",
+        "price": 50,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__19v",
+        "name": "Тумбочка простая",
+        "price": 50,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__19g",
+        "name": "Тумбочка простая",
+        "price": 50,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__20a",
+        "name": "Тумбочка с ящиками",
+        "price": 300,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__20b",
+        "name": "Тумбочка с ящиками",
+        "price": 300,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__20v",
+        "name": "Тумбочка с ящиками",
+        "price": 300,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__20g",
+        "name": "Тумбочка с ящиками",
+        "price": 300,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__21a",
+        "name": "Тумбочка-шкафчик",
+        "price": 500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__21b",
+        "name": "Тумбочка-шкафчик",
+        "price": 500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__21v",
+        "name": "Тумбочка-шкафчик",
+        "price": 500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_cabinet__21g",
+        "name": "Тумбочка-шкафчик",
+        "price": 500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__2a",
+        "name": "Кровать деревенская резная",
+        "price": 900,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__2b",
+        "name": "Кровать деревенская резная",
+        "price": 900,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__2v",
+        "name": "Кровать деревенская резная",
+        "price": 900,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__2g",
+        "name": "Кровать деревенская резная",
+        "price": 900,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__3a",
+        "name": "Кровать деревенская с узором",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__3b",
+        "name": "Кровать деревенская с узором",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__3v",
+        "name": "Кровать деревенская с узором",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__3g",
+        "name": "Кровать деревенская с узором",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__4a",
+        "name": "Кровать городская",
+        "price": 250,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__4b",
+        "name": "Кровать городская",
+        "price": 250,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__4v",
+        "name": "Кровать городская",
+        "price": 250,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__4g",
+        "name": "Кровать городская",
+        "price": 250,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__5a",
+        "name": "Кровать городская с ящиками",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__5b",
+        "name": "Кровать городская с ящиками",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__5v",
+        "name": "Кровать городская с ящиками",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__5g",
+        "name": "Кровать городская с ящиками",
+        "price": 1500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__6a",
+        "name": "Кровать городская мягкая",
+        "price": 2500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__6b",
+        "name": "Кровать городская мягкая",
+        "price": 2500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__6v",
+        "name": "Кровать городская мягкая",
+        "price": 2500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__6g",
+        "name": "Кровать городская мягкая",
+        "price": 2500,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__7a",
+        "name": "Кровать московская",
+        "price": 400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__7b",
+        "name": "Кровать московская",
+        "price": 400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__7v",
+        "name": "Кровать московская",
+        "price": 400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__7g",
+        "name": "Кровать московская",
+        "price": 400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__8a",
+        "name": "Кровать московская с полкой",
+        "price": 2400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__8b",
+        "name": "Кровать московская с полкой",
+        "price": 2400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__8v",
+        "name": "Кровать московская с полкой",
+        "price": 2400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_bed__8g",
+        "name": "Кровать московская с полкой",
+        "price": 2400,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__10a",
+        "name": "Стол деревенский",
+        "price": 120,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__10b",
+        "name": "Стол деревенский",
+        "price": 120,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__10v",
+        "name": "Стол деревенский",
+        "price": 120,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__10g",
+        "name": "Стол деревенский",
+        "price": 120,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__11a",
+        "name": "Стол деревенский с ящиками",
+        "price": 720,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__11b",
+        "name": "Стол деревенский с ящиками",
+        "price": 720,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__11v",
+        "name": "Стол деревенский с ящиками",
+        "price": 720,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__11g",
+        "name": "Стол деревенский с ящиками",
+        "price": 720,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__13a",
+        "name": "Стол городской",
+        "price": 200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__13b",
+        "name": "Стол городской",
+        "price": 200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__13v",
+        "name": "Стол городской",
+        "price": 200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__13g",
+        "name": "Стол городской",
+        "price": 200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__14a",
+        "name": "Стол городской с компьютером",
+        "price": 1200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__14b",
+        "name": "Стол городской с компьютером",
+        "price": 1200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__14v",
+        "name": "Стол городской с компьютером",
+        "price": 1200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__14g",
+        "name": "Стол городской с компьютером",
+        "price": 1200,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__15a",
+        "name": "Стол городской угловой",
+        "price": 2000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__15b",
+        "name": "Стол городской угловой",
+        "price": 2000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__15v",
+        "name": "Стол городской угловой",
+        "price": 2000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__15g",
+        "name": "Стол городской угловой",
+        "price": 2000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__17a",
+        "name": "Стол московский с креслом",
+        "price": 1800,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__17b",
+        "name": "Стол московский с креслом",
+        "price": 1800,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__17v",
+        "name": "Стол московский с креслом",
+        "price": 1800,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__17g",
+        "name": "Стол московский с креслом",
+        "price": 1800,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__18a",
+        "name": "Стол московский угловой",
+        "price": 3000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__18b",
+        "name": "Стол московский угловой",
+        "price": 3000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__18v",
+        "name": "Стол московский угловой",
+        "price": 3000,
+        "group": "furniture"
+      },
+      {
+        "id": "skin_desk__18g",
+        "name": "Стол московский угловой",
+        "price": 3000,
+        "group": "furniture"
+      },
+      {
+        "id": "decor_rug__31a",
+        "name": "Ковёр полосатый",
+        "price": 100,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__31b",
+        "name": "Ковёр полосатый",
+        "price": 100,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__31v",
+        "name": "Ковёр полосатый",
+        "price": 100,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__33a",
+        "name": "Ковёр с узором",
+        "price": 1000,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__33b",
+        "name": "Ковёр с узором",
+        "price": 1000,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__33v",
+        "name": "Ковёр с узором",
+        "price": 1000,
+        "group": "things"
+      },
+      {
+        "id": "decor_rug__33g",
+        "name": "Ковёр с узором",
+        "price": 1000,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__34a",
+        "name": "Глобус",
+        "price": 80,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__34b",
+        "name": "Глобус",
+        "price": 80,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__34v",
+        "name": "Глобус",
+        "price": 80,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__34g",
+        "name": "Глобус",
+        "price": 80,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__35a",
+        "name": "Глобус на ножке",
+        "price": 480,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__35b",
+        "name": "Глобус на ножке",
+        "price": 480,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__35v",
+        "name": "Глобус на ножке",
+        "price": 480,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__35g",
+        "name": "Глобус на ножке",
+        "price": 480,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__36a",
+        "name": "Глобус большой",
+        "price": 800,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__36b",
+        "name": "Глобус большой",
+        "price": 800,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__36v",
+        "name": "Глобус большой",
+        "price": 800,
+        "group": "things"
+      },
+      {
+        "id": "decor_globe__36g",
+        "name": "Глобус большой",
+        "price": 800,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__37b",
+        "name": "Книги с чашкой",
+        "price": 60,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__37v",
+        "name": "Книги с чашкой",
+        "price": 60,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__37g",
+        "name": "Книги с чашкой",
+        "price": 60,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__38a",
+        "name": "Книги на подставке",
+        "price": 360,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__38b",
+        "name": "Книги на подставке",
+        "price": 360,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__38v",
+        "name": "Книги на подставке",
+        "price": 360,
+        "group": "things"
+      },
+      {
+        "id": "decor_books__38g",
+        "name": "Книги на подставке",
+        "price": 360,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__40a",
+        "name": "Мишка",
+        "price": 70,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__40b",
+        "name": "Мишка",
+        "price": 70,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__40g",
+        "name": "Мишка",
+        "price": 70,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__41a",
+        "name": "Мишка с заплатками",
+        "price": 420,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__41b",
+        "name": "Мишка с заплатками",
+        "price": 420,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__41v",
+        "name": "Мишка с заплатками",
+        "price": 420,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__41g",
+        "name": "Мишка с заплатками",
+        "price": 420,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__42a",
+        "name": "Мишка в шарфе",
+        "price": 700,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__42b",
+        "name": "Мишка в шарфе",
+        "price": 700,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__42v",
+        "name": "Мишка в шарфе",
+        "price": 700,
+        "group": "things"
+      },
+      {
+        "id": "decor_bear__42g",
+        "name": "Мишка в шарфе",
+        "price": 700,
+        "group": "things"
       }
-    ]
+    ],
+    "_skins_note": "Скины (29.09, Денис): у кровати, стола, тумбочки и вещей один предмет в комнате — купленный вариант становится его видом, купленные можно «выбрать» бесплатно. id = <предмет>__<код><плитка>: skin_bed / skin_desk / skin_cabinet — мебель (группа furniture), decor_* — вещь на своём месте. Одна карточка на код, плитки одного кода — цвета по одной цене. Лестница цен как у тумбочки (Денис): 1 : 6 : 10 от базы типа. Таблица — docs/magazin-ceny.md в папке проекта."
   },
   "leisure": {
     "_note": "Досуг: тратит ⚡ (плюс 1⚡ «на жизнь»), даёт 😊. Кино и кафе — из конверта ХОЧУ. Платного автомата-лутбокса нет: ТЗ §3.5 запрещает механики случайной платной награды (решение Дениса 26.09). Вместо него бесплатное задание-симуляция в events.json (slot_machine_sim).",
