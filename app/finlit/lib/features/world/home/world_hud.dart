@@ -34,12 +34,86 @@ class WorldHud extends StatelessWidget {
   /// ⚡ дробная с шагом 0,5 — «7» или «7,5».
   static String energyText(double e) => energyShown(e);
 
-  static void _hint(BuildContext context, String title, String text) {
+  /// Подсказки по ресурсам — одни и те же у полосы HUD и у фишек поверх
+  /// сцены ([HudChips]).
+  static void hintCoins(BuildContext context) => _hint(
+      context,
+      'Монеты',
+      'Сколько можно тратить сейчас: НУЖНО, ХОЧУ, заработок '
+          'и неразложенные карманные. Копилка сюда не входит.');
+
+  static void hintSaved(BuildContext context) => _hint(
+      context,
+      'Копилка',
+      'Сколько накоплено на цель. Эти монеты не тратятся '
+          'на покупки — только на цель.');
+
+  /// [energy] — показать полосу «сколько из 14» (фишки над сценой полосы
+  /// не рисуют, ревью В2).
+  static void hintEnergy(BuildContext context, {double? energy}) => _hint(
+      context,
+      'Энергия',
+      'Силы на неделю. Работа и отдых тратят энергию. '
+          'Кончилась — неделя закончилась. Лечь спать '
+          'пораньше — бонус к настроению.',
+      bar: energy == null
+          ? null
+          : (
+              (energy / energyMax).clamp(0.0, 1.0).toDouble(),
+              WorldColors.energy,
+              '${energyText(energy)} из 14'
+            ));
+
+  /// [mood] и [reason] — полоса «сколько из 100» и причина от мира.
+  static void hintMood(BuildContext context, {int? mood, String? reason}) =>
+      _hint(
+          context,
+          'Настроение',
+          '${reason == null ? '' : '$reason\n\n'}Как чувствует себя Финни, '
+              'от 0 до 100. Отдых, питомцы, вкусная еда и новые вещи радуют. '
+              'С хорошим настроением работа даётся легче.',
+          bar: mood == null
+              ? null
+              : (
+                  (mood / 100).clamp(0.0, 1.0).toDouble(),
+                  WorldColors.mood,
+                  '$mood из 100'
+                ));
+
+  static void _hint(BuildContext context, String title, String text,
+      {(double, Color, String)? bar}) {
     showDialog<void>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: Text(title),
-        content: Text(text),
+        content: bar == null
+            ? Text(text)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(children: <Widget>[
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          key: const ValueKey<String>('hud:hint:bar'),
+                          value: bar.$1,
+                          minHeight: 10,
+                          color: bar.$2,
+                          backgroundColor: WorldColors.raised,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Gap.sm),
+                    Text(bar.$3,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                  ]),
+                  const SizedBox(height: Gap.sm),
+                  Flexible(child: SingleChildScrollView(child: Text(text))),
+                ],
+              ),
         actions: <Widget>[
           TextButton(
               onPressed: () => Navigator.of(c).pop(),
@@ -60,11 +134,7 @@ class WorldHud extends StatelessWidget {
       value: '${s.available}',
       caption: 'есть',
       semantic: 'Монет доступно: ${s.available}',
-      onTap: () => _hint(
-          context,
-          'Монеты',
-          'Сколько можно тратить сейчас: НУЖНО, ХОЧУ, заработок '
-              'и неразложенные карманные. Копилка сюда не входит.'),
+      onTap: () => hintCoins(context),
     );
     final Widget saved = _Cell(
       key: const ValueKey<String>('hud:saved'),
@@ -73,11 +143,7 @@ class WorldHud extends StatelessWidget {
       value: '${s.saved}',
       caption: 'в копилке',
       semantic: 'Накоплено на цель: ${s.saved}',
-      onTap: () => _hint(
-          context,
-          'Копилка',
-          'Сколько накоплено на цель. Эти монеты не тратятся '
-              'на покупки — только на цель.'),
+      onTap: () => hintSaved(context),
     );
     final Widget energyMeter = _Meter(
       key: const ValueKey<String>('hud:energy'),
@@ -87,12 +153,7 @@ class WorldHud extends StatelessWidget {
       color: WorldColors.energy,
       value: energy,
       semantic: 'Энергия: $energy из 14',
-      onTap: () => _hint(
-          context,
-          'Энергия',
-          'Силы на неделю. Работа и отдых тратят энергию. '
-              'Кончилась — неделя закончилась. Лечь спать '
-              'пораньше — бонус к настроению.'),
+      onTap: () => hintEnergy(context),
     );
     final Widget happinessMeter = _Meter(
       key: const ValueKey<String>('hud:happiness'),
@@ -102,12 +163,7 @@ class WorldHud extends StatelessWidget {
       color: WorldColors.mood,
       value: '${s.happiness}',
       semantic: 'Настроение: ${s.happiness} из 100',
-      onTap: () => _hint(
-          context,
-          'Настроение',
-          'Как чувствует себя Финни, от 0 до 100. Отдых, '
-              'питомцы, вкусная еда и новые вещи радуют. '
-              'С хорошим настроением работа даётся легче.'),
+      onTap: () => hintMood(context),
     );
     // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
     // осталась высота. Портрет — две строки, как раньше.
