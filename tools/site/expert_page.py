@@ -110,8 +110,8 @@ def build(responses, out_dir, links):
             '<h2 id="links">Ссылки</h2><div class="links">']
     for key, title, default in LINKS:
         url = links.get(key) or default
-        body.append(f'<a href="{html.escape(url)}"><b>{title}</b><br><small>{html.escape(url)}</small></a>' if url
-                    else f'<span><b>{title}</b> — ссылка появится до 18:00 29.09</span>')
+        if url:  # a link that isn't ready yet is left out: a dead promise is worse than no row
+            body.append(f'<a href="{html.escape(url)}"><b>{title}</b><br><small>{html.escape(url)}</small></a>')
     body.append('</div>')
 
     body.append('<h2 id="opros">Опрос: зачем и что спрашивали</h2>'
