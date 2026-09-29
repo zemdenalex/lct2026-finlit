@@ -647,7 +647,7 @@
       },
       {
         "id": "decor_globe",
-        "_note": "Глобус 450 (предложение docs/night-2909/kontent-predlozheniya.md §2). +3😊 один раз; своё место в комнате — на столе (room_layout.json → decor.decor_globe).",
+        "_note": "Глобус 450 (из контент-предложений трека арта). +3😊 один раз; своё место в комнате — на столе (room_layout.json → decor.decor_globe).",
         "name": "Глобус",
         "price": 450,
         "group": "things"
