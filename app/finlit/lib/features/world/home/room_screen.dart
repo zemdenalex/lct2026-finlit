@@ -15,6 +15,7 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
+import 'hud_chips.dart';
 import 'world_hud.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
@@ -30,16 +31,23 @@ import '../pic_text.dart';
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key});
 
+  /// Вариант раскладки: строка цели поверх сцены (В2) или в нижней панели
+  /// (В1) — см. [_RoomScreenState.goalOverScene].
+  static const bool goalOverScene = _RoomScreenState.goalOverScene;
+
   @override
   State<RoomScreen> createState() => _RoomScreenState();
 }
 
-/// Ближайший шаг для карточки «Сейчас» (ТЗ 3.6.2).
+/// Ближайший шаг — главная кнопка «Сейчас: …» (ТЗ 3.6.2).
 class _NextStep {
-  const _NextStep(this.text, this.action, this.onTap);
+  const _NextStep(this.text, this.button, this.onTap);
 
+  /// Подсказка целиком — для TalkBack и для кровати вне недели.
   final String text;
-  final String action;
+
+  /// Короткое действие на кнопке: «Сейчас: в город».
+  final String button;
   final VoidCallback onTap;
 }
 
@@ -54,6 +62,9 @@ class _RoomScreenState extends State<RoomScreen>
   /// Где Финни, если его водят джойстиком (ноги, px фона); null — стоит
   /// на своём месте или у предмета, к которому подошёл по касанию.
   Offset? _free;
+
+  /// Где лежит джойстик поверх сцены (координаты сцены); null — его нет.
+  Rect? _stickRect;
 
   /// Ручка джойстика отведена — Финни идёт.
   bool _moving = false;
@@ -91,6 +102,17 @@ class _RoomScreenState extends State<RoomScreen>
           o.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
         );
     final Offset kept = clampIn(to);
+    // Джойстик лежит поверх сцены (вариант В): Финни под него не заходит —
+    // шаг, который увеличил бы перекрытие, не делается.
+    final Rect? pad = _stickRect;
+    if (pad != null) {
+      double under(Offset at) {
+        final Rect r = g.finniOnScreen(at).intersect(pad);
+        return r.width <= 0 || r.height <= 0 ? 0 : r.width * r.height;
+      }
+
+      if (under(kept) > under(from)) return;
+    }
     setState(() {
       _free = kept;
       _moving = true;
@@ -123,17 +145,16 @@ class _RoomScreenState extends State<RoomScreen>
     final double w = math.min(180, box.maxWidth - 2 * Gap.xs);
     const double h = TapSize.min + 24;
     const double left = Gap.xs;
+    // Верхние места — под показателями поверх сцены, не на них.
+    const double top = hudOverlayHeight;
     final List<(Rect, Alignment)> spots = <(Rect, Alignment)>[
-      (
-        Rect.fromLTWH(box.maxWidth - Gap.xs - w, Gap.xs, w, h),
-        Alignment.topRight
-      ),
+      (Rect.fromLTWH(box.maxWidth - Gap.xs - w, top, w, h), Alignment.topRight),
       (
         Rect.fromLTWH(
             box.maxWidth - Gap.xs - w, box.maxHeight - Gap.xs - h, w, h),
         Alignment.bottomRight
       ),
-      (Rect.fromLTWH(Gap.xs, 56, w, h), Alignment.topLeft),
+      (Rect.fromLTWH(Gap.xs, top, w, h), Alignment.topLeft),
       (
         Rect.fromLTWH(left, box.maxHeight - Gap.xs - h, w, h),
         Alignment.bottomLeft
@@ -341,21 +362,23 @@ class _RoomScreenState extends State<RoomScreen>
     final int money = snap.need + snap.want + snap.free;
     return switch (s.phase) {
       WeekPhase.onboarding => _NextStep('Познакомься с Финни и выбери цель',
-          'Начать', () => _go(WorldRoutes.onboarding)),
+          'знакомство', () => _go(WorldRoutes.onboarding)),
       WeekPhase.weekStart =>
-        _NextStep('Новая неделя! Получи карманные', 'Начать', _startWeek),
+        _NextStep('Новая неделя! Получи карманные', 'карманные', _startWeek),
       WeekPhase.planning => _NextStep(
-          'Составь план недели: разложи ${snap.unallocated}', 'План', _plan),
+          'Составь план недели: разложи ${snap.unallocated}',
+          'план недели',
+          _plan),
       WeekPhase.review => _NextStep('Неделя кончилась — посмотри итоги',
-          'Итоги', () => _go(WorldRoutes.review)),
+          'итоги недели', () => _go(WorldRoutes.review)),
       WeekPhase.living when !canAct(s) =>
-        _NextStep('Сил на дела не осталось — пора спать', 'Спать', _sleep),
+        _NextStep('Сил на дела не осталось — пора спать', 'спать', _sleep),
       WeekPhase.living when money < snap.weeklyBill => _NextStep(
           'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
-          'Работа',
+          'на смену',
           () => _go(WorldRoutes.jobs)),
       WeekPhase.living => _NextStep('Сходи в город: работа, покупки, отдых',
-          'В город', () => _go(WorldRoutes.city)),
+          'в город', () => _go(WorldRoutes.city)),
     };
   }
 
@@ -366,45 +389,48 @@ class _RoomScreenState extends State<RoomScreen>
     final WorldState s = context.watch<WorldState>();
     final ResourceSnapshot snap = s.snapshot;
     final WorldProfile profile = s.profile;
-    final WeekPhase phase = s.phase;
     final _NextStep next = _nextStep(s);
     final List<String> decor = decorToShow(snap.owned);
 
-    // Правая кнопка — действие фазы: начать, план, спать, итоги.
-    final (String, VoidCallback) main = switch (phase) {
-      WeekPhase.onboarding => ('Начать', () => _go(WorldRoutes.onboarding)),
-      WeekPhase.weekStart => ('Неделя', _startWeek),
-      WeekPhase.planning => ('План', _plan),
-      WeekPhase.living => ('Спать', _sleep),
-      WeekPhase.review => ('Итоги', () => _go(WorldRoutes.review)),
-    };
-
-    final Widget tools = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        // Раздел взрослого (S14, ТЗ 2.5.12) — за барьером на самом
-        // экране; оттуда же режим проверки (S16).
-        IconButton(
-          key: const ValueKey<String>('room:adult'),
-          tooltip: 'Взрослым',
-          onPressed: () => _go(WorldRoutes.adult),
-          icon: const Pictogram(Pic.lock, size: 26, color: WorldColors.text),
-        ),
-        // Звук и анимации (ТЗ 3.6.7) — ребёнку, без барьера: выключить
-        // движение или щелчок должен уметь сам играющий.
-        IconButton(
-          key: const ValueKey<String>('room:settings'),
-          tooltip: 'Настройки',
-          constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-          onPressed: () => _go(WorldRoutes.settings),
-          icon: const Pictogram(Pic.sliders, size: 26, color: WorldColors.text),
-        ),
-        HelpButton(
-          key: const ValueKey<String>('room:help'),
-          onPressed: _help,
-        ),
-      ],
-    );
+    // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
+    // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
+    final List<Widget> tools = <Widget>[
+      HelpButton(
+        key: const ValueKey<String>('room:help'),
+        onPressed: _help,
+      ),
+      PopupMenuButton<String>(
+        key: const ValueKey<String>('room:menu'),
+        tooltip: 'Ещё: взрослым, настройки',
+        icon: const Icon(Icons.more_vert_rounded,
+            size: 28, color: WorldColors.text),
+        color: WorldColors.panel,
+        onSelected: (String v) =>
+            _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings),
+        itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+          const PopupMenuItem<String>(
+            key: ValueKey<String>('room:adult'),
+            value: 'adult',
+            height: TapSize.min,
+            child: Row(children: <Widget>[
+              Pictogram(Pic.lock, size: 24, color: WorldColors.text),
+              SizedBox(width: Gap.sm),
+              Text('Взрослым', style: TextStyle(fontSize: 18)),
+            ]),
+          ),
+          const PopupMenuItem<String>(
+            key: ValueKey<String>('room:settings'),
+            value: 'settings',
+            height: TapSize.min,
+            child: Row(children: <Widget>[
+              Pictogram(Pic.sliders, size: 24, color: WorldColors.text),
+              SizedBox(width: Gap.sm),
+              Text('Настройки', style: TextStyle(fontSize: 18)),
+            ]),
+          ),
+        ],
+      ),
+    ];
     final Widget scene = FutureBuilder<RoomArt>(
       future: _art,
       builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
@@ -413,6 +439,9 @@ class _RoomScreenState extends State<RoomScreen>
         species: profile.species,
         idleTag: profile.idleTag,
         finniName: profile.finniName,
+        // Имя — табличкой в ряду показателей: в углу сцены его накрыли бы
+        // фишки поверх комнаты.
+        showName: false,
         happiness: snap.happiness,
         petId: snap.activePetId,
         petAwake: _petAwake,
@@ -444,19 +473,9 @@ class _RoomScreenState extends State<RoomScreen>
     final Widget? joystick = stick
         ? Joystick(
             key: const ValueKey<String>('room:joystick'),
-            size: 96,
+            size: stickSize,
             onChanged: _stick)
         : null;
-    final Widget sceneWithStick =
-        LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
-      return Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          scene,
-          if (nearFree != null) _nearAt(box, nearFree),
-        ],
-      );
-    });
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
     final WorldCatalogItem? goal =
@@ -479,48 +498,52 @@ class _RoomScreenState extends State<RoomScreen>
       progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
       onTap: () => _go(WorldRoutes.piggy),
     );
-    final Widget nowCard = _InfoCard(
-      key: const ValueKey<String>('room:now'),
-      label: 'Сейчас',
-      text: next.text,
-      onTap: next.onTap,
+    final Widget goalStripStacked = _GoalStrip(
+      key: const ValueKey<String>('room:goal'),
+      title: goalId == null ? 'не выбрана' : (goal?.title ?? goalId),
+      count: goalId == null
+          ? 'в копилке ${snap.saved}'
+          : priced
+              ? '${snap.saved} из $price'
+              : 'накоплено ${snap.saved}',
+      rest: !priced
+          ? null
+          : snap.saved >= price
+              ? 'хватает!'
+              : 'осталось ${price - snap.saved}',
+      progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
+      onTap: () => _go(WorldRoutes.piggy),
+      stacked: true,
     );
-    // Золотая — одна: «В город», пока неделя идёт и есть силы на дело;
-    // иначе действие фазы («Спать», «План», «Итоги»).
-    final bool cityFirst = canAct(s);
-    Widget button(
-            {required Key key,
-            required bool gold,
-            required VoidCallback onPressed,
-            required Widget child}) =>
-        gold
-            ? FilledButton(
-                key: key,
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, TapSize.min)),
-                onPressed: onPressed,
-                child: child)
-            : OutlinedButton(key: key, onPressed: onPressed, child: child);
-    final Widget buttons = Row(
-      children: <Widget>[
-        Expanded(
-          child: button(
-            key: const ValueKey<String>('room:city'),
-            gold: cityFirst,
-            onPressed: () => _go(WorldRoutes.city),
-            child: const _OneLine('В город', pic: Pic.city),
-          ),
+    // Одна главная кнопка «Сейчас: …» (Денис 29.09, вариант В): текст —
+    // ближайший шаг, касание — этот шаг. «В город» и «Спать» — в ней,
+    // когда это следующий шаг; дверь и кровать в комнате тоже работают.
+    final Widget nowButton = Semantics(
+      button: true,
+      label: 'Сейчас: ${next.text}',
+      excludeSemantics: true,
+      onTap: next.onTap,
+      child: FilledButton(
+        key: const ValueKey<String>('room:now'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, TapSize.min),
+          padding:
+              const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.xs),
         ),
-        const SizedBox(width: Gap.sm),
-        Expanded(
-          child: button(
-            key: const ValueKey<String>('room:main'),
-            gold: !cityFirst,
-            onPressed: main.$2,
-            child: _OneLine(main.$1, pic: main.$1 == 'Спать' ? Pic.moon : null),
-          ),
+        onPressed: next.onTap,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Flexible(
+              child: Text('Сейчас: ${next.button}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 26),
+          ],
         ),
-      ],
+      ),
     );
     Widget bottomBar({required bool compact}) => _BottomBar(
           compact: compact,
@@ -531,122 +554,182 @@ class _RoomScreenState extends State<RoomScreen>
           onPiggy: () => _go(WorldRoutes.piggy),
           onProgress: () => _go(WorldRoutes.history),
         );
+    // Сцена во весь экран, показатели и джойстик — поверх неё (бюджет
+    // интерфейса по вертикали 20–30 %, Денис 29.09; room_ui_budget_test).
+    Widget sceneArea({required bool withStick, required bool withGoal}) =>
+        LayoutBuilder(builder: (BuildContext context, BoxConstraints area) {
+          // Комната — не выше 1,5 ширины: арт сцены рассчитан на такой
+          // кадр (на 360×800 выше он срезал холодильник краем). Лишняя
+          // высота длинного экрана — над комнатой, под показателями.
+          final double h = math.min(area.maxHeight, area.maxWidth * 1.5);
+          final BoxConstraints box =
+              BoxConstraints.tight(Size(area.maxWidth, h));
+          _stickRect = withStick && joystick != null
+              ? Rect.fromLTWH(
+                  Gap.sm, h - Gap.sm - stickSize, stickSize, stickSize)
+              : null;
+          return Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: h,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    scene,
+                    if (nearFree != null) _nearAt(box, nearFree),
+                    if (withStick && joystick != null)
+                      Positioned(left: Gap.sm, bottom: Gap.sm, child: joystick),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: Gap.sm,
+                right: Gap.sm,
+                top: Gap.sm,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    // В2: имя — справа в ряду цели, а не отдельным рядом:
+                    // четвёртый ряд накрыл бы дверь (joystick_test).
+                    HudChips(
+                        snapshot: snap,
+                        trailing: tools,
+                        name: withGoal ? null : profile.finniName),
+                    if (withGoal) ...<Widget>[
+                      const SizedBox(height: Gap.xs + 2),
+                      Row(
+                        children: <Widget>[
+                          Expanded(child: goalStrip),
+                          if (profile.finniName.isNotEmpty) ...<Widget>[
+                            const SizedBox(width: Gap.xs + 2),
+                            HudNamePlate(
+                                name: profile.finniName, maxWidth: 150),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        });
 
     return Scaffold(
       backgroundColor: WorldColors.night,
       body: SafeArea(
         child: OrientationSplit(
-          // Альбомная — основная. Верхняя полоса — все показатели: HUD
-          // слева, цель справа над боковым столбцом. Одной строкой, чтобы
-          // комнате осталась высота на масштаб ×2 (640×360). Ниже: комната
-          // и панель разделов слева; справа замок, ⚙ и «?», «Сейчас» и
-          // кнопки.
+          // Альбомная: сцена с показателями поверх неё и панель разделов
+          // под ней; справа узкий столбец (≤ 30 % ширины) — цель, «Сейчас»
+          // и джойстик.
           landscape: (BuildContext context) => LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
-              final double side =
-                  (box.maxWidth * 0.44).clamp(260.0, 380.0).toDouble();
-              return Column(
+              final double side = box.maxWidth * sidePanelShare;
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Material(
-                    color: WorldColors.panel,
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(child: WorldHud(snapshot: snap)),
-                        SizedBox(
-                          width: side,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                                0, Gap.xs, Gap.sm, Gap.xs),
-                            child: goalStrip,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   Expanded(
-                    child: Row(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Expanded(child: sceneWithStick),
-                              bottomBar(compact: true),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          width: side,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                                Gap.sm, 0, Gap.sm, Gap.sm),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Align(
-                                    alignment: Alignment.centerRight,
-                                    child: tools),
-                                nowCard,
-                                if (joystick != null)
-                                  Expanded(child: Center(child: joystick))
-                                else
-                                  const Spacer(),
-                                const SizedBox(height: Gap.sm),
-                                buttons,
-                              ],
-                            ),
-                          ),
-                        ),
+                            child:
+                                sceneArea(withStick: false, withGoal: false)),
+                        bottomBar(compact: true),
                       ],
+                    ),
+                  ),
+                  Material(
+                    key: const ValueKey<String>('room:side'),
+                    color: WorldColors.panel,
+                    child: SizedBox(
+                      width: side,
+                      child: Padding(
+                        padding: const EdgeInsets.all(Gap.sm),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            goalStripStacked,
+                            const SizedBox(height: Gap.sm),
+                            nowButton,
+                            if (joystick != null)
+                              Expanded(child: Center(child: joystick))
+                            else
+                              const Spacer(),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
               );
             },
           ),
-          // Портрет: HUD, под ним цель, комната, «Сейчас» и кнопки, панель.
+          // Портрет: сцена во всю высоту с показателями поверх; внизу одна
+          // панель — строка цели, «Сейчас: …» и разделы.
           portrait: (BuildContext context) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              WorldHud(snapshot: snap, trailing: tools),
-              Container(
+              Expanded(
+                  child: sceneArea(withStick: true, withGoal: goalOverScene)),
+              Material(
+                key: const ValueKey<String>('room:dock'),
                 color: WorldColors.panel,
-                padding: const EdgeInsets.fromLTRB(Gap.sm, 0, Gap.sm, Gap.sm),
-                child: goalStrip,
-              ),
-              Expanded(child: sceneWithStick),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    if (joystick == null)
-                      nowCard
-                    else
-                      Row(
+                    Padding(
+                      padding:
+                          const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          joystick,
-                          const SizedBox(width: Gap.sm),
-                          Expanded(child: nowCard),
+                          if (!goalOverScene) ...<Widget>[
+                            goalStrip,
+                            const SizedBox(height: Gap.xs + 2),
+                          ],
+                          nowButton,
                         ],
                       ),
-                    const SizedBox(height: Gap.sm),
-                    buttons,
+                    ),
+                    bottomBar(compact: false),
                   ],
                 ),
               ),
-              bottomBar(compact: false),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Доля ширины бокового столбца в альбомной (бюджет ≤ 30 %).
+  static const double sidePanelShare = 0.29;
+
+  /// Где строка цели в портрете. true — вариант В2 (Денис 29.09: «3
+  /// намного лучше»): плашкой поверх сцены, третьим рядом под показателями
+  /// слева — Финни она не закрывает, а внизу остаются «Сейчас» и разделы
+  /// (≈ 21 % высоты). false — В1: строкой в нижней панели над «Сейчас»
+  /// (≈ 28 %).
+  static const bool goalOverScene = true;
+
+  /// Сколько сверху сцены занимают показатели поверх неё (и плашка цели
+  /// в В2): кнопка действия у предмета встаёт ниже.
+  static const double hudOverlayHeight = Gap.sm +
+      2 * 48 +
+      (Gap.xs + 2) +
+      (goalOverScene ? Gap.xs + 2 + 56 : 0) +
+      Gap.xs;
+
+  /// Размер джойстика поверх сцены.
+  static const double stickSize = 96;
 }
 
-/// Полоса цели под HUD: название · «N из M» · полоса · «осталось K» · ›.
+/// Полоса цели в нижней панели: название · «N из M» · полоса · «осталось K» · ›.
 ///
 /// Тап — копилка (S9). Название ужимается многоточием, числа — никогда:
 /// «сколько осталось» ребёнок видит всегда (ТЗ 2.5.7.2).
@@ -658,7 +741,12 @@ class _GoalStrip extends StatelessWidget {
     required this.rest,
     required this.progress,
     required this.onTap,
+    this.stacked = false,
   });
+
+  /// Узкий столбец (альбомная): название строкой сверху, под ним числа и
+  /// полоса — название не режется до «Це…».
+  final bool stacked;
 
   final String title;
   final String count;
@@ -699,79 +787,84 @@ class _GoalStrip extends StatelessWidget {
                   const Pictogram(Pic.flag, size: 20, color: WorldColors.goal),
                   const SizedBox(width: Gap.xs + 2),
                   Expanded(
-                    child: LayoutBuilder(
-                        builder: (BuildContext context, BoxConstraints box) {
-                      // Числа не режутся: при нехватке места (крупный
-                      // шрифт) ужимаются, но не шире 60 % полосы — остальное
-                      // название.
-                      Widget capped(Widget t) => ConstrainedBox(
-                            constraints:
-                                BoxConstraints(maxWidth: box.maxWidth * 0.6),
-                            child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: t),
-                          );
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Flexible(
-                                child: Text.rich(
-                                  TextSpan(children: <InlineSpan>[
-                                    const TextSpan(
-                                        text: 'Цель: ',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w800)),
-                                    TextSpan(text: title),
-                                  ]),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: main,
-                                ),
-                              ),
-                              const SizedBox(width: Gap.sm),
-                              capped(Text(count,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: main.copyWith(
-                                      fontWeight: FontWeight.w800))),
-                            ],
-                          ),
-                          if (progress != null || rest != null) ...<Widget>[
-                            const SizedBox(height: 3),
-                            Row(
+                    child: stacked
+                        ? _stackedBody(main)
+                        : LayoutBuilder(builder:
+                            (BuildContext context, BoxConstraints box) {
+                            // Числа не режутся: при нехватке места (крупный
+                            // шрифт) ужимаются, но не шире 60 % полосы — остальное
+                            // название.
+                            Widget capped(Widget t) => ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      maxWidth: box.maxWidth * 0.6),
+                                  child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: t),
+                                );
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
-                                if (progress != null)
-                                  Expanded(
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: progress,
-                                        minHeight: 6,
-                                        color: WorldColors.goal,
-                                        backgroundColor: WorldColors.panel,
+                                Row(
+                                  children: <Widget>[
+                                    Flexible(
+                                      child: Text.rich(
+                                        TextSpan(children: <InlineSpan>[
+                                          const TextSpan(
+                                              text: 'Цель: ',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w800)),
+                                          TextSpan(text: title),
+                                        ]),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: main,
                                       ),
                                     ),
+                                    const SizedBox(width: Gap.sm),
+                                    capped(Text(count,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: main.copyWith(
+                                            fontWeight: FontWeight.w800))),
+                                  ],
+                                ),
+                                if (progress != null ||
+                                    rest != null) ...<Widget>[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: <Widget>[
+                                      if (progress != null)
+                                        Expanded(
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                            child: LinearProgressIndicator(
+                                              value: progress,
+                                              minHeight: 6,
+                                              color: WorldColors.goal,
+                                              backgroundColor:
+                                                  WorldColors.panel,
+                                            ),
+                                          ),
+                                        ),
+                                      if (rest != null) ...<Widget>[
+                                        const SizedBox(width: Gap.sm),
+                                        capped(Text(rest!,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: const TextStyle(
+                                                fontSize: 14,
+                                                height: 1.15,
+                                                color: WorldColors.textSoft))),
+                                      ],
+                                    ],
                                   ),
-                                if (rest != null) ...<Widget>[
-                                  const SizedBox(width: Gap.sm),
-                                  capped(Text(rest!,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: const TextStyle(
-                                          fontSize: 14,
-                                          height: 1.15,
-                                          color: WorldColors.textSoft))),
                                 ],
                               ],
-                            ),
-                          ],
-                        ],
-                      );
-                    }),
+                            );
+                          }),
                   ),
                   const Icon(Icons.chevron_right,
                       size: 20, color: WorldColors.textSoft),
@@ -783,103 +876,39 @@ class _GoalStrip extends StatelessWidget {
       ),
     );
   }
-}
 
-/// Одна строка, которая при крупном шрифте ужимается, а не режется.
-///
-/// [pic] — векторный значок перед словом цветом текста кнопки: эмодзи на
-/// Android 8 и в браузере рисуются системным шрифтом по-разному, а на
-/// скриншотах бывают пустыми.
-class _OneLine extends StatelessWidget {
-  const _OneLine(this.text, {this.pic});
-
-  final String text;
-  final Pic? pic;
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget label = Text(text, maxLines: 1, softWrap: false);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: pic == null
-          ? label
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Pictogram(pic!,
-                    size: 22,
-                    color: IconTheme.of(context).color ?? WorldColors.text),
-                const SizedBox(width: Gap.xs),
-                label,
-              ],
+  Widget _stackedBody(TextStyle main) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: Gap.xs),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text.rich(
+              TextSpan(children: <InlineSpan>[
+                const TextSpan(
+                    text: 'Цель: ',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                TextSpan(text: title),
+              ]),
+              style: main,
             ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    super.key,
-    required this.label,
-    required this.text,
-    required this.onTap,
-  });
-
-  final String label;
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: '$label: $text',
-        excludeSemantics: true,
-        onTap:
-            onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-        child: Material(
-          color: WorldColors.panel,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.chip),
-            side: const BorderSide(color: WorldColors.line, width: 1.5),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Gap.sm + 4, vertical: Gap.xs + 2),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Text.rich(
-                          TextSpan(children: <InlineSpan>[
-                            TextSpan(
-                                text: '$label: ',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: WorldColors.text)),
-                            TextSpan(text: text),
-                          ]),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 16,
-                              height: 1.25,
-                              color: WorldColors.text),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right,
-                      size: 20, color: WorldColors.textSoft),
-                ],
+            const SizedBox(height: 2),
+            Text(count, style: main.copyWith(fontWeight: FontWeight.w700)),
+            if (rest != null)
+              Text(rest!, style: main.copyWith(color: WorldColors.textSoft)),
+            if (progress != null) ...<Widget>[
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  color: WorldColors.goal,
+                  backgroundColor: WorldColors.panel,
+                ),
               ),
-            ),
-          ),
+            ],
+          ],
         ),
       );
 }
@@ -971,10 +1000,11 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Значки крупнее (Денис 29.09: «иконки по-больше и более понятными»).
     Widget pic(Pic p) =>
-        Pictogram(p, size: compact ? 18 : 22, color: WorldColors.text);
+        Pictogram(p, size: compact ? 24 : 28, color: WorldColors.text);
     Widget icon(IconData i) =>
-        Icon(i, size: compact ? 20 : 24, color: WorldColors.text);
+        Icon(i, size: compact ? 26 : 30, color: WorldColors.text);
     final List<(String, Widget, String, String, VoidCallback)> items =
         <(String, Widget, String, String, VoidCallback)>[
       ('plan', pic(Pic.envelope), 'План', 'План', onPlan),

@@ -299,8 +299,7 @@ void main() {
           'hud:happiness',
           'room:goal',
           'room:now',
-          'room:city',
-          'room:main',
+          'room:menu',
           'room:help',
         ]) {
           final Offset c = tester.getCenter(find.byKey(ValueKey<String>(hud)));

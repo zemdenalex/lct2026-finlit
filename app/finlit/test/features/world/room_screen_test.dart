@@ -91,6 +91,8 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue,
         reason: 'пока анимации включены, Финни двигается');
 
+    await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
+    await _step(tester);
     await tester.tap(find.byKey(const ValueKey<String>('room:settings')));
     await _step(tester);
     await tester.ensureVisible(find.byKey(WorldSettingsScreen.motionKey));
@@ -160,16 +162,13 @@ void main() {
             'room:finni',
             'room:goal',
             'room:now',
-            'room:city',
-            'room:main',
             'room:nav:plan',
             'room:nav:jobs',
             'room:nav:shop',
             'room:nav:leisure',
             'room:nav:piggy',
             'room:nav:progress',
-            'room:adult',
-            'room:settings',
+            'room:menu',
             'room:help',
           ]) {
             final Rect r = tester.getRect(find.byKey(ValueKey<String>(key)));
@@ -179,11 +178,12 @@ void main() {
                 isTrue,
                 reason: '$key $r вне $view');
           }
-          // Кнопки — не меньше 48 dp, ⚙ — не меньше 56.
+          // Кнопки — не меньше 48 dp.
           for (final (String key, double min) in <(String, double)>[
-            ('room:city', 48),
-            ('room:main', 48),
-            ('room:settings', 56),
+            ('room:now', 48),
+            ('room:goal', 48),
+            ('room:menu', 48),
+            ('room:help', 48),
           ]) {
             expect(tester.getSize(find.byKey(ValueKey<String>(key))).height,
                 greaterThanOrEqualTo(min),
@@ -325,7 +325,9 @@ void main() {
       });
       await _settle(tester);
 
-      await tester.tap(find.byKey(const ValueKey<String>('room:main')));
+      // «Спать» раньше срока — кровать в комнате (вариант В: одна кнопка
+      // «Сейчас» ведёт в город, пока есть силы).
+      await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
       await _step(tester);
       await tester.tap(find.byKey(const ValueKey<String>('sleep:confirm')));
       await _step(tester);
@@ -337,11 +339,11 @@ void main() {
       expect(find.byType(WeekReviewScreen), findsOneWidget);
     });
 
-    // Ловит: цель снова уехала вниз или в столбец управления (дизайнер
-    // 28.09: показатели сверху, управление снизу) — или полоса цели не
+    // Ловит: строка цели легла на комнату или оторвалась от «Сейчас»
+    // (Денис 29.09, вариант В: внизу — строка цели и одна кнопка), или не
     // открывает копилку.
     for (final MapEntry<String, Size> o in _roomSizes.entries) {
-      testWidgets('цель наверху, над комнатой, тап — копилка · ${o.key}',
+      testWidgets('цель — на месте варианта В, тап — копилка · ${o.key}',
           (WidgetTester tester) async {
         final World world = _livingWorld(kind);
         ok(world.chooseGoal('pet_hamster'));
@@ -353,12 +355,29 @@ void main() {
         final Rect scene = tester.getRect(find.byType(RoomScene));
         final Finder goalKey = find.byKey(const ValueKey<String>('room:goal'));
         final Rect goal = tester.getRect(goalKey);
+        final Rect now =
+            tester.getRect(find.byKey(const ValueKey<String>('room:now')));
         final Rect coins =
             tester.getRect(find.byKey(const ValueKey<String>('hud:coins')));
-        expect(goal.bottom, lessThanOrEqualTo(scene.top + 0.5),
-            reason: 'цель $goal ниже верха комнаты $scene');
-        expect(goal.top, lessThan(coins.bottom + 64),
-            reason: 'цель $goal оторвана от HUD $coins');
+        final Rect finni =
+            tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
+        final bool land = o.value.width > o.value.height;
+        if (RoomScreen.goalOverScene && !land) {
+          // В2: плашкой поверх сцены, под показателями, не на Финни.
+          expect(goal.bottom, lessThanOrEqualTo(now.top),
+              reason: 'цель $goal поверх экрана над нижней панелью');
+          expect(goal.top, greaterThanOrEqualTo(coins.bottom),
+              reason: 'цель $goal выше показателей $coins');
+          expect(goal.overlaps(finni), isFalse,
+              reason: 'цель $goal закрывает Финни $finni');
+        } else {
+          // В1 и альбомная: вне комнаты, над «Сейчас».
+          expect(goal.overlaps(scene.deflate(0.5)), isFalse,
+              reason: 'цель $goal легла на комнату $scene');
+          expect(goal.bottom, lessThanOrEqualTo(now.top + 0.5),
+              reason: 'цель $goal не над «Сейчас» $now');
+          expect(now.top - goal.bottom, lessThan(16));
+        }
         expect(goal.height, greaterThanOrEqualTo(48));
         await tester.tap(goalKey);
         await _step(tester);
@@ -470,26 +489,19 @@ void main() {
     (0.5, false),
   ]) {
     testWidgets(
-        'золотая кнопка: ⚡ = цена дела ${over == 0 ? '' : '− 0,5 '}→ '
-        '${cityGold ? '«В город»' : '«Спать»'}', (WidgetTester tester) async {
+        'кнопка «Сейчас»: ⚡ = цена дела ${over == 0 ? '' : '− 0,5 '}→ '
+        '${cityGold ? '«в город»' : '«спать»'}', (WidgetTester tester) async {
       final _CostWorld w = _CostWorld()..over = over;
       ok(w.startWeek());
       ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
       await pumpWorldScreen(tester, const RoomScreen(), world: w);
       await _settle(tester);
-      final Widget city =
-          tester.widget(find.byKey(const ValueKey<String>('room:city')));
-      final Widget main =
-          tester.widget(find.byKey(const ValueKey<String>('room:main')));
-      expect(city, cityGold ? isA<FilledButton>() : isA<OutlinedButton>());
-      expect(main, cityGold ? isA<OutlinedButton>() : isA<FilledButton>());
-      expect(_textIn(tester, 'room:main'), contains('Спать'));
-      expect(
-          find.descendant(
-              of: find.byKey(const ValueKey<String>('room:now')),
-              matching: find.textContaining('пора спать', findRichText: true)),
-          cityGold ? findsNothing : findsOneWidget,
-          reason: '«Сейчас» и золотая кнопка говорят об одном');
+      // Одна золотая кнопка «Сейчас: …» (вариант В): её текст — шаг.
+      expect(tester.widget(find.byKey(const ValueKey<String>('room:now'))),
+          isA<FilledButton>());
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(_textIn(tester, 'room:now'),
+          cityGold ? isNot(contains('спать')) : 'Сейчас: спать');
     });
   }
 
@@ -515,11 +527,15 @@ void main() {
         final RenderParagraph p = tester.renderObject<RenderParagraph>(
             find.descendant(of: plate, matching: find.byType(RichText)));
         expect(p.didExceedMaxLines, isFalse, reason: 'имя обрезано');
-        // Табличка — внутри сцены, а не поверх карточек и кнопок.
+        // Табличка — поверх сцены в ряду показателей (вариант В), на экране
+        // и не на кнопках: сцена начинается у верхнего края.
         final Rect scene = tester.getRect(find.byType(RoomScene));
         final Rect r = tester.getRect(plate);
-        expect(
-            scene.contains(r.topLeft) && scene.contains(r.bottomRight), isTrue);
+        final Rect now =
+            tester.getRect(find.byKey(const ValueKey<String>('room:now')));
+        expect((Offset.zero & o.value).contains(r.bottomRight), isTrue);
+        expect(r.overlaps(now), isFalse);
+        expect(r.left, greaterThanOrEqualTo(scene.left));
       });
     }
   }
