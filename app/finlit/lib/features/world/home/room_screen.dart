@@ -15,6 +15,7 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
+import 'hud_strip.dart';
 import 'hud_chips.dart';
 import 'world_hud.dart';
 import '../../../core/world_theme.dart';
@@ -616,9 +617,10 @@ class _RoomScreenState extends State<RoomScreen>
     // «200/400». Без «Финни копит:» — на 360 dp цель не влезала (29.09);
     // имя — табличкой в сцене.
     // [stacked] — в два ряда (узкий боковой столбец альбомной).
-    Widget goalLineOf({bool stacked = false}) => _GoalLine(
+    Widget goalLineOf({bool stacked = false, bool bare = false}) => _GoalLine(
           key: const ValueKey<String>('room:goal'),
           stacked: stacked,
+          bare: bare,
           name: profile.finniName,
           title: goalId == null ? 'цель не выбрана' : (goal?.title ?? goalId),
           count: goalId == null
@@ -743,15 +745,17 @@ class _RoomScreenState extends State<RoomScreen>
                 left: Gap.sm,
                 right: Gap.sm,
                 top: Gap.xs,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    HudChips(snapshot: snap, trailing: tools),
-                    if (withGoal) ...<Widget>[
-                      const SizedBox(height: Gap.xs),
-                      goalLineOf(),
-                    ],
-                  ],
+                // Одна полупрозрачная плашка (Денис 29.09, варианты 2 + 3):
+                // показатели с полосками, «?» ⋮ и строка цели внутри.
+                child: FutureBuilder<RoomArt>(
+                  future: _art,
+                  builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
+                      HudStrip(
+                    snapshot: snap,
+                    registry: a.data?.registry,
+                    tools: tools,
+                    goal: withGoal ? goalLineOf(bare: true) : null,
+                  ),
                 ),
               ),
             ],
@@ -858,10 +862,10 @@ class _RoomScreenState extends State<RoomScreen>
   /// Сколько сверху сцены занимают показатели поверх неё (и плашка цели
   /// в В2): кнопка действия у предмета встаёт ниже.
   static const double hudOverlayHeight =
-      hudChipsHeight + (goalOverScene ? goalLineHeight + Gap.xs : 0);
+      hudChipsHeight + (goalOverScene ? goalLineHeight : 0);
 
   /// Ряд фишек сверху с отступами: отступ · 48 · отступ.
-  static const double hudChipsHeight = Gap.xs + 48 + Gap.xs;
+  static const double hudChipsHeight = Gap.xs + HudStrip.rowHeight + Gap.xs + 3;
 
   /// Строка цели ([_GoalLine]): 5 + строка 16 × 1,1 + 5, с запасом.
   static const double goalLineHeight = 28;
@@ -1289,9 +1293,14 @@ class _GoalLine extends StatelessWidget {
     required this.progress,
     required this.said,
     this.stacked = false,
+    this.bare = false,
   });
 
   final bool stacked;
+
+  /// Внутри верхней плашки ([HudStrip]): без своей подложки, белый текст с
+  /// тенью — на полупрозрачном фоне плашки.
+  final bool bare;
   final String name;
   final String title;
   final String count;
@@ -1300,13 +1309,19 @@ class _GoalLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle main =
-        TextStyle(fontSize: 16, height: 1.1, color: WorldColors.text);
+    final TextStyle main = bare
+        ? const TextStyle(
+            fontSize: 16,
+            height: 1.1,
+            color: Colors.white,
+            shadows: HudStrip.textShadow)
+        : const TextStyle(fontSize: 16, height: 1.1, color: WorldColors.text);
+    Widget back(Widget child) => bare ? child : HudBacking(child: child);
     return Semantics(
       label: said,
       excludeSemantics: true,
-      child: HudBacking(
-        child: Padding(
+      child: back(
+        Padding(
           padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
           child: NoLargerText(
             child: stacked
