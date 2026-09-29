@@ -187,6 +187,16 @@ class FakeWorld implements World {
   /// Сколько раз Финни поел на этой неделе ([eat]).
   int _mealsThisWeek = 0;
 
+  /// Чему научился (как `WorldGame.learning`, но счётчиками).
+  final Map<String, int> _topics = <String, int>{};
+  final List<({String id, String term})> _words =
+      <({String id, String term})>[];
+
+  @override
+  LearningSummary get learning => LearningSummary(
+      topics: Map<String, int>.unmodifiable(_topics),
+      words: List<({String id, String term})>.unmodifiable(_words));
+
   /// Урок после последней смены (как `WorldState.lessonJobId`).
   String? _lessonJobId;
   int _lessonPay = 0;
@@ -984,6 +994,8 @@ class FakeWorld implements World {
     final _FakeEvent e = _pending!;
     final _FakeChoice c =
         e.choices.firstWhere((_FakeChoice x) => x.id == choiceId);
+    final String topic = LearningSummary.topicOfEvent(e.topic);
+    _topics[topic] = (_topics[topic] ?? 0) + 1;
 
     final int availableBefore = snapshot.available;
     final int goalBefore = _goal;
@@ -1407,6 +1419,10 @@ class FakeWorld implements World {
     _happiness = (_happiness + c.happiness).clamp(0, 100);
     _moodCause('lesson.choice', _happiness - hBefore);
     _lessonJobId = null;
+    _topics[l.topic] = (_topics[l.topic] ?? 0) + 1;
+    if (!_words.any((({String id, String term}) w) => w.id == l.word)) {
+      _words.add((id: l.word, term: l.wordTerm));
+    }
     _week
       ?..events.add('Урок: ${l.title}')
       ..saved += m.toGoal

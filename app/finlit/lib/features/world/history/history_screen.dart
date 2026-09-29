@@ -12,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import '../pic_text.dart';
+import '../review/learned_view.dart';
 
 /// S12 · Прогресс и история (`docs/game/screens-other.md`, ТЗ 2.5.11.1).
 ///
@@ -55,7 +56,14 @@ class HistoryScreen extends StatelessWidget {
         ? null
         : ws.world.catalogItem(now.activeGoalId!);
 
-    final Widget summary = _Summary(now: now, goal: goal, weeks: weeks.length);
+    final Widget summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _Summary(now: now, goal: goal, weeks: weeks.length),
+        const SizedBox(height: Gap.sm),
+        LearnedPanel(learning: ws.world.learning),
+      ],
+    );
     final List<Widget> cards = <Widget>[
       if (weeks.isEmpty)
         const Text(

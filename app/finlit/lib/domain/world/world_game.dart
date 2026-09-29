@@ -1494,6 +1494,34 @@ class WorldGame implements World {
   }
 
   @override
+  LearningSummary get learning {
+    final Map<String, int> topics = <String, int>{};
+    final List<({String id, String term})> words =
+        <({String id, String term})>[];
+    for (final WorldEntry e in _journal) {
+      if (e.kind == WorldLedgerKind.lessonChoice) {
+        final String? t = e.args['topic'] as String?;
+        if (t != null) topics[t] = (topics[t] ?? 0) + 1;
+        final String? id = e.args['word'] as String?;
+        final String? term = e.args['wordTerm'] as String?;
+        if (id != null &&
+            term != null &&
+            !words.any((({String id, String term}) w) => w.id == id)) {
+          words.add((id: id, term: term));
+        }
+      } else if (e.kind == WorldLedgerKind.eventChoice &&
+          e.reasonCode == 'event.choice') {
+        final String? t = e.args['topic'] as String?;
+        if (t != null) {
+          final String topic = LearningSummary.topicOfEvent(t);
+          topics[topic] = (topics[topic] ?? 0) + 1;
+        }
+      }
+    }
+    return LearningSummary(topics: topics, words: words);
+  }
+
+  @override
   LessonOffer? get pendingLesson {
     final String? job = _state.lessonJobId;
     final WorldLesson? l = job == null ? null : config.lesson(job);
@@ -1530,6 +1558,7 @@ class WorldGame implements World {
           'title': l.title,
           'topic': l.topic,
           'word': l.word,
+          'wordTerm': l.wordTerm,
         });
     final ResourceSnapshot after = _state.snapshot;
     return WorldResult(

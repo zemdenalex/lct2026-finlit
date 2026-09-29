@@ -539,7 +539,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
               children: <Widget>[
                 PlanFactRows(week: w, keyPrefix: 'review:planfact'),
                 const SizedBox(height: Gap.xs),
-                PicText('🙂 ${planFactTakeaway(w)}',
+                PicText('🙂 Что мы поняли: ${_lowerFirst(planFactTakeaway(w))}',
                     key: const ValueKey<String>('review:takeaway'),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700)),
@@ -645,3 +645,7 @@ class _Box extends StatelessWidget {
     );
   }
 }
+
+/// «Счета вышли…» → «счета вышли…»: после «Что мы поняли:».
+String _lowerFirst(String s) =>
+    s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

@@ -651,6 +651,34 @@ class WorldCatalogItem {
       category == WorldCatalogCategory.tech;
 }
 
+/// Чему Финни научился (критерии ночи §8): сколько решений принято по темам
+/// ТЗ и какие слова Словарика встретились в уроках. Только из журнала,
+/// без оценок: число — это сколько раз тема была в игре, а не балл.
+class LearningSummary {
+  const LearningSummary({
+    this.topics = const <String, int>{},
+    this.words = const <({String id, String term})>[],
+  });
+
+  /// Тема ТЗ (`budget`, `savings`, `payments`) → решений по ней: уроки после
+  /// смен и выборы в событиях (событие «планирование» — это бюджет).
+  final Map<String, int> topics;
+
+  /// Слова из уроков — в порядке первой встречи, без повторов.
+  final List<({String id, String term})> words;
+
+  /// Темы ТЗ по порядку и их названия для ребёнка.
+  static const List<(String, String)> topicNames = <(String, String)>[
+    ('budget', 'Бюджет'),
+    ('savings', 'Сбережения'),
+    ('payments', 'Платежи и покупки'),
+  ];
+
+  /// Тема события → тема ТЗ.
+  static String topicOfEvent(String eventTopic) =>
+      eventTopic == 'planning' ? 'budget' : eventTopic;
+}
+
 /// Урок после смены, который ждёт выбора ([World.pendingLesson]).
 class LessonOffer {
   const LessonOffer({
@@ -1104,6 +1132,9 @@ abstract class World {
   /// Урок после последней смены (критерии ночи §4), или null — урока нет
   /// или он уже решён. Держится до следующей смены или новой недели.
   LessonOffer? get pendingLesson;
+
+  /// Чему Финни научился: темы ТЗ и слова (критерии ночи §8).
+  LearningSummary get learning;
 
   /// Выбрать вариант урока: запись журнала `lessonChoice` с причиной. Итог
   /// начинается с «Что мы поняли». Не игровой день.

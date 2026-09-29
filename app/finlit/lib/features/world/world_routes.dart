@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/world_theme.dart';
 import '../glossary/glossary_screen.dart';
@@ -16,6 +17,7 @@ import 'leisure/leisure_screen.dart';
 import 'onboarding/world_onboarding_screen.dart';
 import 'piggy/piggy_screen.dart';
 import 'review/week_review_screen.dart';
+import 'world_state.dart';
 import 'settings/world_settings_screen.dart';
 import 'shop/pet_shop_screen.dart';
 import 'shop/world_shop_screen.dart';
@@ -76,6 +78,10 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
-  WorldRoutes.glossary: (_) =>
-      const WorldTheme(child: GlossaryScreen(allOpen: true)),
+  WorldRoutes.glossary: (BuildContext context) => WorldTheme(
+          child: GlossaryScreen(allOpen: true, learned: <String>{
+        for (final ({String id, String term}) w
+            in context.read<WorldState>().world.learning.words)
+          w.id,
+      })),
 };

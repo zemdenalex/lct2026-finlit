@@ -106,7 +106,8 @@ class _EventScreenState extends State<EventScreen> {
                         ? refusal.reason
                         : '${refusal.reason} ${refusal.nextStep}',
                     key: const ValueKey<String>('event:refusal'),
-                    style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+                    style:
+                        const TextStyle(fontSize: 16, color: WorldColors.text)),
               ),
             for (final PendingEventChoice c in ev.choices)
               Padding(
@@ -333,8 +334,8 @@ class _ChoiceButton extends StatelessWidget {
                           ? block.text
                           : '${block.text} ${block.nextStep}',
                       key: ValueKey<String>('event:blocked:${c.id}'),
-                      style:
-                          const TextStyle(fontSize: 16, color: WorldColors.text)),
+                      style: const TextStyle(
+                          fontSize: 16, color: WorldColors.text)),
               ],
             ),
           ),

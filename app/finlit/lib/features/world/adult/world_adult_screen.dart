@@ -10,6 +10,7 @@ import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
 import '../jobs/job_games.dart';
+import '../review/learned_view.dart';
 import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_help.dart';
@@ -351,6 +352,9 @@ class _Content extends StatelessWidget {
         icon: Icons.insights_rounded,
         title: 'Общий прогресс',
         children: <Widget>[
+          // Темы ТЗ без оценок ребёнка (критерии ночи §8 п. 7).
+          LearnedPanel(learning: st.world.learning, forAdult: true),
+          const SizedBox(height: Gap.sm),
           const Text('Это не оценка, а то, где сейчас Финни.', style: kitSoft),
           const SizedBox(height: Gap.xs),
           _Line('Игровых недель: ${s.weekNo}', id: 'adult:weeks'),

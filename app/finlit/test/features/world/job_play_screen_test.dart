@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/jobs/games/cashier_game.dart';
 import 'package:finlit/features/world/jobs/games/consultant_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -420,5 +421,28 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  // Ловит (критерии ночи §8 п. 4, 7): пройденный урок не виден в истории
+  // и у взрослого; у взрослого появились оценки.
+  testWidgets('история: «чему мы научились» после урока',
+      (WidgetTester tester) async {
+    final World world = _living(worldKinds.last);
+    ok(world.completeJob('accountant', score: 0.5));
+    ok(world.resolveLesson('goal'));
+    await pumpWorldScreen(tester, const HistoryScreen(), world: world);
+    expect(find.byKey(const ValueKey<String>('learned:panel')), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey<String>('learned:topic:budget')))
+            .data,
+        contains('1 решение'));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey<String>('learned:words')))
+            .data,
+        contains('Смета'));
+    expect(find.textContaining('оценк'), findsNothing);
   });
 }

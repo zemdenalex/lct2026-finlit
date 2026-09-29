@@ -92,4 +92,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  // Ловит (критерии ночи §8 п. 3): слово из урока не отмечено в Словарике
+  // или не поднято наверх.
+  testWidgets('слова из уроков — наверху и с пометкой «изучено в уроке»',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final AppState app = AppState(MemoryStorage());
+    await app.boot();
+    await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        home:
+            const GlossaryScreen(allOpen: true, learned: <String>{'estimate'}),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('glossary:learned:estimate')),
+        findsOneWidget);
+    expect(tester.getTopLeft(find.text('Смета')).dy,
+        lessThan(tester.getTopLeft(find.text('Бюджет')).dy));
+  });
 }
