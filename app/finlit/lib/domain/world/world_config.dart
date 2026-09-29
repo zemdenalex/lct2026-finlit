@@ -303,7 +303,7 @@ class WorldConfig {
     this.stageByRent = true,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
-    this.experienceGrowth = 1.02,
+    this.experienceGrowth = 1.01,
     this.goodScoreMin = 0.75,
     this.goodShiftEnergyExtra = 0.5,
     this.goodShiftHappiness = -1,
@@ -317,7 +317,7 @@ class WorldConfig {
     this.stageMinPoints = const <int>[0, 4, 9],
     this.stageSteps = const <double>[1, 1.25, 1.5],
     this.snackId = 'snack',
-    this.snackPrice = 120,
+    this.snackPrice = 60,
     this.snackEnergyNow = 1,
     this.snackMaxPerWeek = 2,
     this.transportPrice = 1800,
@@ -655,12 +655,12 @@ class WorldConfig {
     WorldTech(
         id: 'tech_laptop',
         title: 'Ноутбук',
-        price: 4500,
+        price: 3000,
         unlocks: <String>['computer']),
     WorldTech(
         id: 'tech_laptop_pro',
         title: 'Мощный ноутбук',
-        price: 8000,
+        price: 6000,
         unlocks: <String>['computer', 'computer_pro']),
   ];
 
@@ -746,9 +746,9 @@ class WorldConfig {
     WorldLeisure(
         id: 'cinema',
         title: 'Кино с друзьями',
-        price: 300,
+        price: 150,
         energy: 2,
-        happiness: 12),
+        happiness: 10),
     WorldLeisure(
         id: 'pet_play',
         title: 'Игра с питомцем',
@@ -770,21 +770,21 @@ class WorldConfig {
         id: 'programmer',
         variant: 'easy',
         title: 'Программист · лёгкая',
-        pay: 260,
+        pay: 280,
         energy: 2,
         needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'medium',
         title: 'Программист · средняя',
-        pay: 360,
+        pay: 400,
         energy: 3,
         needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'hard',
         title: 'Программист · сложная',
-        pay: 460,
+        pay: 480,
         energy: 4,
         needs: 'computer_pro'),
     WorldJob(
