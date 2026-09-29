@@ -75,7 +75,8 @@ void main() {
     // В файле базовая ⚡ работы; +1 «на жизнь» добавляет домен.
     expect(e.jobs['consultant']!.tier(null)!.energy, 2);
     expect(e.jobs['courier']!.tier('far')!.pay, 520);
-    expect(e.stages.map((StageRule s) => s.payStep), <double>[1, 1.25, 1.5]);
+    expect(e.stages.map((StageRule s) => s.payStep),
+        <double>[1, 1.2, 1.35]); // перепроверка 29.09
     expect(e.stageRule(WorldStage.moscow).minPoints, 9);
     expect(
       c.jobs.keys,

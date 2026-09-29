@@ -142,7 +142,7 @@ void main() {
     expect(c.goodScoreMin, 0.75);
     expect(c.goodShiftEnergyExtra, 0.5);
     expect(c.goodShiftHappiness, -1);
-    expect(c.stageSteps, <double>[1, 1.25, 1.5]);
+    expect(c.stageSteps, <double>[1, 1.2, 1.35]); // перепроверка 29.09
 
     // В игре только питомцы demo, резерв — после 29.09.
     expect(c.pets.map((WorldPet p) => p.id), <String>[
