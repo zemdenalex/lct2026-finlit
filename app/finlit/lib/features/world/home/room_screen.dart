@@ -545,9 +545,9 @@ class _RoomScreenState extends State<RoomScreen>
             species: profile.species,
             idleTag: profile.idleTag,
             finniName: profile.finniName,
-            // Имя — табличкой в сцене под показателями (строка цели — только
-            // цель, 29.09: «Финни копит: Кв…» не давало прочитать цель).
-            showName: true,
+            // Таблички с именем в комнате нет (решение 29.09): имя слышно в
+            // подписи TalkBack самого Финни.
+            showName: false,
             happiness: snap.happiness,
             petId: snap.activePetId,
             petAwake: _petAwake,
@@ -775,19 +775,9 @@ class _RoomScreenState extends State<RoomScreen>
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                            // Цель — в боковом столбце: над комнатой только
-                            // ряд фишек, иначе на 360 dp высоты комната
-                            // мельчает (Финни уже 48 dp касания).
-                            child: sceneArea(withStick: true, withGoal: false)),
-                        bottomBar(compact: true),
-                      ],
-                    ),
-                  ),
+                  // Сцена — на всю высоту экрана (29.09): разделы, «Сейчас» и
+                  // цель — в боковом столбце, не полосой под комнатой.
+                  Expanded(child: sceneArea(withStick: true, withGoal: false)),
                   Material(
                     key: const ValueKey<String>('room:side'),
                     color: WorldColors.panel,
@@ -802,6 +792,7 @@ class _RoomScreenState extends State<RoomScreen>
                             const SizedBox(height: Gap.sm),
                             goalLineOf(stacked: true),
                             const Spacer(),
+                            bottomBar(compact: true),
                           ],
                         ),
                       ),
@@ -1322,7 +1313,9 @@ class _GoalLine extends StatelessWidget {
       excludeSemantics: true,
       child: back(
         Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
+          padding: bare
+              ? const EdgeInsets.fromLTRB(Gap.xs, 3, Gap.xs, 3)
+              : const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
           child: NoLargerText(
             child: stacked
                 ? Column(
@@ -1375,27 +1368,41 @@ class _GoalLine extends StatelessWidget {
                       const SizedBox(width: Gap.xs),
                       Expanded(
                         child: GoalTitle(title,
-                            style: main.copyWith(fontWeight: FontWeight.w800)),
+                            style: main.copyWith(fontWeight: FontWeight.w700)),
                       ),
-                      const SizedBox(width: Gap.sm),
-                      if (progress case final double p)
-                        SizedBox(
-                          width: 48,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(WorldRadii.tag),
-                            child: LinearProgressIndicator(
-                              value: p,
-                              minHeight: 6,
-                              color: WorldColors.goal,
-                              backgroundColor: WorldColors.raised,
-                            ),
-                          ),
-                        ),
                       const SizedBox(width: Gap.xs),
-                      Text(count,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: main.copyWith(fontWeight: FontWeight.w800)),
+                      // Числа над короткой полосой — название цели целиком
+                      // помещается в строку на 360 dp (29.09).
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(count,
+                              key: const ValueKey<String>('room:goal:count'),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: main.copyWith(
+                                  fontSize: 14,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w800)),
+                          if (progress case final double p) ...<Widget>[
+                            const SizedBox(height: 2),
+                            SizedBox(
+                              width: 64,
+                              child: ClipRRect(
+                                borderRadius:
+                                    BorderRadius.circular(WorldRadii.tag),
+                                child: LinearProgressIndicator(
+                                  value: p,
+                                  minHeight: 4,
+                                  color: WorldColors.goal,
+                                  backgroundColor: WorldColors.raised,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
           ),
@@ -1460,12 +1467,17 @@ class GoalTitle extends StatelessWidget {
 
   static const double minSize = 12;
 
+  /// До какого кегля ужимается название, чтобы влезть целиком.
+  static const double fitSize = 14;
+
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
         final TextScaler scaler = MediaQuery.textScalerOf(context);
+        // Мерить тем же шрифтом, что нарисует Text: стиль темы + свой.
+        final TextStyle full = DefaultTextStyle.of(context).style.merge(style);
         double width(String t, double size) => (TextPainter(
-              text: TextSpan(text: t, style: style.copyWith(fontSize: size)),
+              text: TextSpan(text: t, style: full.copyWith(fontSize: size)),
               textDirection: TextDirection.ltr,
               textScaler: scaler,
               maxLines: 1,
@@ -1476,8 +1488,12 @@ class GoalTitle extends StatelessWidget {
         final List<String> words = title.split(' ');
         final String head = words.length > 1 ? '${words.first}…' : title;
         double size = base;
-        if (width(title, base) > box.maxWidth &&
-            width(head, base) > box.maxWidth) {
+        // Сначала — всё название чуть мельче (не мельче [fitSize]).
+        final double whole = width(title, base);
+        if (whole > box.maxWidth &&
+            base * box.maxWidth / whole * 0.98 >= fitSize) {
+          size = base * box.maxWidth / whole * 0.98;
+        } else if (whole > box.maxWidth && width(head, base) > box.maxWidth) {
           // С запасом на округление ширины глифов при другом кегле.
           size = (base * box.maxWidth / width(head, base) * 0.98)
               .clamp(minSize, base)
