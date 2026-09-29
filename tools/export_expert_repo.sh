@@ -52,8 +52,8 @@ MUST_BE_ABSENT=(
 )
 # Text that must never appear in the export (grep -E, case-insensitive).
 FAIL_PATTERNS='H004|archifex|opros\.|\?k=|BEGIN [A-Z ]*PRIVATE KEY|(store|key)Password=[^<[:space:]]'
-# The public web demo for the jury (no key, /demo/ only) is the one archifex address allowed.
-ALLOWED_LINK='finni\.archifex\.space/demo/'
+# The public web demo and the expert page (no key, /demo/ and /eksperty/ only) are the archifex addresses allowed.
+ALLOWED_LINK='finni\.archifex\.space/(demo|eksperty)/'
 # Files that must never appear in the export.
 FAIL_FILES=(-name key.properties -o -name '*.jks' -o -name '*.p12' -o -name '*.keystore'
             -o -name '*.pem' -o -name '.env' -o -name 'local.properties')
