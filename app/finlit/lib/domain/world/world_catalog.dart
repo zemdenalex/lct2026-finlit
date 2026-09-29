@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'contract.dart';
 import 'world_config.dart';
 
@@ -179,8 +181,23 @@ String _payback(WorldConfig c, int price, List<WorldJob> opened) {
         'больше, чем «${base.title}», — зато работа новая';
   }
   final int shifts = (price + gain - 1) ~/ gain;
-  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}: '
+  // В неделях — чтобы срок был виден на шкале игры: одну работу берут не
+  // чаще `max_shifts_per_job_per_week` раз в неделю (ревью 2b58bdb §3.4).
+  final int cap = math.max(1, c.maxShiftsPerJobPerWeek);
+  final int weeks = (shifts + cap - 1) ~/ cap;
+  return 'Окупится примерно за $shifts ${_shiftWord(shifts)} '
+      '(≈ $weeks ${_weekWord(weeks)}): '
       '«${best.title}» платит на $gain больше, чем «${base.title}»';
+}
+
+/// «неделю / недели / недель» после «≈ N».
+String _weekWord(int n) {
+  final int m10 = n % 10;
+  final int m100 = n % 100;
+  if (m100 >= 11 && m100 <= 14) return 'недель';
+  if (m10 == 1) return 'неделю';
+  if (m10 >= 2 && m10 <= 4) return 'недели';
+  return 'недель';
 }
 
 /// «смену / смены / смен» после «за N».
