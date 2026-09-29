@@ -215,10 +215,18 @@ class WorldGame implements World {
     if (needs == 'transport') {
       return _state.hasTransport
           ? null
-          : 'Нужен транспорт: велосипед, самокат или скейт';
+          : 'Нужен транспорт: велосипед, самокат или скейт '
+              '(${config.transportPrice}) — копи в копилке';
+    }
+    if (_state.hasAbility(needs)) return null;
+    final WorldTech? tech = cheapestTechFor(config, needs);
+    if (tech != null) {
+      return 'Нужен ${tech.title.toLowerCase()} (${tech.price}) — копи в '
+          'копилке';
     }
     if (_state.owned.containsKey(needs)) return null;
-    return 'Откроется, когда появится ${_titleOf(needs).toLowerCase()}';
+    return 'Откроется, когда появится ${_titleOf(needs).toLowerCase()} '
+        '(${_priceOf(needs)})';
   }
 
   JobOffer _offerFor(WorldJob job) {
@@ -319,8 +327,8 @@ class WorldGame implements World {
     return const WorldResult(
       ok: true,
       reasonCode: 'demo.jobs',
-      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
-          'Монеты, ⚡ и 😊 не менялись.',
+      reason: 'Все профессии открыты: программист, курьер и выгульщик — без '
+          'покупок. Монеты, ⚡ и 😊 не менялись.',
       nextStep: 'Доска «Требуется…» (S6)',
     );
   }
@@ -886,7 +894,9 @@ class WorldGame implements World {
           ? WorldLedgerKind.petBought
           : config.transports.containsKey(target)
               ? WorldLedgerKind.transportBought
-              : WorldLedgerKind.homeBought;
+              : config.tech(target) != null
+                  ? WorldLedgerKind.techBought
+                  : WorldLedgerKind.homeBought;
       _write(bought, 'event.goal_discount',
           goal: -price,
           happiness: _happinessDelta(config.goalReachedBonus),
@@ -1306,11 +1316,17 @@ class WorldGame implements World {
   bool _isGoalItem(String id) =>
       config.pet(id) != null ||
       config.transports.containsKey(id) ||
+      config.tech(id) != null ||
       (config.home(id)?.isGoal ?? false);
 
-  bool _alreadyHas(String id) =>
-      _state.owned.containsKey(id) ||
-      (config.transports.containsKey(id) && _state.hasTransport);
+  /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
+  /// возможности уже даёт купленная (мощный ноутбук вместо простого).
+  bool _alreadyHas(String id) {
+    if (_state.owned.containsKey(id)) return true;
+    if (config.transports.containsKey(id)) return _state.hasTransport;
+    final WorldTech? t = config.tech(id);
+    return t != null && t.unlocks.every(_state.hasAbility);
+  }
 
   @override
   WorldResult chooseGoal(String goalId) {
@@ -1479,6 +1495,7 @@ class WorldGame implements World {
   String _titleOf(String id) =>
       config.pet(id)?.title ??
       config.transports[id] ??
+      config.tech(id)?.title ??
       config.home(id)?.title ??
       config.cloth(id)?.title ??
       config.decorItem(id)?.title ??
@@ -1487,6 +1504,7 @@ class WorldGame implements World {
   int _priceOf(String id) =>
       config.pet(id)?.price ??
       (config.transports.containsKey(id) ? config.transportPrice : null) ??
+      config.tech(id)?.price ??
       config.home(id)?.price ??
       config.cloth(id)?.price ??
       config.decorItem(id)?.price ??
@@ -1511,7 +1529,9 @@ class WorldGame implements World {
           ? WorldLedgerKind.petBought
           : config.transports.containsKey(itemId)
               ? WorldLedgerKind.transportBought
-              : WorldLedgerKind.homeBought;
+              : config.tech(itemId) != null
+                  ? WorldLedgerKind.techBought
+                  : WorldLedgerKind.homeBought;
       final int dh = _happinessDelta(config.goalReachedBonus);
       _write(kind, 'buy.goal',
           goal: -price,

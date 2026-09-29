@@ -171,6 +171,10 @@ class WorldState {
 
   bool get hasTransport => config.transports.keys.any(owned.containsKey);
 
+  /// Есть ли у Финни техника с возможностью [ability] (`computer`…).
+  bool hasAbility(String ability) => config.techs.any(
+      (WorldTech t) => owned.containsKey(t.id) && t.unlocks.contains(ability));
+
   bool get hasAnyPet =>
       config.pets.any((WorldPet p) => owned.containsKey(p.id));
 
@@ -350,6 +354,7 @@ class WorldState {
     } else if (k == WorldLedgerKind.petBought ||
         k == WorldLedgerKind.transportBought ||
         k == WorldLedgerKind.homeBought ||
+        k == WorldLedgerKind.techBought ||
         k == WorldLedgerKind.itemOwned) {
       final String id = a['itemId']! as String;
       owned[id] = e.weekNo;

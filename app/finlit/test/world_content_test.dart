@@ -115,6 +115,32 @@ void main() {
     expect(dominated, isEmpty);
   });
 
+  // Защищает: вуз Финни — советы с настоящими источниками из раздела 6 ТЗ,
+  // и ребёнок из игры никуда не уходит: ссылка в карточке — ошибка загрузки
+  // (ТЗ §3.1.5, §3.5). Уронит: карточек меньше пяти, источник не назван,
+  // адрес сайта попал в текст карточки.
+  test('вуз: ≥ 5 советов с источником, ссылок в карточках нет', () async {
+    final WorldContent c = parse(await realTexts());
+    final UniversityContent u = c.university;
+    expect(u.cards.length, greaterThanOrEqualTo(5));
+    expect(u.intro, contains('экономист'));
+    for (final UniversityCard card in u.cards) {
+      expect(card.source,
+          anyOf(contains('Банк России'), contains('Открытый бюджет')),
+          reason: card.id);
+    }
+    expect(u.cards.map((UniversityCard k) => k.source).toSet(), hasLength(2),
+        reason: 'оба источника ТЗ');
+    expect(u.adultNote, allOf(contains('fincult'), contains('budget.mos.ru')),
+        reason: 'адреса — у взрослого');
+    await expectFieldError(
+      'jobs.json',
+      <Object>['university', 'cards', 0, 'text'],
+      (_) => 'Подробнее: https://fincult.info',
+      'university.cards[0].text: ссылок в игре нет',
+    );
+  });
+
   test('копия в assets совпадает с content/ в корне репозитория', () async {
     // Правят content/, а в сборку едет assets/: забытая копия — это игра
     // на старых числах при зелёном симуляторе.

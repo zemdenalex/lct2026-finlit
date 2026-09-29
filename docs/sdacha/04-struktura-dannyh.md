@@ -51,7 +51,7 @@
 `billMissed`, `jobStarted`, `jobPayout`, `goalSliderDeposit`, `leisure`, `sleep`, `energyOut`,
 `eventShown`, `eventChoice`, `petBought`, `transportBought`, `homeBought`, `itemOwned`,
 `activePetChanged`, `petTapHappiness`, `familyHelp`, `simulationRun`, `parentBonus`,
-`stageChanged`, `dayPassed`, `mealEaten` (Финни поел: `args.foodId`, `args.price`; монеты из
+`stageChanged`, `dayPassed`, `techBought` (куплена техника — цель), `mealEaten` (Финни поел: `args.foodId`, `args.price`; монеты из
 НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу). Из общих видов (`LedgerKind`) новый мир использует `pocketMoney`,
 `planConfirmed`, `purchase`, `savingsWithdraw`, `periodClosed`. Выборы без денег
 (`WorldChoiceKind`): `goalChosen`, `foodChosen` (домашнее меню — что Финни ест дома за
@@ -111,10 +111,11 @@
 | `homes.options[]` | `price`, `weekly_cost`, `energy_per_week`, `happiness_per_week` | комната 0 / 250 · квартира 4 000 / 400 / +1 / +4 · дом 12 000 / 700 / +2 / +8 |
 | `pets.roster[]` | `price`, `food_per_week`, `happiness_per_week`, `perk`, `tier` | рыбка 400, хомяк 750, черепаха 900, котёнок 1 800, собака 3 200 (к демо); жабка, змея, аксолотль — резерв |
 | `transport` | `price`, `effects[]`, `options[]` | 1 800; открывает курьера, смена дешевле на 0,5 ⚡; велосипед, самокат, скейт |
+| `tech.options[]` | `price`, `unlocks[]` | ноутбук 4 500 → `computer` (программист: лёгкая, средняя); мощный ноутбук 8 000 → `computer`, `computer_pro` (и сложная); цели из ЦЕЛИ |
 | `clothing.items[]` | `price`, `fade[3]` | кепка 300, шарф 350, толстовка 600, кроссовки 800 |
 | `decor.items[]` | `price`, `group`; `happiness_once` | 9 предметов 200–750; +3 😊 один раз |
 | `leisure.options[]` | `price`, `energy`, `happiness` | парк 0 / 1 / 6 · кафе 200 / 1 / 9 · кино 300 / 2 / 12 · игра с питомцем 0 / 1 / 4 (+1 за каждого питомца сверх первого) |
-| `jobs` | `pay`, `energy` (или `tiers[]`), `unlocked`, `unlocked_by` | консультант 300 / 2 · кассир 260 / 2 · садовник 180 / 1 · программист 260–460 / 2–4 · курьер 300–520 / 2–4 (нужен транспорт) · выгульщик 220 / 1 (нужна собака) |
+| `jobs` | `pay`, `energy` (или `tiers[]` с `unlocked_by` уровня), `unlocked`, `unlocked_by` | консультант 300 / 2 · помощник бухгалтера 280 / 2 · кассир 260 / 2 · садовник 180 / 1 — с первого дня · программист 260–460 / 2–4 (ноутбук; сложная — мощный) · курьер 300–520 / 2–4 (транспорт) · выгульщик 220 / 1 (собака) |
 | `jobs_pay_growth` | `experience_mult_per_shift`, `good_score_min`, `good_shift_*`, `efficiency_bonus_max_share` | 1,02 (P8); 0,75; +0,5 ⚡ и −1 😊; 20 % |
 | `shortfall_rule.order[]` | шаги правила нехватки | корм первым → простое домашнее меню (каша) → копилка с согласия → «семья помогает» −6 😊 |
 | `growth` | `points`, `saved_regularly_min_share`, `stages[]` | по 1 очку за 3 причины; 10 %; стадии 0 / 4 / 9, ступень оплаты ×1 / ×1,25 / ×1,5 |
@@ -128,6 +129,8 @@
 | Работа | Что в файле |
 |---|---|
 | `consultant` | `sets[]` — 4 набора по 3 товара (`items[]` с характеристиками), покупатель (`customer.line`, `budget`, `best_fit`, реплики `feedback_*`) |
+| `accountant` | помощник бухгалтера студсовета — схема консультанта: `sets[]` — 3 набора (автобус, угощение, принтер), `customer` — староста со сметой; `texts` — подписи экрана вместо «товаров» и «сканера» (`sort_intro`, `check`, `check_wait`, `all_ok`, `pick`) |
+| `university` (не работа) | вуз Финни на доске «Требуется…»: `title`, `intro` (почему открыты финансовые работы), `cards[]` (`title`, `text`, `source` — настоящий источник, без ссылок), `adult_note` — адреса источников, только в разделе взрослого |
 | `cashier` | `coins[]`, `bills[]`, `customers_per_shift` 2, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`; `change` — для людей, сдачу считает код), `feedback` (`{diff}` — на сколько ошибся) |
 | `gardener` | `duration_sec` 30, `beds` 6, `grid` [столбцы, строки], интервалы засыхания, пороги `great_share` / `ok_share`, строки итога, спокойный темп `calm_turns` / `calm_wilt_turns` |
 | `courier` | `orders[]` — 3 заказа (`tier`, `maze`, `map` — карта строками: `S` старт, `G` клиент, `.` дорога, буквы — стены; `order_card`, `parcels[]` с `why` у неверных), `walls` — буква → название стены, `wrong_turn_rule` |

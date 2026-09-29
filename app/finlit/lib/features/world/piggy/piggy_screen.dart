@@ -131,6 +131,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
           in const <(WorldCatalogCategory, String)>[
         (WorldCatalogCategory.pet, 'Питомцы'),
         (WorldCatalogCategory.transport, 'Транспорт'),
+        (WorldCatalogCategory.tech, 'Техника'),
         (WorldCatalogCategory.home, 'Жильё'),
       ]) ...<Widget>[
         const SizedBox(height: Gap.sm),

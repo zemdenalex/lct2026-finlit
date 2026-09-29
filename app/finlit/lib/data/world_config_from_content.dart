@@ -17,6 +17,9 @@ import 'world_content.dart';
 ///   один раз при покупке;
 /// - в игру идут только питомцы `tier: demo`, резерв — после 29.09;
 /// - название уровня работы — «Работа · уровень» из `tiers[].name`;
+/// - замок уровня (`tiers[].unlocked_by`) сильнее замка работы — сложные
+///   задачи программиста открывает только мощный ноутбук;
+/// - техника (`tech.options`) — цели с возможностями `unlocks`;
 /// - события — `events.json → events[]` целиком ([parseWorldEvents]);
 ///   ошибка разбора события — тоже [WorldContentError] с путём.
 ///
@@ -103,7 +106,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           title: t.id.isEmpty ? rate.name : '${rate.name} · ${t.name ?? t.id}',
           pay: t.pay,
           energy: t.energy,
-          needs: rate.unlockedBy,
+          needs: t.unlockedBy ?? rate.unlockedBy,
         ),
   ];
 
@@ -201,6 +204,10 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     transports: <String, String>{
       for (final NamedOption t in e.transport.options) t.id: t.name,
     },
+    techs: <WorldTech>[
+      for (final TechOption t in e.tech)
+        WorldTech(id: t.id, title: t.name, price: t.price, unlocks: t.unlocks),
+    ],
     clothes: <WorldItem>[
       for (final ClothingItem c in e.clothing)
         WorldItem(

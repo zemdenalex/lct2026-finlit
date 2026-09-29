@@ -61,6 +61,9 @@ class Economy:
         self.hap = raw["happiness"]
         self.en = raw["energy"]
         self.transport = raw["transport"]
+        # Tech goals (Denis 29.09, 941 #5): a laptop unlocks the programmer, a better one the hard tasks.
+        self.tech = {t["id"]: t for t in raw.get("tech", {}).get("options", [])}
+        self.abilities = {a for t in self.tech.values() for a in t["unlocks"]}
         self.growth = raw["growth"]
         self.pay_growth = raw.get("jobs_pay_growth", {})
         self.decor = raw.get("decor", {"items": []})
@@ -117,6 +120,8 @@ class Economy:
             return self.transport["price"]
         if goal in self.pets:
             return self.pets[goal]["price"]
+        if goal in self.tech:
+            return self.tech[goal]["price"]
         return self.homes[goal]["price"]
 
     def pay_mult(self, h: float) -> float:
@@ -132,7 +137,7 @@ class Economy:
         for jid, j in self.jobs.items():
             if "tiers" in j:
                 for t in j["tiers"]:
-                    yield jid, t["id"], t["pay"], t["energy"], j.get("unlocked_by")
+                    yield jid, t["id"], t["pay"], t["energy"], t.get("unlocked_by", j.get("unlocked_by"))
             else:
                 yield jid, None, j["pay"], j["energy"], j.get("unlocked_by")
 
@@ -184,7 +189,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 1.0,
         "keep_buffer": 0,
-        "goals": ["transport", "pet_kitten", "home_flat", "pet_dog"],
+        "goals": ["transport", "tech_laptop", "pet_kitten", "home_flat", "pet_dog"],
         "clothes_every": 0,
         "snacks": 2,
         "scores": [1.0],
@@ -236,6 +241,7 @@ class State:
     home: str = "home_room"
     pets: list = field(default_factory=list)
     transport: bool = False
+    tech: list = field(default_factory=list)  # tech goals bought (laptop …)
     clothes: list = field(default_factory=list)  # (week_bought, fade list)
     growth_points: int = 0
     stage: str = "stage_1"
@@ -378,6 +384,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 if unlocked_by == "transport" and not st.transport:
                     continue
                 if unlocked_by and unlocked_by.startswith("pet_") and unlocked_by not in st.pets:
+                    continue
+                if unlocked_by in eco.abilities and not any(unlocked_by in eco.tech[t]["unlocks"] for t in st.tech):
                     continue
                 if per_job.get(jid, 0) >= limits_shift:
                     continue
@@ -552,6 +560,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 first_pet_week = first_pet_week or week
             elif goal == "transport":
                 st.transport = True
+            elif goal in eco.tech:
+                st.tech.append(goal)
             else:
                 st.home = goal
             if price >= eco.transport["price"]:
@@ -716,6 +726,8 @@ def content_checks(eco: Economy, jobs, events) -> list[str]:
     optional = (1 + len(raw["clothing"]["items"]) + sum(1 for l in raw["leisure"]["options"] if l["price"] > 0) + 1
                 + len(eco.decor["items"]))
     goals = sum(1 for p in raw["pets"]["roster"] if p["tier"] == "demo") + 1 + sum(1 for h in raw["homes"]["options"] if h.get("is_goal"))
+    goals += len(eco.tech)
+    optional += len(eco.tech)
     if required + optional < 8 or required == 0 or optional == 0:
         problems.append(f"покупок {required}+{optional} — меньше 8 двух типов (ТЗ 2.6)")
     if goals < 3:

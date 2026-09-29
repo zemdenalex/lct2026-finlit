@@ -29,7 +29,8 @@ Future<void> main() async {
     storage: storage,
   );
   // Содержание мини-игр профессий — из того же прочитанного jobs.json.
-  final JobGames jobGames = JobGames.fromData(saved.content.jobData);
+  final JobGames jobGames = JobGames.fromData(saved.content.jobData,
+      university: saved.content.university);
   runApp(
     Provider<JobGames>.value(
       value: jobGames,

@@ -50,7 +50,6 @@ class FakeWorld implements World {
   // ─────────── числа v13 (перенос в economy.json — карточка A1) ───────────
 
   static const int _pocketMoney = 400;
-  static const int _startGift = 200;
   static const double _energyWeekStart = 10;
   static const double _energyMax = 14;
   static const double _livingDrain = 1;
@@ -134,10 +133,14 @@ class FakeWorld implements World {
   static const List<_Job> _jobs = <_Job>[
     _Job('consultant', null, 'Продавец-консультант', 300, 2),
     _Job('cashier', null, 'Кассир', 260, 2),
+    _Job('accountant', null, 'Помощник бухгалтера', 280, 2),
     _Job('gardener', null, 'Садовник', 180, 1),
-    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2),
-    _Job('programmer', 'medium', 'Программист · средняя', 360, 3),
-    _Job('programmer', 'hard', 'Программист · сложная', 460, 4),
+    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2,
+        needs: 'computer'),
+    _Job('programmer', 'medium', 'Программист · средняя', 360, 3,
+        needs: 'computer'),
+    _Job('programmer', 'hard', 'Программист · сложная', 460, 4,
+        needs: 'computer_pro'),
     _Job('courier', 'near', 'Курьер · близко', 300, 2, needs: 'transport'),
     _Job('courier', 'district', 'Курьер · район', 400, 3, needs: 'transport'),
     _Job('courier', 'far', 'Курьер · далеко', 520, 4, needs: 'transport'),
@@ -279,6 +282,19 @@ class FakeWorld implements World {
 
   bool get _hasTransport => _transports.keys.any(_owned.containsKey);
 
+  /// Техника с возможностью [ability] уже есть (как `WorldState.hasAbility`).
+  bool _hasAbility(String ability) => config.techs.any(
+      (WorldTech t) => _owned.containsKey(t.id) && t.unlocks.contains(ability));
+
+  /// Уже есть: вещь, транспорт вместо транспорта, техника с теми же
+  /// возможностями (как `WorldGame._alreadyHas`).
+  bool _alreadyHas(String id) {
+    if (_owned.containsKey(id)) return true;
+    if (_transports.containsKey(id)) return _hasTransport;
+    final WorldTech? t = config.tech(id);
+    return t != null && t.unlocks.every(_hasAbility);
+  }
+
   /// Питомцы, которые едят и радуют на этой неделе: купленные раньше неё.
   Iterable<String> get _feedingPets => _pets.keys
       .where((String id) => _owned.containsKey(id) && _owned[id]! < _weekNo);
@@ -391,11 +407,18 @@ class FakeWorld implements World {
     if (_allJobsUnlocked) {
       // Демо «Открыть все профессии»: замков нет, владение прежнее.
     } else if (job.needs == 'transport' && !_hasTransport) {
-      locked = 'Нужен транспорт: велосипед, самокат или скейт';
-    } else if (job.needs != null &&
-        job.needs != 'transport' &&
-        !_owned.containsKey(job.needs)) {
-      locked = 'Откроется, когда появится собака';
+      locked = 'Нужен транспорт: велосипед, самокат или скейт '
+          '($_transportPrice) — копи в копилке';
+    } else if (job.needs case final String needs
+        when needs != 'transport' && !_hasAbility(needs)) {
+      final WorldTech? tech = cheapestTechFor(config, needs);
+      if (tech != null) {
+        locked = 'Нужен ${tech.title.toLowerCase()} (${tech.price}) — копи в '
+            'копилке';
+      } else if (!_owned.containsKey(needs)) {
+        locked = 'Откроется, когда появится ${_titleOf(needs).toLowerCase()} '
+            '(${_priceOf(needs)})';
+      }
     }
     final double energyCost = _jobEnergy(job);
     return JobOffer(
@@ -480,7 +503,8 @@ class FakeWorld implements World {
     return const WorldResult(
       ok: true,
       reasonCode: 'demo.jobs',
-      reason: 'Все профессии открыты: курьер и выгульщик — без покупок. '
+      reason: 'Все профессии открыты: программист, курьер и выгульщик — без '
+          'покупок. '
           'Монеты, ⚡ и 😊 не менялись.',
       nextStep: 'Доска «Требуется…» (S6)',
     );
@@ -627,8 +651,7 @@ class FakeWorld implements World {
         if (!_isGoalItem(key)) {
           return BlockReason('goal.unknown', 'Такой цели нет: $key.');
         }
-        if (_owned.containsKey(key) ||
-            (_transports.containsKey(key) && _hasTransport)) {
+        if (_alreadyHas(key)) {
           return const BlockReason('goal.owned', 'Это у Финни уже есть.');
         }
         return null;
@@ -684,8 +707,7 @@ class FakeWorld implements World {
     if (_phase != WeekPhase.living) return _phaseBlock('buy');
     final int price = _priceOf(itemId);
     if (_isGoalItem(itemId)) {
-      if (_owned.containsKey(itemId) ||
-          (_transports.containsKey(itemId) && _hasTransport)) {
+      if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
       if (_goal < price) {
@@ -1219,10 +1241,10 @@ class FakeWorld implements World {
     _eventResolved = false;
     int goalDelta = 0;
     if (first) {
-      _goal += _startGift;
-      goalDelta = _startGift;
+      _goal += config.startGift;
+      goalDelta = config.startGift;
       _write(WorldLedgerKind.startGift,
-          'Подарок на новоселье: $_startGift в копилку');
+          'Подарок на новоселье: ${config.startGift} в копилку');
     }
     _unallocated += _pocketMoney;
     _incomeThisWeek = _pocketMoney;
@@ -1234,7 +1256,7 @@ class FakeWorld implements World {
       reasonCode: first ? 'week.first' : 'week.start',
       reason: first
           ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
-              '$_startGift уже в копилке.'
+              '${config.startGift} уже в копилке.'
           : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
       nextStep: 'Счёт недели от $_weeklyBill — разложи монеты по конвертам',
       coins: _pocketMoney,
@@ -1288,6 +1310,7 @@ class FakeWorld implements World {
   bool _isGoalItem(String id) =>
       _pets.containsKey(id) ||
       _transports.containsKey(id) ||
+      config.tech(id) != null ||
       (_homes.containsKey(id) && _homes[id]!.price > 0);
 
   @override
@@ -1452,6 +1475,7 @@ class FakeWorld implements World {
   String _titleOf(String id) =>
       _pets[id]?.title ??
       _transports[id] ??
+      config.tech(id)?.title ??
       _homes[id]?.title ??
       _clothes[id]?.title ??
       _decor[id]?.title ??
@@ -1460,6 +1484,7 @@ class FakeWorld implements World {
   int _priceOf(String id) =>
       _pets[id]?.price ??
       (_transports.containsKey(id) ? _transportPrice : null) ??
+      config.tech(id)?.price ??
       _homes[id]?.price ??
       _clothes[id]?.price ??
       _decor[id]?.price ??
@@ -1494,6 +1519,8 @@ class FakeWorld implements World {
         _write(WorldLedgerKind.petBought, '$title за $price');
       } else if (_transports.containsKey(itemId)) {
         _write(WorldLedgerKind.transportBought, '$title за $price');
+      } else if (config.tech(itemId) != null) {
+        _write(WorldLedgerKind.techBought, '$title за $price');
       } else {
         _homeId = itemId;
         _write(WorldLedgerKind.homeBought, '$title за $price');

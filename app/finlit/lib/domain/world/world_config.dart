@@ -77,6 +77,34 @@ class WorldPet {
   final int happinessPerWeek;
 }
 
+/// Техника (`tech.options[]`): цель накопления, открывает работы. [unlocks]
+/// — возможности (`computer`, `computer_pro`), на которые ссылается
+/// [WorldJob.needs]. Денис 29.09, 941 п. 5.
+class WorldTech {
+  const WorldTech({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.unlocks,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+  final List<String> unlocks;
+}
+
+/// Самая дешёвая техника с возможностью [ability] (`computer` → ноутбук),
+/// или null — такую возможность техника не даёт.
+WorldTech? cheapestTechFor(WorldConfig c, String ability) {
+  WorldTech? best;
+  for (final WorldTech t in c.techs) {
+    if (!t.unlocks.contains(ability)) continue;
+    if (best == null || t.price < best.price) best = t;
+  }
+  return best;
+}
+
 /// Вещь из магазина: одежда (угасающая 😊), декор (+😊 один раз).
 class WorldItem {
   const WorldItem({
@@ -145,7 +173,9 @@ class WorldJob {
   final int pay;
   final double energy;
 
-  /// Что открывает работу: `transport` или id вещи (питомца).
+  /// Что открывает работу (или её уровень): `transport`, возможность
+  /// техники ([WorldTech.unlocks]: `computer`, `computer_pro`) или id вещи
+  /// (питомца). null — открыта с первого дня.
   final String? needs;
 }
 
@@ -213,6 +243,7 @@ class WorldConfig {
     this.homes = _homes,
     this.pets = _pets,
     this.transports = _transports,
+    this.techs = _techs,
     this.clothes = _clothes,
     this.decor = _decor,
     this.leisure = _leisure,
@@ -349,6 +380,9 @@ class WorldConfig {
 
   /// id транспорта → название. Цена у всех [transportPrice].
   final Map<String, String> transports;
+
+  /// Техника — цели, которые открывают работы.
+  final List<WorldTech> techs;
   final List<WorldItem> clothes;
   final List<WorldItem> decor;
   final List<WorldLeisure> leisure;
@@ -378,6 +412,7 @@ class WorldConfig {
   WorldFood? food(String id) => _find(foods, (WorldFood f) => f.id == id);
   WorldHome? home(String id) => _find(homes, (WorldHome h) => h.id == id);
   WorldPet? pet(String id) => _find(pets, (WorldPet p) => p.id == id);
+  WorldTech? tech(String id) => _find(techs, (WorldTech t) => t.id == id);
   WorldItem? cloth(String id) => _find(clothes, (WorldItem c) => c.id == id);
   WorldItem? decorItem(String id) => _find(decor, (WorldItem d) => d.id == id);
   WorldLeisure? leisureKind(String id) =>
@@ -506,6 +541,20 @@ class WorldConfig {
     'transport_skateboard': 'Скейт',
   };
 
+  /// Цены — разведка `ekonomika-realizm.md` §2.5 (1 монета ≈ 10 ₽).
+  static const List<WorldTech> _techs = <WorldTech>[
+    WorldTech(
+        id: 'tech_laptop',
+        title: 'Ноутбук',
+        price: 4500,
+        unlocks: <String>['computer']),
+    WorldTech(
+        id: 'tech_laptop_pro',
+        title: 'Мощный ноутбук',
+        price: 8000,
+        unlocks: <String>['computer', 'computer_pro']),
+  ];
+
   static const List<WorldItem> _clothes = <WorldItem>[
     WorldItem(
         id: 'cloth_cap',
@@ -605,25 +654,30 @@ class WorldConfig {
     WorldJob(
         id: 'consultant', title: 'Продавец-консультант', pay: 300, energy: 2),
     WorldJob(id: 'cashier', title: 'Кассир', pay: 260, energy: 2),
+    WorldJob(
+        id: 'accountant', title: 'Помощник бухгалтера', pay: 280, energy: 2),
     WorldJob(id: 'gardener', title: 'Садовник', pay: 180, energy: 1),
     WorldJob(
         id: 'programmer',
         variant: 'easy',
         title: 'Программист · лёгкая',
         pay: 260,
-        energy: 2),
+        energy: 2,
+        needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'medium',
         title: 'Программист · средняя',
         pay: 360,
-        energy: 3),
+        energy: 3,
+        needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'hard',
         title: 'Программист · сложная',
         pay: 460,
-        energy: 4),
+        energy: 4,
+        needs: 'computer_pro'),
     WorldJob(
         id: 'courier',
         variant: 'near',

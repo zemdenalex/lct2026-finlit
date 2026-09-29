@@ -315,7 +315,7 @@ String? effectText(WorldCatalogItem e) {
   return switch (e.category) {
     WorldCatalogCategory.pet => '😊 ${plus(e.happiness)} в неделю'
         '${e.perk == null ? '' : '. ${e.perk}'}',
-    WorldCatalogCategory.transport => e.perk,
+    WorldCatalogCategory.transport || WorldCatalogCategory.tech => e.perk,
     WorldCatalogCategory.home =>
       '😊 ${plus(e.happiness)} и ⚡ +$en каждую неделю',
     WorldCatalogCategory.clothes => e.happinessByWeek.length > 1

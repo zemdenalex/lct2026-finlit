@@ -110,6 +110,9 @@ enum WorldLedgerKind {
   /// Куплено жильё (цель).
   homeBought,
 
+  /// Куплена техника (цель): ноутбук открывает работы (Денис 29.09, 941).
+  techBought,
+
   /// Вещь осталась у Финни: одежда, декор.
   itemOwned,
 
@@ -546,6 +549,9 @@ enum WorldCatalogCategory {
   /// Жильё — цель. Стартовой комнаты в каталоге нет: она не продаётся.
   home,
 
+  /// Техника — цель: ноутбук открывает программиста (`tech.options`).
+  tech,
+
   /// Одежда — из ХОЧУ, радость угасает за три недели.
   clothes,
 
@@ -627,11 +633,12 @@ class WorldCatalogItem {
   /// Сколько раз в неделю можно (перекус, еда), или null — без лимита.
   final int? weeklyLimit;
 
-  /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё).
+  /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё, техника).
   bool get isGoal =>
       category == WorldCatalogCategory.pet ||
       category == WorldCatalogCategory.transport ||
-      category == WorldCatalogCategory.home;
+      category == WorldCatalogCategory.home ||
+      category == WorldCatalogCategory.tech;
 }
 
 /// Что изменится, если выбрать вариант события — показывается **до** выбора

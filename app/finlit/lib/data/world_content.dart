@@ -157,6 +157,23 @@ class TransportRule {
   final List<NamedOption> options;
 }
 
+/// Техника — цель накопления (`tech.options[]`): ноутбук открывает
+/// программиста (Денис 29.09, 941 п. 5). [unlocks] — возможности, на
+/// которые ссылаются `jobs.*.unlocked_by` и `tiers[].unlocked_by`.
+class TechOption {
+  const TechOption({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.unlocks,
+  });
+
+  final String id;
+  final String name;
+  final int price;
+  final List<String> unlocks;
+}
+
 class ClothingItem {
   const ClothingItem({
     required this.id,
@@ -228,12 +245,17 @@ class JobTier {
     required this.pay,
     required this.energy,
     this.name,
+    this.unlockedBy,
   });
 
   final String id;
 
   /// Название уровня для доски («лёгкая», «близко»); у работы без уровней — null.
   final String? name;
+
+  /// Замок уровня (`tiers[].unlocked_by`) — сильнее замка работы: сложные
+  /// задачи программиста открывает только мощный ноутбук.
+  final String? unlockedBy;
   final int pay;
 
   /// Базовая цена в ⚡, без 1 ⚡ «на жизнь» (её добавляет домен).
@@ -255,7 +277,8 @@ class JobRate {
   final String name;
   final bool unlocked;
 
-  /// `transport` или id питомца, если работа закрыта со старта.
+  /// `transport`, id питомца или возможность техники (`computer`), если
+  /// работа закрыта со старта.
   final String? unlockedBy;
   final List<JobTier> tiers;
 
@@ -371,6 +394,7 @@ class EconomyContent {
     required this.petDailyTouchHappiness,
     required this.pets,
     required this.transport,
+    required this.tech,
     required this.clothing,
     required this.decor,
     required this.leisure,
@@ -445,6 +469,9 @@ class EconomyContent {
   final int petDailyTouchHappiness;
   final List<PetOption> pets;
   final TransportRule transport;
+
+  /// Техника — цели накопления, открывают работы (`tech.options`).
+  final List<TechOption> tech;
   final List<ClothingItem> clothing;
   final DecorRule decor;
   final List<LeisureOption> leisure;
@@ -502,6 +529,46 @@ class JobGameContent {
   final Map<String, Object?> data;
 }
 
+/// Карточка вуза (`jobs.json → university.cards[]`): совет и настоящий
+/// источник. Ссылок нет — адреса только в разделе взрослого.
+class UniversityCard {
+  const UniversityCard({
+    required this.id,
+    required this.title,
+    required this.text,
+    required this.source,
+  });
+
+  final String id;
+  final String title;
+  final String text;
+
+  /// Название источника: «Банк России, «Финансовая культура»».
+  final String source;
+}
+
+/// Вуз Финни (`jobs.json → university`): почему открыты финансовые работы и
+/// советы с настоящими источниками (Денис 29.09, 941 п. 5).
+class UniversityContent {
+  const UniversityContent({
+    required this.title,
+    required this.intro,
+    required this.cards,
+    this.adultNote = '',
+  });
+
+  static const UniversityContent empty =
+      UniversityContent(title: '', intro: '', cards: <UniversityCard>[]);
+
+  final String title;
+  final String intro;
+
+  /// Для раздела взрослого S14: откуда советы и адреса источников — только
+  /// там (ТЗ §3.1.5).
+  final String adultNote;
+  final List<UniversityCard> cards;
+}
+
 // ------------------------------------------------------------------- events
 
 /// Событие недели. Эффекты читает домен (A7); здесь проверяется только
@@ -531,11 +598,15 @@ class WorldContent {
     required this.economy,
     required this.jobs,
     required this.events,
+    this.university = UniversityContent.empty,
   });
 
   final EconomyContent economy;
   final Map<String, JobGameContent> jobs;
   final List<WorldEvent> events;
+
+  /// Вуз Финни: карточки советов на доске «Требуется…».
+  final UniversityContent university;
 
   /// Поля мини-игр по id профессии — для `JobGames.fromData`.
   Map<String, Map<String, Object?>> get jobData =>
@@ -560,7 +631,12 @@ class WorldContent {
     final List<WorldEvent> evs = _parseEvents(
       _Node.root('events.json', events),
     );
-    return WorldContent(economy: eco, jobs: games, events: evs);
+    return WorldContent(
+      economy: eco,
+      jobs: games,
+      events: evs,
+      university: _parseUniversity(_Node.root('jobs.json', jobs)),
+    );
   }
 }
 
@@ -652,6 +728,18 @@ EconomyContent _parseEconomy(_Node r) {
     options: tr['options'].items.map(_named).toList(),
   );
 
+  final List<TechOption> tech = r['tech']['options']
+      .items
+      .map(
+        (_Node o) => TechOption(
+          id: o['id'].string,
+          name: o['name'].string,
+          price: o['price'].integer,
+          unlocks: o['unlocks'].strings,
+        ),
+      )
+      .toList();
+
   final List<ClothingItem> clothing = r['clothing']['items']
       .items
       .map(
@@ -708,6 +796,7 @@ EconomyContent _parseEconomy(_Node r) {
                 name: t.opt('name')?.string,
                 pay: t['pay'].integer,
                 energy: t['energy'].number,
+                unlockedBy: t.opt('unlocked_by')?.string,
               ),
             )
             .toList();
@@ -771,9 +860,17 @@ EconomyContent _parseEconomy(_Node r) {
     perk.opt('job')?.oneOf(jobs.keys.toList());
     perk.opt('leisure')?.oneOf(leisure.map((LeisureOption l) => l.id).toList());
   }
+  final List<String> locks = <String>[
+    'transport',
+    ...roster.map((PetOption p) => p.id),
+    for (final TechOption t in tech) ...t.unlocks,
+  ];
   for (final String id in jobsNode.keys) {
-    final _Node? by = jobsNode[id].opt('unlocked_by');
-    by?.oneOf(<String>['transport', ...roster.map((PetOption p) => p.id)]);
+    final _Node j = jobsNode[id];
+    j.opt('unlocked_by')?.oneOf(locks);
+    for (final _Node t in j.opt('tiers')?.items ?? const <_Node>[]) {
+      t.opt('unlocked_by')?.oneOf(locks);
+    }
   }
   final List<_Node> effectNodes = tr['effects'].items;
   for (final _Node e in effectNodes) {
@@ -825,6 +922,7 @@ EconomyContent _parseEconomy(_Node r) {
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     pets: roster,
     transport: transport,
+    tech: tech,
     clothing: clothing,
     decor: DecorRule(
       happinessOnce: decor['happiness_once'].integer,
@@ -883,6 +981,35 @@ void _checkMap(_Node m, List<int> maze, Set<String> walls) {
 NamedOption _named(_Node o) =>
     NamedOption(id: o['id'].string, name: o['name'].string);
 
+/// `jobs.json → university`. Ссылка в тексте карточки — ошибка: из игры
+/// ребёнок никуда не уходит (ТЗ §3.1.5, §3.5).
+UniversityContent _parseUniversity(_Node r) {
+  final _Node u = r['university'];
+  final List<UniversityCard> cards = <UniversityCard>[];
+  for (final _Node c in u['cards'].items) {
+    final UniversityCard card = UniversityCard(
+      id: c['id'].string,
+      title: c['title'].string,
+      text: c['text'].string,
+      source: c['source'].string,
+    );
+    for (final String f in <String>['text', 'source']) {
+      final String v = f == 'text' ? card.text : card.source;
+      if (RegExp(r'https?:|www\.|\.ru\b|\.info\b').hasMatch(v)) {
+        c[f].fail('ссылок в игре нет — адрес только в разделе взрослого');
+      }
+    }
+    cards.add(card);
+  }
+  if (cards.isEmpty) u['cards'].fail('нужна хотя бы одна карточка');
+  return UniversityContent(
+    title: u['title'].string,
+    intro: u['intro'].string,
+    cards: cards,
+    adultNote: u['adult_note'].string,
+  );
+}
+
 Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
   final _Node jobs = r['jobs'];
   final Map<String, JobGameContent> out = <String, JobGameContent>{};
@@ -893,7 +1020,16 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
     }
     // Схема каждой игры: то, без чего экран не соберётся.
     switch (id) {
-      case 'consultant':
+      case 'consultant' || 'accountant':
+        for (final String k in <String>[
+          'sort_intro',
+          'check',
+          'check_wait',
+          'all_ok',
+          'pick',
+        ]) {
+          j.opt('texts')?.opt(k)?.string;
+        }
         if (j['tier_labels'].strings.length != 3) {
           j['tier_labels'].fail('нужно три подписи полок');
         }
