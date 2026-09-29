@@ -17,6 +17,7 @@ import '../onboarding/onboarding_script.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
+import '../home/hud_chips.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 
@@ -294,6 +295,13 @@ class _CityScreenState extends State<CityScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
+                        // Показатели — фишками, как в комнате (вариант В); не
+                        // на карте: там здания, которые нажимают.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.sm, Gap.sm, Gap.sm, 0),
+                          child: _chips(),
+                        ),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -304,16 +312,13 @@ class _CityScreenState extends State<CityScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
-                                    Text('Город',
-                                        style: AppType.title(20,
-                                            color: WorldColors.text)),
-                                    const SizedBox(height: Gap.xs),
+                                    // Заголовок «Город» снят (вариант В): высота — списку мест под
+                                    // показателями.
                                     Text(_hint(ev), style: text.bodyLarge),
                                   ],
                                 ),
                               ),
                             ),
-                            _helpButton(),
                           ],
                         ),
                         Expanded(
@@ -350,18 +355,25 @@ class _CityScreenState extends State<CityScreen> {
   /// Портрет: карта, под ней «Все места» столбиком — всё прокручивается.
   Widget _portrait(BuildContext context, CityBuilding? ev) {
     final TextTheme text = Theme.of(context).textTheme;
+    // Вместо полосы заголовка (вариант В): «Назад», показатели и «?» —
+    // фишками сверху, как в комнате. Не поверх прокрутки: под ними были бы
+    // здания карты, которые нажимают.
     return Scaffold(
-      appBar: AppBar(
-        leading: _backButton(),
-        automaticallyImplyLeading: false,
-        title: const Text('Город'),
-        actions: <Widget>[_helpButton()],
-      ),
       body: SafeArea(
-        top: false,
         // Джойстик — в своей полосе внизу, под прокруткой.
         child: Column(
           children: <Widget>[
+            // «Назад» и «?» — всегда под пальцем (ТЗ 2.5.1.3); полоса не выше
+            // прежнего заголовка, чтобы карта не мельчала. Показатели —
+            // первыми в прокрутке, над картой.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, 0),
+              child: Row(children: <Widget>[
+                HudBacking(child: _backButton()),
+                const Spacer(),
+                HudBacking(child: _helpButton()),
+              ]),
+            ),
             Expanded(
               child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints box) {
@@ -373,6 +385,11 @@ class _CityScreenState extends State<CityScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
+                      if (maybeWorldState(context) case final WorldState ws)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: Gap.sm),
+                          child: HudChips(snapshot: ws.snapshot),
+                        ),
                       Text(_hint(ev), style: text.bodyLarge),
                       const SizedBox(height: Gap.sm),
                       // Карта целиком в окне, без прокрутки до Копилки (ревью
@@ -400,6 +417,18 @@ class _CityScreenState extends State<CityScreen> {
         ),
       ),
     );
+  }
+
+  /// Показатели города (альбомная, над списком мест) — те же фишки, что в
+  /// комнате, и «?»; без мира (отдельный тест экрана) — только «?».
+  Widget _chips() {
+    final WorldState? ws = maybeWorldState(context);
+    if (ws == null) {
+      return Align(
+          alignment: Alignment.centerRight,
+          child: HudBacking(child: _helpButton()));
+    }
+    return HudChips(snapshot: ws.snapshot, trailing: <Widget>[_helpButton()]);
   }
 }
 

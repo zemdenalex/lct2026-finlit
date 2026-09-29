@@ -17,7 +17,15 @@ import 'world_hud.dart';
 ///
 /// [trailing] — кнопки справа в первом ряду («?», ⋮); они тоже на подложке.
 class HudChips extends StatelessWidget {
-  const HudChips({super.key, required this.snapshot, this.trailing, this.name});
+  const HudChips(
+      {super.key,
+      required this.snapshot,
+      this.trailing,
+      this.name,
+      this.leading});
+
+  /// Кнопка слева в первом ряду («Назад» в городе) — на той же подложке.
+  final Widget? leading;
 
   final ResourceSnapshot snapshot;
   final List<Widget>? trailing;
@@ -76,6 +84,10 @@ class HudChips extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            if (leading case final Widget l) ...<Widget>[
+              HudBacking(child: l),
+              const SizedBox(width: gap),
+            ],
             Expanded(
               child: Wrap(
                   spacing: gap, runSpacing: gap, children: chips.sublist(0, 2)),
