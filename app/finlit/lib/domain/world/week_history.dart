@@ -119,6 +119,11 @@ List<WeekPlanFact> foldWeekHistory(
           t.treats += amount;
         }
       }
+    } else if (k == WorldLedgerKind.lessonChoice) {
+      // Урок виден в истории недели (критерии §4 п. 7).
+      t.events.add('Урок: ${a['title'] ?? a['jobId']}');
+      t.saved += e.goal;
+      t.wantSpent += -(e.free < 0 ? e.free : 0) - (e.want < 0 ? e.want : 0);
     } else if (k == WorldLedgerKind.mealEaten) {
       // Еда посреди недели — обязательная трата: факт НУЖНО, как счёт.
       final int price = a['price'] as int? ?? 0;

@@ -242,6 +242,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     decayPerks: decayPerks,
     payPerks: payPerks,
     events: _events(content.events),
+    lessons: content.lessons,
   );
 }
 

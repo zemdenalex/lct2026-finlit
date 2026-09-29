@@ -140,6 +140,10 @@ enum WorldLedgerKind {
   /// «на жизнь» (P7). Пишется перед записью самого действия.
   dayPassed,
 
+  /// Урок после смены (критерии ночи §4): выбор ребёнка и его последствие
+  /// — монеты в конверт, трата, 😊. `args.jobId`, `args.choiceId`.
+  lessonChoice,
+
   /// Финни поел (Денис 29.09, 938): блюдо `args.foodId` за `args.price` из
   /// НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу. Не игровой день.
   mealEaten,
@@ -641,6 +645,44 @@ class WorldCatalogItem {
       category == WorldCatalogCategory.tech;
 }
 
+/// Урок после смены, который ждёт выбора ([World.pendingLesson]).
+class LessonOffer {
+  const LessonOffer({
+    required this.jobId,
+    required this.topic,
+    required this.title,
+    required this.situation,
+    required this.wordTerm,
+    required this.choices,
+  });
+
+  final String jobId;
+  final String topic;
+  final String title;
+  final String situation;
+
+  /// Новое слово Словарика, которое даёт урок.
+  final String wordTerm;
+  final List<LessonChoiceView> choices;
+}
+
+/// Вариант урока: подпись, что изменится (до выбора) и почему нельзя.
+class LessonChoiceView {
+  const LessonChoiceView({
+    required this.id,
+    required this.label,
+    required this.preview,
+    this.blockReason,
+  });
+
+  final String id;
+  final String label;
+  final EffectPreview preview;
+  final BlockReason? blockReason;
+
+  bool get available => blockReason == null;
+}
+
 /// Что изменится, если выбрать вариант события — показывается **до** выбора
 /// (карточка A10). Все поля — изменения, как у [WorldResult].
 class EffectPreview {
@@ -1052,6 +1094,14 @@ abstract class World {
   /// Выбрать домашнее меню (`food.options[].id`): что Финни ест в итогах
   /// недели за невыбранные приёмы. Меняет счёт недели.
   WorldResult chooseFood(String foodId);
+
+  /// Урок после последней смены (критерии ночи §4), или null — урока нет
+  /// или он уже решён. Держится до следующей смены или новой недели.
+  LessonOffer? get pendingLesson;
+
+  /// Выбрать вариант урока: запись журнала `lessonChoice` с причиной. Итог
+  /// начинается с «Что мы поняли». Не игровой день.
+  WorldResult resolveLesson(String choiceId);
 
   /// Поесть сейчас (Денис 29.09, 938): блюдо из НУЖНО → заработок → ХОЧУ,
   /// ⚡ и 😊 сразу, не больше [ResourceSnapshot.mealsPerWeek] раз в неделю.

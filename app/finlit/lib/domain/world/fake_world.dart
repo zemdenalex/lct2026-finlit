@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import '../phrases.dart';
 import 'contract.dart';
+import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -184,6 +185,10 @@ class FakeWorld implements World {
 
   /// Сколько раз Финни поел на этой неделе ([eat]).
   int _mealsThisWeek = 0;
+
+  /// Урок после последней смены (как `WorldState.lessonJobId`).
+  String? _lessonJobId;
+  int _lessonPay = 0;
   int _incomeThisWeek = 0;
   int _depositsThisWeek = 0;
 
@@ -1232,6 +1237,7 @@ class FakeWorld implements World {
     _leisureHappinessThisWeek = 0;
     _snacksThisWeek = 0;
     _mealsThisWeek = 0;
+    _lessonJobId = null;
     _dayAtWeekStart = _day;
     _depositsThisWeek = 0;
     _endedBy = null;
@@ -1340,6 +1346,55 @@ class FakeWorld implements World {
   }
 
   @override
+  LessonOffer? get pendingLesson {
+    final String? job = _lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) return null;
+    return lessonOffer(l, pay: _lessonPay, free: _free, want: _want);
+  }
+
+  @override
+  WorldResult resolveLesson(String choiceId) {
+    final String? job = _lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) {
+      return const WorldResult.refused('lesson.none', 'Сейчас урока нет.');
+    }
+    final WorldLessonChoice? c = l.choice(choiceId);
+    if (c == null) {
+      return WorldResult.refused(
+          'lesson.unknown', 'Такого варианта нет: $choiceId.');
+    }
+    final LessonMove m =
+        lessonMove(c, pay: _lessonPay, free: _free, want: _want);
+    if (m.block != null) return m.block!.refusal;
+    final int coinsBefore = _need + _want + _free + _unallocated;
+    _free -= m.toGoal + m.toNeed + m.fromFree;
+    _want -= m.fromWant;
+    _goal += m.toGoal;
+    _need += m.toNeed;
+    _depositsThisWeek += m.toGoal;
+    final int hBefore = _happiness;
+    _happiness = (_happiness + c.happiness).clamp(0, 100);
+    _moodCause('lesson.choice', _happiness - hBefore);
+    _lessonJobId = null;
+    _week
+      ?..events.add('Урок: ${l.title}')
+      ..saved += m.toGoal
+      ..wantSpent += m.fromFree + m.fromWant;
+    _write(WorldLedgerKind.lessonChoice, 'Урок: ${l.title} — ${c.label}');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'lesson.choice',
+      reason: lessonReason(l, c),
+      nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
+      coins: _need + _want + _free + _unallocated - coinsBefore,
+      goal: m.toGoal,
+      happiness: _happiness - hBefore,
+    );
+  }
+
+  @override
   WorldResult eat(String foodId) {
     final BlockReason? block = canDo(WorldAction.eat, id: foodId);
     if (block != null) return block.refusal;
@@ -1430,6 +1485,8 @@ class FakeWorld implements World {
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
     _week?.shifts.add(WeekItem(id: jobId, title: o.title, amount: pay));
+    _lessonJobId = jobId;
+    _lessonPay = pay;
     _moodCause('job.payout', _happiness - before);
     _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
     _write(WorldLedgerKind.jobPayout,

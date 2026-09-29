@@ -86,6 +86,10 @@ class WorldState {
 
   /// Сколько раз Финни поел на этой неделе ([WorldLedgerKind.mealEaten]).
   int mealsThisWeek = 0;
+
+  /// Урок после последней смены ждёт выбора: работа и оплата смены.
+  String? lessonJobId;
+  int lessonPay = 0;
   int incomeThisWeek = 0;
 
   /// Заработок недели для проверки роста (P7): оплата смен и деньги событий,
@@ -282,6 +286,7 @@ class WorldState {
       leisureHappinessThisWeek = 0;
       snacksThisWeek = 0;
       mealsThisWeek = 0;
+      lessonJobId = null;
       depositsThisWeek = 0;
       incomeThisWeek = 0;
       carryNextWeek = 0;
@@ -304,6 +309,11 @@ class WorldState {
       incomeThisWeek += e.free;
       earnedThisWeek += e.free;
       day++;
+      // Урок — только после смены с мини-игрой, не после смены из события.
+      if (e.reasonCode == 'job.payout') {
+        lessonJobId = job;
+        lessonPay = e.free;
+      }
     } else if (k == WorldLedgerKind.leisure) {
       leisureHappinessThisWeek += e.happiness;
       // Досуг события из копилки (`pay_from: savings`) — снятое из ЦЕЛИ.
@@ -348,6 +358,9 @@ class WorldState {
       lastTapDay = day;
     } else if (k == LedgerKind.purchase) {
       if (a['itemId'] == config.snackId) snacksThisWeek++;
+    } else if (k == WorldLedgerKind.lessonChoice) {
+      lessonJobId = null;
+      depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.mealEaten) {
       // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
       mealsThisWeek++;
