@@ -12,6 +12,8 @@ import html
 import json
 import shutil
 import subprocess
+
+from uploads_js import JS_FILES
 from pathlib import Path
 
 try:
@@ -307,6 +309,10 @@ GROUPS = [group_rooms, group_furniture, group_work, group_city, group_food, grou
 
 def build_all(repo: Path) -> list[dict]:
     groups = [g(repo) for g in GROUPS]
+    # Code first, as a bracketed label the model ignores: the result can be matched to its prompt.
+    for g in groups:
+        for it in g["items"]:
+            it["prompt"] = f"[{it['code']}] {it['prompt']}"
     flat = [dict(it, group=g["code"]) for g in groups for it in g["items"]]
     (repo / "docs/prompts/vse-29-09.json").write_text(json.dumps(flat, ensure_ascii=False, indent=1) + "\n",
                                                       encoding="utf-8")
@@ -323,6 +329,54 @@ def codes(repo: Path) -> list[str]:
     return [it["code"] for g in build_all(repo) for it in g["items"]]
 
 
+# Inline upload per prompt: the same name scheme and endpoint as upload.html (tools/site/pages_prompts.py).
+JS_UPLOAD = r"""<script>
+function safe(n){return n.normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/-+/g,'-').slice(-60)}
+document.querySelectorAll('button.up[data-code]').forEach(b=>{
+  const inp=b.nextElementSibling, st=inp.nextElementSibling;
+  b.addEventListener('click',()=>inp.click());
+  inp.addEventListener('change',async()=>{
+    const fs=[...inp.files]; if(!fs.length) return; let ok=0, err='';
+    for(const f of fs){
+      const ext=(f.name.match(/\.(png|jpe?g|webp|gif)$/i)||[''])[0].toLowerCase();
+      if(!ext){err='не картинка: '+f.name;continue}
+      const ts=new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+      const name=b.dataset.code+'__'+ts+'__'+safe(f.name.replace(/\.[^.]+$/,''))+ext;
+      st.textContent='Загружаю '+f.name+'…';
+      try{const r=await fetch('uploads/'+b.dataset.cat+'/'+name,{method:'PUT',body:f});
+        if(r.ok) ok++;
+        else err='ошибка '+r.status+' на '+f.name}catch(e){err='сеть: '+e.message}
+    }
+    st.textContent='Загружено '+ok+(err?' · '+err:''); st.style.color=err?'#b3261e':''; inp.value='';
+    refresh([b.dataset.cat]);
+  });
+});
+// Files already uploaded for each prompt: thumbnails with «Удалить» and «Перенести» (another code).
+const CODECAT={}; document.querySelectorAll('.uf').forEach(d=>CODECAT[d.dataset.code]=d.dataset.cat);
+function esc(t){return t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
+async function refresh(cats){
+  for(const c of cats) await FU.list(c,true);
+  document.querySelectorAll('.uf').forEach(d=>{
+    if(!cats.includes(d.dataset.cat)) return;
+    const mine=(FU.cache[d.dataset.cat]||[]).filter(x=>FU.codeOf(x.name)===d.dataset.code);
+    d.innerHTML=mine.length?'<span style="font-size:13px">Загружено по этому номеру:</span>':'';
+    for(const x of mine){const u='uploads/'+d.dataset.cat+'/'+encodeURIComponent(x.name);
+      d.insertAdjacentHTML('beforeend',`<figure data-name="${esc(x.name)}"><a href="${u}" target="_blank"><img src="${u}" alt="" loading="lazy"></a>`+
+        `<button class="fdel">Удалить</button><button class="fmove">Перенести</button></figure>`)}
+  });
+}
+document.addEventListener('click',async e=>{
+  const bt=e.target.closest('.uf button'); if(!bt) return;
+  const d=bt.closest('.uf'), name=bt.closest('figure').dataset.name, cat=d.dataset.cat;
+  try{
+    const done=bt.classList.contains('fdel')?await FU.del(cat,name):await FU.move(cat,name,c=>CODECAT[c]||null);
+    if(done) await refresh([...new Set(Object.values(CODECAT))]);
+  }catch(err){d.insertAdjacentHTML('afterbegin',`<span style="color:#b3261e">${esc(err.message)}</span> `)}
+});
+refresh([...new Set(Object.values(CODECAT))]);
+</script>"""
+
+
 def build_page(repo: Path, out: Path, page, js_copy: str) -> None:
     groups = build_all(repo)
     (out / "prompts").mkdir(exist_ok=True)
@@ -332,8 +386,8 @@ def build_page(repo: Path, out: Path, page, js_copy: str) -> None:
                      for g in groups)
     body = ('<h1>Все промпты для генерации</h1><p class="lead">Ручная генерация в ChatGPT: приложить образец '
             'стиля группы (палитру берём из него), вставить промпт целиком — одна строка, в ней уже всё. '
-            'Каждый промпт даёт 4 варианта сеткой 2×2. Результат — кнопкой «Загрузить результат»: категория и код '
-            f'подставятся сами.</p><p>{total} промптов · {toc} · '
+            'Каждый промпт даёт 4 варианта сеткой 2×2. Результат — кнопкой «Загрузить файл» рядом с промптом: '
+            f'файл сразу уйдёт в загрузки с номером этого промпта (все загрузки — <a href="upload.html">здесь</a>).</p><p>{total} промптов · {toc} · '
             '<a class="dl" href="prompts/vse-29-09.txt" download>все одним .txt</a> · '
             '<a class="dl" href="prompts/refs.zip" download>все образцы zip</a></p>')
     i = 0
@@ -347,11 +401,13 @@ def build_page(repo: Path, out: Path, page, js_copy: str) -> None:
             i += 1
             refs = "".join(f'<a href="prompts/refs/{r}" download><img src="prompts/refs/{r}" alt="{r}" '
                            f'loading="lazy">{r}</a>' for r in it["refs"])
-            up = f'upload.html?cat={g["cat"]}&amp;code={it["code"]}'
             body += (f'<div class="pr" id="{it["code"]}"><div class="head"><b>{it["code"]} · '
                      f'{html.escape(it["title"])}</b><span><button class="copy" data-for="a{i}">Копировать</button> '
-                     f'<a href="{up}">Загрузить результат</a></span></div>'
+                     f'<button class="up" data-cat="{g["cat"]}" data-code="{it["code"]}">Загрузить файл</button>'
+                     f'<input type="file" accept="image/*" multiple hidden> <span class="ust"></span></span></div>'
                      f'<div class="refs"><span style="font-size:13px">Приложить:</span>{refs}</div>'
-                     f'<pre id="a{i}">{html.escape(it["prompt"])}</pre></div>')
-    (out / "prompts-all.html").write_text(page("Все промпты", body + js_copy), encoding="utf-8")
+                     f'<pre id="a{i}">{html.escape(it["prompt"])}</pre>'
+                     f'<div class="uf" data-cat="{g["cat"]}" data-code="{it["code"]}"></div></div>')
+    (out / "prompts-all.html").write_text(page("Все промпты", body + js_copy + JS_FILES + JS_UPLOAD),
+                                          encoding="utf-8")
     print(f"prompts-all: {total} prompts in {len(groups)} groups")

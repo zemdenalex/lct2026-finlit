@@ -8,6 +8,8 @@ import html
 import json
 import shutil
 import zipfile
+
+from uploads_js import JS_FILES
 from pathlib import Path
 
 CATEGORIES = [("finni", "Финни"), ("pets", "Питомцы"), ("buildings", "Здания"), ("rooms", "Комнаты"),
@@ -38,6 +40,10 @@ button.copy,button.up{border:1px solid var(--accent);background:var(--accent);co
 .gal figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:grid;gap:4px;font-size:12px;overflow-wrap:anywhere}
 .gal img{width:100%;height:auto;image-rendering:pixelated;background:#efe9df;border-radius:4px}
 #status{font-size:14px;color:var(--muted)}
+.uf{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.uf figure{margin:0;display:grid;gap:2px;justify-items:center}
+.uf img{height:64px;width:auto;border-radius:4px;border:1px solid var(--line);image-rendering:pixelated;background:#efe9df}
+.uf button,.gal button{font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
 """
 
 
@@ -112,7 +118,7 @@ async function list(){{
   const items=(await r.json()).filter(x=>x.type==='file').sort((a,b)=>Date.parse(b.mtime)-Date.parse(a.mtime));
   if(!items.length){{g.textContent='Пока пусто';return}}
   for(const it of items){{const u='uploads/'+c+'/'+encodeURIComponent(it.name);
-    g.insertAdjacentHTML('beforeend',`<figure><a href="${{u}}" target="_blank"><img src="${{u}}" loading="lazy" alt=""></a><span>${{it.name}}</span><a href="${{u}}" download>скачать</a></figure>`)}}
+    g.insertAdjacentHTML('beforeend',`<figure><a href="${{u}}" target="_blank"><img src="${{u}}" loading="lazy" alt=""></a><span>${{it.name}}</span><a href="${{u}}" download>скачать</a><span><button data-a="del" data-n="${{it.name}}">Удалить</button> <button data-a="move" data-n="${{it.name}}">Перенести</button></span></figure>`)}}
 }}
 $('#go').onclick=async()=>{{
   const fs=[...$('#files').files]; if(!fs.length){{$('#status').textContent='Выбери файлы';return}}
@@ -131,7 +137,10 @@ $('#go').onclick=async()=>{{
 {{const q=new URLSearchParams(location.search);const qc=q.get('cat'),qk=q.get('code');
   if(qc&&CAT[qc])$('#cat').value=qc;
   if(qk&&[...$('#code').options].some(o=>o.value===qk))$('#code').value=qk;}}
+$('#gal').onclick=async e=>{{const b=e.target.closest('button[data-a]');if(!b)return;const c=$('#cat').value;
+  try{{const ok=b.dataset.a==='del'?await FU.del(c,b.dataset.n):await FU.move(c,b.dataset.n,null);if(ok)list()}}
+  catch(err){{$('#status').textContent=err.message}}}};
 $('#cat').onchange=list; $('#code').onchange=()=>{{const v=$('#code').value;const m={json.dumps(CAT_OF_CODE)};if(v)$('#cat').value=m[v[0]]||'other';list()}};
 list();
 </script>"""
-    (out / "upload.html").write_text(page("Загрузки", body), encoding="utf-8")
+    (out / "upload.html").write_text(page("Загрузки", JS_FILES + body), encoding="utf-8")
