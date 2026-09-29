@@ -9,7 +9,6 @@ import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
-import 'package:finlit/features/world/leisure/leisure_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
@@ -165,7 +164,6 @@ void main() {
             'room:nav:plan',
             'room:nav:jobs',
             'room:nav:shop',
-            'room:nav:leisure',
             'room:nav:piggy',
             'room:nav:progress',
             'room:menu',
@@ -181,7 +179,6 @@ void main() {
           // Кнопки — не меньше 48 dp.
           for (final (String key, double min) in <(String, double)>[
             ('room:now', 48),
-            ('room:goal', 48),
             ('room:menu', 48),
             ('room:help', 48),
           ]) {
@@ -212,7 +209,6 @@ void main() {
               'plan',
               'jobs',
               'shop',
-              'leisure',
               'piggy',
               'progress'
             ])
@@ -292,7 +288,7 @@ void main() {
     });
 
     // Ловит: карточка цели берёт название и цену не из каталога мира.
-    testWidgets('карточка «Цель» — название и цена из каталога мира',
+    testWidgets('строка «Цель» — название и цена из каталога мира',
         (WidgetTester tester) async {
       final World world = _livingWorld(kind);
       ok(world.chooseGoal('pet_hamster'));
@@ -302,10 +298,11 @@ void main() {
       await _settle(tester);
       final WorldCatalogItem goal = world.catalogItem('pet_hamster')!;
       final int saved = world.snapshot.saved;
+      // Строка цели (вариант В2): название и «накоплено/цена» — на экране,
+      // остаток — в подписи для TalkBack.
       for (final String part in <String>[
         goal.title,
-        '$saved из ${goal.price}',
-        'осталось ${goal.price - saved}',
+        '$saved/${goal.price}',
       ]) {
         expect(
             find.descendant(
@@ -314,6 +311,15 @@ void main() {
             findsOneWidget,
             reason: part);
       }
+      final SemanticsHandle sem = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey<String>('room:goal')))
+              .label,
+          allOf(contains(goal.title),
+              contains('осталось ${goal.price - saved}')));
+      sem.dispose();
     });
 
     // Ловит: «Спать» не закрывает неделю или не ведёт к итогам.
@@ -343,7 +349,7 @@ void main() {
     // (Денис 29.09, вариант В: внизу — строка цели и одна кнопка), или не
     // открывает копилку.
     for (final MapEntry<String, Size> o in _roomSizes.entries) {
-      testWidgets('цель — на месте варианта В, тап — копилка · ${o.key}',
+      testWidgets('цель — тонкой строкой под показателями · ${o.key}',
           (WidgetTester tester) async {
         final World world = _livingWorld(kind);
         ok(world.chooseGoal('pet_hamster'));
@@ -361,27 +367,17 @@ void main() {
             tester.getRect(find.byKey(const ValueKey<String>('hud:coins')));
         final Rect finni =
             tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
-        final bool land = o.value.width > o.value.height;
-        if (RoomScreen.goalOverScene && !land) {
-          // В2: плашкой поверх сцены, под показателями, не на Финни.
-          expect(goal.bottom, lessThanOrEqualTo(now.top),
-              reason: 'цель $goal поверх экрана над нижней панелью');
-          expect(goal.top, greaterThanOrEqualTo(coins.bottom),
-              reason: 'цель $goal выше показателей $coins');
-          expect(goal.overlaps(finni), isFalse,
-              reason: 'цель $goal закрывает Финни $finni');
-        } else {
-          // В1 и альбомная: вне комнаты, над «Сейчас».
-          expect(goal.overlaps(scene.deflate(0.5)), isFalse,
-              reason: 'цель $goal легла на комнату $scene');
-          expect(goal.bottom, lessThanOrEqualTo(now.top + 0.5),
-              reason: 'цель $goal не над «Сейчас» $now');
-          expect(now.top - goal.bottom, lessThan(16));
-        }
-        expect(goal.height, greaterThanOrEqualTo(48));
-        await tester.tap(goalKey);
-        await _step(tester);
-        expect(find.byType(PiggyScreen), findsOneWidget);
+        // Вариант В2 (ревью 29.09): тонкая строка под показателями в обеих
+        // ориентациях — поверх сцены, не на Финни, не кнопка (копилка —
+        // разделом «Копилка»).
+        expect(goal.top, greaterThanOrEqualTo(coins.bottom),
+            reason: 'цель $goal выше показателей $coins');
+        expect(goal.overlaps(now), isFalse);
+        expect(goal.overlaps(finni), isFalse,
+            reason: 'цель $goal закрывает Финни $finni');
+        expect(goal.height, lessThanOrEqualTo(40),
+            reason: 'строка, не карточка');
+        expect(goal.left, greaterThanOrEqualTo(scene.left));
       });
     }
 
@@ -398,7 +394,6 @@ void main() {
         ),
         ('jobs', 'Работа', () => find.byType(JobBoardScreen)),
         ('shop', 'Магазин', () => find.byType(WorldShopScreen)),
-        ('leisure', 'Прогулки', () => find.byType(LeisureScreen)),
         ('piggy', 'Копилка', () => find.byType(PiggyScreen)),
         ('progress', 'Прогресс', () => find.byType(HistoryScreen)),
       ]) {
@@ -417,7 +412,9 @@ void main() {
             final Key? k = w.key;
             return k is ValueKey<String> && k.value.startsWith('room:nav:');
           });
-          expect(navItems, findsNWidgets(6));
+          // Пять разделов: «Прогулки» — в городе (парк) и в «Сейчас»
+          // (ревью В2: «меньше кнопок»).
+          expect(navItems, findsNWidgets(5));
           final Finder item = find.byKey(ValueKey<String>('room:nav:$id'));
           expect(_textIn(tester, 'room:nav:$id'), label);
           await tester.tap(item);

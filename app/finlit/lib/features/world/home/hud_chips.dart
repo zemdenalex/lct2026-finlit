@@ -21,28 +21,27 @@ class HudChips extends StatelessWidget {
       {super.key,
       required this.snapshot,
       this.trailing,
-      this.name,
       this.leading,
       this.dense = false});
 
-  /// Узкий столбец (город в альбомной): без полосок у ⚡ и 😊, кнопки
-  /// справа — во втором ряду, чтобы фишки вставали в два ряда.
+  /// Узкий столбец (город в альбомной): два ряда — деньги, под ними силы,
+  /// настроение и кнопки.
   final bool dense;
 
-  /// Кнопка слева в первом ряду («Назад» в городе) — на той же подложке.
+  /// Кнопка слева («Назад» в городе) — на той же подложке.
   final Widget? leading;
 
   final ResourceSnapshot snapshot;
-  final List<Widget>? trailing;
 
-  /// Имя Финни табличкой во втором ряду (ТЗ 2.5.2.2) — в комнате, где
-  /// табличка сцены легла бы под показатели. null — без таблички.
-  final String? name;
+  /// Кнопки справа («?», ⋮) — на той же подложке.
+  final List<Widget>? trailing;
 
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
     final String energy = WorldHud.energyText(s.energy);
+    // Полос в фишках нет (ревью В2, 29.09: один ряд, ~12 % высоты) —
+    // полоса и причина видны по касанию, в подсказке.
     final List<Widget> chips = <Widget>[
       HudChip(
         key: const ValueKey<String>('hud:coins'),
@@ -51,7 +50,6 @@ class HudChips extends StatelessWidget {
         value: '${s.available}',
         semantic: 'Монет доступно: ${s.available}',
         onTap: () => WorldHud.hintCoins(context),
-        dense: dense,
       ),
       HudChip(
         key: const ValueKey<String>('hud:saved'),
@@ -60,104 +58,67 @@ class HudChips extends StatelessWidget {
         value: '${s.saved}',
         semantic: 'Накоплено на цель: ${s.saved}',
         onTap: () => WorldHud.hintSaved(context),
-        dense: dense,
       ),
       HudChip(
         key: const ValueKey<String>('hud:energy'),
         icon: Pic.spark,
         iconColor: WorldColors.energy,
         value: energy,
-        fill: dense ? null : (s.energy / WorldHud.energyMax).clamp(0.0, 1.0),
         semantic: 'Энергия: $energy из 14',
-        onTap: () => WorldHud.hintEnergy(context),
-        dense: dense,
+        onTap: () => WorldHud.hintEnergy(context, energy: s.energy),
       ),
       HudChip(
         key: const ValueKey<String>('hud:happiness'),
         icon: Pic.smile,
         iconColor: WorldColors.mood,
         value: '${s.happiness}',
-        fill: dense ? null : (s.happiness / 100).clamp(0.0, 1.0),
         semantic: 'Настроение: ${s.happiness} из 100',
-        onTap: () => WorldHud.hintMood(context),
-        dense: dense,
+        onTap: () => WorldHud.hintMood(context,
+            mood: s.happiness, reason: s.moodReason.text),
       ),
     ];
-    // Два ряда: деньги и кнопки справа, под ними силы и настроение. Ряд
-    // переносит фишки, только если не влезают (крупный шрифт, узкий экран).
-    const double gap = Gap.xs + 2;
-    // Без кнопок и имени (поверх карты города) — одним рядом, переносится
-    // только при нехватке места.
-    if (leading == null && trailing == null && name == null) {
-      return Wrap(spacing: gap, runSpacing: gap, children: chips);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (leading case final Widget l) ...<Widget>[
-              HudBacking(child: l),
-              const SizedBox(width: gap),
-            ],
-            Expanded(
-              child: Wrap(
-                  spacing: gap, runSpacing: gap, children: chips.sublist(0, 2)),
-            ),
-            if (trailing != null && !dense)
-              for (final Widget t in trailing!) ...<Widget>[
-                const SizedBox(width: gap),
-                HudBacking(child: t),
-              ],
-          ],
-        ),
-        const SizedBox(height: gap),
-        Wrap(spacing: gap, runSpacing: gap, children: <Widget>[
-          ...chips.sublist(2),
-          if (dense && trailing != null)
-            for (final Widget t in trailing!) HudBacking(child: t),
-          if (name case final String n when n.isNotEmpty) HudNamePlate(name: n),
-        ]),
-      ],
-    );
-  }
-}
-
-/// Имя Финни табличкой на той же подложке (ТЗ 2.5.2.2). TalkBack его не
-/// читает второй раз: имя уже в подписи самого Финни.
-class HudNamePlate extends StatelessWidget {
-  const HudNamePlate({super.key, required this.name, this.maxWidth});
-
-  final String name;
-
-  /// Не шире — длинное имя (до 16 знаков) ужимается, а не режется.
-  final double? maxWidth;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: HudBacking(
-          child: ConstrainedBox(
-            key: const ValueKey<String>('room:name'),
-            constraints: BoxConstraints(
-                minHeight: 48, maxWidth: maxWidth ?? double.infinity),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(name,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: WorldColors.text)),
-              ),
-            ),
-          ),
-        ),
+    const double gap = Gap.xs;
+    final List<Widget> after = <Widget>[
+      for (final Widget t in trailing ?? const <Widget>[]) HudBacking(child: t),
+    ];
+    final Widget content;
+    if (dense) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Wrap(spacing: gap, runSpacing: gap, children: chips.sublist(0, 2)),
+          const SizedBox(height: gap),
+          Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: <Widget>[...chips.sublist(2), ...after]),
+        ],
       );
+    } else {
+      // Один ряд: [Назад] 💰 🐷 ⚡ 😊 … [?] [⋮]. Фишки переносятся, только
+      // если не влезают.
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (leading case final Widget l) ...<Widget>[
+            HudBacking(child: l),
+            const SizedBox(width: gap),
+          ],
+          Expanded(child: Wrap(spacing: gap, runSpacing: gap, children: chips)),
+          for (final Widget t in after) ...<Widget>[
+            const SizedBox(width: gap),
+            t,
+          ],
+        ],
+      );
+    }
+    // Числа фишек не растут с системным шрифтом выше ×1: иначе ряд
+    // переносится во второй и съедает сцену (бюджет 20–30 %, Денис 29.09).
+    // Кегль ≥ 16 sp, TalkBack читает подпись целиком.
+    return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.0, child: content);
+  }
 }
 
 /// Сплошная подложка фишки: непрозрачная панель с контрастной рамкой и
@@ -183,8 +144,8 @@ class HudBacking extends StatelessWidget {
       );
 }
 
-/// Одна фишка: значок · число · (для ⚡ и 😊) короткая полоса. Не ниже
-/// 48 dp; число не режется и не ужимается.
+/// Одна фишка: значок и число на сплошной подложке. Не ниже 48 dp; число
+/// не режется и не ужимается.
 class HudChip extends StatelessWidget {
   const HudChip({
     super.key,
@@ -193,21 +154,13 @@ class HudChip extends StatelessWidget {
     required this.value,
     required this.semantic,
     required this.onTap,
-    this.fill,
-    this.dense = false,
   });
-
-  /// Узкий столбец: значок и число мельче, поля уже (не ниже 48 dp).
-  final bool dense;
 
   final Pic icon;
   final Color iconColor;
   final String value;
   final String semantic;
   final VoidCallback onTap;
-
-  /// Доля полосы 0..1 — у ⚡ и 😊; null — без полосы.
-  final double? fill;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -220,33 +173,22 @@ class HudChip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: dense ? Gap.xs + 2 : Gap.sm),
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Pictogram(icon, size: dense ? 20 : 24, color: iconColor),
-                  SizedBox(width: dense ? Gap.xs : Gap.xs + 2),
+                  Pictogram(icon, size: 18, color: iconColor),
+                  const SizedBox(width: 3),
                   Text(value,
                       maxLines: 1,
                       softWrap: false,
-                      style: AppType.number(dense ? 18 : 20,
+                      // Шрифт игры, не широкий цифровой: четыре фишки и
+                      // «?», ⋮ встают в один ряд на 360 dp.
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                           color: WorldColors.text)),
-                  if (fill case final double f) ...<Widget>[
-                    const SizedBox(width: Gap.xs + 2),
-                    SizedBox(
-                      width: 28,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(WorldRadii.tag),
-                        child: LinearProgressIndicator(
-                          value: f,
-                          minHeight: 8,
-                          color: iconColor,
-                          backgroundColor: WorldColors.raised,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

@@ -48,26 +48,72 @@ class WorldHud extends StatelessWidget {
       'Сколько накоплено на цель. Эти монеты не тратятся '
           'на покупки — только на цель.');
 
-  static void hintEnergy(BuildContext context) => _hint(
+  /// [energy] — показать полосу «сколько из 14» (фишки над сценой полосы
+  /// не рисуют, ревью В2).
+  static void hintEnergy(BuildContext context, {double? energy}) => _hint(
       context,
       'Энергия',
       'Силы на неделю. Работа и отдых тратят энергию. '
           'Кончилась — неделя закончилась. Лечь спать '
-          'пораньше — бонус к настроению.');
+          'пораньше — бонус к настроению.',
+      bar: energy == null
+          ? null
+          : (
+              (energy / energyMax).clamp(0.0, 1.0).toDouble(),
+              WorldColors.energy,
+              '${energyText(energy)} из 14'
+            ));
 
-  static void hintMood(BuildContext context) => _hint(
-      context,
-      'Настроение',
-      'Как чувствует себя Финни, от 0 до 100. Отдых, '
-          'питомцы, вкусная еда и новые вещи радуют. '
-          'С хорошим настроением работа даётся легче.');
+  /// [mood] и [reason] — полоса «сколько из 100» и причина от мира.
+  static void hintMood(BuildContext context, {int? mood, String? reason}) =>
+      _hint(
+          context,
+          'Настроение',
+          '${reason == null ? '' : '$reason\n\n'}Как чувствует себя Финни, '
+              'от 0 до 100. Отдых, питомцы, вкусная еда и новые вещи радуют. '
+              'С хорошим настроением работа даётся легче.',
+          bar: mood == null
+              ? null
+              : (
+                  (mood / 100).clamp(0.0, 1.0).toDouble(),
+                  WorldColors.mood,
+                  '$mood из 100'
+                ));
 
-  static void _hint(BuildContext context, String title, String text) {
+  static void _hint(BuildContext context, String title, String text,
+      {(double, Color, String)? bar}) {
     showDialog<void>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: Text(title),
-        content: Text(text),
+        content: bar == null
+            ? Text(text)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(children: <Widget>[
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          key: const ValueKey<String>('hud:hint:bar'),
+                          value: bar.$1,
+                          minHeight: 10,
+                          color: bar.$2,
+                          backgroundColor: WorldColors.raised,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Gap.sm),
+                    Text(bar.$3,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                  ]),
+                  const SizedBox(height: Gap.sm),
+                  Flexible(child: SingleChildScrollView(child: Text(text))),
+                ],
+              ),
         actions: <Widget>[
           TextButton(
               onPressed: () => Navigator.of(c).pop(),

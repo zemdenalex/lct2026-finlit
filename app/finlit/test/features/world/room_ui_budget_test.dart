@@ -43,11 +43,13 @@ void main() {
       final Rect dock =
           tester.getRect(find.byKey(const ValueKey<String>('room:dock')));
       final Rect scene = tester.getRect(find.byType(RoomScene));
-      // В2 (цель поверх сцены): внизу только «Сейчас» и разделы, ≈ 21 %;
-      // В1: ещё строка цели, ≤ 30 %.
-      expect(dock.height / portrait.height,
-          lessThanOrEqualTo(RoomScreen.goalOverScene ? 0.23 : 0.30),
-          reason: 'нижняя панель $dock');
+      final Rect goal =
+          tester.getRect(find.byKey(const ValueKey<String>('room:goal')));
+      // Весь интерфейс по вертикали (ревью В2, 29.09): фишки и строка цели
+      // сверху — от края до низа строки цели, плюс нижняя панель. ≤ 30 %.
+      final double ui = goal.bottom + dock.height;
+      expect(ui / portrait.height, lessThanOrEqualTo(0.30),
+          reason: 'сверху ${goal.bottom}, снизу ${dock.height}');
       // Сверху полосы нет: сцена начинается у верхнего края, показатели
       // лежат на ней.
       expect(scene.top, lessThanOrEqualTo(0.5));
@@ -59,7 +61,6 @@ void main() {
         'hud:happiness',
         'room:help',
         'room:menu',
-        if (RoomScreen.goalOverScene) 'room:goal',
       ]) {
         final Rect r = tester.getRect(find.byKey(ValueKey<String>(k)));
         expect(scene.contains(r.center), isTrue, reason: '$k поверх сцены');

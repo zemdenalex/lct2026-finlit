@@ -184,6 +184,33 @@ class _RoomScreenState extends State<RoomScreen>
         _ => 'Дверь — в город',
       };
 
+  /// Место джойстика в сцене [box]: первый угол снизу, где он не ложится
+  /// ни на предмет, который нажимают (кровать, дверь, копилка, холодильник),
+  /// ни на Финни (ревью В2: джойстик лежал на кровати). Раскладки ещё нет —
+  /// левый нижний угол.
+  Rect _stickSpot(Size box) {
+    const double s = _RoomScreenState.stickSize;
+    final List<Rect> spots = <Rect>[
+      Rect.fromLTWH(Gap.sm, box.height - Gap.sm - s, s, s),
+      Rect.fromLTWH(box.width - Gap.sm - s, box.height - Gap.sm - s, s, s),
+      Rect.fromLTWH(box.width * 0.25 - s / 2, box.height - Gap.sm - s, s, s),
+      Rect.fromLTWH(box.width * 0.75 - s / 2, box.height - Gap.sm - s, s, s),
+    ];
+    final RoomGeometry? g = _geo;
+    if (g == null) return spots.first;
+    Rect onScreen(Rect r) => Rect.fromLTRB(
+        g.origin.dx + r.left * g.k,
+        g.origin.dy + r.top * g.k,
+        g.origin.dx + r.right * g.k,
+        g.origin.dy + r.bottom * g.k);
+    final List<Rect> busy = <Rect>[
+      for (final Rect r in g.objects.values) onScreen(r),
+      g.finniOnScreen(_free ?? g.feet),
+    ];
+    return spots.firstWhere((Rect r) => !busy.any((Rect b) => b.overlaps(r)),
+        orElse: () => spots.first);
+  }
+
   /// Предмет, к которому Финни подошёл по касанию ребёнка.
   String? _near;
 
@@ -459,7 +486,15 @@ class _RoomScreenState extends State<RoomScreen>
         walkTime: RoomScene.roomWalk,
         finniFree: _free,
         finniMoving: _moving,
-        onGeometry: (RoomGeometry g) => _geo = g,
+        onGeometry: (RoomGeometry g) {
+          final bool first = _geo == null;
+          _geo = g;
+          if (first) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() {});
+            });
+          }
+        },
       ),
     );
     // Джойстик (Денис, 1001) — поверх сцены в левом нижнем углу; с
@@ -498,22 +533,23 @@ class _RoomScreenState extends State<RoomScreen>
       progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
       onTap: () => _go(WorldRoutes.piggy),
     );
-    final Widget goalStripStacked = _GoalStrip(
+    // Цель тонкой строкой под показателями (ревью В2): «Финни копит:
+    // Рыбка» · полоса · «200/400». Имя — здесь: так понятно, чьё оно.
+    final Widget goalLine = _GoalLine(
       key: const ValueKey<String>('room:goal'),
-      title: goalId == null ? 'не выбрана' : (goal?.title ?? goalId),
+      name: profile.finniName,
+      title: goalId == null ? 'цель не выбрана' : (goal?.title ?? goalId),
       count: goalId == null
           ? 'в копилке ${snap.saved}'
           : priced
-              ? '${snap.saved} из $price'
-              : 'накоплено ${snap.saved}',
-      rest: !priced
-          ? null
-          : snap.saved >= price
-              ? 'хватает!'
-              : 'осталось ${price - snap.saved}',
+              ? '${snap.saved}/$price'
+              : '${snap.saved}',
       progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
-      onTap: () => _go(WorldRoutes.piggy),
-      stacked: true,
+      said: <String>[
+        'Цель: ${goalId == null ? 'не выбрана' : (goal?.title ?? goalId)}',
+        if (priced) 'накоплено ${snap.saved} из $price',
+        if (priced && snap.saved < price) 'осталось ${price - snap.saved}',
+      ].join(', '),
     );
     // Одна главная кнопка «Сейчас: …» (Денис 29.09, вариант В): текст —
     // ближайший шаг, касание — этот шаг. «В город» и «Спать» — в ней,
@@ -525,8 +561,10 @@ class _RoomScreenState extends State<RoomScreen>
       onTap: next.onTap,
       child: FilledButton(
         key: const ValueKey<String>('room:now'),
+        // 48 dp — минимум ТЗ; ниже 56 проекта ради бюджета интерфейса
+        // (Денис 29.09: весь интерфейс ≤ 20–30 % высоты).
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, TapSize.min),
+          minimumSize: const Size(0, 48),
           padding:
               const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.xs),
         ),
@@ -550,7 +588,6 @@ class _RoomScreenState extends State<RoomScreen>
           onPlan: _plan,
           onJobs: () => _go(WorldRoutes.jobs),
           onShop: () => _go(WorldRoutes.shop),
-          onLeisure: () => _go(WorldRoutes.leisure),
           onPiggy: () => _go(WorldRoutes.piggy),
           onProgress: () => _go(WorldRoutes.history),
         );
@@ -565,8 +602,7 @@ class _RoomScreenState extends State<RoomScreen>
           final BoxConstraints box =
               BoxConstraints.tight(Size(area.maxWidth, h));
           _stickRect = withStick && joystick != null
-              ? Rect.fromLTWH(
-                  Gap.sm, h - Gap.sm - stickSize, stickSize, stickSize)
+              ? _stickSpot(Size(area.maxWidth, h))
               : null;
           return Stack(
             fit: StackFit.expand,
@@ -581,36 +617,22 @@ class _RoomScreenState extends State<RoomScreen>
                   children: <Widget>[
                     scene,
                     if (nearFree != null) _nearAt(box, nearFree),
-                    if (withStick && joystick != null)
-                      Positioned(left: Gap.sm, bottom: Gap.sm, child: joystick),
+                    if (_stickRect case final Rect r when withStick)
+                      Positioned.fromRect(rect: r, child: joystick!),
                   ],
                 ),
               ),
               Positioned(
                 left: Gap.sm,
                 right: Gap.sm,
-                top: Gap.sm,
+                top: Gap.xs,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    // В2: имя — справа в ряду цели, а не отдельным рядом:
-                    // четвёртый ряд накрыл бы дверь (joystick_test).
-                    HudChips(
-                        snapshot: snap,
-                        trailing: tools,
-                        name: withGoal ? null : profile.finniName),
+                    HudChips(snapshot: snap, trailing: tools),
                     if (withGoal) ...<Widget>[
-                      const SizedBox(height: Gap.xs + 2),
-                      Row(
-                        children: <Widget>[
-                          Expanded(child: goalStrip),
-                          if (profile.finniName.isNotEmpty) ...<Widget>[
-                            const SizedBox(width: Gap.xs + 2),
-                            HudNamePlate(
-                                name: profile.finniName, maxWidth: 150),
-                          ],
-                        ],
-                      ),
+                      const SizedBox(height: Gap.xs),
+                      goalLine,
                     ],
                   ],
                 ),
@@ -637,8 +659,7 @@ class _RoomScreenState extends State<RoomScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Expanded(
-                            child:
-                                sceneArea(withStick: false, withGoal: false)),
+                            child: sceneArea(withStick: false, withGoal: true)),
                         bottomBar(compact: true),
                       ],
                     ),
@@ -653,8 +674,6 @@ class _RoomScreenState extends State<RoomScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            goalStripStacked,
-                            const SizedBox(height: Gap.sm),
                             nowButton,
                             if (joystick != null)
                               Expanded(child: Center(child: joystick))
@@ -684,7 +703,7 @@ class _RoomScreenState extends State<RoomScreen>
                   children: <Widget>[
                     Padding(
                       padding:
-                          const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
+                          const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
@@ -741,12 +760,7 @@ class _GoalStrip extends StatelessWidget {
     required this.rest,
     required this.progress,
     required this.onTap,
-    this.stacked = false,
   });
-
-  /// Узкий столбец (альбомная): название строкой сверху, под ним числа и
-  /// полоса — название не режется до «Це…».
-  final bool stacked;
 
   final String title;
   final String count;
@@ -787,84 +801,79 @@ class _GoalStrip extends StatelessWidget {
                   const Pictogram(Pic.flag, size: 20, color: WorldColors.goal),
                   const SizedBox(width: Gap.xs + 2),
                   Expanded(
-                    child: stacked
-                        ? _stackedBody(main)
-                        : LayoutBuilder(builder:
-                            (BuildContext context, BoxConstraints box) {
-                            // Числа не режутся: при нехватке места (крупный
-                            // шрифт) ужимаются, но не шире 60 % полосы — остальное
-                            // название.
-                            Widget capped(Widget t) => ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                      maxWidth: box.maxWidth * 0.6),
-                                  child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerRight,
-                                      child: t),
-                                );
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) {
+                      // Числа не режутся: при нехватке места (крупный
+                      // шрифт) ужимаются, но не шире 60 % полосы — остальное
+                      // название.
+                      Widget capped(Widget t) => ConstrainedBox(
+                            constraints:
+                                BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: t),
+                          );
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Flexible(
+                                child: Text.rich(
+                                  TextSpan(children: <InlineSpan>[
+                                    const TextSpan(
+                                        text: 'Цель: ',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                    TextSpan(text: title),
+                                  ]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: main,
+                                ),
+                              ),
+                              const SizedBox(width: Gap.sm),
+                              capped(Text(count,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: main.copyWith(
+                                      fontWeight: FontWeight.w800))),
+                            ],
+                          ),
+                          if (progress != null || rest != null) ...<Widget>[
+                            const SizedBox(height: 3),
+                            Row(
                               children: <Widget>[
-                                Row(
-                                  children: <Widget>[
-                                    Flexible(
-                                      child: Text.rich(
-                                        TextSpan(children: <InlineSpan>[
-                                          const TextSpan(
-                                              text: 'Цель: ',
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.w800)),
-                                          TextSpan(text: title),
-                                        ]),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: main,
+                                if (progress != null)
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: progress,
+                                        minHeight: 6,
+                                        color: WorldColors.goal,
+                                        backgroundColor: WorldColors.panel,
                                       ),
                                     ),
-                                    const SizedBox(width: Gap.sm),
-                                    capped(Text(count,
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        style: main.copyWith(
-                                            fontWeight: FontWeight.w800))),
-                                  ],
-                                ),
-                                if (progress != null ||
-                                    rest != null) ...<Widget>[
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: <Widget>[
-                                      if (progress != null)
-                                        Expanded(
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                            child: LinearProgressIndicator(
-                                              value: progress,
-                                              minHeight: 6,
-                                              color: WorldColors.goal,
-                                              backgroundColor:
-                                                  WorldColors.panel,
-                                            ),
-                                          ),
-                                        ),
-                                      if (rest != null) ...<Widget>[
-                                        const SizedBox(width: Gap.sm),
-                                        capped(Text(rest!,
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: const TextStyle(
-                                                fontSize: 14,
-                                                height: 1.15,
-                                                color: WorldColors.textSoft))),
-                                      ],
-                                    ],
                                   ),
+                                if (rest != null) ...<Widget>[
+                                  const SizedBox(width: Gap.sm),
+                                  capped(Text(rest!,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          height: 1.15,
+                                          color: WorldColors.textSoft))),
                                 ],
                               ],
-                            );
-                          }),
+                            ),
+                          ],
+                        ],
+                      );
+                    }),
                   ),
                   const Icon(Icons.chevron_right,
                       size: 20, color: WorldColors.textSoft),
@@ -876,41 +885,6 @@ class _GoalStrip extends StatelessWidget {
       ),
     );
   }
-
-  Widget _stackedBody(TextStyle main) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Gap.xs),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text.rich(
-              TextSpan(children: <InlineSpan>[
-                const TextSpan(
-                    text: 'Цель: ',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-                TextSpan(text: title),
-              ]),
-              style: main,
-            ),
-            const SizedBox(height: 2),
-            Text(count, style: main.copyWith(fontWeight: FontWeight.w700)),
-            if (rest != null)
-              Text(rest!, style: main.copyWith(color: WorldColors.textSoft)),
-            if (progress != null) ...<Widget>[
-              const SizedBox(height: 3),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  color: WorldColors.goal,
-                  backgroundColor: WorldColors.panel,
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
 }
 
 /// Нижняя панель: один тап до плана, работы, магазина, прогулок, копилки
@@ -934,7 +908,6 @@ class _BottomBar extends StatelessWidget {
     required this.onPlan,
     required this.onJobs,
     required this.onShop,
-    required this.onLeisure,
     required this.onPiggy,
     required this.onProgress,
   });
@@ -943,7 +916,6 @@ class _BottomBar extends StatelessWidget {
   final VoidCallback onPlan;
   final VoidCallback onJobs;
   final VoidCallback onShop;
-  final VoidCallback onLeisure;
   final VoidCallback onPiggy;
   final VoidCallback onProgress;
 
@@ -1016,7 +988,6 @@ class _BottomBar extends StatelessWidget {
         onJobs
       ),
       ('shop', icon(Icons.storefront_rounded), 'Магазин', 'Магазин', onShop),
-      ('leisure', icon(Icons.park_rounded), 'Прогулки', 'Прогулки', onLeisure),
       ('piggy', pic(Pic.jar), 'Копилка', 'Копилка', onPiggy),
       ('progress', pic(Pic.chart), 'Прогресс', 'Прогресс', onProgress),
     ];
@@ -1142,4 +1113,86 @@ class _NearButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Тонкая строка цели под показателями (ревью В2): «Имя копит: цель» ·
+/// полоса · «200/400». Не кнопка — копилка открывается разделом «Копилка»;
+/// TalkBack читает цель, накопленное и остаток одной фразой.
+class _GoalLine extends StatelessWidget {
+  const _GoalLine({
+    super.key,
+    required this.name,
+    required this.title,
+    required this.count,
+    required this.progress,
+    required this.said,
+  });
+
+  final String name;
+  final String title;
+  final String count;
+  final double? progress;
+  final String said;
+
+  @override
+  Widget build(BuildContext context) {
+    const TextStyle main =
+        TextStyle(fontSize: 16, height: 1.1, color: WorldColors.text);
+    return Semantics(
+      label: said,
+      excludeSemantics: true,
+      child: HudBacking(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.0,
+            child: Row(
+              children: <Widget>[
+                const Pictogram(Pic.flag, size: 16, color: WorldColors.goal),
+                const SizedBox(width: Gap.xs),
+                if (name.isNotEmpty)
+                  Flexible(
+                    flex: 2,
+                    child: FittedBox(
+                      key: const ValueKey<String>('room:name'),
+                      fit: BoxFit.scaleDown,
+                      child: Text(name,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: main.copyWith(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                Flexible(
+                  flex: 3,
+                  child: Text(name.isEmpty ? title : ' копит: $title',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: main),
+                ),
+                const SizedBox(width: Gap.sm),
+                if (progress case final double p)
+                  SizedBox(
+                    width: 48,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(WorldRadii.tag),
+                      child: LinearProgressIndicator(
+                        value: p,
+                        minHeight: 6,
+                        color: WorldColors.goal,
+                        backgroundColor: WorldColors.raised,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: Gap.xs),
+                Text(count,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: main.copyWith(fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
