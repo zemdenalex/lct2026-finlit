@@ -7,6 +7,7 @@ import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/domain/world/fridge_stock.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/home/room_layout.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
@@ -214,6 +215,13 @@ void main() {
           json = jsonDecode(await rootBundle.loadString(
               '${AssetRegistry.base}registry.json')) as Map<String, Object?>;
         });
+        // Проверка — про прежние слоты стадии. Когда сцена рисует общую
+        // раскладку (её фон есть в реестре), этих слотов на экране нет:
+        // холодильник раскладки проверяет «холодильник виден» по экрану.
+        final LayoutStage? ls = art.layout?.stages[roomIdByStage[stage]];
+        if (ls != null && art.registry.room(id: ls.background) != null) {
+          return;
+        }
         final RoomSlots slots = art.slotsFor(roomIdByStage[stage]);
         final Map<String, Size> sizes = <String, Size>{
           for (final String id in slots.objects.keys)

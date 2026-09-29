@@ -143,6 +143,29 @@ void main() {
                 0.5),
             reason: '$k в одном ряду с монетами');
       }
+      // Ловит: комната (общая раскладка) снова уходит под показатели —
+      // фишки и строка цели закрывают дверь или копилку (topInset сцены не
+      // передан или меньше высоты HUD).
+      final List<Rect> hud = <Rect>[
+        goal,
+        for (final String k in <String>[
+          'hud:coins',
+          'hud:saved',
+          'hud:energy',
+          'hud:happiness',
+          'room:help',
+          'room:menu',
+        ])
+          tester.getRect(find.byKey(ValueKey<String>(k))),
+      ];
+      for (final String o in <String>['room:door', 'room:piggy']) {
+        final Rect r = tester.getRect(find.byKey(ValueKey<String>(o)));
+        for (final Rect h in hud) {
+          expect(h.intersect(r).height <= 0.5 || h.intersect(r).width <= 0.5,
+              isTrue,
+              reason: '$o $r под показателями $h');
+        }
+      }
       expect(tester.takeException(), isNull);
     });
 

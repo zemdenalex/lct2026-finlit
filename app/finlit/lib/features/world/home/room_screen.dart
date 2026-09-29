@@ -137,17 +137,9 @@ class _RoomScreenState extends State<RoomScreen>
           o.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
         );
     final Offset kept = clampIn(to);
-    // Джойстик лежит поверх сцены (вариант В): Финни под него не заходит —
-    // шаг, который увеличил бы перекрытие, не делается.
-    final Rect? pad = _stickRect;
-    if (pad != null) {
-      double under(Offset at) {
-        final Rect r = g.finniOnScreen(at).intersect(pad);
-        return r.width <= 0 || r.height <= 0 ? 0 : r.width * r.height;
-      }
-
-      if (under(kept) > under(from)) return;
-    }
+    // Джойстик плавающий — рисуется под пальцем, где бы ни стоял Финни:
+    // запрета заходить на его место больше нет (с общей раскладкой запрет
+    // не пускал Финни к кровати).
     setState(() {
       _free = kept;
       _moving = true;
@@ -541,47 +533,52 @@ class _RoomScreenState extends State<RoomScreen>
         ],
       ),
     ];
-    final Widget scene = FutureBuilder<RoomArt>(
-      future: _art,
-      builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
-        art: a.data,
-        stage: snap.stage,
-        species: profile.species,
-        idleTag: profile.idleTag,
-        finniName: profile.finniName,
-        // Имя — табличкой в ряду показателей: в углу сцены его накрыли бы
-        // фишки поверх комнаты.
-        showName: false,
-        happiness: snap.happiness,
-        petId: snap.activePetId,
-        petAwake: _petAwake,
-        decorIds: decor,
-        onFinniTap: _tapFinni,
-        onPetTap:
-            snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
-        onBedTap: () => _walkThen('bed', _tapBed),
-        onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
-        onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
-        // Стол (общая раскладка комнаты) — работа: доска смен.
-        onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
-        fridge: fridgeOf(snap),
-        // Магазин открывается на вкладке «Еда» (initialTab 0).
-        onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
-        finniNear: _near,
-        walkTime: RoomScene.roomWalk,
-        finniFree: _free,
-        finniMoving: _moving,
-        onGeometry: (RoomGeometry g) {
-          final bool first = _geo == null;
-          _geo = g;
-          if (first) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() {});
-            });
-          }
-        },
-      ),
-    );
+    // [inset] — сколько сверху сцены лежит под показателями: комната
+    // (общая раскладка) встаёт под них, дверь, копилка и окно не прячутся.
+    Widget sceneWith(double inset) => FutureBuilder<RoomArt>(
+          future: _art,
+          builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
+              RoomScene(
+            topInset: inset,
+            art: a.data,
+            stage: snap.stage,
+            species: profile.species,
+            idleTag: profile.idleTag,
+            finniName: profile.finniName,
+            // Имя — табличкой в ряду показателей: в углу сцены его накрыли бы
+            // фишки поверх комнаты.
+            showName: false,
+            happiness: snap.happiness,
+            petId: snap.activePetId,
+            petAwake: _petAwake,
+            decorIds: decor,
+            onFinniTap: _tapFinni,
+            onPetTap: snap.activePetId == null
+                ? null
+                : () => _tapPet(snap.activePetId!),
+            onBedTap: () => _walkThen('bed', _tapBed),
+            onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
+            onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+            // Стол (общая раскладка комнаты) — работа: доска смен.
+            onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+            fridge: fridgeOf(snap),
+            // Магазин открывается на вкладке «Еда» (initialTab 0).
+            onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+            finniNear: _near,
+            walkTime: RoomScene.roomWalk,
+            finniFree: _free,
+            finniMoving: _moving,
+            onGeometry: (RoomGeometry g) {
+              final bool first = _geo == null;
+              _geo = g;
+              if (first) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) setState(() {});
+                });
+              }
+            },
+          ),
+        );
     // Джойстик (Денис, 1001) — поверх сцены в левом нижнем углу; с
     // выключенными «Анимациями» его нет: ходьбы нет (ТЗ 3.6.7). Предметы и
     // кнопки внизу работают как раньше. У предмета — кнопка его действия.
@@ -678,10 +675,15 @@ class _RoomScreenState extends State<RoomScreen>
     // интерфейса по вертикали 20–30 %, Денис 29.09; room_ui_budget_test).
     Widget sceneArea({required bool withStick, required bool withGoal}) =>
         LayoutBuilder(builder: (BuildContext context, BoxConstraints area) {
-          // Комната — не выше 1,5 ширины: арт сцены рассчитан на такой
-          // кадр (на 360×800 выше он срезал холодильник краем). Лишняя
-          // высота длинного экрана — над комнатой, под показателями.
-          final double h = math.min(area.maxHeight, area.maxWidth * 1.5);
+          // Сцена — на всю область; комната (общая раскладка, по высоте
+          // сцены за вычетом [inset]) встаёт под показатели и не выше
+          // [roomMaxAspect] ширины: иначе на длинном экране (360×800) камера
+          // за Финни срезает холодильник. Лишнее сверху — цвет стены.
+          final double h = area.maxHeight;
+          final double inset = math.max(
+              withGoal ? hudOverlayHeight : hudChipsHeight,
+              h - area.maxWidth * roomMaxAspect);
+          final Widget scene = sceneWith(inset);
           final BoxConstraints box =
               BoxConstraints.tight(Size(area.maxWidth, h));
           _stickRect =
@@ -847,11 +849,19 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Сколько сверху сцены занимают показатели поверх неё (и плашка цели
   /// в В2): кнопка действия у предмета встаёт ниже.
-  static const double hudOverlayHeight = Gap.sm +
-      2 * 48 +
-      (Gap.xs + 2) +
-      (goalOverScene ? Gap.xs + 2 + 56 : 0) +
-      Gap.xs;
+  static const double hudOverlayHeight =
+      hudChipsHeight + (goalOverScene ? goalLineHeight + Gap.xs : 0);
+
+  /// Ряд фишек сверху с отступами: отступ · 48 · отступ.
+  static const double hudChipsHeight = Gap.xs + 48 + Gap.xs;
+
+  /// Комната не выше этой доли ширины экрана: Финни в центре (x 0,5), край
+  /// холодильника на 0,87 ширины квадратной раскладки — он в кадре, пока
+  /// ширина комнаты ≤ экран / 0,74 (запас на ходьбу).
+  static const double roomMaxAspect = 1.3;
+
+  /// Строка цели ([_GoalLine]): 5 + строка 16 × 1,1 + 5, с запасом.
+  static const double goalLineHeight = 28;
 
   /// Размер джойстика поверх сцены.
   static const double stickSize = 96;
