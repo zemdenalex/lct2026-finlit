@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
+import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../finni_walker.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -65,8 +67,8 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
 /// зданий, поэтому ни одно здание не закрывают, и в [_CityMapState._hit]
 /// их нет — тап по башне попадает в здание перед ней или никуда.
 const List<(String, Offset)> citySkyline = <(String, Offset)>[
-  ('moscow-city-a', Offset(62, 124)),
-  ('moscow-city-b', Offset(198, 126)),
+  ('moscow-city-a', Offset(80, 154)),
+  ('moscow-city-b', Offset(240, 156)),
 ];
 
 /// S2 · Город: 7 зданий в изометрии, тап по силуэту ведёт в экран здания,
@@ -79,6 +81,10 @@ const List<(String, Offset)> citySkyline = <(String, Offset)>[
 /// Москва-Сити ([citySkyline]). Деревня и город — те же семь зданий.
 class CityScreen extends StatefulWidget {
   const CityScreen({super.key});
+
+  /// Размер карты при 1× (масштаб — только целый): сетка, коробка здания,
+  /// место над картой для значков и «!».
+  static const Size mapBase = _CityMap.base;
 
   @override
   State<CityScreen> createState() => _CityScreenState();
@@ -140,7 +146,8 @@ class _CityScreenState extends State<CityScreen> {
     showHelp(
         context,
         'Что здесь?',
-        'Это город. Нажми на здание — и Финни пойдёт туда.\n\n'
+        'Это город. Нажми на здание — и Финни дойдёт туда сам. Значок '
+            'над зданием говорит, что там делают.\n\n'
             'Дом работы — смены и монеты. Магазин и Зоомагазин — покупки. '
             'Парк и Кино — отдых для 😊. Копилка — цель.\n\n'
             '«!» над зданием — там что-то ждёт. Здания есть и кнопками '
@@ -167,6 +174,7 @@ class _CityScreenState extends State<CityScreen> {
         registry: _reg,
         eventBuildingId: ev?.id,
         stage: _stage,
+        profile: maybeWorldState(context)?.profile ?? const WorldProfile(),
         onOpen: _open,
         onEvent: _openEvent,
       );
@@ -187,7 +195,8 @@ class _CityScreenState extends State<CityScreen> {
   }
 
   /// Альбомная — основная: карта во всю высоту слева (целый масштаб по
-  /// высоте), справа подсказка и здания кнопками (столбец прокручивается).
+  /// высоте), «Назад» — в её пустом левом верхнем углу; справа «Город»,
+  /// подсказка и здания кнопками (столбец прокручивается).
   Widget _landscape(BuildContext context, CityBuilding? ev) {
     final TextTheme text = Theme.of(context).textTheme;
     return Scaffold(
@@ -195,24 +204,14 @@ class _CityScreenState extends State<CityScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Stack(
               children: <Widget>[
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _backButton(),
-                    Text('Город',
-                        style: AppType.title(20, color: WorldColors.text)),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Gap.sm, vertical: Gap.xs),
+                  child: Center(child: _map(ev)),
                 ),
-                Expanded(
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.fromLTRB(Gap.sm, 0, Gap.sm, Gap.xs),
-                    child: Center(child: _map(ev)),
-                  ),
-                ),
+                Positioned(left: 0, top: 0, child: _backButton()),
               ],
             ),
             const VerticalDivider(
@@ -227,8 +226,17 @@ class _CityScreenState extends State<CityScreen> {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(
-                              Gap.md, Gap.sm + 4, 0, Gap.xs),
-                          child: Text(_hint(ev), style: text.bodyLarge),
+                              Gap.md, Gap.sm, 0, Gap.xs),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text('Город',
+                                  style: AppType.title(20,
+                                      color: WorldColors.text)),
+                              const SizedBox(height: Gap.xs),
+                              Text(_hint(ev), style: text.bodyLarge),
+                            ],
+                          ),
                         ),
                       ),
                       _helpButton(),
@@ -302,6 +310,7 @@ class _CityMap extends StatefulWidget {
     required this.registry,
     required this.eventBuildingId,
     required this.stage,
+    required this.profile,
     required this.onOpen,
     required this.onEvent,
   });
@@ -309,18 +318,33 @@ class _CityMap extends StatefulWidget {
   final AssetRegistry? registry;
   final String? eventBuildingId;
   final WorldStage stage;
+
+  /// Облик Финни, который ходит по карте.
+  final WorldProfile profile;
   final ValueChanged<CityBuilding> onOpen;
   final ValueChanged<CityBuilding> onEvent;
 
-  // Шаг сетки 2:1 чуть шире спрайтов (≈ 106–122 px): между зданиями улицы.
-  static const double tileW = 136;
-  static const double tileH = 68;
+  // Шаг сетки 2:1 заметно шире спрайтов (≈ 106–122 px): между зданиями
+  // улицы, по которым ходит Финни (Денис, 938: «город побольше и
+  // просторнее»). Было 136 × 68. Ширина карты — две клетки, 320: влезает
+  // в портрет 360 dp с полями по 16.
+  static const double tileW = 160;
+  static const double tileH = 80;
 
   /// Коробка под спрайт, пока арт не пришёл (и для нарезки зон касания).
   static const Size box = Size(122, 82);
 
-  /// Место над картой для «!».
-  static const double topPad = 40;
+  /// Место над картой для значка роли и «!» над ним.
+  static const double topPad = 64;
+
+  /// Размер карты при 1×.
+  static const Size base = Size(2 * tileW, topPad + 82 + 2 * tileH + 8);
+
+  /// Значок роли над зданием: диаметр в логических px.
+  static const double badge = 32;
+
+  /// Высота Финни на карте при 1×.
+  static const double finniHeight = 40;
 
   @override
   State<_CityMap> createState() => _CityMapState();
@@ -330,6 +354,85 @@ class _CityMapState extends State<_CityMap> {
   /// Реальные размеры спрайтов и их альфа — для попадания в силуэт.
   final Map<String, _Alpha> _alpha = <String, _Alpha>{};
   AssetRegistry? _loadedFor;
+
+  /// У какого здания стоит Финни: выходит из дома, потом — где был.
+  CityBuilding _at = cityBuildings.first;
+
+  /// Финни идёт — второе касание ждёт.
+  bool _walking = false;
+
+  /// Сколько длится текущий путь (для [FinniWalker]).
+  Duration _walk = Duration.zero;
+
+  /// Путь по карте: в пределах секунды (ТЗ §3.4 — отклик ≤ 1 с).
+  static const int _walkMinMs = 350;
+  static const int _walkMaxMs = 850;
+
+  Duration _walkTime(CityBuilding from, CityBuilding to) {
+    final double t = (_stand(to) - _stand(from)).distance / _CityMap.base.width;
+    return Duration(
+        milliseconds:
+            (_walkMinMs + (_walkMaxMs - _walkMinMs) * t.clamp(0.0, 1.0))
+                .round());
+  }
+
+  /// Где Финни стоит у здания (ноги, px карты при 1×): на улице справа от
+  /// его переднего угла.
+  Offset _stand(CityBuilding b) =>
+      _anchor(b) + const Offset(_CityMap.tileW * 0.26, -_CityMap.tileH * 0.1);
+
+  /// Тап по зданию на карте: Финни идёт туда, потом экран здания.
+  /// «Анимации» выкл. или Финни уже там — сразу.
+  Future<void> _walkTo(CityBuilding b) async {
+    if (_walking) return;
+    final Duration walk = context.motion(_walkTime(_at, b));
+    if (identical(b, _at) || walk == Duration.zero) {
+      setState(() {
+        _at = b;
+        _walk = Duration.zero;
+      });
+      return widget.onOpen(b);
+    }
+    setState(() {
+      _at = b;
+      _walk = walk;
+      _walking = true;
+    });
+    await Future<void>.delayed(walk);
+    if (!mounted) return;
+    setState(() {
+      _walking = false;
+      _walk = Duration.zero;
+    });
+    widget.onOpen(b);
+  }
+
+  /// Финни на карте: облик ребёнка; кадры ходьбы нарисованы для первого
+  /// облика — остальные идут своим обликом, покачиваясь.
+  Widget _finni(AssetRegistry? reg, bool walking, double k) {
+    final WorldProfile p = widget.profile;
+    final SpriteRef? sheet = reg?.finni(p.species);
+    if (walking &&
+        sheet != null &&
+        p.look == 1 &&
+        (reg?.finniHasTag(p.species, 'walk') ?? false)) {
+      return SpriteAnim(
+          sprite: sheet, tag: 'walk', height: _CityMap.finniHeight * k);
+    }
+    final List<String> looks = reg?.finniLooks(p.species) ?? const <String>[];
+    final String? still =
+        looks.length >= p.look ? looks[p.look - 1] : looks.firstOrNull;
+    return SizedBox(
+      height: _CityMap.finniHeight * k,
+      child: Image.asset(
+        still ?? '',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) =>
+            SizedBox.square(dimension: _CityMap.finniHeight * k),
+      ),
+    );
+  }
 
   /// Дальние первыми: так они и рисуются (painter's algorithm).
   static final List<CityBuilding> _backToFront =
@@ -378,10 +481,11 @@ class _CityMapState extends State<_CityMap> {
   }
 
   /// Нижний центр клетки (якорь спрайта) в пикселях карты при 1×.
+  ///
+  /// Сетка 3 × 3 ромбов шириной [_CityMap.tileW] занимает по ширине ровно
+  /// две клетки — вся земля внутри карты, края ромбов не вылезают.
   Offset _anchor(CityBuilding b) => Offset(
-        _CityMap.box.width / 2 +
-            _CityMap.tileW / 2 +
-            (b.col - b.row) * _CityMap.tileW / 2,
+        _CityMap.tileW + (b.col - b.row) * _CityMap.tileW / 2,
         _CityMap.topPad +
             _CityMap.box.height +
             (b.col + b.row) * _CityMap.tileH / 2,
@@ -418,10 +522,7 @@ class _CityMapState extends State<_CityMap> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints c) {
-          final Size base = Size(
-            _CityMap.tileW + _CityMap.box.width,
-            _CityMap.topPad + _CityMap.box.height + 2 * _CityMap.tileH + 8,
-          );
+          const Size base = _CityMap.base;
           final int k = _scale(c, base);
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
@@ -491,6 +592,44 @@ class _CityMapState extends State<_CityMap> {
               ),
             ));
           }
+          // Значок роли над каждым зданием: что там делают (разведка 29.09,
+          // §3). Касание — то же, что по зданию; для TalkBack здание уже
+          // кнопка со словом.
+          for (final CityBuilding b in cityBuildings) {
+            final Rect r = _rect(b);
+            const double d = _CityMap.badge;
+            layers.add(Positioned(
+              key: ValueKey<String>('city:icon:${b.id}'),
+              left: r.center.dx * k - d / 2,
+              top: r.top * k - d / 2,
+              width: d,
+              height: d,
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _walkTo(b),
+                  child: _RoleBadge(b),
+                ),
+              ),
+            ));
+          }
+          // Финни на улице у здания, где он сейчас; поверх зданий — его
+          // видно всегда. Для TalkBack он картинка: ходят кнопки зданий.
+          // Сменился масштаб (поворот) — Финни встаёт на место сразу.
+          layers.add(KeyedSubtree(
+            key: ValueKey<String>('city:finni:frame:$k'),
+            child: FinniWalker(
+              key: const ValueKey<String>('city:finni'),
+              at: _stand(_at) * k.toDouble(),
+              duration: _walk,
+              bob: 2.0 * k,
+              builder: (bool walking) => IgnorePointer(
+                child: ExcludeSemantics(
+                  child: _finni(reg, walking, k.toDouble()),
+                ),
+              ),
+            ),
+          ));
           final String? evId = widget.eventBuildingId;
           for (final CityBuilding b in cityBuildings) {
             if (b.id != evId) continue;
@@ -498,7 +637,7 @@ class _CityMapState extends State<_CityMap> {
             const double side = 48;
             layers.add(Positioned(
               left: r.center.dx * k - side / 2,
-              top: r.top * k - side + 6,
+              top: r.top * k - _CityMap.badge / 2 - side + 4,
               width: side,
               height: side,
               child: _EventMarker(
@@ -512,7 +651,7 @@ class _CityMapState extends State<_CityMap> {
             behavior: HitTestBehavior.opaque,
             onTapUp: (TapUpDetails d) {
               final CityBuilding? b = _hit(d.localPosition / k.toDouble());
-              if (b != null) widget.onOpen(b);
+              if (b != null) _walkTo(b);
             },
             child: SizedBox(
               key: const ValueKey<String>('city:map'),
@@ -555,8 +694,9 @@ class _GroundPainter extends CustomPainter {
     for (final Offset a in anchors) {
       canvas.drawPath(diamond(a, 0), path);
     }
+    // Трава внутри клетки, по краям — дорожки, по ним ходит Финни.
     for (final Offset a in anchors) {
-      canvas.drawPath(diamond(a, 10), grass);
+      canvas.drawPath(diamond(a, 16), grass);
     }
   }
 
@@ -606,6 +746,26 @@ class _EventMarker extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      );
+}
+
+/// Значок роли над зданием: круг панели с золотой каймой и значком того, что
+/// там делают (тот же, что у кнопки в списке).
+class _RoleBadge extends StatelessWidget {
+  const _RoleBadge(this.building);
+
+  final CityBuilding building;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: WorldColors.panel,
+          shape: BoxShape.circle,
+          border: Border.all(color: WorldColors.gold, width: 2),
+        ),
+        child: Center(
+          child: Icon(building.icon, size: 18, color: WorldColors.text),
         ),
       );
 }

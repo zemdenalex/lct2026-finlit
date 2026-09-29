@@ -228,8 +228,8 @@ void main() {
         expect(map.top, greaterThanOrEqualTo(0));
         expect(map.bottom, lessThanOrEqualTo(360));
         expect(map.left, greaterThanOrEqualTo(0));
-        // Целый масштаб: карта 258 × 266 при 1×.
-        expect(map.width % 258, 0);
+        // Целый масштаб: карта CityScreen.mapBase при 1×.
+        expect(map.width % CityScreen.mapBase.width, 0);
         final Rect list =
             tester.getRect(find.byKey(const ValueKey<String>('city:list')));
         expect(list.left, greaterThanOrEqualTo(map.right));

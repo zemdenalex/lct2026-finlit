@@ -75,6 +75,13 @@ class AssetRegistry {
   /// Теги: `idle-1`…`idle-4` (облик), у a1 ещё `walk`.
   SpriteRef? finni(String species) => _sprite('finni', species);
 
+  /// Есть ли у вида Финни тег анимации ([tag]: `walk`, `wave`, …) — по
+  /// списку `tags` реестра.
+  bool finniHasTag(String species, String tag) {
+    final Object? tags = _entry('finni', species)?['tags'];
+    return tags is List<Object?> && tags.contains(tag);
+  }
+
   /// Статичные облики Финни — для выбора в онбординге.
   List<String> finniLooks(String species) {
     final Object? looks = _entry('finni', species)?['looks'];

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/feel.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
@@ -45,6 +46,12 @@ class _RoomScreenState extends State<RoomScreen> {
   late final Future<RoomArt> _art = RoomArt.load();
   bool _petAwake = false;
 
+  /// Предмет, к которому Финни подошёл по касанию ребёнка.
+  String? _near;
+
+  /// Финни идёт — второе касание предмета ждёт.
+  bool _walking = false;
+
   WorldState get _state => context.read<WorldState>();
 
   void _say(String text) {
@@ -57,6 +64,27 @@ class _RoomScreenState extends State<RoomScreen> {
       _say(r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}');
 
   Future<void> _go(String route) => Navigator.of(context).pushNamed(route);
+
+  /// Касание предмета комнаты: Финни идёт к нему, потом действие (Денис, 938:
+  /// «механика хождения Финни по квартире»). Путь — [RoomScene.roomWalk],
+  /// меньше секунды (ТЗ §3.4). «Анимации» выкл. — сразу действие, Финни
+  /// уже стоит у предмета. Кнопки внизу делают то же без ходьбы.
+  Future<void> _walkThen(String object, VoidCallback act) async {
+    if (_walking) return;
+    final Duration walk = context.motion(RoomScene.roomWalk);
+    if (walk == Duration.zero || _near == object) {
+      setState(() => _near = object);
+      return act();
+    }
+    setState(() {
+      _near = object;
+      _walking = true;
+    });
+    await Future<void>.delayed(walk);
+    if (!mounted) return;
+    setState(() => _walking = false);
+    act();
+  }
 
   // ───────────────────────────── действия ─────────────────────────────
 
@@ -163,7 +191,8 @@ class _RoomScreenState extends State<RoomScreen> {
             'кино и кафе. «Спать» — закончить неделю пораньше и получить '
             'бонус.\n\n'
             'Нажми на Финни — он скажет, как себя чувствует.\n\n'
-            'Кровать, дверь и копилку в комнате тоже можно нажимать.\n\n'
+            'Кровать, дверь, копилку и холодильник тоже можно нажимать — '
+            'Финни сам к ним подойдёт.\n\n'
             'В холодильнике видно, сколько еды осталось на неделю.\n\n'
             'Ползунки вверху — звук и анимации. Замок — раздел для '
             'взрослого.');
@@ -263,12 +292,14 @@ class _RoomScreenState extends State<RoomScreen> {
         onFinniTap: _tapFinni,
         onPetTap:
             snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
-        onBedTap: _tapBed,
-        onDoorTap: () => _go(WorldRoutes.city),
-        onPiggyTap: () => _go(WorldRoutes.piggy),
+        onBedTap: () => _walkThen('bed', _tapBed),
+        onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
+        onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
         fridge: fridgeOf(snap),
         // Магазин открывается на вкладке «Еда» (initialTab 0).
-        onFridgeTap: () => _go(WorldRoutes.shop),
+        onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+        finniNear: _near,
+        walkTime: RoomScene.roomWalk,
       ),
     );
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).

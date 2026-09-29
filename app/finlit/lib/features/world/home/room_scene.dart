@@ -12,6 +12,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
+import '../finni_walker.dart';
 
 /// Слоты комнаты из `room/slots.json`: точки в пикселях фона.
 ///
@@ -406,6 +407,8 @@ class RoomScene extends StatelessWidget {
     this.onFridgeTap,
     this.focus,
     this.showName = true,
+    this.finniNear,
+    this.walkTime,
   });
 
   final RoomArt? art;
@@ -442,6 +445,19 @@ class RoomScene extends StatelessWidget {
 
   /// Табличка с именем в углу. Сценки знакомства пишут имя над репликой.
   final bool showName;
+
+  /// Куда подошёл Финни, если не к [focus]: тот же список предметов. Комната
+  /// S1 — предмет, по которому ребёнок нажал (Финни идёт туда, потом
+  /// действие); подсветки при этом нет.
+  final String? finniNear;
+
+  /// Сколько идёт Финни. null — по расстоянию (сценки знакомства). Выключены
+  /// «Анимации» — ноль в любом случае.
+  final Duration? walkTime;
+
+  /// Ходьба в комнате S1: короче секунды (ТЗ §3.4 — отклик), и действие
+  /// после неё не ждёт дольше.
+  static const Duration roomWalk = Duration(milliseconds: 450);
 
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
@@ -515,18 +531,21 @@ class RoomScene extends StatelessWidget {
       // Предмет в фокусе — в px фона; Финни встаёт сбоку от него, со
       // стороны своего места, и не выходит за края сцены.
       final Rect? focusRect = focusRectOf(focus, slots, placed);
+      final Rect? nearRect = focusRectOf(finniNear ?? focus, slots, placed);
       final Offset home = slots.slot('finni');
-      final double finniX = focusRect == null
+      final double finniX = nearRect == null
           ? home.dx
-          : finniXNear(focusRect,
+          : finniXNear(nearRect,
               home: home.dx,
               gap: slots.size.height * 0.07,
               sceneLeft: -left / k,
               sceneRight: (w - left) / k);
-      final Duration walk = context.motion(Duration(
-          milliseconds:
-              (((finniX - home.dx).abs() / slots.size.width) * 1400 + 350)
-                  .round()));
+      final Duration walk = context.motion(walkTime ??
+          Duration(
+              milliseconds:
+                  (((finniX - home.dx).abs() / slots.size.width) * 1400 + 350)
+                      .round()));
+      final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
 
       Widget thing(String id, String key, String label, VoidCallback? onTap) =>
           Positioned.fromRect(
@@ -662,28 +681,31 @@ class RoomScene extends StatelessWidget {
               // через экран из прежних координат.
               KeyedSubtree(
                 key: ValueKey<String>('finni:frame:$bg:$w:$h'),
-                child: AnimatedPositioned(
+                child: FinniWalker(
                   key: const ValueKey<String>('room:finni:spot'),
                   duration: walk,
-                  curve: Curves.easeInOut,
-                  left: left + finniX * k,
-                  top: top + home.dy * k,
-                  child: FractionalTranslation(
-                    translation: const Offset(-0.5, -1),
-                    child: Semantics(
-                      button: true,
-                      label: '$finniName. Настроение $happiness',
-                      excludeSemantics: true,
-                      onTap:
-                          onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-                      child: GestureDetector(
-                        key: const ValueKey<String>('room:finni'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onFinniTap,
-                        child: finni == null
-                            ? _SpriteStub(label: '🙂', size: 60.0 * k)
-                            : SpriteAnim(sprite: finni, tag: idleTag, scale: k),
-                      ),
+                  at: Offset(left + finniX * k, top + home.dy * k),
+                  bob: 3 * k,
+                  builder: (bool walking) => Semantics(
+                    button: true,
+                    label: '$finniName. Настроение $happiness',
+                    excludeSemantics: true,
+                    onTap:
+                        onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
+                    child: GestureDetector(
+                      key: const ValueKey<String>('room:finni'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onFinniTap,
+                      child: finni == null
+                          ? _SpriteStub(label: '🙂', size: 60.0 * k)
+                          : SpriteAnim(
+                              sprite: finni,
+                              // Кадры ходьбы нарисованы для первого облика —
+                              // остальные идут своим обликом, покачиваясь.
+                              tag: walking && canWalk && idleTag == 'idle-1'
+                                  ? 'walk'
+                                  : idleTag,
+                              scale: k),
                     ),
                   ),
                 ),

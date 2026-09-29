@@ -96,9 +96,13 @@ Future<void> _pumpRoom(WidgetTester tester, World w, Size size) async {
 }
 
 /// Спрайты анимируются бесконечно — pumpAndSettle не дождётся покоя.
+///
+/// Касание предмета: Финни сперва идёт к нему ([RoomScene.roomWalk]), потом
+/// действие — экран или диалог строится кадром позже.
 Future<void> _step(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(RoomScene.roomWalk + const Duration(milliseconds: 150));
+  await tester.pump();
 }
 
 List<HitTestEntry> _hits(WidgetTester tester, Offset p) {
