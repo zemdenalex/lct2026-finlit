@@ -53,6 +53,12 @@ flutter:
     - assets/art/hires/items/
     - assets/art/hires/pets/
     - assets/art/hires/room/
+    # Временные (placeholder) картинки ночи 29.09: tools/night_art.py, tools/finni_walk_night.py
+    - assets/art/hires/night/items/
+    - assets/art/hires/night/city/
+    - assets/art/hires/night/room/
+    - assets/art/hires/night/finni/
+    - assets/art/hires/night/events/
     # Контент нового мира (копия content/*.json из корня репозитория). Папки в
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
