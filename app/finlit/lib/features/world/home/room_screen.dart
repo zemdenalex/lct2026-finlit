@@ -679,14 +679,12 @@ class _RoomScreenState extends State<RoomScreen>
     // интерфейса по вертикали 20–30 %, Денис 29.09; room_ui_budget_test).
     Widget sceneArea({required bool withStick, required bool withGoal}) =>
         LayoutBuilder(builder: (BuildContext context, BoxConstraints area) {
-          // Сцена — на всю область; комната (общая раскладка, по высоте
-          // сцены за вычетом [inset]) встаёт под показатели и не выше
-          // [roomMaxAspect] ширины: иначе на длинном экране (360×800) камера
-          // за Финни срезает холодильник. Лишнее сверху — цвет стены.
+          // Сцена — на всю область; комната (общая раскладка) встаёт сразу
+          // под показатели. Масштаб ограничивает сама сцена (кровать и стол
+          // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
+          // продолжение пола: пустой полосы над стеной нет (29.09).
           final double h = area.maxHeight;
-          final double inset = math.max(
-              withGoal ? hudOverlayHeight : hudChipsHeight,
-              h - area.maxWidth * roomMaxAspect);
+          final double inset = withGoal ? hudOverlayHeight : hudChipsHeight;
           final Widget scene = sceneWith(inset);
           final BoxConstraints box =
               BoxConstraints.tight(Size(area.maxWidth, h));
@@ -863,11 +861,6 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Ряд фишек сверху с отступами: отступ · 48 · отступ.
   static const double hudChipsHeight = Gap.xs + 48 + Gap.xs;
-
-  /// Комната не выше этой доли ширины экрана: Финни в центре (x 0,5), край
-  /// холодильника на 0,87 ширины квадратной раскладки — он в кадре, пока
-  /// ширина комнаты ≤ экран / 0,74 (запас на ходьбу).
-  static const double roomMaxAspect = 1.3;
 
   /// Строка цели ([_GoalLine]): 5 + строка 16 × 1,1 + 5, с запасом.
   static const double goalLineHeight = 28;
