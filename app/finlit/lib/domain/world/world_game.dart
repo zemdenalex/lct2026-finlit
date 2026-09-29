@@ -1980,8 +1980,13 @@ class WorldGame implements World {
     for (final WorldHome h in config.homes) {
       final WorldStage? to = h.stage;
       if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
-      return ' Очков роста хватает на переезд: ${h.title} — залог '
-          '${h.price}, копи в копилке.';
+      // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
+      return _state.goal >= h.price
+          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+              '${h.price}, и в копилке уже хватает. Переехать — '
+              'в копилке, если захочешь.'
+          : ' Очков роста хватает на переезд: ${h.title} — залог '
+              '${h.price}, копи в копилке.';
     }
     return '';
   }

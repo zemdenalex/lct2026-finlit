@@ -68,16 +68,59 @@ void main() {
             'goal.owned');
       });
 
+      // Защищает: очки есть, денег на залог нет — отказ с объяснением,
+      // сколько не хватает; итог недели зовёт копить. Уронит: проверка
+      // денег при переезде пропала (стадия бесплатно) или отказ без причины.
+      test('очки есть, денег нет — отказ с объяснением', () {
+        const WorldConfig poor = WorldConfig(startGift: 0);
+        final World w = grown(
+            name == 'FakeWorld'
+                ? FakeWorld(config: poor)
+                : WorldGame(config: poor),
+            2);
+        final int price = poor.home('home_flat')!.price;
+        expect(w.snapshot.growthPoints,
+            greaterThanOrEqualTo(poor.stageMinPoints[WorldStage.town.index]));
+        expect(w.snapshot.goal, lessThan(price));
+        expect(
+            w.canDo(WorldAction.buy, id: 'home_flat')?.code, 'buy.goal_short');
+        final WorldResult r = w.buy('home_flat');
+        expect(r.ok, isFalse);
+        expect(r.reason, contains('${price - w.snapshot.goal}'));
+        expect(w.snapshot.stage, WorldStage.village);
+        ok(w.sleep());
+        final WorldResult week = ok(w.payBills());
+        if (name == 'WorldGame') {
+          expect(week.reason, contains('копи в копилке'));
+        }
+      });
+
       // Защищает: отказаться от переезда можно без наказания (§7 п. 7):
-      // неделя с очками и без переезда не снимает 😊 сверх обычного.
-      test('не переезжать — без штрафа', () {
+      // та же неделя в мире, где переезд недоступен (порог очков не
+      // достижим), даёт ровно те же 😊. Уронит: любой «штраф за отказ».
+      // Плюс: когда в копилке уже хватает, итог не зовёт «копи».
+      test('не переезжать — без штрафа; в копилке хватает — так и сказано', () {
+        const WorldConfig never =
+            WorldConfig(startGift: 5000, stageMinPoints: <int>[0, 999, 9999]);
         final World g = grown(make(), 2);
-        final int h = g.snapshot.happiness;
+        final World twin = grown(
+            name == 'FakeWorld'
+                ? FakeWorld(config: never)
+                : WorldGame(config: never),
+            2);
+        expect(g.snapshot.happiness, twin.snapshot.happiness);
         ok(g.sleep());
-        ok(g.payBills());
+        ok(twin.sleep());
+        final WorldResult r = ok(g.payBills());
+        ok(twin.payBills());
         expect(g.snapshot.stage, WorldStage.village);
-        expect(g.snapshot.happiness, greaterThanOrEqualTo(h - 10),
-            reason: 'только обычное остывание, без «штрафа за отказ»');
+        expect(g.snapshot.happiness, twin.snapshot.happiness,
+            reason: 'только обычное правило недели, без «штрафа за отказ»');
+        if (name == 'WorldGame') {
+          expect(r.reason, contains('хватает на переезд'));
+          expect(r.reason, contains('в копилке уже хватает'));
+          expect(r.reason, isNot(contains('копи в копилке')));
+        }
       });
     });
   }
