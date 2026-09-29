@@ -34,6 +34,30 @@ void main() {
     for (final WorldLesson l in contentConfig.lessons) {
       expect(words, contains(l.word), reason: l.jobId);
       expect(l.choices.length, inInclusiveRange(2, 3), reason: l.jobId);
+      // Ревью 2b58bdb §4.2: нет пустых вариантов и нет «правильной кнопки» —
+      // варианта, который при тех же долях в конверты тратит не больше и
+      // радует не меньше другого (старый кассир: +1 😊 против −10 монет).
+      for (final WorldLessonChoice a in l.choices) {
+        expect(
+            a.goalShare != 0 ||
+                a.needShare != 0 ||
+                a.spend != 0 ||
+                a.happiness != 0,
+            isTrue,
+            reason: '${l.jobId}.${a.id}: вариант без последствия');
+        for (final WorldLessonChoice b in l.choices) {
+          if (identical(a, b) ||
+              a.goalShare != b.goalShare ||
+              a.needShare != b.needShare) {
+            continue;
+          }
+          final bool dominates = a.spend <= b.spend &&
+              a.happiness >= b.happiness &&
+              (a.spend < b.spend || a.happiness > b.happiness);
+          expect(dominates, isFalse,
+              reason: '${l.jobId}: «${a.id}» строго лучше «${b.id}»');
+        }
+      }
     }
   });
 
