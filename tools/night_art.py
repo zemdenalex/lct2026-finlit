@@ -13,6 +13,7 @@ Dishes that already exist in economy.json get their own picture by changing `ite
 dishes that are only proposed (docs/night-2909/kontent-predlozheniya.md) live under `night_items`.
 """
 import json
+from collections import Counter
 import subprocess
 import sys
 import tempfile
@@ -55,12 +56,12 @@ DISHES.update({  # proposed dishes: price / happiness / energy_now in docs/night
     "poster_dino": ("a framed poster with a friendly green dinosaur, the frame alone", 53, ", nothing beside the frame", {}),
     "plant_lemon": ("a small lemon tree with yellow lemons in a large pot", 53, ", no table, no shelf, no floor", {}),
     "plant_fern": ("a leafy green fern in a round ceramic pot", 53, ", no table, no shelf, no floor", {}),
-    "light_lava": ("a purple lava lamp with glowing bubbles", 53, ", no table, no shelf, no floor", {}),
-    "light_star": ("a small star-shaped night light glowing warm yellow", 51, "", {}),
+    "light_lava": ("a purple lava lamp with a tall glass capsule full of glowing orange wax blobs on a wide metal base", 53, ", no table, no shelf, no floor", {}),
+    "light_star": ("a cute star-shaped night lamp standing on a small round base, glowing warm yellow", 51, "", {}),
     # new groups: need a slot from the screens track
     "decor_globe": ("a desk globe on a wooden stand", 53, ", no table, no shelf, no floor", {}),
     "decor_books": ("a short stack of colourful books with a small mug on top", 53, ", no table, no shelf, no floor", {}),
-    "decor_rug": ("a round colourful braided rug with concentric rings of red, yellow and blue, seen from above", 53, "", {}),
+    "decor_rug": ("a round colourful braided rug with concentric rings of red, yellow and blue lying on the floor, seen at a slant so it looks like an oval", 53, "", {}),
     "decor_bear": ("a soft brown teddy bear sitting", 51, "", {}),
 })
 
@@ -71,7 +72,7 @@ META = {}
 CITY_NT = ", no frame"
 for _id, (_head, _kind, _size) in {
     "city_tree": ("a round leafy green tree with a brown trunk", "side", 40),
-    "city_lamp": ("a vintage black street lamp with a warm glowing light", "side", 44),
+    "city_lamp": ("one single tall vintage black cast-iron street lamp with a thick base and a big glowing lantern", "side", 44),
     "city_bench": ("a wooden park bench with a small green bin beside it", "side", 40),
     "city_fountain": ("a small round stone fountain with sparkling water", "side", 56),
     "city_busstop": ("a bus stop shelter with a blue sign and a bench", "side", 56),
@@ -91,8 +92,8 @@ for _id, (_head, _h) in {
 }.items():
     DISHES[_id] = (_head, 33 if _id == "room_desk" else 31, "", {})
     META[_id] = ("room", "height", _h)
-# Generated but off-style on review (cafe: cropped tall facade; school: five buildings) — prompts only, no placeholder.
-REJECTED = {"city_cafe", "city_school"}
+# Generated but off-style on review (cafe: cropped tall facade; school: five buildings; lamp: four lamps or a broken one) — prompts only, no placeholder.
+REJECTED = {"city_cafe", "city_school", "city_lamp"}
 
 # Event pictures (docs/night-2909/kontent-predlozheniya.md §3): one small still-life per event, ITEM_TAIL style.
 for _id, _head in {
@@ -109,6 +110,12 @@ for _id, _head in {
 }.items():
     DISHES[_id] = (_head, 83 if _id in ('event_receipt_check', 'event_compare_prices') else 81, ", no frame", {})
     META[_id] = ("events", "side", 80)
+def _reseed() -> None:
+    for i, seed in RESEED.items():
+        h, _s, e, f = DISHES[i]
+        DISHES[i] = (h, seed, e, f)
+
+
 EXISTING = {"food_soup", "food_syrniki", "food_burger", "food_fish"}
 
 
@@ -118,6 +125,8 @@ def tail_for(iid: str) -> str:
         if META[iid][1] == "box":
             return hg.CITY_TAIL + ", only one building, one single subject"
         return hg.ITEM_TAIL + ", isometric three-quarter view, only one single object, nothing else in the picture"
+    if iid in ANGLE_IDS:
+        return (hg.TAIL if kind == "room" else hg.ITEM_TAIL) + ANGLE
     if kind == "events":
         return hg.ITEM_TAIL + ", only one single object group, nothing else in the picture"
     return {"room": hg.TAIL}.get(kind, hg.ITEM_TAIL)
@@ -148,13 +157,148 @@ def gen(ids: list[str], force: bool) -> None:
             sys.exit(f"STOP: generation of {iid} failed ({r.returncode})")
 
 
+# Room and decor set: ONE angle (three-quarter view from slightly above for things standing on the floor, straight
+# front for wall things) and ONE scale. Finni is ~114 logical px tall (~140 cm), so 1 cm ~ 0.8 px. Every night picture
+# is snapped to a grid of 1 cell = 1 logical px (4 px at @4x), the grain of the Finni sprites, so pixels are equally
+# big everywhere. WORLD: id -> (dimension, cells): "h" height, "w" width, "side" longest side.
+WORLD = {
+    "poster_space": ("side", 44), "poster_sea": ("side", 44), "poster_dino": ("side", 44),
+    "plant_fern": ("h", 50), "plant_lemon": ("h", 80), "light_lava": ("h", 46), "light_star": ("h", 32),
+    "decor_globe": ("h", 34), "decor_books": ("h", 24), "decor_bear": ("h", 34), "decor_rug": ("w", 96),
+    "room_desk": ("h", 60), "room_bookshelf": ("h", 96), "room_armchair": ("h", 56), "room_clock": ("side", 26),
+    "room_toybox": ("h", 32), "city_lamp": ("h", 44),
+}
+ANGLE = ", three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window"
+ANGLE_IDS = {"decor_rug", "decor_books", "room_desk", "room_bookshelf", "room_armchair", "light_lava", "light_star"}
+RESEED = {i: 91 for i in ANGLE_IDS | {"city_lamp"}}
+RESEED.update({"room_armchair": 93, "room_bookshelf": 93, "room_desk": 93, "light_lava": 92, "light_star": 92, "city_lamp": 92})  # regenerated in the QA pass (30.09): new seed, new wording
+QUANT = 24
+
+
+def eat_cream(im: Image.Image, ref: tuple[int, int, int], tol: int) -> Image.Image:
+    """Erase leftover background tints (pale discs, halos) that touch the transparent area or the border."""
+    import numpy as np
+    from scipy import ndimage
+
+    a = np.array(im)
+    near = (np.abs(a[:, :, :3].astype(int) - np.array(ref)).sum(axis=2) <= tol) & (a[:, :, 3] > 0)
+    clear = a[:, :, 3] == 0
+    lab, n = ndimage.label(near | clear)
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) | set(np.unique(lab[clear]))
+    kill = np.isin(lab, [i for i in edge if i]) & near
+    a[kill] = 0
+    return Image.fromarray(a)
+
+
+SQUASH = {"decor_rug": 0.5}
+
+
+def strip_corners(im: Image.Image, tol: int = 50) -> Image.Image:
+    """Erase a flat backdrop rectangle: the region around each opaque corner pixel that looks like it."""
+    import numpy as np
+    from scipy import ndimage
+
+    a = np.array(im)
+    rgb = a[:, :, :3].astype(int)
+    h, w = a.shape[:2]
+    for y, x in ((0, 0), (0, w - 1), (h - 1, 0), (h - 1, w - 1)):
+        if a[y, x, 3]:
+            lab, _ = ndimage.label((a[:, :, 3] > 0) & (np.abs(rgb - rgb[y, x]).sum(axis=2) <= tol))
+            a[lab == lab[y, x]] = 0
+    return Image.fromarray(a)
+
+
+def strip_disc(im: Image.Image) -> Image.Image:
+    """Event pictures often sit on a pale round backdrop. Its colour is the biggest cream-like region that touches
+    the edge of the picture; erase that region (only that connected part, so cream inside objects stays)."""
+    import numpy as np
+    from scipy import ndimage
+
+    a = np.array(im)
+    rgb = a[:, :, :3].astype(int)
+    op = a[:, :, 3] > 0
+    creamy = op & (rgb[:, :, 0] >= 225) & (rgb[:, :, 0] >= rgb[:, :, 1]) & (rgb[:, :, 1] >= rgb[:, :, 2])         & (rgb[:, :, 0] - rgb[:, :, 2] <= 70) & (rgb[:, :, 0] - rgb[:, :, 2] >= 10)
+    cols = Counter(map(tuple, (rgb[creamy] >> 3).tolist()))
+    if not cols:
+        return im
+    ref = np.array(cols.most_common(1)[0][0]) * 8 + 4
+    near = op & (np.abs(rgb - ref).sum(axis=2) <= 40)
+    lab, n = ndimage.label(near)
+    if not n:
+        return im
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+    big = int(np.argmax(sizes)) + 1
+    edge = {*lab[0], *lab[-1], *lab[:, 0], *lab[:, -1]}
+    if sizes.max() < 0.2 * op.sum() or big not in edge:
+        return im
+    a[lab == big] = 0
+    return Image.fromarray(a)
+
+
+def ring_cream(im: Image.Image):
+    """Dominant colour of the outer ring of the trimmed picture if it is cream-like (a leftover background disc)."""
+    import numpy as np
+
+    a = np.array(im)
+    ring = np.zeros(a.shape[:2], bool)
+    ring[:3], ring[-3:], ring[:, :3], ring[:, -3:] = True, True, True, True
+    px = a[ring & (a[:, :, 3] > 0)][:, :3]
+    if len(px) < 0.15 * ring.sum():
+        return None
+    c = Counter(map(tuple, (px >> 4).tolist())).most_common(1)[0]
+    col = tuple(int(v) * 16 + 8 for v in c[0])
+    r, g, b = col
+    if c[1] / len(px) >= 0.3 and r >= 215 and 12 <= r - b <= 70 and r >= g >= b:
+        return col
+    return None
+
+
+def snap(iid: str, work: Path) -> Image.Image:
+    """Source -> background off -> grid snap (dominant colour per cell) -> 24 colours -> binary alpha. 1 cell = 1 px."""
+    from pixel_clean import downscale_mode, drop_orphans, drop_strays
+
+    hg.FIXES[iid] = DISHES[iid][3]
+    hi = hg.item_image(iid, work)  # background off, trimmed, full resolution
+    src = Image.open(SRC / f"{iid}.png").convert("RGBA")
+    ref = hg.border_colour(src)
+    folder, mode, size = META.get(iid, ("items", "side", hg.ITEM_SIDE))
+    if iid in WORLD:
+        mode, size = WORLD[iid]
+    if mode == "box":
+        n = max(hi.width / size[0], hi.height / size[1])
+    elif mode == "w":
+        n = hi.width / size
+    elif mode == "h":
+        n = hi.height / size
+    else:
+        n = max(hi.size) / size
+    if iid in SQUASH:  # a round rug drawn from above -> the oval it makes seen at a slant
+        hi = hi.resize((hi.width, round(hi.height * SQUASH[iid])), Image.LANCZOS)
+        n = hi.width / size if mode == "w" else n
+    small = downscale_mode(hi, n)
+    small = eat_cream(small, ref, 75)
+    if folder in ("events", "room") or iid in ("light_lava",):
+        small = strip_disc(small)
+    if iid == "light_lava":
+        small = strip_corners(small)
+    a = small.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    rgb = small.convert("RGB").quantize(colors=QUANT, method=Image.Quantize.MEDIANCUT,
+                                        dither=Image.Dither.NONE).convert("RGB")
+    out = rgb.convert("RGBA")
+    out.putalpha(a)
+    out = drop_strays(drop_orphans(out))
+    bbox = out.getchannel("A").getbbox()
+    return out.crop(bbox) if bbox else out
+
+
 def build(ids: list[str]) -> None:
     reg_path = ROOT / "assets" / "registry.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
     night = reg.setdefault("night_items", {})
     night["_note"] = ("PLACEHOLDER pictures generated the night of 29.09 for proposed content "
                       "(docs/night-2909/kontent-predlozheniya.md). Not in the game until the rules track adds the "
-                      "id to economy.json. tools/night_art.py")
+                      "id to economy.json. Grid-snapped: 1 source cell = 1 logical px = 4 px at @4x, transparent "
+                      "background, 24 colours. tools/night_art.py")
     hg.ITEM_SRC = SRC
     with tempfile.TemporaryDirectory() as work:
         for iid in ids:
@@ -162,23 +306,17 @@ def build(ids: list[str]) -> None:
                 print("skip (no source):", iid)
                 continue
             head, seed, extra, fixes = DISHES[iid]
-            folder, mode, size = META.get(iid, ("items", "side", hg.ITEM_SIDE))
-            hg.FIXES[iid] = fixes
-            im = hg.item_image(iid, Path(work))
-            if mode == "side":
-                k = size * hg.ITEM_DENSITY / max(im.size)
-            elif mode == "box":
-                k = min(size[0] * 4 / im.width, size[1] * 4 / im.height)
-            else:
-                k = size * hg.ITEM_DENSITY / im.height
-            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            folder = META.get(iid, ("items",))[0]
+            small = snap(iid, Path(work))
+            im = small.resize((small.width * hg.ITEM_DENSITY, small.height * hg.ITEM_DENSITY), Image.NEAREST)
             png = save(im, f"night/{folder}/{iid}@{hg.ITEM_DENSITY}x.png")
             entry = {
                 "image": png,
-                "size_px": [round(im.width / hg.ITEM_DENSITY), round(im.height / hg.ITEM_DENSITY)],
+                "size_px": [small.width, small.height],
                 "source": f"PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, "
                           f"{SIZE}, prompt «{head}, {tail_for(iid)}{extra}» (tools/night_art.py, source "
-                          f"assets/gen-sdxl/night/{iid}.png). Final asset comes from Denis.",
+                          f"assets/gen-sdxl/night/{iid}.png), grid-snapped to 1 cell = 1 logical px, 24 colours, "
+                          f"transparent background. Final asset comes from Denis.",
                 "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M "
                            "(docs/sdacha/12-storonnie-komponenty.md)",
                 "status": "placeholder",
@@ -191,35 +329,60 @@ def build(ids: list[str]) -> None:
     reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def sheet() -> None:
-    files = sorted((ROOT / "assets" / "hires" / "night").rglob("*@4x.png"))
+def sheet(name: str = "_sheet.png") -> None:
+    files = [f for f in sorted((ROOT / "assets" / "hires" / "night").rglob("*@4x.png")) if "finni" not in f.parts]
     cell = 256
     cols = 4
     rows = (len(files) + cols - 1) // cols
-    img = Image.new("RGBA", (cols * cell, rows * cell), (239, 233, 223, 255))
+    img = Image.new("RGBA", (cols * cell, rows * cell), (44, 62, 74, 255))  # dark: cream leftovers show
     for i, f in enumerate(files):
         im = Image.open(f).convert("RGBA")
         im.thumbnail((cell - 8, cell - 8))
         img.paste(im, ((i % cols) * cell + 4, (i // cols) * cell + 4), im)
-    out = ROOT / "assets" / "gen-sdxl" / "night" / "_sheet.png"
+    out = ROOT / "assets" / "gen-sdxl" / "night" / name
     img.save(out)
     print(out, len(files))
 
 
 def main() -> None:
     cmd, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), [a for a in sys.argv[2:] if not a.startswith("--")]
-    ids = rest or list(DISHES)
+    ids = [a for a in rest if not a.endswith('.png')] or list(DISHES)
     if cmd == "gen":
         gen(ids, "--force" in sys.argv)
     elif cmd == "build":
         build(ids)
     elif cmd == "sheet":
-        sheet()
+        sheet(*[a for a in sys.argv[2:] if a.endswith(".png")])
+    elif cmd == "scale":
+        scale_sheet()
     elif cmd == "prompts":
         prompts()
     else:
         sys.exit(__doc__)
 
+
+
+def scale_sheet() -> None:
+    """Finni next to the whole room/decor set at one scale (2 px per logical px), feet on one line."""
+    fin = Image.open(ROOT / "assets" / "hires" / "finni" / "finni-a2-1@4x.png").convert("RGBA")
+    k = 114 * 4 / fin.height
+    fin = fin.resize((round(fin.width * k), round(fin.height * k)), Image.LANCZOS)
+    ids = [i for i in WORLD if i.startswith(("poster", "plant", "light", "decor", "room"))]
+    things = [("finni", fin)] + [(i, Image.open(ROOT / "assets" / "hires" / "night" /
+                                                   ("room" if i.startswith("room") else "items") /
+                                                   f"{i}@4x.png").convert("RGBA")) for i in ids]
+    things = [(n, im.resize((im.width // 2, im.height // 2), Image.NEAREST if n != "finni" else Image.LANCZOS))
+              for n, im in things]
+    W = sum(im.width + 12 for _, im in things) + 12
+    H = max(im.height for _, im in things) + 24
+    sh = Image.new("RGBA", (W, H), (44, 62, 74, 255))
+    x = 12
+    for _, im in things:
+        sh.alpha_composite(im, (x, H - 12 - im.height))
+        x += im.width + 12
+    out = ROOT / "assets" / "gen-sdxl" / "night" / "_scale_sheet.png"
+    sh.save(out)
+    print(out, sh.size)
 
 
 RU = {
@@ -296,6 +459,8 @@ def prompts() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, n)
+
+_reseed()
 
 
 if __name__ == "__main__":
