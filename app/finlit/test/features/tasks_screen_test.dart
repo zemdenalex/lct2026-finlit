@@ -51,6 +51,7 @@ void main() {
   // теста: без сброса второй AppState.boot() в этом файле виснет навсегда.
   setUp(rootBundle.clear);
 
+
   testWidgets('§2.5.8.1 задания есть минимум по трём темам',
       (WidgetTester tester) async {
     useTallScreen(tester);
@@ -110,7 +111,8 @@ void main() {
 
     // Финни не обижается и не грустит: он благодарит и говорит, что понял.
     expect(find.textContaining('Задание выполнено'), findsOneWidget);
-    expect(find.textContaining('не обиделся, а научился'), findsOneWidget);
+    expect(
+        find.textContaining('не обиделся, а научился'), findsOneWidget);
 
     await tester.tap(find.text('Понятно'));
     await tester.pumpAndSettle();

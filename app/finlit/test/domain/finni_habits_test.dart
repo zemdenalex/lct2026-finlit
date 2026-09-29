@@ -12,7 +12,8 @@ void main() {
 
   test('без истории Финни не предлагает ничего', () {
     expect(propose(<int, Allocation>{}), isNull);
-    expect(propose(<int, Allocation>{1: const Allocation()}), isNull,
+    expect(
+        propose(<int, Allocation>{1: const Allocation()}), isNull,
         reason: 'пустой план — не привычка');
   });
 
@@ -59,29 +60,21 @@ void main() {
   test('называет привычку, но не оценивает её', () {
     final String saver = propose(<int, Allocation>{
       4: const Allocation(needs: 3, wants: 1, savings: 6),
-    })!
-        .says;
+    })!.says;
     expect(saver, contains('откладываешь'));
 
     final String spender = propose(<int, Allocation>{
       4: const Allocation(needs: 3, wants: 7),
-    })!
-        .says;
+    })!.says;
     expect(spender, contains('«Хочу»'));
 
     final String noNeeds = propose(<int, Allocation>{
       4: const Allocation(wants: 5, savings: 5),
-    })!
-        .says;
+    })!.says;
     expect(noNeeds, contains('«Нужное»'));
 
     for (final String s in <String>[saver, spender, noNeeds]) {
-      for (final String word in <String>[
-        'молодец',
-        'зря',
-        'плохо',
-        'неправильно'
-      ]) {
+      for (final String word in <String>['молодец', 'зря', 'плохо', 'неправильно']) {
         expect(s.toLowerCase(), isNot(contains(word)), reason: s);
       }
     }

@@ -22,8 +22,8 @@ void main() {
     final AppState app = AppState(MemoryStorage());
     await app.boot();
     await app.act((Game g) => g.startPeriod());
-    await app.act((Game g) => g.confirmPlan(Allocation(
-        needs: g.snapshot.wallet.unallocated, wants: 0, savings: 0)));
+    await app.act((Game g) => g.confirmPlan(
+        Allocation(needs: g.snapshot.wallet.unallocated, wants: 0, savings: 0)));
     expect(app.game.phase, PeriodPhase.living);
     return app;
   }

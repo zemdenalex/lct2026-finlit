@@ -35,6 +35,7 @@ void main() {
   // теста: без сброса второй AppState.boot() в этом файле виснет навсегда.
   setUp(rootBundle.clear);
 
+
   testWidgets(
       '§2.5.7.1–2 цель выбирается, видны стоимость, накопленное '
       'и остаток', (WidgetTester tester) async {
@@ -188,8 +189,8 @@ void main() {
     }
     int guard = 0;
     while (!app.game.earnCapReached && guard++ < 20) {
-      await app
-          .act((Game g) => g.completeTask(g.availableTasks.first, best: true));
+      await app.act((Game g) =>
+          g.completeTask(g.availableTasks.first, best: true));
     }
     expect(app.game.earnCapReached, isTrue);
 
@@ -198,8 +199,7 @@ void main() {
     expect(app.game.unexpectedPending, isTrue);
     expect(find.text('Выполнить задание и заработать'), findsNothing,
         reason: 'задание уже не принесёт монеток — обещать их нечестно');
-    expect(
-        find.textContaining('перенести на следующую неделю'), findsOneWidget);
+    expect(find.textContaining('перенести на следующую неделю'), findsOneWidget);
   });
 
   testWidgets('экран не переполняется на 360 dp при крупном шрифте',
@@ -263,8 +263,7 @@ void main() {
     await tester.tap(find.text('Исполнить'));
     await tester.pumpAndSettle();
 
-    expect(
-        find.text('Мечта теперь стоит во дворе — насовсем.'), findsOneWidget);
+    expect(find.text('Мечта теперь стоит во дворе — насовсем.'), findsOneWidget);
     expect(app.game.snapshot.wallet.savings, before - price);
     expect(app.game.fulfilledGoals.map((Goal g) => g.id), contains('zoo'));
 

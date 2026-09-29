@@ -8,5 +8,4 @@ import 'package:finlit/domain/content.dart';
 /// Тест, читающий свою копию контента, проверяет не тот контент, который
 /// увидит ребёнок, — поэтому здесь именно assets/, а не фикстуры.
 Future<GameContent> loadRealContent({int scale = 1}) =>
-    ContentLoader((String path) => File(path).readAsString())
-        .load(scale: scale);
+    ContentLoader((String path) => File(path).readAsString()).load(scale: scale);

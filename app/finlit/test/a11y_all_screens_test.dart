@@ -34,17 +34,16 @@ Future<AppState> _state() async {
   await app.boot();
   await app.act((Game g) => g.startPeriod());
   app.game.chooseGoal('zoo');
-  await app.act((Game g) => g.confirmPlan(Allocation(
-      needs: 4, wants: 3, savings: g.snapshot.wallet.unallocated - 7)));
+  await app.act((Game g) => g.confirmPlan(
+      Allocation(needs: 4, wants: 3, savings: g.snapshot.wallet.unallocated - 7)));
   // Немного истории, чтобы экраны не были пустыми: пустой экран проходит
   // любые проверки и ничего не доказывает.
   final CatalogItem need =
       app.content.catalog.firstWhere((CatalogItem i) => i.isNeed);
   await app.act((Game g) => g.buy(need));
-  await app
-      .act((Game g) => g.completeTask(app.content.tasks.first, best: true));
-  await app.act(
-      (Game g) => g.allocate(Envelope.savings, g.snapshot.wallet.unallocated));
+  await app.act((Game g) => g.completeTask(app.content.tasks.first, best: true));
+  await app.act((Game g) =>
+      g.allocate(Envelope.savings, g.snapshot.wallet.unallocated));
   return app;
 }
 

@@ -43,7 +43,8 @@ void main() {
   test('до проверки озвучка считается недоступной', () {
     // Значение по умолчанию важно: пока ответа от системы нет, приложение
     // не должно предлагать то, чего может не оказаться.
-    expect(Speaker.instance.availability.value, Speaker.instance.available,
+    expect(Speaker.instance.availability.value,
+        Speaker.instance.available,
         reason: 'наблюдаемое значение разошлось с геттером');
   });
 

@@ -55,12 +55,14 @@ void main() {
     final Game g =
         Game(content: content, profile: GameProfile.fresh(isDemo: false));
     g.startPeriod();
-    final String week1 =
-        g.availableTasks.firstWhere((GameTask t) => t.id == 'c1_change').prompt;
+    final String week1 = g.availableTasks
+        .firstWhere((GameTask t) => t.id == 'c1_change')
+        .prompt;
     g.closePeriod();
     g.startPeriod();
-    final String week2 =
-        g.availableTasks.firstWhere((GameTask t) => t.id == 'c1_change').prompt;
+    final String week2 = g.availableTasks
+        .firstWhere((GameTask t) => t.id == 'c1_change')
+        .prompt;
     expect(week2, isNot(week1));
   });
 

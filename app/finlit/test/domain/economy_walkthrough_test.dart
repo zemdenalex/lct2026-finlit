@@ -68,8 +68,8 @@ List<WeekResult> play(
     }
 
     final List<String> needIds = s.buysOnWeek(w);
-    final int needsCost =
-        needIds.fold<int>(0, (int a, String id) => a + content.item(id).price);
+    final int needsCost = needIds.fold<int>(
+        0, (int a, String id) => a + content.item(id).price);
 
     final int income = g.snapshot.wallet.unallocated;
     final int wants = s.wantsBudget;
@@ -77,14 +77,15 @@ List<WeekResult> play(
     expect(savings, greaterThanOrEqualTo(0),
         reason: 'стратегия «${s.name}» не помещается в доход недели $w');
 
-    g.confirmPlan(Allocation(needs: needsCost, wants: wants, savings: savings));
+    g.confirmPlan(
+        Allocation(needs: needsCost, wants: wants, savings: savings));
 
     for (final String id in needIds) {
       g.buy(content.item(id));
     }
     if (wants > 0) {
-      for (final CatalogItem i in content.catalog
-          .where((CatalogItem i) => !i.isNeed && i.price <= wants)) {
+      for (final CatalogItem i in content.catalog.where(
+          (CatalogItem i) => !i.isNeed && i.price <= wants)) {
         if (g.canBuy(i).allowed) {
           g.buy(i);
           break;
@@ -115,10 +116,12 @@ void main() {
   });
 
   test('§2.1 за одну неделю нельзя купить всё сразу', () {
-    final int whole =
-        content.catalog.fold<int>(0, (int a, CatalogItem i) => a + i.price);
+    final int whole = content.catalog
+        .fold<int>(0, (int a, CatalogItem i) => a + i.price);
     final int weekIncome = content.economy.pocketMoney +
-        content.tasks.take(2).fold<int>(0, (int a, GameTask t) => a + t.reward);
+        content.tasks
+            .take(2)
+            .fold<int>(0, (int a, GameTask t) => a + t.reward);
     expect(whole, greaterThan(weekIncome),
         reason: 'весь каталог $whole против дохода недели $weekIncome');
   });
@@ -149,9 +152,9 @@ void main() {
         // Овощи и купание берутся раз в две недели — их хватает надолго.
         // Овощи хватает на две недели, купания — на три.
         buysOnWeek: (int w) => <String>[
-          if (w.isOdd) 'veggies',
-          if (w == 1 || w == 4) 'bath',
-        ],
+              if (w.isOdd) 'veggies',
+              if (w == 1 || w == 4) 'bath',
+            ],
         wantsBudget: 0,
       ),
     );
@@ -165,8 +168,8 @@ void main() {
 
     final int bulkTotal =
         bulk.fold<int>(0, (int a, WeekResult w) => a + w.spentOnNeeds);
-    final int piecemealTotal =
-        5 * (content.item('porridge').price + content.item('water').price);
+    final int piecemealTotal = 5 *
+        (content.item('porridge').price + content.item('water').price);
 
     expect(bulkTotal, lessThan(piecemealTotal),
         reason: 'опт $bulkTotal против поштучно $piecemealTotal — '
@@ -210,8 +213,7 @@ void main() {
   });
 
   test('цель берётся к пятой неделе, и непредвиденный расход её не ломает', () {
-    final Goal scooter =
-        content.goals.firstWhere((Goal g) => g.id == 'scooter');
+    final Goal scooter = content.goals.firstWhere((Goal g) => g.id == 'scooter');
     final List<WeekResult> r = play(
       content,
       Strategy(
@@ -227,8 +229,7 @@ void main() {
   });
 
   test('небрежная игра цель не берёт — и это учебная ситуация, а не тупик', () {
-    final Goal scooter =
-        content.goals.firstWhere((Goal g) => g.id == 'scooter');
+    final Goal scooter = content.goals.firstWhere((Goal g) => g.id == 'scooter');
     final List<WeekResult> r = play(
       content,
       Strategy(

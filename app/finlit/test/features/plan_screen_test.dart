@@ -247,7 +247,8 @@ void main() {
     final int placed = available < 10 ? available : 10;
     final int left = available - placed;
     expect(
-        find.bySemanticsLabel('Осталось разложить: $left ${Coins.word(left)}'),
+        find.bySemanticsLabel(
+            'Осталось разложить: $left ${Coins.word(left)}'),
         findsOneWidget,
         reason: 'лишнего не кладётся: остаток не уходит в минус');
   });

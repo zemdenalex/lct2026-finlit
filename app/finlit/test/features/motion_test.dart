@@ -71,15 +71,14 @@ void useTallScreen(WidgetTester tester) {
 /// Кнопка «+1» у конверта: первая — «Нужное», вторая — «Хочу», третья —
 /// «Копилка». По пиктограмме, а не по подписи: подпись живёт в семантике,
 /// и включать её ради нажатия незачем.
-Finder plus(int index) => find
-    .byWidgetPredicate((Widget w) => w is Pictogram && w.pic == Pic.plus)
-    .at(index);
+Finder plus(int index) =>
+    find.byWidgetPredicate((Widget w) => w is Pictogram && w.pic == Pic.plus)
+        .at(index);
 
 /// Сколько монеток **показано** в конверте.
-int shownIn(WidgetTester tester, int index) => tester
-    .widgetList<EnvelopeCard>(find.byType(EnvelopeCard))
-    .toList()[index]
-    .amount;
+int shownIn(WidgetTester tester, int index) =>
+    tester.widgetList<EnvelopeCard>(find.byType(EnvelopeCard)).toList()[index]
+        .amount;
 
 /// Счётчик «осталось разложить»: единственные монетки кеглем 24 на экране.
 int shownLeft(WidgetTester tester) => tester
@@ -159,8 +158,7 @@ Future<AppState> oneCoinFromGoal({bool animations = true}) async {
     final int free = app.game.snapshot.wallet.unallocated;
     if (need > 0) {
       final int take = need < free ? need : free;
-      if (take > 0)
-        await app.act((Game g) => g.allocate(Envelope.savings, take));
+      if (take > 0) await app.act((Game g) => g.allocate(Envelope.savings, take));
     }
     if (app.game.snapshot.wallet.savings == price - 1 &&
         app.game.snapshot.wallet.unallocated > 0) {
@@ -239,8 +237,8 @@ void main() {
     // Разложено всё: ни одна монетка не потерялась в полёте и ни одна
     // не удвоилась.
     expect(shownLeft(tester), 0);
-    expect(
-        shownIn(tester, 0) + shownIn(tester, 1) + shownIn(tester, 2), available,
+    expect(shownIn(tester, 0) + shownIn(tester, 1) + shownIn(tester, 2),
+        available,
         reason: '🔴 сумма по конвертам обязана сойтись с бюджетом недели');
     expect(find.text('Можно подтверждать.'), findsOneWidget);
   });
@@ -535,7 +533,8 @@ void main() {
 
   // ───────────────────── Финни отвечает ─────────────────────
 
-  testWidgets('§6 Финни кивает в ответ на выбор', (WidgetTester tester) async {
+  testWidgets('§6 Финни кивает в ответ на выбор',
+      (WidgetTester tester) async {
     useTallScreen(tester);
     final AppState app = await booted();
 

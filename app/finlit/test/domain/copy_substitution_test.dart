@@ -45,8 +45,9 @@ Game _playEverything(GameContent content, {required bool deferUnexpected}) {
     g.buy(need);
 
     // Список ожидания: отложить, а на следующей неделе — оба ответа.
-    final List<CatalogItem> waitable =
-        content.catalog.where((CatalogItem i) => g.canWait(i)).toList();
+    final List<CatalogItem> waitable = content.catalog
+        .where((CatalogItem i) => g.canWait(i))
+        .toList();
     for (final CatalogItem i in waitable.take(2)) {
       g.addToWishList(i);
     }
@@ -136,7 +137,8 @@ void main() {
   test('проверка покрывает все виды записей журнала', () {
     final Set<LedgerKind> seen =
         _bothOutcomes(content).map((LedgerEntry e) => e.kind).toSet();
-    final Set<LedgerKind> missing = LedgerKind.values.toSet().difference(seen);
+    final Set<LedgerKind> missing =
+        LedgerKind.values.toSet().difference(seen);
     expect(missing, isEmpty,
         reason: 'партия не порождает записи вида $missing — '
             'проверка подстановок молча перестала их проверять');
@@ -145,7 +147,9 @@ void main() {
   test('каждая подстановка в copy.json кем-то заполняется', () {
     final Map<String, Set<String>> supplied = <String, Set<String>>{};
     for (final LedgerEntry e in _bothOutcomes(content)) {
-      supplied.putIfAbsent(e.reasonCode, () => <String>{}).addAll(e.args.keys);
+      supplied
+          .putIfAbsent(e.reasonCode, () => <String>{})
+          .addAll(e.args.keys);
     }
 
     final RegExp placeholder = RegExp(r'\{(\w+)\}');

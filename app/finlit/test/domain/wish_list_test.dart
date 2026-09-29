@@ -38,8 +38,7 @@ void main() {
     content = await loadRealContent();
   });
 
-  test('ожидание предлагается только на дорогом и только на необязательном',
-      () {
+  test('ожидание предлагается только на дорогом и только на необязательном', () {
     final Game g = fresh();
     expect(g.canWait(expensiveWant(content)), isTrue);
     expect(g.canWait(cheapWant(content)), isFalse,

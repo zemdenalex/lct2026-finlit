@@ -74,7 +74,8 @@ void main() {
 
     expect(app.game.currentPlan, isNull,
         reason: 'раскладка заполняет черновик, но не подтверждает план');
-    expect(find.bySemanticsLabel(RegExp(r'^Осталось разложить: 0 ')),
+    expect(
+        find.bySemanticsLabel(RegExp(r'^Осталось разложить: 0 ')),
         findsOneWidget,
         reason: 'раскладка Финни раскладывает все $available');
     handle.dispose();

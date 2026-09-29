@@ -129,8 +129,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Тексты берутся из copy.json по reasonCode записи журнала.
-    expect(find.textContaining('Родители доверили тебе на неделю'),
-        findsOneWidget);
+    expect(find.textContaining('Родители доверили тебе на неделю'), findsOneWidget);
     expect(find.textContaining('За задание «${task.title}»'), findsOneWidget);
     expect(find.text('Неделя 1'), findsOneWidget);
 

@@ -219,8 +219,8 @@ void main() {
     addTearDown(() => Speaker.instance.debugSetAvailable(value: false));
 
     // Ребёнок попросил читать вслух — и отдельно выключил звуки.
-    final AppState app =
-        await bootWith(const GameSettings(readAloud: true, soundOn: false));
+    final AppState app = await bootWith(
+        const GameSettings(readAloud: true, soundOn: false));
     await tester.pumpWidget(feedbackHost(app));
     await tester.pumpAndSettle();
 
@@ -231,8 +231,8 @@ void main() {
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await app.updateProfile(app.game.profile
-        .copyWith(settings: const GameSettings(readAloud: true)));
+    await app.updateProfile(app.game.profile.copyWith(
+        settings: const GameSettings(readAloud: true)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('показать'));
@@ -261,8 +261,8 @@ void main() {
 
     expect(c.page, closeTo(1.0, 0.001),
         reason: 'страница обязана смениться без промежуточных кадров');
-    expect(
-        find.textContaining('Монетки живут в трёх конвертах.'), findsOneWidget);
+    expect(find.textContaining('Монетки живут в трёх конвертах.'),
+        findsOneWidget);
   });
 
   testWidgets('§3.6.7 с анимациями та же страница едет, а не прыгает', (
@@ -326,11 +326,9 @@ void main() {
 
     await tester.tap(find.text('показать'));
     await tester.pump();
-    final double sliding =
-        tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
+    final double sliding = tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
     await tester.pumpAndSettle();
-    final double settled =
-        tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
+    final double settled = tester.getTopLeft(find.text('Куплено: Вода для умывания')).dy;
     expect(sliding, greaterThan(settled),
         reason: 'с анимациями карточка первый кадр ещё внизу экрана');
 

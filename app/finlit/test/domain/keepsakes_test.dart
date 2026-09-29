@@ -15,11 +15,9 @@ void main() {
   setUpAll(() async => content = await loadRealContent());
 
   Game ready() {
-    final Game g =
-        Game(content: content, profile: GameProfile.fresh(isDemo: true));
+    final Game g = Game(content: content, profile: GameProfile.fresh(isDemo: true));
     g.startPeriod();
-    g.confirmPlan(Allocation(
-        needs: 3, wants: g.snapshot.wallet.unallocated - 3, savings: 0));
+    g.confirmPlan(Allocation(needs: 3, wants: g.snapshot.wallet.unallocated - 3, savings: 0));
     return g;
   }
 
@@ -53,8 +51,7 @@ void main() {
 
   test('в каталоге есть вещи, которые остаются, и вещи, которые тратятся', () {
     expect(content.catalog.where((CatalogItem i) => i.keeps), isNotEmpty);
-    expect(
-        content.catalog.where((CatalogItem i) => i.isNeed && i.keeps), isEmpty,
+    expect(content.catalog.where((CatalogItem i) => i.isNeed && i.keeps), isEmpty,
         reason: 'еда и уборка не могут «оставаться в комнате»');
   });
 }
