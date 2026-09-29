@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../item_picture.dart';
+import '../../../core/art/asset_registry.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
@@ -30,6 +30,19 @@ class PiggyScreen extends StatefulWidget {
 
 class _PiggyScreenState extends State<PiggyScreen> {
   WorldResult? _last;
+
+  /// Реестр арта — картинки целей (ноутбук, транспорт, питомцы). Читается
+  /// один раз при открытии экрана, как в магазине.
+  AssetRegistry? _reg;
+
+  @override
+  void initState() {
+    super.initState();
+    AssetRegistry.load().then((AssetRegistry r) {
+      if (mounted) setState(() => _reg = r);
+    }, onError: (Object _) {});
+  }
+
   int _deposit = 0;
   int _withdraw = 0;
 
@@ -148,6 +161,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
             snapshot: s,
             block: w.canDo(WorldAction.chooseGoal, id: e.id),
             onChoose: () => _choose(e),
+            picture: _reg?.item(e.id),
           ),
       ],
     ];
@@ -447,7 +461,11 @@ class _GoalRow extends StatelessWidget {
     required this.snapshot,
     required this.block,
     required this.onChoose,
+    this.picture,
   });
+
+  /// Картинка цели из реестра; нет — строка без картинки.
+  final String? picture;
 
   final WorldCatalogItem entry;
   final ResourceSnapshot snapshot;
@@ -478,7 +496,8 @@ class _GoalRow extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             // Картинка цели (ноутбук, велосипед, питомец…), если есть арт.
-            CatalogPicture(e.id),
+            if (picture case final String p)
+              ItemPicture(p, width: 48, height: 48),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
