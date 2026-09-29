@@ -638,11 +638,6 @@ class RoomScene extends StatelessWidget {
               gap: slots.size.height * 0.07,
               sceneLeft: -left / k,
               sceneRight: (w - left) / k);
-      final Duration walk = context.motion(walkTime ??
-          Duration(
-              milliseconds:
-                  (((finniX - home.dx).abs() / slots.size.width) * 1400 + 350)
-                      .round()));
       final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
       final SpriteRef? walkSheet = reg?.finniWalk(species);
 
@@ -664,14 +659,26 @@ class RoomScene extends StatelessWidget {
           math.min(math.max(yMin, headRoom), home.dy),
           (w - left) / k - margin,
           math.max(yMax, home.dy));
-      final Offset feet = finniFree ?? Offset(finniX, home.dy);
+      // У двери — её порог в глубине комнаты. Дверь стоит на линии пола за
+      // кроватью; Финни у неё тоже за кроватью, а не поверх (смоук 29.09:
+      // в портрете у двери он был нарисован на кровати).
+      final double standY = (finniNear ?? focus) == 'door' && nearRect != null
+          ? nearRect.bottom.clamp(walkArea.top, walkArea.bottom).toDouble()
+          : home.dy;
+      final Offset stand = Offset(finniX, standY);
+      final Duration walk = context.motion(walkTime ??
+          Duration(
+              milliseconds:
+                  (((stand - home).distance / slots.size.width) * 1400 + 350)
+                      .round()));
+      final Offset feet = finniFree ?? stand;
       final RoomGeometry geometry = RoomGeometry(
         walk: walkArea,
         objects: <String, Rect>{
           for (final String id in <String>['bed', 'piggy', 'fridge', 'door'])
             if (focusRectOf(id, slots, placed) case final Rect r) id: r,
         },
-        feet: Offset(finniX, home.dy),
+        feet: stand,
         unit: sh,
         k: k,
         origin: Offset(left, top),
@@ -687,10 +694,9 @@ class RoomScene extends StatelessWidget {
       final double? frontLine =
           bedZone == null ? null : bedZone.top + bedZone.height * 0.75;
       final double? fridgeLine = placed['fridge']?.bottom;
-      final bool behindFront =
-          finniFree != null && frontLine != null && feet.dy < frontLine;
-      final bool behindFridge =
-          finniFree != null && fridgeLine != null && feet.dy < fridgeLine;
+      // По ногам — и у джойстика, и у места у предмета (порог двери).
+      final bool behindFront = frontLine != null && feet.dy < frontLine;
+      final bool behindFridge = fridgeLine != null && feet.dy < fridgeLine;
 
       Widget thing(String id, String key, String label, VoidCallback? onTap) =>
           Positioned.fromRect(
