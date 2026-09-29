@@ -566,28 +566,35 @@ class CardWidth extends InheritedWidget {
   bool updateShouldNotify(CardWidth old) => old.width != width;
 }
 
-/// Размер шрифта названия: самый крупный из [sizes], при котором самое
-/// длинное слово [text] влезает в [width] целиком. Слово не рвётся
-/// посреди («Котлета с карто|шкой» на 360 dp при шрифте 1,3). Ни один
-/// не влез — самый мелкий (не меньше 16 sp, ТЗ).
+/// Размер шрифта названия: самый крупный из [sizes], при котором [text]
+/// целиком помещается в [lines] строк ширины [width] и самое длинное слово
+/// не рвётся посреди («Котлета с карто|шкой»). Название из каталога не
+/// обрезается многоточием (смоук 29.09: «Котлета с картошк…»): не влез ни
+/// один размер — самый мелкий, а строк будет больше. 16 sp — нижняя граница
+/// основного текста по ТЗ; 14 — только если на 16 название не встаёт в две
+/// строки (как у подписи, `test/support/text_floor.dart`).
 double fitWordsFontSize(
     BuildContext context, String text, TextStyle style, double width,
-    {List<double> sizes = const <double>[20, 18, 16]}) {
+    {List<double> sizes = const <double>[20, 18, 16, 14], int lines = 2}) {
   final String longest = text
       .split(RegExp(r'\s+'))
       .fold('', (String a, String b) => b.length > a.length ? b : a);
   final TextStyle base = DefaultTextStyle.of(context).style.merge(style);
   final TextScaler scaler = MediaQuery.textScalerOf(context);
-  for (final double size in sizes) {
+  bool fits(String t, double size, int maxLines) {
     final TextPainter tp = TextPainter(
-      text: TextSpan(text: longest, style: base.copyWith(fontSize: size)),
+      text: TextSpan(text: t, style: base.copyWith(fontSize: size)),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    final double w = tp.width;
+      maxLines: maxLines,
+    )..layout(maxWidth: width);
+    final bool ok = !tp.didExceedMaxLines && tp.width <= width;
     tp.dispose();
-    if (w <= width) return size;
+    return ok;
+  }
+
+  for (final double size in sizes) {
+    if (fits(longest, size, 1) && fits(text, size, lines)) return size;
   }
   return sizes.last;
 }

@@ -369,7 +369,8 @@ class _Card extends StatelessWidget {
   Widget _head(BuildContext context) {
     final bool side = picture != null && !WorldLayout.isLandscape(context);
     // Место под название: колонка сетки минус поля карточки и картинка
-    // слева (в портрете). Длинное слово не рвётся — шрифт мельче (до 16).
+    // слева (в портрете). Название — в две строки целиком, слова не
+    // рвутся; не встаёт — шрифт мельче (20 → 18 → 16 → 14).
     final double? card = CardWidth.of(context);
     final double size = card == null
         ? kitTitle.fontSize!
@@ -389,8 +390,9 @@ class _Card extends StatelessWidget {
         Text(entry.title,
             key: ValueKey<String>('title:${entry.id}'),
             style: kitTitle.copyWith(fontSize: size),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis),
+            // Название из каталога не режется: размер подобран так, чтобы
+            // оно встало в две строки (fitWordsFontSize).
+            softWrap: true),
         PriceLine(entry.price, suffix: priceSuffix),
       ],
     );
