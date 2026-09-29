@@ -1335,8 +1335,8 @@
         "walk-3",
         "walk-4"
       ],
-      "source": "PLACEHOLDER (night 29.09): walk-1 = the real walk of look 1 from the ChatGPT uploads; other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
-      "status": "placeholder"
+      "source": "Walk cycle drawn by the team (ChatGPT image generation, batch G7, 29.09), cut with tools/pixel_clean.py --grid 2 --hires and fitted to the idle frame by tools/finni_walk_g7.py",
+      "status": "final"
     },
     "finni-a2": {
       "sheet": "hires/night/finni/finni-a2_walk@4x.png",
@@ -1351,8 +1351,8 @@
         "walk-3",
         "walk-4"
       ],
-      "source": "PLACEHOLDER (night 29.09): walk-1 = the real walk of look 1 from the ChatGPT uploads; other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
-      "status": "placeholder"
+      "source": "Walk cycle drawn by the team (ChatGPT image generation, batch G7, 29.09), cut with tools/pixel_clean.py --grid 2 --hires and fitted to the idle frame by tools/finni_walk_g7.py",
+      "status": "final"
     },
     "finni-a3": {
       "sheet": "hires/night/finni/finni-a3_walk@4x.png",
@@ -1367,8 +1367,8 @@
         "walk-3",
         "walk-4"
       ],
-      "source": "PLACEHOLDER (night 29.09): other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
-      "status": "placeholder"
+      "source": "Walk cycle drawn by the team (ChatGPT image generation, batch G7, 29.09), cut with tools/pixel_clean.py --grid 2 --hires and fitted to the idle frame by tools/finni_walk_g7.py",
+      "status": "final"
     }
   },
   "job_pictures": {
@@ -1412,6 +1412,69 @@
       "source": "hand-placed pixels, tools/hud_icons.py (29.09)",
       "licence": "own work of the team",
       "status": "ready"
+    }
+  },
+  "finni_poses": {
+    "_note": "Sleep and joy poses per look (tags sleep-<look>, joy-<look>), one frame each, same scale as finni_walk. Wide lying frames live here so they do not widen the walk canvas. tools/finni_walk_g7.py",
+    "finni-a1": {
+      "sheet": "hires/night/finni/finni-a1_poses@4x.png",
+      "data": "hires/night/finni/finni-a1_poses@4x.json",
+      "frame_px": [
+        117,
+        117
+      ],
+      "tags": [
+        "sleep-1",
+        "joy-1",
+        "sleep-2",
+        "joy-2",
+        "sleep-3",
+        "joy-3",
+        "sleep-4",
+        "joy-4"
+      ],
+      "source": "Team art (ChatGPT image generation, batch G7, 29.09), one variant per pose; tools/finni_walk_g7.py",
+      "status": "final"
+    },
+    "finni-a2": {
+      "sheet": "hires/night/finni/finni-a2_poses@4x.png",
+      "data": "hires/night/finni/finni-a2_poses@4x.json",
+      "frame_px": [
+        114,
+        110
+      ],
+      "tags": [
+        "sleep-1",
+        "joy-1",
+        "sleep-2",
+        "joy-2",
+        "sleep-3",
+        "joy-3",
+        "sleep-4",
+        "joy-4"
+      ],
+      "source": "Team art (ChatGPT image generation, batch G7, 29.09), one variant per pose; tools/finni_walk_g7.py",
+      "status": "final"
+    },
+    "finni-a3": {
+      "sheet": "hires/night/finni/finni-a3_poses@4x.png",
+      "data": "hires/night/finni/finni-a3_poses@4x.json",
+      "frame_px": [
+        116,
+        119
+      ],
+      "tags": [
+        "sleep-1",
+        "joy-1",
+        "sleep-2",
+        "joy-2",
+        "sleep-3",
+        "joy-3",
+        "sleep-4",
+        "joy-4"
+      ],
+      "source": "Team art (ChatGPT image generation, batch G7, 29.09), one variant per pose; tools/finni_walk_g7.py",
+      "status": "final"
     }
   }
 }
