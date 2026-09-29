@@ -508,40 +508,44 @@
       "status": "ready"
     },
     "food_soup": {
-      "image": "hires/items/food_regular@4x.png",
+      "image": "hires/night/items/food_soup@4x.png",
       "size_px": [
         64,
-        58
-      ],
-      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
-      "status": "placeholder"
-    },
-    "food_syrniki": {
-      "image": "hires/items/food_regular@4x.png",
-      "size_px": [
-        64,
-        58
-      ],
-      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
-      "status": "placeholder"
-    },
-    "food_burger": {
-      "image": "hires/items/food_tasty@4x.png",
-      "size_px": [
-        63,
         64
       ],
-      "source": "Временно картинка food_tasty (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
-      "status": "placeholder"
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a bowl of chicken noodle soup with carrot slices and dill, and a slice of bread beside it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame, no tray» (tools/night_art.py, source assets/gen-sdxl/night/food_soup.png). Final asset comes from Denis.",
+      "status": "placeholder",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)"
     },
-    "food_fish": {
-      "image": "hires/items/food_regular@4x.png",
+    "food_syrniki": {
+      "image": "hires/night/items/food_syrniki@4x.png",
       "size_px": [
         64,
-        58
+        62
       ],
-      "source": "Временно картинка food_regular (29.09, блюда v0.5): своего арта у блюда ещё нет — финальные ассеты даёт Денис.",
-      "status": "placeholder"
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 52, 768x768, prompt «a plate of golden fried cottage cheese pancakes (syrniki) with fresh strawberries and blueberries and a spoon of sour cream, no fork, no cutlery, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame, no tray» (tools/night_art.py, source assets/gen-sdxl/night/food_syrniki.png). Final asset comes from Denis.",
+      "status": "placeholder",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)"
+    },
+    "food_burger": {
+      "image": "hires/night/items/food_burger@4x.png",
+      "size_px": [
+        64,
+        56
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 52, 768x768, prompt «a cheeseburger with lettuce and tomato, and a pile of french fries next to it, on a small paper tray, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame, no tray» (tools/night_art.py, source assets/gen-sdxl/night/food_burger.png). Final asset comes from Denis.",
+      "status": "placeholder",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)"
+    },
+    "food_fish": {
+      "image": "hires/night/items/food_fish@4x.png",
+      "size_px": [
+        64,
+        62
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a baked fish fillet on a plate with steamed broccoli, carrots and a lemon slice, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no frame, no tray» (tools/night_art.py, source assets/gen-sdxl/night/food_fish.png). Final asset comes from Denis.",
+      "status": "placeholder",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)"
     },
     "cloth_cap": {
       "image": "hires/items/cloth_cap@4x.png",
@@ -693,5 +697,8 @@
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "ready"
     }
+  },
+  "night_items": {
+    "_note": "PLACEHOLDER pictures generated the night of 29.09 for proposed content (docs/night-2909/kontent-predlozheniya.md). Not in the game until the rules track adds the id to economy.json. tools/night_art.py"
   }
 }

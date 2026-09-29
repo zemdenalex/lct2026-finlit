@@ -1,0 +1,137 @@
+"""Night run 29.09 (art/content track): PLACEHOLDER pictures for dishes, generated locally with SDXL.
+
+    python tools/night_art.py gen [id ...]     # one image at a time, 768 px, stops if free VRAM < 3 GB
+    python tools/night_art.py build [id ...]   # background off, trim, @4x, registry entries
+    python tools/night_art.py sheet            # contact sheet of all night pictures (for looking at them)
+    python tools/sync_app_art.py               # then copy into the app
+
+Everything here is a PLACEHOLDER: Denis draws the final assets (prompts: docs/night-2909/prompty-eda-i-komnata.txt).
+Sources go to assets/gen-sdxl/night/, results to assets/hires/night/ — nothing existing is overwritten.
+Same model, LoRA strength, tail and size as tools/hires_generated.py items (see there for the reasoning).
+Dishes that already exist in economy.json get their own picture by changing `items.<id>.image` in the registry;
+dishes that are only proposed (docs/night-2909/kontent-predlozheniya.md) live under `night_items`.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hires_generated as hg  # noqa: E402
+from hires_art import save  # noqa: E402
+
+ROOT = hg.ROOT
+SRC = ROOT / "assets" / "gen-sdxl" / "night"
+MIN_FREE_MB = 3000
+SIZE = "768x768"
+
+# id: (prompt head, seed, extra tail, fixes). Existing dishes first (economy.json food.options), then proposals.
+DISHES = {
+    "food_soup": ("a bowl of chicken noodle soup with carrot slices and dill, and a slice of bread beside it", 51,
+                  ", no frame, no tray", {}),
+    "food_syrniki": ("a plate of golden fried cottage cheese pancakes (syrniki) with fresh strawberries and "
+                     "blueberries and a spoon of sour cream, no fork, no cutlery", 52, ", no frame, no tray", {}),
+    "food_burger": ("a cheeseburger with lettuce and tomato, and a pile of french fries next to it, on a small paper tray", 52,
+                    ", no frame, no tray", {}),
+    "food_fish": ("a baked fish fillet on a plate with steamed broccoli, carrots and a lemon slice", 51,
+                  ", no frame, no tray", {}),
+}
+EXISTING = {"food_soup", "food_syrniki", "food_burger", "food_fish"}
+OUT_DIR = "night/items"
+
+
+def free_mb() -> int:
+    out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True).stdout.split()
+    return int(out[0])
+
+
+def gen(ids: list[str], force: bool) -> None:
+    SRC.mkdir(parents=True, exist_ok=True)
+    for iid in ids:
+        out = SRC / f"{iid}.png"
+        if out.exists() and not force:
+            continue
+        free = free_mb()
+        if free < MIN_FREE_MB:
+            sys.exit(f"STOP: free VRAM {free} MB < {MIN_FREE_MB} MB — not generating {iid}")
+        head, seed, extra, _ = DISHES[iid]
+        prompt = f"{head}, {hg.ITEM_TAIL}{extra}"
+        print(f"[{iid}] free VRAM {free} MB", flush=True)
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "sdxl_pixel.py"), "--prompt", prompt,
+                            "--seed", str(seed), "--size", SIZE, "--lora-strength", "0.6", "--out", str(out),
+                            "--timeout", "300"], cwd=ROOT)
+        if r.returncode:
+            sys.exit(f"STOP: generation of {iid} failed ({r.returncode})")
+
+
+def build(ids: list[str]) -> None:
+    reg_path = ROOT / "assets" / "registry.json"
+    reg = json.loads(reg_path.read_text(encoding="utf-8"))
+    night = reg.setdefault("night_items", {})
+    night["_note"] = ("PLACEHOLDER pictures generated the night of 29.09 for proposed content "
+                      "(docs/night-2909/kontent-predlozheniya.md). Not in the game until the rules track adds the "
+                      "id to economy.json. tools/night_art.py")
+    hg.ITEM_SRC = SRC
+    with tempfile.TemporaryDirectory() as work:
+        for iid in ids:
+            if not (SRC / f"{iid}.png").exists():
+                print("skip (no source):", iid)
+                continue
+            head, seed, extra, fixes = DISHES[iid]
+            hg.FIXES[iid] = fixes
+            im = hg.item_image(iid, Path(work))
+            k = hg.ITEM_SIDE * hg.ITEM_DENSITY / max(im.size)
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+            png = save(im, f"{OUT_DIR}/{iid}@{hg.ITEM_DENSITY}x.png")
+            entry = {
+                "image": png,
+                "size_px": [round(im.width / hg.ITEM_DENSITY), round(im.height / hg.ITEM_DENSITY)],
+                "source": f"PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed {seed}, "
+                          f"{SIZE}, prompt «{head}, {hg.ITEM_TAIL}{extra}» (tools/night_art.py, source "
+                          f"assets/gen-sdxl/night/{iid}.png). Final asset comes from Denis.",
+                "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M "
+                           "(docs/sdacha/12-storonnie-komponenty.md)",
+                "status": "placeholder",
+            }
+            if iid in EXISTING:
+                reg["items"][iid].update(entry)
+            else:
+                night[iid] = entry
+            print(iid, png, entry["size_px"])
+    reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def sheet() -> None:
+    files = sorted((ROOT / "assets" / "hires" / "night").rglob("*@4x.png"))
+    cell = 256
+    cols = 4
+    rows = (len(files) + cols - 1) // cols
+    img = Image.new("RGBA", (cols * cell, rows * cell), (239, 233, 223, 255))
+    for i, f in enumerate(files):
+        im = Image.open(f).convert("RGBA")
+        im.thumbnail((cell - 8, cell - 8))
+        img.paste(im, ((i % cols) * cell + 4, (i // cols) * cell + 4), im)
+    out = ROOT / "assets" / "gen-sdxl" / "night" / "_sheet.png"
+    img.save(out)
+    print(out, len(files))
+
+
+def main() -> None:
+    cmd, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), [a for a in sys.argv[2:] if not a.startswith("--")]
+    ids = rest or list(DISHES)
+    if cmd == "gen":
+        gen(ids, "--force" in sys.argv)
+    elif cmd == "build":
+        build(ids)
+    elif cmd == "sheet":
+        sheet()
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
