@@ -990,5 +990,56 @@
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "placeholder"
     }
+  },
+  "finni_walk": {
+    "_note": "PLACEHOLDER walk frames per look (night 29.09): tag walk-<look>. Not in `finni` so lists over all species keep working. tools/finni_walk_night.py",
+    "finni-a1": {
+      "sheet": "hires/night/finni/finni-a1_walk@4x.png",
+      "data": "hires/night/finni/finni-a1_walk@4x.json",
+      "frame_px": [
+        86,
+        117
+      ],
+      "tags": [
+        "walk-1",
+        "walk-2",
+        "walk-3",
+        "walk-4"
+      ],
+      "source": "PLACEHOLDER (night 29.09): walk-1 = the real walk of look 1 from the ChatGPT uploads; other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
+      "status": "placeholder"
+    },
+    "finni-a2": {
+      "sheet": "hires/night/finni/finni-a2_walk@4x.png",
+      "data": "hires/night/finni/finni-a2_walk@4x.json",
+      "frame_px": [
+        88,
+        117
+      ],
+      "tags": [
+        "walk-1",
+        "walk-2",
+        "walk-3",
+        "walk-4"
+      ],
+      "source": "PLACEHOLDER (night 29.09): walk-1 = the real walk of look 1 from the ChatGPT uploads; other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
+      "status": "placeholder"
+    },
+    "finni-a3": {
+      "sheet": "hires/night/finni/finni-a3_walk@4x.png",
+      "data": "hires/night/finni/finni-a3_walk@4x.json",
+      "frame_px": [
+        70,
+        101
+      ],
+      "tags": [
+        "walk-1",
+        "walk-2",
+        "walk-3",
+        "walk-4"
+      ],
+      "source": "PLACEHOLDER (night 29.09): other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
+      "status": "placeholder"
+    }
   }
 }
