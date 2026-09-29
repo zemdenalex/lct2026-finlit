@@ -1249,7 +1249,7 @@ class FakeWorld implements World {
     _unallocated += _pocketMoney;
     _incomeThisWeek = _pocketMoney;
     _write(WorldLedgerKind.weekStarted,
-        'Неделя $_weekNo: стипендия $_pocketMoney, ⚡ $_energy');
+        'Неделя $_weekNo: стипендия $_pocketMoney, ⚡ ${energyShown(_energy)}');
     _phase = WeekPhase.planning;
     return WorldResult(
       ok: true,
@@ -1651,7 +1651,7 @@ class FakeWorld implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$gain 😊 и +$_carryEnergy ⚡ на следующую неделю.'
+          ? 'Финни выспался: +$gain 😊 и +${energyShown(_carryEnergy)} ⚡ на следующую неделю.'
           : 'Финни лёг спать.',
       nextStep: money < _weeklyBill
           ? 'На счета не хватает ${_weeklyBill - money} — посмотрим, что можно сделать'

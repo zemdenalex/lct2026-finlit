@@ -136,6 +136,17 @@ void _contractC2(NewWorld newWorld) {
     expect(w.snapshot.moodReason.code, 'mood.family_help');
   });
 
+  // Ловит (смоук 29.09 после слияния еды): ⚡ «на следующую неделю» после
+  // сна печаталась сырым double — «+1.0 ⚡». Ребёнку — как на полосе: «+1».
+  test('сон: ⚡ на следующую неделю без «.0» и точки', () {
+    final World w = newWorld();
+    w.startWeek();
+    w.plan(needs: 0, wants: 0, goal: 0);
+    final WorldResult r = w.sleep();
+    expect(r.reason, contains('⚡'));
+    expect(r.reason, isNot(contains(RegExp(r'\d\.\d'))), reason: r.reason);
+  });
+
   // Защищает: нехватка на счета называется, даже если помощь семьи не
   // понадобилась и 😊 за это не штрафуется. Уронит: причина берётся только
   // из записей, изменивших 😊, — тогда итоги говорят «радость остыла».

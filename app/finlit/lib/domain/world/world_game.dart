@@ -1669,7 +1669,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$dh 😊 и +$carry ⚡ на следующую неделю.'
+          ? 'Финни выспался: +$dh 😊 и +${energyShown(carry)} ⚡ на следующую неделю.'
           : 'Финни лёг спать.',
       nextStep: money < bill
           ? 'На счета не хватает ${bill - money} — посмотрим, что можно сделать'
