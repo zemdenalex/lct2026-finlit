@@ -280,6 +280,36 @@ void main() {
     });
   }
 
+  // Ловит (критерии ночи §4): после смены нет урока-решения; решение не
+  // двигает монеты; итог не начинается с «Что мы поняли»; кнопки решений
+  // меньше 48 dp в портрете 360 × 640 при шрифте 1,3.
+  testWidgets('после смены — урок: решение, итог «Что мы поняли», ≥ 48 dp',
+      (WidgetTester tester) async {
+    final World world = _living(worldKinds.last); // мир из content/
+    ok(world.demoUnlockAllJobs()); // выгульщик — смена одной кнопкой
+    await pumpWorldScreen(
+        tester, const JobPlayScreen(args: JobPlayArgs('dog_walker')),
+        world: world, textScale: 1.3);
+    await _tap(tester, 'job:start');
+    await _tap(tester, 'game:placeholder:do');
+    expect(
+        find.byKey(const ValueKey<String>('lesson:situation')), findsOneWidget);
+    final Finder choice = find.byKey(const ValueKey<String>('lesson:cushion'));
+    await tester.ensureVisible(choice);
+    expect(tester.getSize(choice).height, greaterThanOrEqualTo(48));
+    final int goal = world.snapshot.goal;
+    await _tap(tester, 'lesson:cushion');
+    expect(world.snapshot.goal, greaterThan(goal));
+    final Finder done = find.byKey(const ValueKey<String>('lesson:result'));
+    expect(
+        find.descendant(
+            of: done, matching: find.textContaining('Что мы поняли')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey<String>('lesson:situation')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final WorldKind kind in worldKinds) {
     testWidgets('ползунок «на цель» переносит выбранную сумму · $kind',
         (WidgetTester tester) async {

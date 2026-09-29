@@ -51,7 +51,7 @@
 `billMissed`, `jobStarted`, `jobPayout`, `goalSliderDeposit`, `leisure`, `sleep`, `energyOut`,
 `eventShown`, `eventChoice`, `petBought`, `transportBought`, `homeBought`, `itemOwned`,
 `activePetChanged`, `petTapHappiness`, `familyHelp`, `simulationRun`, `parentBonus`,
-`stageChanged`, `dayPassed`, `techBought` (куплена техника — цель), `mealEaten` (Финни поел: `args.foodId`, `args.price`; монеты из
+`stageChanged`, `dayPassed`, `lessonChoice` (урок после смены: `args.jobId`, `choiceId`, `title`, `word`), `techBought` (куплена техника — цель), `mealEaten` (Финни поел: `args.foodId`, `args.price`; монеты из
 НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу). Из общих видов (`LedgerKind`) новый мир использует `pocketMoney`,
 `planConfirmed`, `purchase`, `savingsWithdraw`, `periodClosed`. Выборы без денег
 (`WorldChoiceKind`): `goalChosen`, `foodChosen` (домашнее меню — что Финни ест дома за
@@ -130,6 +130,7 @@
 |---|---|
 | `consultant` | `sets[]` — 4 набора по 3 товара (`items[]` с характеристиками), покупатель (`customer.line`, `budget`, `best_fit`, реплики `feedback_*`) |
 | `accountant` | помощник бухгалтера студсовета — схема консультанта: `sets[]` — 3 набора (автобус, угощение, принтер), `customer` — староста со сметой; `texts` — подписи экрана вместо «товаров» и «сканера» (`sort_intro`, `check`, `check_wait`, `all_ok`, `pick`) |
+| `lessons` (не работа) | урок после смены по id работы: `topic` (budget / savings / payments), `title`, `situation`, `understood` («что мы поняли»), `word` + `word_term` (Словарик), `choices[]` — 2–3: `label`, `effects` (`goal_share`, `need_share` — доля оплаты смены 0..1; `spend`; `happiness`), `finni` |
 | `university` (не работа) | вуз Финни на доске «Требуется…»: `title`, `intro` (почему открыты финансовые работы), `cards[]` (`title`, `text`, `source` — настоящий источник, без ссылок), `adult_note` — адреса источников, только в разделе взрослого |
 | `cashier` | `coins[]`, `bills[]`, `customers_per_shift` 2, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`; `change` — для людей, сдачу считает код), `feedback` (`{diff}` — на сколько ошибся) |
 | `gardener` | `duration_sec` 30, `beds` 6, `grid` [столбцы, строки], интервалы засыхания, пороги `great_share` / `ok_share`, строки итога, спокойный темп `calm_turns` / `calm_wilt_turns` |

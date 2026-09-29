@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import '../phrases.dart';
 import 'contract.dart';
+import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
@@ -1420,6 +1421,56 @@ class WorldGame implements World {
       coins: pay,
       energy: -spent,
       happiness: _state.happiness - happinessBefore,
+    );
+  }
+
+  @override
+  LessonOffer? get pendingLesson {
+    final String? job = _state.lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) return null;
+    return lessonOffer(l,
+        pay: _state.lessonPay, free: _state.free, want: _state.want);
+  }
+
+  @override
+  WorldResult resolveLesson(String choiceId) {
+    final String? job = _state.lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) {
+      return const WorldResult.refused('lesson.none', 'Сейчас урока нет.');
+    }
+    final WorldLessonChoice? c = l.choice(choiceId);
+    if (c == null) {
+      return WorldResult.refused(
+          'lesson.unknown', 'Такого варианта нет: $choiceId.');
+    }
+    final LessonMove m = lessonMove(c,
+        pay: _state.lessonPay, free: _state.free, want: _state.want);
+    if (m.block != null) return m.block!.refusal;
+    final ResourceSnapshot before = _state.snapshot;
+    _write(WorldLedgerKind.lessonChoice, 'lesson.choice',
+        free: -(m.toGoal + m.toNeed + m.fromFree),
+        want: -m.fromWant,
+        goal: m.toGoal,
+        need: m.toNeed,
+        happiness: _happinessDelta(c.happiness),
+        args: <String, Object?>{
+          'jobId': l.jobId,
+          'choiceId': c.id,
+          'title': l.title,
+          'topic': l.topic,
+          'word': l.word,
+        });
+    final ResourceSnapshot after = _state.snapshot;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'lesson.choice',
+      reason: lessonReason(l, c),
+      nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
+      coins: after.available - before.available,
+      goal: after.goal - before.goal,
+      happiness: after.happiness - before.happiness,
     );
   }
 

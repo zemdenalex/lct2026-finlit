@@ -44,6 +44,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
   double _score = 0;
   WorldResult? _deposit;
+
+  /// Итог урока после смены (критерии ночи §4).
+  WorldResult? _lesson;
   double _toGoal = 0;
   int _round = 0;
 
@@ -92,9 +95,63 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       _result = r;
       _score = s;
       _toGoal = 0;
+      _lesson = null;
       _stage = _Stage.result;
     });
     if (r.ok) context.cue(Cue.earn);
+  }
+
+  void _chooseLesson(String choiceId) {
+    final WorldResult r =
+        context.read<WorldState>().act((World w) => w.resolveLesson(choiceId));
+    setState(() => _lesson = r);
+    if (r.ok) context.cue(Cue.done);
+  }
+
+  /// Урок после смены: ситуация и 2–3 решения с последствием; после
+  /// выбора — «Что мы поняли…» и новое слово (критерии ночи §4).
+  List<Widget> _lessonBlock(BuildContext context, World world, String jobId) {
+    final WorldResult? done = _lesson;
+    if (done != null) {
+      return <Widget>[
+        KeyedSubtree(
+          key: const ValueKey<String>('lesson:result'),
+          child: _Note(
+              icon: done.ok ? Icons.lightbulb_rounded : Icons.info_rounded,
+              text: done.nextStep == null
+                  ? done.reason
+                  : '${done.reason} ${done.nextStep}.'),
+        ),
+        const SizedBox(height: Gap.sm),
+      ];
+    }
+    final LessonOffer? l = world.pendingLesson;
+    if (l == null || l.jobId != jobId) return const <Widget>[];
+    return <Widget>[
+      Text(l.title,
+          key: const ValueKey<String>('lesson:title'),
+          style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: Gap.xs),
+      Text(l.situation,
+          key: const ValueKey<String>('lesson:situation'),
+          style: gameText(context)),
+      const SizedBox(height: Gap.sm),
+      for (final LessonChoiceView c in l.choices) ...<Widget>[
+        OutlinedButton(
+          key: ValueKey<String>('lesson:${c.id}'),
+          style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(TapSize.min),
+              alignment: Alignment.centerLeft,
+              side: const BorderSide(color: WorldColors.needs, width: 2)),
+          onPressed: c.available ? () => _chooseLesson(c.id) : null,
+          child: PicText(
+              c.preview.isEmpty ? c.label : '${c.label} (${c.preview.text})',
+              style: const TextStyle(fontSize: 16)),
+        ),
+        const SizedBox(height: Gap.xs),
+      ],
+      const SizedBox(height: Gap.sm),
+    ];
   }
 
   void _depositNow() {
@@ -356,8 +413,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
       ],
       <Widget>[
+        if (!land) const SizedBox(height: Gap.md),
+        ..._lessonBlock(context, ws.world, _args?.jobId ?? ''),
         if (slider) ...<Widget>[
-          if (!land) const SizedBox(height: Gap.md),
           Text('Сколько отложить на цель? ${_toGoal.round()}',
               key: const ValueKey<String>('job:slider:value'),
               style: text.titleMedium),

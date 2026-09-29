@@ -103,6 +103,73 @@ class WorldTech {
   final List<String> unlocks;
 }
 
+/// Вариант урока после смены (`jobs.json → lessons.<job>.choices[]`).
+/// Доли — от оплаты этой смены, округляются до десятков.
+class WorldLessonChoice {
+  const WorldLessonChoice({
+    required this.id,
+    required this.label,
+    required this.finni,
+    this.goalShare = 0,
+    this.needShare = 0,
+    this.spend = 0,
+    this.happiness = 0,
+  });
+
+  final String id;
+  final String label;
+
+  /// Реплика Финни после выбора.
+  final String finni;
+
+  /// Доля оплаты смены: из кошелька в ЦЕЛЬ (`goal_share`).
+  final double goalShare;
+
+  /// Доля оплаты смены: из кошелька в НУЖНО (`need_share`).
+  final double needShare;
+
+  /// Потратить столько монет: из кошелька, потом из ХОЧУ (`spend`).
+  final int spend;
+  final int happiness;
+}
+
+/// Урок после смены (Денис 29.09, 938; критерии ночи §4): ситуация, связанная
+/// с работой, и 2–3 варианта с последствием. Тексты — `jobs.json → lessons`.
+class WorldLesson {
+  const WorldLesson({
+    required this.jobId,
+    required this.topic,
+    required this.title,
+    required this.situation,
+    required this.understood,
+    required this.word,
+    required this.wordTerm,
+    required this.choices,
+  });
+
+  final String jobId;
+
+  /// Тема ТЗ: `budget`, `savings`, `payments`.
+  final String topic;
+  final String title;
+  final String situation;
+
+  /// «Что мы поняли» — первая фраза итога.
+  final String understood;
+
+  /// Новое слово Словарика: id (`glossary.json`) и само слово.
+  final String word;
+  final String wordTerm;
+  final List<WorldLessonChoice> choices;
+
+  WorldLessonChoice? choice(String id) {
+    for (final WorldLessonChoice c in choices) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+}
+
 /// Самая дешёвая техника с возможностью [ability] (`computer` → ноутбук),
 /// или null — такую возможность техника не даёт.
 WorldTech? cheapestTechFor(WorldConfig c, String ability) {
@@ -253,6 +320,7 @@ class WorldConfig {
     this.pets = _pets,
     this.transports = _transports,
     this.techs = _techs,
+    this.lessons = const <WorldLesson>[],
     this.clothes = _clothes,
     this.decor = _decor,
     this.leisure = _leisure,
@@ -392,6 +460,13 @@ class WorldConfig {
 
   /// Техника — цели, которые открывают работы.
   final List<WorldTech> techs;
+
+  /// Уроки после смен (`jobs.json → lessons`). По умолчанию пусто: тексты
+  /// живут только в файле, как у событий.
+  final List<WorldLesson> lessons;
+
+  WorldLesson? lesson(String jobId) =>
+      _find(lessons, (WorldLesson l) => l.jobId == jobId);
   final List<WorldItem> clothes;
   final List<WorldItem> decor;
   final List<WorldLeisure> leisure;

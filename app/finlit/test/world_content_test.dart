@@ -141,6 +141,16 @@ void main() {
     );
   });
 
+  // Защищает: битый урок называет поле (критерии §4 п. 10).
+  test('урок: доля вне 0..1 — ошибка с путём', () async {
+    await expectFieldError(
+      'jobs.json',
+      <Object>['lessons', 'accountant', 'choices', 1, 'effects', 'goal_share'],
+      (_) => 2,
+      'lessons.accountant.choices[1].effects.goal_share: доля от 0 до 1',
+    );
+  });
+
   test('копия в assets совпадает с content/ в корне репозитория', () async {
     // Правят content/, а в сборку едет assets/: забытая копия — это игра
     // на старых числах при зелёном симуляторе.
