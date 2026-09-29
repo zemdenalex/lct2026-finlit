@@ -62,10 +62,13 @@ class _RoomScreenState extends State<RoomScreen>
   /// действия.
   String? _nearFree;
 
-  late final JoystickDriver _drive = JoystickDriver(this, onStep: _step);
-
-  /// Где на сцене джойстик (px сцены) — туда Финни не заходит.
-  Rect? _stickArea;
+  /// Двигатель джойстика — создаётся при первом касании ручки. 🔴 Не
+  /// `late final`: иначе dispose() создавал бы тикер уже после
+  /// деактивации (TickerMode ищет предка — падение на Flutter 3.41.7, CI
+  /// 29.09), если ручку ни разу не трогали.
+  JoystickDriver? _driveOrNull;
+  JoystickDriver get _drive =>
+      _driveOrNull ??= JoystickDriver(this, onStep: _step);
 
   /// Скорость хода джойстиком: полвысоты комнаты в секунду — через всю
   /// комнату меньше чем за 2 с.
@@ -73,7 +76,7 @@ class _RoomScreenState extends State<RoomScreen>
 
   @override
   void dispose() {
-    _drive.dispose();
+    _driveOrNull?.dispose();
     super.dispose();
   }
 
@@ -87,14 +90,7 @@ class _RoomScreenState extends State<RoomScreen>
           o.dx.clamp(g.walk.left, g.walk.right).toDouble(),
           o.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
         );
-    // Под джойстиком Финни не прячется: шаг туда не делается, вдоль края —
-    // можно (ревью 29.09).
-    final Rect? pad = _stickArea;
-    bool free(Offset o) => pad == null || !g.finniOnScreen(o).overlaps(pad);
-    Offset kept = clampIn(to);
-    if (!free(kept)) kept = clampIn(Offset(to.dx, from.dy));
-    if (!free(kept)) kept = clampIn(Offset(from.dx, to.dy));
-    if (!free(kept)) kept = from;
+    final Offset kept = clampIn(to);
     setState(() {
       _free = kept;
       _moving = true;
@@ -115,6 +111,49 @@ class _RoomScreenState extends State<RoomScreen>
         'piggy' => _go(WorldRoutes.piggy),
         _ => _go(WorldRoutes.city),
       };
+
+  /// Кнопка действия у предмета — в том углу сцены, где она не ложится
+  /// на Финни (ревью 29.09: «Копилка» сидела у него на лице): справа
+  /// вверху, справа внизу, слева под табличкой имени, слева внизу.
+  Widget _nearAt(BoxConstraints box, String object) {
+    final RoomGeometry? g = _geo;
+    final Offset? at = _free;
+    final Rect? finni = g == null || at == null ? null : g.finniOnScreen(at);
+    // Ширина места под кнопку: подпись ужимается в нём (FittedBox).
+    final double w = math.min(180, box.maxWidth - 2 * Gap.xs);
+    const double h = TapSize.min + 24;
+    const double left = Gap.xs;
+    final List<(Rect, Alignment)> spots = <(Rect, Alignment)>[
+      (
+        Rect.fromLTWH(box.maxWidth - Gap.xs - w, Gap.xs, w, h),
+        Alignment.topRight
+      ),
+      (
+        Rect.fromLTWH(
+            box.maxWidth - Gap.xs - w, box.maxHeight - Gap.xs - h, w, h),
+        Alignment.bottomRight
+      ),
+      (Rect.fromLTWH(Gap.xs, 56, w, h), Alignment.topLeft),
+      (
+        Rect.fromLTWH(left, box.maxHeight - Gap.xs - h, w, h),
+        Alignment.bottomLeft
+      ),
+    ];
+    final (Rect r, Alignment a) = spots.firstWhere(
+        ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
+        orElse: () => spots.first);
+    return Positioned.fromRect(
+      rect: r,
+      child: Align(
+        alignment: a,
+        child: _NearButton(
+          key: const ValueKey<String>('room:near'),
+          label: _nearLabel(object),
+          onTap: () => _actNear(object),
+        ),
+      ),
+    );
+  }
 
   /// Подпись кнопки действия у предмета.
   static String _nearLabel(String object) => switch (object) {
@@ -399,40 +438,22 @@ class _RoomScreenState extends State<RoomScreen>
     // кнопки внизу работают как раньше. У предмета — кнопка его действия.
     final bool stick = context.motionOnListening;
     final String? nearFree = _nearFree;
+    // Джойстик — вне сцены (ревью 29.09: в углу сцены он закрывал Финни и
+    // дверь): в портрете слева от «Сейчас», в альбомной — в правом
+    // столбце. У предмета — кнопка его действия, не на Финни.
+    final Widget? joystick = stick
+        ? Joystick(
+            key: const ValueKey<String>('room:joystick'),
+            size: 96,
+            onChanged: _stick)
+        : null;
     final Widget sceneWithStick =
         LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
-      _stickArea = stick
-          ? Rect.fromLTWH(Gap.xs, box.maxHeight - Gap.xs - 96, 96, 96)
-          : null;
       return Stack(
         fit: StackFit.expand,
         children: <Widget>[
           scene,
-          if (stick)
-            Positioned(
-              left: Gap.xs,
-              bottom: Gap.xs,
-              child: Joystick(
-                  key: const ValueKey<String>('room:joystick'),
-                  size: 96,
-                  onChanged: _stick),
-            ),
-          if (nearFree != null)
-            // Вверху справа: внизу у пола она ложилась на предмет и на самого
-            // Финни (ревью 29.09).
-            Positioned(
-              right: Gap.xs,
-              top: Gap.xs,
-              left: Gap.xs,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: _NearButton(
-                  key: const ValueKey<String>('room:near'),
-                  label: _nearLabel(nearFree),
-                  onTap: () => _actNear(nearFree),
-                ),
-              ),
-            ),
+          if (nearFree != null) _nearAt(box, nearFree),
         ],
       );
     });
@@ -568,7 +589,10 @@ class _RoomScreenState extends State<RoomScreen>
                                     alignment: Alignment.centerRight,
                                     child: tools),
                                 nowCard,
-                                const Spacer(),
+                                if (joystick != null)
+                                  Expanded(child: Center(child: joystick))
+                                else
+                                  const Spacer(),
                                 const SizedBox(height: Gap.sm),
                                 buttons,
                               ],
@@ -598,7 +622,16 @@ class _RoomScreenState extends State<RoomScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    nowCard,
+                    if (joystick == null)
+                      nowCard
+                    else
+                      Row(
+                        children: <Widget>[
+                          joystick,
+                          const SizedBox(width: Gap.sm),
+                          Expanded(child: nowCard),
+                        ],
+                      ),
                     const SizedBox(height: Gap.sm),
                     buttons,
                   ],
@@ -1062,6 +1095,7 @@ class _NearButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
               child: Center(
                 widthFactor: 1,
+                heightFactor: 1,
                 // Крупный шрифт на узком экране: подпись ужимается, а не
                 // наезжает на джойстик.
                 child: FittedBox(

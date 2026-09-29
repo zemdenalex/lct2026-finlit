@@ -329,7 +329,7 @@ class RoomGeometry {
 
   /// Полуширина и рост Финни в долях высоты фона.
   static const double halfWidth = 0.13;
-  static const double height = 0.27;
+  static const double height = 0.33;
 
   /// Где на сцене Финни с ногами в [at] (px сцены).
   Rect finniOnScreen(Offset at) {
@@ -341,17 +341,12 @@ class RoomGeometry {
   /// Предмет, у которого стоит Финни в [at]: ближайший не дальше 0,12
   /// высоты фона от ног. Нет такого — null.
   String? nearest(Offset at) {
+    // Расстояние — до места у предмета (низ по центру), а не до его
+    // прямоугольника: зона кровати в арте широкая и накрывала дверь рядом.
     String? best;
-    double bestD = unit * 0.12;
+    double bestD = unit * 0.18;
     for (final MapEntry<String, Rect> e in objects.entries) {
-      final Rect r = e.value;
-      final double dx = at.dx < r.left
-          ? r.left - at.dx
-          : (at.dx > r.right ? at.dx - r.right : 0);
-      final double dy = at.dy < r.top
-          ? r.top - at.dy
-          : (at.dy > r.bottom ? at.dy - r.bottom : 0);
-      final double d = math.sqrt(dx * dx + dy * dy);
+      final double d = (e.value.bottomCenter - at).distance;
       if (d <= bestD) {
         bestD = d;
         best = e.key;
@@ -661,9 +656,12 @@ class RoomScene extends StatelessWidget {
           floorY != null ? floorY + (sh - floorY) * 0.05 : home.dy - sh * 0.08;
       final double yMax =
           math.max(yMin, math.min(sh, (h - top) / k) - sh * 0.02);
+      // Сверху: голова (рост Финни) не выше края кадра — у копилки на
+      // полке уши срезались (ревью 29.09).
+      final double headRoom = -top / k + sh * (RoomGeometry.height + 0.01);
       final Rect walkArea = Rect.fromLTRB(
           -left / k + margin,
-          math.min(yMin, home.dy),
+          math.min(math.max(yMin, headRoom), home.dy),
           (w - left) / k - margin,
           math.max(yMax, home.dy));
       final Offset feet = finniFree ?? Offset(finniX, home.dy);
@@ -685,7 +683,9 @@ class RoomScene extends StatelessWidget {
       // Глубина: середина кровати (передний план — кровать и коробки
       // упираются в низ кадра, её нижний край недостижим) и низ
       // холодильника.
-      final double? frontLine = slots.taps['bed']?.center.dy;
+      final Rect? bedZone = slots.taps['bed'];
+      final double? frontLine =
+          bedZone == null ? null : bedZone.top + bedZone.height * 0.75;
       final double? fridgeLine = placed['fridge']?.bottom;
       final bool behindFront =
           finniFree != null && frontLine != null && feet.dy < frontLine;

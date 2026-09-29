@@ -243,8 +243,8 @@ class _FinniNote extends StatelessWidget {
         key: const ValueKey<String>('jobs:finni'),
         // Одна строка без лишних полей: первая работа видна без прокрутки
         // на 360 × 640 при шрифте 1,3 (ревью 28d9a1f).
-        padding: const EdgeInsets.symmetric(
-            horizontal: Gap.sm, vertical: Gap.xs),
+        padding:
+            const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
           borderRadius: BorderRadius.circular(Radii.chip),

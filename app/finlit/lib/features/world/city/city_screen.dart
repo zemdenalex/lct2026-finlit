@@ -480,7 +480,13 @@ class _CityMapState extends State<_CityMap>
   /// Ручка отведена — кадры ходьбы.
   bool _moving = false;
 
-  late final JoystickDriver _drive = JoystickDriver(this, onStep: _step);
+  /// Двигатель джойстика — создаётся при первом касании ручки. 🔴 Не
+  /// `late final`: иначе dispose() создавал бы тикер уже после
+  /// деактивации (TickerMode ищет предка — падение на Flutter 3.41.7, CI
+  /// 29.09), если ручку ни разу не трогали.
+  JoystickDriver? _driveOrNull;
+  JoystickDriver get _drive =>
+      _driveOrNull ??= JoystickDriver(this, onStep: _step);
 
   /// Скорость хода джойстиком, px карты в секунду: через весь город за ~3 с.
   static const double _speed = 150;
@@ -504,7 +510,7 @@ class _CityMapState extends State<_CityMap>
   @override
   void dispose() {
     widget.stick.removeListener(_onStick);
-    _drive.dispose();
+    _driveOrNull?.dispose();
     super.dispose();
   }
 

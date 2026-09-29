@@ -122,5 +122,8 @@ class JoystickDriver {
     onStep(dt, _dir);
   }
 
-  void dispose() => _ticker.dispose();
+  void dispose() {
+    if (_ticker.isActive) _ticker.stop();
+    _ticker.dispose();
+  }
 }

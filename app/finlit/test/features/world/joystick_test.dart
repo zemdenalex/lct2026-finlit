@@ -299,8 +299,12 @@ void main() {
             finni.isEmpty ? Rect.fromLTWH(f.dx - 1, f.dy - 1, 2, 2) : finni;
         expect(body.left, greaterThanOrEqualTo(scene.left - 1), reason: '$dir');
         expect(body.right, lessThanOrEqualTo(scene.right + 1), reason: '$dir');
-        expect(body.overlaps(pad.deflate(8)), isFalse,
-            reason: '$dir: $body под джойстиком $pad');
+        final Rect under = body.intersect(pad);
+        final double part = under.width <= 0 || under.height <= 0
+            ? 0
+            : under.width * under.height / (body.width * body.height);
+        // Джойстик вне сцены — Финни под ним не бывает.
+        expect(part, 0, reason: '$dir: $body за джойстиком $pad');
       }
     });
 
@@ -333,4 +337,45 @@ void main() {
     expect(
         File(OnboardingScript.path).readAsStringSync().contains('−'), isFalse);
   });
+
+  // Ревью 29.09: у копилки на полке уши Финни срезались верхом кадра, а
+  // кнопка «Копилка» ложилась ему на лицо.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets(
+        '${o.key}: Финни целиком в кадре у каждого предмета, '
+        'кнопка не на нём', (WidgetTester tester) async {
+      await pump(tester, size: o.value);
+      final Rect scene = tester.getRect(find.byType(RoomScene));
+      final Finder near = find.byKey(const ValueKey<String>('room:near'));
+      for (final (String key, String word) in <(String, String)>[
+        ('room:piggy', 'Копилка'),
+        ('room:fridge', 'Холодильник'),
+        ('room:door', 'Дверь'),
+        ('room:bed', 'Кровать'),
+      ]) {
+        final Finder label =
+            find.descendant(of: near, matching: find.textContaining(word));
+        final Rect thing = tester.getRect(find.byKey(ValueKey<String>(key)));
+        for (int i = 0; i < 60 && label.evaluate().isEmpty; i++) {
+          // К месту у предмета — низ по центру, там и стоят.
+          final Offset d = thing.bottomCenter - feet(tester);
+          if (d.distance < 1) break;
+          final TestGesture g = await hold(tester, d / d.distance, 100);
+          await g.up();
+          await tester.pump();
+        }
+        expect(label, findsOneWidget,
+            reason: '$key: Финни дошёл; ноги ${feet(tester)}, '
+                'свободно ${tester.widget<RoomScene>(find.byType(RoomScene)).finniFree}, '
+                'предмет $thing, джойстик ${tester.getRect(stick)}');
+        final Rect finni =
+            tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
+        expect(finni.top, greaterThanOrEqualTo(scene.top - 1), reason: key);
+        expect(finni.left, greaterThanOrEqualTo(scene.left - 1), reason: key);
+        expect(finni.right, lessThanOrEqualTo(scene.right + 1), reason: key);
+        expect(tester.getRect(near).overlaps(finni.deflate(4)), isFalse,
+            reason: '$key: кнопка ${tester.getRect(near)} на Финни $finni');
+      }
+    });
+  }
 }
