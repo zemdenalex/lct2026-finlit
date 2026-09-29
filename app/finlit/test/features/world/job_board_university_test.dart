@@ -44,6 +44,8 @@ void main() {
       await tester.scrollUntilVisible(title, 200,
           scrollable: find.byType(Scrollable).first);
       expect(title, findsOneWidget);
+      // Работы с замками — выше вуза (ревью 2b58bdb §3.3).
+      expect(tester.getRect(lock).top, lessThan(tester.getRect(title).top));
       final Finder card =
           find.byKey(const ValueKey<String>('jobs:uni:three_envelopes'));
       await tester.scrollUntilVisible(card, 200,
@@ -54,6 +56,38 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('http'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    // Ловит (ревью 2b58bdb §3.3): до плана недели замок писал только
+    // «Сначала план недели» — ребёнок не видел, что купить, чтобы работа
+    // открылась.
+    testWidgets('до плана недели замок всё равно называет вещь и цену',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      expect(w.phase, WeekPhase.planning);
+      await pumpWorldScreen(tester, const JobBoardScreen(), world: w);
+      final JobOffer programmer = w.offer('programmer', variant: 'easy')!;
+      final Finder lock =
+          find.byKey(const ValueKey<String>('jobs:lock:programmer/easy'));
+      await tester.scrollUntilVisible(lock, 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(
+          find.descendant(
+              of: lock, matching: find.text(programmer.lockedReason!)),
+          findsOneWidget);
+      expect(programmer.lockedReason,
+          contains('${w.catalogItem('tech_laptop')!.price}'));
+      // Подсказка про план — отдельной строкой в той же плашке.
+      final Finder blocked =
+          find.byKey(const ValueKey<String>('jobs:blocked:programmer/easy'));
+      expect(
+          find.descendant(
+              of: blocked,
+              matching: find.textContaining(programmer.blockReason!.text)),
+          findsOneWidget);
+      expect(programmer.blockReason!.text,
+          isNot(contains(programmer.lockedReason!)));
     });
   });
 }
