@@ -108,8 +108,8 @@ void main() {
             final WorldState ws = WorldState(stageWorld(stage));
             await pumpCity(tester, state: ws, size: size, variant: v);
             // Спрайт прочитан: зона касания — размер картинки, а не коробка-заглушка.
-            // Парк стадии (@4x, по ширине ромба клетки 128): деревня 128 × 78,5,
-            // город 128 × 98, Москва 128 × 97,5.
+            // Парк стадии (@4x, 96 в ширину): деревня 96 × 59, город 96 × 74,25,
+            // Москва 96 × 73,5.
             // Масштаб карты: целый, а в альбомной, где карта при 1× выше
             // экрана, — дробный по высоте.
             final double k = tester
@@ -119,11 +119,11 @@ void main() {
             final Size park = tester.getSize(
                 find.byKey(const ValueKey<String>('city:building:park')));
             final double parkH = switch (stage) {
-              WorldStage.village => 78.5,
-              WorldStage.town => 98,
-              WorldStage.moscow => 97.5,
+              WorldStage.village => 59,
+              WorldStage.town => 74.25,
+              WorldStage.moscow => 73.5,
             };
-            expect(park.width, closeTo(128 * k, 0.5));
+            expect(park.width, closeTo(96 * k, 0.5));
             expect(park.height, closeTo(parkH * k, 0.5));
             // Башни Москва-Сити — только в Москве и целиком внутри карты.
             final Finder towers = find.byWidgetPredicate((Widget w) =>
