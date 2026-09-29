@@ -228,8 +228,15 @@ def download_image(host, port, img, out_path):
     )
     url = f"http://{host}:{port}/view?{qs}"
     req = urllib.request.Request(url)
-    with _OPENER.open(req, timeout=60) as resp:
-        data = resp.read()
+    try:
+        with _OPENER.open(req, timeout=8) as resp:
+            data = resp.read()
+    except OSError:
+        # ComfyUI 0.37 sometimes never answers /view (29.09 night): read the file from its output folder.
+        local = os.path.join(COMFY_ROOT, "ComfyUI", img.get("type", "output"), img.get("subfolder", ""),
+                             img["filename"])
+        with open(local, "rb") as f:
+            data = f.read()
     os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(data)
