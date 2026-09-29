@@ -35,6 +35,16 @@ World livingWorld(WorldKind kind) {
   return w;
 }
 
+/// Ник и облик выбраны, неделя 1 ждёт плана: знакомство идёт сценками в
+/// комнате.
+World scenesWorld(WorldKind kind) {
+  final World w = kind.make(
+      onboarding: const OnboardingProgress(
+          step: OnboardingProgress.stepMoney, nickname: 'Кот'));
+  ok(w.startWeek());
+  return w;
+}
+
 World reviewWorld(WorldKind kind) {
   final World w = livingWorld(kind);
   ok(w.sleep());
@@ -60,6 +70,7 @@ Map<String, (Widget, World Function())> worldScreens(WorldKind kind) {
   World living() => livingWorld(kind);
   return <String, (Widget, World Function())>{
     'S0 онбординг': (const WorldOnboardingScreen(), kind.make),
+    'S0 сценки': (const WorldOnboardingScreen(), () => scenesWorld(kind)),
     'S1 комната': (const RoomScreen(), living),
     'S2 город': (const CityScreen(), living),
     'S4 магазин': (const WorldShopScreen(), living),

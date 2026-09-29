@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+/// Сценки знакомства в комнате — `assets/content/world/onboarding.json`
+/// (исходник `content/onboarding.json`).
+///
+/// После ника и облика Финни сам рассказывает о себе, трёх конвертах,
+/// копилке, холодильнике и двери — короткими репликами (Денис, 29.09).
+/// Тексты — только в файле (ТЗ 3.2.3): код знает порядок сцен и что
+/// показать под репликой, но не слова.
+///
+/// Приложение читает файл до первого кадра (`main.dart`) и отдаёт через
+/// `Provider<OnboardingScript>`; экран без провайдера читает бандл сам.
+class OnboardingScript {
+  const OnboardingScript({
+    required this.scenes,
+    required this.envelopes,
+    required this.skip,
+  });
+
+  static const String path = 'assets/content/world/onboarding.json';
+
+  /// Разбор файла. Битое поле — [FormatException] с путём до поля: файл
+  /// проверяет тест, до сборки, а не ребёнок на экране.
+  factory OnboardingScript.parse(String json) {
+    final Object? root = jsonDecode(json);
+    if (root is! Map<String, Object?>) {
+      throw const FormatException('onboarding.json: ждали объект');
+    }
+    final Object? env = root['envelopes'];
+    final Object? scenes = root['scenes'];
+    final Object? skip = root['skip'];
+    if (env is! Map<String, Object?>) {
+      throw const FormatException('onboarding.json → envelopes: ждали объект');
+    }
+    if (scenes is! List<Object?> || scenes.isEmpty) {
+      throw const FormatException('onboarding.json → scenes: ждали список');
+    }
+    if (skip is! String) {
+      throw const FormatException('onboarding.json → skip: ждали строку');
+    }
+    String text(Object? v, String at) => v is String && v.isNotEmpty
+        ? v
+        : throw FormatException('onboarding.json → $at: ждали строку');
+    final List<OnboardingScene> list = <OnboardingScene>[
+      for (int i = 0; i < scenes.length; i++)
+        OnboardingScene._parse(scenes[i], 'scenes[$i]'),
+    ];
+    for (final SceneKind k in <SceneKind>[SceneKind.plan, SceneKind.goal]) {
+      if (list.where((OnboardingScene s) => s.kind == k).length != 1) {
+        throw FormatException(
+            'onboarding.json → scenes: сцена kind=${k.name} нужна ровно одна');
+      }
+    }
+    return OnboardingScript(
+      scenes: list,
+      envelopes: (
+        need: text(env['need'], 'envelopes.need'),
+        want: text(env['want'], 'envelopes.want'),
+        goal: text(env['goal'], 'envelopes.goal'),
+      ),
+      skip: skip,
+    );
+  }
+
+  final List<OnboardingScene> scenes;
+
+  /// Смысл трёх конвертов одной строкой — под конвертами в сцене `show:
+  /// envelopes` и под степперами плана (ТЗ 2.5.1.1: три решения объяснены,
+  /// даже если ребёнок пропустил разговор).
+  final ({String need, String want, String goal}) envelopes;
+
+  /// Подпись кнопки «Пропустить».
+  final String skip;
+
+  /// Номер сцены плана: с неё продолжают после «Пропустить» и после
+  /// перезапуска в фазе плана.
+  int get planIndex => scenes.indexWhere((OnboardingScene s) => s.isPlan);
+
+  /// Номер сцены цели: с неё продолжают, когда план уже подтверждён.
+  int get goalIndex => scenes.indexWhere((OnboardingScene s) => s.isGoal);
+}
+
+/// Что делает ребёнок в сцене.
+enum SceneKind {
+  /// Финни говорит; «Дальше» — следующая реплика.
+  talk,
+
+  /// План первой недели — конверты.
+  plan,
+
+  /// Первая цель.
+  goal,
+}
+
+/// Одна сцена: реплики Финни, к чему он подходит, что показать под текстом.
+class OnboardingScene {
+  const OnboardingScene({
+    required this.id,
+    required this.kind,
+    required this.lines,
+    required this.help,
+    this.focus,
+    this.showEnvelopes = false,
+  });
+
+  factory OnboardingScene._parse(Object? v, String at) {
+    if (v is! Map<String, Object?>) {
+      throw FormatException('onboarding.json → $at: ждали объект');
+    }
+    final Object? id = v['id'];
+    final Object? kind = v['kind'];
+    final Object? lines = v['lines'];
+    final Object? help = v['help'];
+    final Object? focus = v['focus'];
+    final Object? show = v['show'];
+    if (id is! String || id.isEmpty) {
+      throw FormatException('onboarding.json → $at.id: ждали строку');
+    }
+    final SceneKind? k =
+        SceneKind.values.where((SceneKind s) => s.name == kind).firstOrNull;
+    if (k == null) {
+      throw FormatException(
+          'onboarding.json → $at.kind: talk, plan или goal, а не $kind');
+    }
+    if (lines is! List<Object?> ||
+        lines.isEmpty ||
+        lines.any((Object? l) => l is! String || l.isEmpty)) {
+      throw FormatException(
+          'onboarding.json → $at.lines: ждали непустой список строк');
+    }
+    if (help is! String || help.isEmpty) {
+      throw FormatException('onboarding.json → $at.help: ждали строку');
+    }
+    if (focus != null && (focus is! String || !sceneFocuses.contains(focus))) {
+      throw FormatException('onboarding.json → $at.focus: '
+          'одно из ${sceneFocuses.join(', ')} или null, а не $focus');
+    }
+    if (show != null && show != 'envelopes') {
+      throw FormatException(
+          'onboarding.json → $at.show: envelopes или нет поля, а не $show');
+    }
+    return OnboardingScene(
+      id: id,
+      kind: k,
+      lines: lines.cast<String>(),
+      help: help,
+      focus: focus as String?,
+      showEnvelopes: show == 'envelopes',
+    );
+  }
+
+  /// К чему Финни может подойти в комнате.
+  static const Set<String> sceneFocuses = <String>{
+    'finni',
+    'piggy',
+    'fridge',
+    'door',
+    'bed',
+  };
+
+  final String id;
+  final SceneKind kind;
+  final List<String> lines;
+  final String help;
+
+  /// Предмет комнаты, к которому Финни подходит сам и который подсвечен.
+  final String? focus;
+
+  /// Под репликой — три конверта со смыслом.
+  final bool showEnvelopes;
+
+  bool get isPlan => kind == SceneKind.plan;
+  bool get isGoal => kind == SceneKind.goal;
+}
+
+/// Подстановки в репликах: `{nick}`, `{name}`, `{pool}`, `{bill}`,
+/// `{saved}`. Числа считает мир — в файле их нет.
+String fillLine(String line, Map<String, String> values) => line
+    .replaceAllMapped(RegExp(r'\{(\w+)\}'), (Match m) => values[m[1]] ?? m[0]!);

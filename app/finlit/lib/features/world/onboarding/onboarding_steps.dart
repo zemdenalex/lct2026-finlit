@@ -13,26 +13,21 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 
-/// Шаги S0 «Финни переезжает». Состояние держит `WorldOnboardingScreen`,
-/// здесь — только то, что видно.
+/// Регистрация S0 (ник, облик и имя) и то, что показывают сценки знакомства
+/// под репликой Финни: конверты, план недели, выбор цели. Состояние держит
+/// `WorldOnboardingScreen`, здесь — только то, что видно.
 
 const TextStyle _text =
     TextStyle(fontSize: 18, height: 1.4, color: WorldColors.text);
 const TextStyle _soft =
     TextStyle(fontSize: 16, height: 1.4, color: WorldColors.textSoft);
 
-/// Подсказка «?» для шага.
-String onboardingHint(int step, String finniName) => switch (step) {
-      0 => 'Здесь живёт $finniName. Каждую неделю приходят монеты, '
-          'а ты решаешь, что с ними делать.',
-      1 => 'НУЖНО — счета: еда и жильё. ХОЧУ — всё приятное. '
-          'ЦЕЛЬ — копилка на мечту.',
-      2 => 'Ник — игровое имя. Настоящее имя писать не надо.',
-      3 => 'Выбери, мальчик это или девочка, зверька и цвет. '
-          'Имя можно оставить «Финни».',
-      4 => 'Разложи монеты по конвертам. Кнопки «−» и «+» меняют сумму '
-          'на 50. Что не разложишь — останется в кошельке.',
-      _ => 'Цель — то, на что копим. Её можно сменить потом в копилке.',
+/// Подсказка «?» для шага регистрации: 0 — ник, 1 — облик и имя. Сценки
+/// берут подсказку из `onboarding.json`.
+String registrationHint(int step) => switch (step) {
+      0 => 'Ник — игровое имя. Настоящее имя писать не надо.',
+      _ => 'Выбери, мальчик это или девочка, зверька и цвет — Финни сразу '
+          'покажет облик. Имя можно оставить «Финни».',
     };
 
 /// Названия видов Финни (`assets/registry.json → finni`).
@@ -156,108 +151,50 @@ class _Finni extends StatelessWidget {
   }
 }
 
-// ───────────────────────────── 1 ─────────────────────────────
+// ─────────────────────────── конверты ───────────────────────────
 
-class IntroStep extends StatelessWidget {
-  const IntroStep({
-    super.key,
-    required this.registry,
-    required this.profile,
-    this.showArt = true,
-  });
+/// Три конверта со смыслом (ТЗ 2.5.1.1, 2.5.5.4): под репликой Финни в
+/// сценке про конверты. Смысл — из `onboarding.json → envelopes`.
+class EnvelopeCards extends StatelessWidget {
+  const EnvelopeCards(
+      {super.key, required this.need, required this.want, required this.goal});
 
-  final AssetRegistry? registry;
-  final WorldProfile profile;
-
-  /// Комната с Финни внутри страницы. В альбомной её рисует левая панель.
-  final bool showArt;
+  final String need;
+  final String want;
+  final String goal;
 
   @override
-  Widget build(BuildContext context) => _Page(
-        title: 'Финни переезжает',
-        text: 'Финни снял первую комнату. Помоги ему жить на свои монеты '
-            'и накопить на мечту.',
-        children: <Widget>[
-          if (showArt) ...<Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Radii.envelope),
-              child: ColoredBox(
-                color: SceneColors.wall,
-                child: SizedBox(
-                  height: 168,
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: <Widget>[
-                      Positioned.fill(
-                        child: OverflowBox(
-                          maxWidth: double.infinity,
-                          maxHeight: double.infinity,
-                          child: PixelImage(registry?.room()),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: Gap.xs),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            _Finni(registry: registry, profile: profile),
-                            const SizedBox(width: Gap.sm),
-                            const Text('🧳',
-                                style: TextStyle(fontSize: 40),
-                                semanticsLabel: 'чемодан'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: Gap.md),
-          ],
-          const Text(
-              'Работай, плати за жильё, копи на питомца '
-              'или велосипед. Всё решаешь ты.',
-              style: _soft),
-        ],
-      );
-}
-
-// ───────────────────────────── 2 ─────────────────────────────
-
-class DecisionsStep extends StatelessWidget {
-  const DecisionsStep({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _Page(
-        title: 'Три решения',
-        text: 'С каждой монетой можно сделать одно из трёх.',
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _Decision(
+              key: const ValueKey<String>('envelope:need'),
               color: WorldColors.needs,
               bg: WorldColors.needsBg,
               title: 'НУЖНО',
-              text: 'Потратить на важное: еду и жильё.'),
-          SizedBox(height: Gap.sm),
+              text: need),
+          const SizedBox(height: Gap.xs),
           _Decision(
+              key: const ValueKey<String>('envelope:want'),
               color: WorldColors.wants,
               bg: WorldColors.wantsBg,
               title: 'ХОЧУ',
-              text: 'Потратить на приятное: кафе, кино, вещи.'),
-          SizedBox(height: Gap.sm),
+              text: want),
+          const SizedBox(height: Gap.xs),
           _Decision(
+              key: const ValueKey<String>('envelope:goal'),
               color: WorldColors.goal,
               bg: WorldColors.goalBg,
               title: 'ЦЕЛЬ',
-              text: 'Отложить на мечту — питомца или велосипед.'),
+              text: goal),
         ],
       );
 }
 
 class _Decision extends StatelessWidget {
   const _Decision(
-      {required this.color,
+      {super.key,
+      required this.color,
       required this.bg,
       required this.title,
       required this.text});
@@ -271,18 +208,19 @@ class _Decision extends StatelessWidget {
   Widget build(BuildContext context) => Panel(
         color: bg,
         edge: color,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(title, style: AppType.title(18, color: color)),
-            const SizedBox(height: Gap.xs),
-            Text(text, style: _text),
-          ],
+        padding:
+            const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
+        child: Text.rich(
+          TextSpan(children: <InlineSpan>[
+            TextSpan(text: '$title  ', style: AppType.title(16, color: color)),
+            TextSpan(text: text),
+          ]),
+          style: _soft.copyWith(color: WorldColors.text),
         ),
       );
 }
 
-// ───────────────────────────── 3 ─────────────────────────────
+// ──────────────────────────── ник ────────────────────────────
 
 class NickStep extends StatelessWidget {
   const NickStep(
@@ -313,7 +251,7 @@ class NickStep extends StatelessWidget {
       );
 }
 
-// ───────────────────────────── 4 ─────────────────────────────
+// ─────────────────────────── облик ───────────────────────────
 
 class LookStep extends StatelessWidget {
   const LookStep({
@@ -528,14 +466,19 @@ class _LookTile extends StatelessWidget {
   }
 }
 
-// ───────────────────────────── 5 ─────────────────────────────
+// ──────────────────────────── план ────────────────────────────
 
-class MoneyStep extends StatelessWidget {
-  const MoneyStep({
+/// План первой недели в сценке: пришло · три степпера со смыслом конверта
+/// · остаток. План уже подтверждён — только итог по конвертам.
+///
+/// Смысл конвертов ([meanings]) стоит прямо под названием: ребёнок, который
+/// пропустил разговор, всё равно видит три решения (ТЗ 2.5.1.1).
+class PlanEditor extends StatelessWidget {
+  const PlanEditor({
     super.key,
     required this.snapshot,
     required this.planning,
-    required this.reason,
+    required this.meanings,
     required this.needs,
     required this.wants,
     required this.goal,
@@ -544,9 +487,11 @@ class MoneyStep extends StatelessWidget {
 
   final ResourceSnapshot snapshot;
 
-  /// Ждёт ли мир плана. Нет — план уже подтверждён, шаг только показывает.
+  /// Ждёт ли мир плана. Нет — план уже подтверждён, видно только итог.
   final bool planning;
-  final String? reason;
+
+  /// Смысл НУЖНО, ХОЧУ, ЦЕЛЬ — из `onboarding.json → envelopes`.
+  final ({String need, String want, String goal}) meanings;
   final int needs;
   final int wants;
   final int goal;
@@ -556,71 +501,70 @@ class MoneyStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int pool = snapshot.unallocated;
-    final int left = pool - needs - wants - goal;
-    final List<Widget> rows = planning
-        ? <Widget>[
-            _Stepper(
-              id: 'need',
-              title: 'НУЖНО',
-              hint: 'Счета недели: ${snapshot.weeklyBill}',
-              color: WorldColors.needs,
-              value: needs,
-              canAdd: left >= _step,
-              onSet: (int v) => onChange(v, wants, goal),
-            ),
-            _Stepper(
-              id: 'want',
-              title: 'ХОЧУ',
-              color: WorldColors.wants,
-              value: wants,
-              canAdd: left >= _step,
-              onSet: (int v) => onChange(needs, v, goal),
-            ),
-            _Stepper(
-              id: 'goal',
-              title: 'ЦЕЛЬ',
-              hint: 'В копилке уже ${snapshot.goal}',
-              color: WorldColors.goal,
-              value: goal,
-              canAdd: left >= _step,
-              onSet: (int v) => onChange(needs, wants, v),
-            ),
-            const SizedBox(height: Gap.xs),
-            Text(
-              left > 0
-                  ? 'Не разложено: $left — останется в кошельке.'
-                  : planAllSpentLine,
-              style: _soft,
-            ),
-          ]
-        : <Widget>[
-            const Text('План недели готов.', style: _text),
-            const SizedBox(height: Gap.sm),
-            Wrap(
-              spacing: Gap.md,
-              runSpacing: Gap.sm,
-              children: <Widget>[
-                _Sum('НУЖНО', snapshot.need, WorldColors.needs),
-                _Sum('ХОЧУ', snapshot.want, WorldColors.wants),
-                _Sum('ЦЕЛЬ', snapshot.goal, WorldColors.goal),
-              ],
-            ),
-          ];
-    return _Page(
-      title: 'Первые монеты',
-      text: reason ?? 'Разложи монеты недели по конвертам.',
-      children: <Widget>[
-        if (planning)
-          Row(
+    if (!planning) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const Text('План недели готов.', style: _text),
+          const SizedBox(height: Gap.xs),
+          Wrap(
+            spacing: Gap.md,
+            runSpacing: Gap.xs,
             children: <Widget>[
-              const Flexible(child: Text('Пришло:', style: _text)),
-              const SizedBox(width: Gap.sm),
-              Coins(pool, size: 22),
+              _Sum('НУЖНО', snapshot.need, WorldColors.needs),
+              _Sum('ХОЧУ', snapshot.want, WorldColors.wants),
+              _Sum('ЦЕЛЬ', snapshot.goal, WorldColors.goal),
             ],
           ),
-        const SizedBox(height: Gap.sm),
-        ...rows,
+        ],
+      );
+    }
+    final int pool = snapshot.unallocated;
+    final int left = pool - needs - wants - goal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Flexible(child: Text('Пришло:', style: _text)),
+            const SizedBox(width: Gap.sm),
+            Coins(pool, size: 22),
+          ],
+        ),
+        const SizedBox(height: Gap.xs),
+        _Stepper(
+          id: 'need',
+          title: 'НУЖНО',
+          hint: '${meanings.need}. Счета: ${snapshot.weeklyBill}',
+          color: WorldColors.needs,
+          value: needs,
+          canAdd: left >= _step,
+          onSet: (int v) => onChange(v, wants, goal),
+        ),
+        _Stepper(
+          id: 'want',
+          title: 'ХОЧУ',
+          hint: meanings.want,
+          color: WorldColors.wants,
+          value: wants,
+          canAdd: left >= _step,
+          onSet: (int v) => onChange(needs, v, goal),
+        ),
+        _Stepper(
+          id: 'goal',
+          title: 'ЦЕЛЬ',
+          hint: '${meanings.goal}. Уже есть: ${snapshot.goal}',
+          color: WorldColors.goal,
+          value: goal,
+          canAdd: left >= _step,
+          onSet: (int v) => onChange(needs, wants, v),
+        ),
+        Text(
+          left > 0
+              ? 'Не разложено: $left — останется в кошельке.'
+              : planAllSpentLine,
+          style: _soft,
+        ),
       ],
     );
   }
@@ -670,48 +614,50 @@ class _Stepper extends StatelessWidget {
           padding:
               const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
           edge: color,
-          child: Row(
+          // Смысл конверта — под рядом во всю ширину: рядом с кнопками в
+          // узкой панели он ломался по слову на строку.
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(title, style: AppType.title(16, color: color)),
-                    if (hint != null) Text(hint!, style: _soft),
-                  ],
-                ),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                      child:
+                          Text(title, style: AppType.title(16, color: color))),
+                  _RoundButton(
+                    key: ValueKey<String>('minus:$id'),
+                    icon: Icons.remove,
+                    label: '$title: меньше',
+                    onTap: value >= PlanEditor._step
+                        ? () => onSet(value - PlanEditor._step)
+                        : null,
+                  ),
+                  SizedBox(
+                    width: 64,
+                    // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('$value',
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: AppType.number(18, color: WorldColors.text)),
+                    ),
+                  ),
+                  _RoundButton(
+                    key: ValueKey<String>('plus:$id'),
+                    icon: Icons.add,
+                    label: '$title: больше',
+                    onTap: canAdd
+                        ? () => onSet(value + PlanEditor._step)
+                        : () => ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(const SnackBar(
+                              key: ValueKey<String>('plan:full'),
+                              content: Text(planAllSpentHint))),
+                  ),
+                ],
               ),
-              _RoundButton(
-                key: ValueKey<String>('minus:$id'),
-                icon: Icons.remove,
-                label: '$title: меньше',
-                onTap: value >= MoneyStep._step
-                    ? () => onSet(value - MoneyStep._step)
-                    : null,
-              ),
-              SizedBox(
-                width: 64,
-                // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('$value',
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                      style: AppType.number(18, color: WorldColors.text)),
-                ),
-              ),
-              _RoundButton(
-                key: ValueKey<String>('plus:$id'),
-                icon: Icons.add,
-                label: '$title: больше',
-                onTap: canAdd
-                    ? () => onSet(value + MoneyStep._step)
-                    : () => ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(const SnackBar(
-                          key: ValueKey<String>('plan:full'),
-                          content: Text(planAllSpentHint))),
-              ),
+              if (hint != null) Text(hint!, style: _soft),
             ],
           ),
         ),
@@ -736,14 +682,14 @@ class _RoundButton extends StatelessWidget {
       );
 }
 
-// ───────────────────────────── 6 ─────────────────────────────
+// ──────────────────────────── цель ────────────────────────────
 
-class GoalStep extends StatelessWidget {
-  const GoalStep({
+/// Выбор первой цели в сценке: в копилке · цели с ценой · фраза мира.
+class GoalPicker extends StatelessWidget {
+  const GoalPicker({
     super.key,
     required this.saved,
     required this.goals,
-    required this.finniName,
     required this.chosen,
     required this.reason,
     required this.onChoose,
@@ -753,15 +699,13 @@ class GoalStep extends StatelessWidget {
 
   /// Цели с названием и ценой — из каталога мира ([onboardingGoals]).
   final List<WorldCatalogItem> goals;
-  final String finniName;
   final String? chosen;
   final String? reason;
   final ValueChanged<String> onChoose;
 
   @override
-  Widget build(BuildContext context) => _Page(
-        title: 'Первая цель',
-        text: 'На что копит $finniName? Выбирай сам.',
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
@@ -770,7 +714,7 @@ class GoalStep extends StatelessWidget {
               Coins(saved, size: 22),
             ],
           ),
-          const SizedBox(height: Gap.md),
+          const SizedBox(height: Gap.sm),
           Wrap(
             spacing: Gap.sm,
             runSpacing: Gap.sm,
@@ -790,7 +734,7 @@ class GoalStep extends StatelessWidget {
             ],
           ),
           if (reason != null) ...<Widget>[
-            const SizedBox(height: Gap.md),
+            const SizedBox(height: Gap.sm),
             Text(reason!, style: _text),
           ],
         ],

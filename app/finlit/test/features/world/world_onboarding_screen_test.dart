@@ -4,15 +4,19 @@ import 'package:finlit/data/onboarding_store.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/data/world_save.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
 final Finder _next = find.byKey(const ValueKey<String>('onboarding-next'));
+final Finder _skip = find.byKey(const ValueKey<String>('onboarding:skip'));
+final Finder _planPlus = find.byKey(const ValueKey<String>('plus:need'));
 
 Future<void> _tapNext(WidgetTester tester) async {
   await tester.ensureVisible(_next);
@@ -27,34 +31,49 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// Проходит все шесть шагов; возвращает состояние мира.
+/// Регистрация: ник → облик и имя → «Поехали» (неделя 1 началась).
+Future<void> _register(WidgetTester tester,
+    {String nick = 'Звёздочка', bool customise = true}) async {
+  expect(tester.widget<FilledButton>(_next).onPressed, isNull,
+      reason: 'без ника дальше нельзя');
+  await tester.enterText(
+      find.byKey(const ValueKey<String>('onboarding-nick')), nick);
+  await tester.pump();
+  await _tapNext(tester); // ник → облик
+  if (customise) {
+    final Finder girl = find.byKey(const ValueKey<String>('gender:girl'));
+    await tester.ensureVisible(girl);
+    await tester.tap(girl);
+    await tester.pump();
+    final Finder look = find.byKey(const ValueKey<String>('look:finni-a2:3'));
+    await tester.ensureVisible(look);
+    await tester.tap(look);
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey<String>('onboarding-finni-name')), 'Бублик');
+    await tester.pump();
+  }
+  await _tapNext(tester); // облик → сценки
+}
+
+/// «Дальше» по репликам, пока не откроется сценка плана.
+Future<void> _talkToPlan(WidgetTester tester) async {
+  for (int i = 0; i < 40 && _planPlus.evaluate().isEmpty; i++) {
+    await _tapNext(tester);
+  }
+  expect(_planPlus, findsOneWidget, reason: 'сценки дошли до плана');
+}
+
+/// Проходит регистрацию и все сценки; возвращает состояние мира.
 Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
     {double textScale = 1, Size size = portrait}) async {
   final WorldState ws = await pumpWorldScreen(
       tester, const WorldOnboardingScreen(),
       world: kind.make(), textScale: textScale, size: size);
-  await _tapNext(tester); // 1 → 2
-  await _tapNext(tester); // 2 → 3
-  expect(tester.widget<FilledButton>(_next).onPressed, isNull,
-      reason: 'без ника дальше нельзя');
-  await tester.enterText(
-      find.byKey(const ValueKey<String>('onboarding-nick')), 'Звёздочка');
-  await tester.pump();
-  await _tapNext(tester); // 3 → 4
-  final Finder girl = find.byKey(const ValueKey<String>('gender:girl'));
-  await tester.ensureVisible(girl);
-  await tester.tap(girl);
-  await tester.pump();
-  final Finder look = find.byKey(const ValueKey<String>('look:finni-a2:3'));
-  await tester.ensureVisible(look);
-  await tester.tap(look);
-  await tester.pump();
-  await tester.enterText(
-      find.byKey(const ValueKey<String>('onboarding-finni-name')), 'Бублик');
-  await tester.pump();
-  await _tapNext(tester); // 4 → 5: неделя 1 началась
+  await _register(tester);
   expect(ws.phase, WeekPhase.planning);
-  await _tapNext(tester); // 5 → 6: план 400/0/0
+  await _talkToPlan(tester);
+  await _tapNext(tester); // план по умолчанию: счета — в НУЖНО
   expect(ws.phase, WeekPhase.living);
   expect(tester.widget<FilledButton>(_next).onPressed, isNull,
       reason: 'цель по умолчанию не выбирается');
@@ -62,22 +81,34 @@ Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
   await tester.ensureVisible(goal);
   await tester.tap(goal);
   await _settle(tester);
-  await _tapNext(tester); // 6 → комната
+  for (int i = 0;
+      i < 10 && find.byType(WorldOnboardingScreen).evaluate().isNotEmpty;
+      i++) {
+    await _tapNext(tester); // прощание → комната
+  }
   return ws;
 }
+
+/// Текст на экране целиком (в том числе внутри [Text.rich]).
+Finder _say(String text) => find.byWidgetPredicate(
+    (Widget w) => w is Text && (w.data ?? w.textSpan?.toPlainText()) == text);
 
 /// Ловит: онбординг не доводит мир до недели 1 с планом, теряет выбор
 /// ребёнка или не помещается на маленьком экране с крупным шрифтом.
 void main() {
   forEachWorld((WorldKind kind) {
     testWidgets(
-        'шесть шагов: неделя 1 идёт, план 400 в НУЖНО, профиль сохранён',
+        'ник, облик, сценки: неделя 1 идёт, счета в НУЖНО, профиль сохранён',
         (WidgetTester tester) async {
+      final World fresh = kind.make();
+      ok(fresh.startWeek());
+      final int pool = fresh.snapshot.unallocated;
+      final int bill = fresh.snapshot.weeklyBill;
       final WorldState ws = await _walk(tester, kind);
 
       expect(ws.phase, WeekPhase.living);
       expect(ws.snapshot.weekNo, 1);
-      expect(ws.snapshot.need, 400);
+      expect(ws.snapshot.need, bill < pool ? bill : pool);
       expect(ws.snapshot.want, 0);
       expect(ws.snapshot.unallocated, 0);
       expect(ws.snapshot.activeGoalId, 'pet_fish');
@@ -92,23 +123,128 @@ void main() {
           reason: 'в конце — переход в комнату');
     });
 
-    testWidgets('назад с шага 5 и снова вперёд не начисляет карманные дважды',
-        (WidgetTester tester) async {
-      final WorldState ws = await pumpWorldScreen(
-          tester, const WorldOnboardingScreen(),
+    // Ловит: регистрация снова стала опросником (Денис, 29.09: «только свой
+    // ник и выбор персонажа»). На старом коде первым экраном была
+    // «Финни переезжает», а ник — третьим шагом из шести.
+    testWidgets(
+        'регистрация — только ник, облик и имя; сразу за ней — сценка '
+        'в комнате', (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: kind.make());
-      await _tapNext(tester);
-      await _tapNext(tester);
+      expect(
+          find.byKey(const ValueKey<String>('onboarding-nick')), findsOneWidget,
+          reason: 'первый экран — ник');
+      expect(find.text('Шаг 1 из 2'), findsOneWidget);
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
       await _tapNext(tester);
-      await _tapNext(tester); // шаг 5
+      expect(find.text('Шаг 2 из 2'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((Widget w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('look:')),
+          findsAtLeastNWidgets(9),
+          reason: 'ТЗ 2.5.2.1: не меньше девяти обликов');
+      final TextField name = tester.widget<TextField>(
+          find.byKey(const ValueKey<String>('onboarding-finni-name')));
+      expect(name.controller!.text, OnboardingProgress.defaultFinniName);
+      await _tapNext(tester);
+      final String first = fillLine(contentScript.scenes.first.lines.first,
+          <String, String>{'nick': 'Кот', 'name': 'Финни'});
+      expect(_say(first), findsOneWidget,
+          reason: 'после облика Финни здоровается в комнате');
+      expect(find.byKey(const ValueKey<String>('onboarding:stage')),
+          findsOneWidget);
+    });
+
+    // Ловит: реплики снова зашиты в код (ТЗ 3.2.3) — сценка обязана
+    // показать то, что лежит в файле, с подстановками мира.
+    testWidgets('реплики сценок — из onboarding.json, с ником и числами мира',
+        (WidgetTester tester) async {
+      final OnboardingScript script = OnboardingScript.parse('''
+{
+  "envelopes": {"need": "смысл-нужно", "want": "смысл-хочу", "goal": "смысл-цель"},
+  "skip": "Мимо",
+  "scenes": [
+    {"id": "a", "kind": "talk", "focus": "piggy",
+     "lines": ["Проверка {nick}: счета {bill}"], "help": "помощь {name}"},
+    {"id": "p", "kind": "plan", "focus": null, "lines": ["План {pool}"], "help": "п"},
+    {"id": "g", "kind": "goal", "focus": null, "lines": ["Цель"], "help": "ц"}
+  ]
+}''');
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make(), script: script);
+      await _register(tester, nick: 'Кот', customise: false);
+      expect(_say('Проверка Кот: счета ${ws.snapshot.weeklyBill}'),
+          findsOneWidget);
+      expect(find.text('Мимо'), findsOneWidget);
+      await _tapNext(tester);
+      expect(_say('План ${ws.snapshot.unallocated}'), findsOneWidget);
+    });
+
+    // Ловит: «Пропустить» проглатывает объяснение трёх решений (ТЗ 2.5.1.1)
+    // или сами решения — план и цель ребёнок делает всегда сам.
+    testWidgets(
+        '«Пропустить» ведёт к плану: три конверта со смыслом видны, '
+        'план и цель не пропускаются', (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      expect(_skip, findsOneWidget);
+      await tester.tap(_skip);
+      await _settle(tester);
+      expect(_planPlus, findsOneWidget);
+      expect(ws.phase, WeekPhase.planning, reason: 'план не сделан за ребёнка');
+      for (final String meaning in <String>[
+        contentScript.envelopes.need,
+        contentScript.envelopes.want,
+        contentScript.envelopes.goal,
+      ]) {
+        expect(find.textContaining(meaning), findsOneWidget, reason: meaning);
+      }
+      expect(_skip, findsNothing, reason: 'план не пропускается');
+      await _tapNext(tester);
+      expect(_skip, findsNothing, reason: 'цель не пропускается');
+      expect(tester.widget<FilledButton>(_next).onPressed, isNull);
+    });
+
+    // ТЗ 2.5.1.3. Ловит: «?» в сценке показывает общую подсказку, а не про
+    // то, что Финни сейчас объясняет.
+    testWidgets('«?» в сценке — подсказка этой сценки',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, nick: 'Кот', customise: false);
+      await tester.tap(find.byKey(const ValueKey<String>('onboarding:help')));
+      await _settle(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final String help = fillLine(contentScript.scenes.first.help,
+          <String, String>{'name': OnboardingProgress.defaultFinniName});
+      expect(
+          find.byWidgetPredicate((Widget w) => w is PicText && w.text == help),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'назад из сценок в облик и снова вперёд не начисляет карманные дважды',
+        (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, nick: 'Кот', customise: false);
+      final int pool = ws.snapshot.unallocated;
+      expect(pool, greaterThan(0));
       await tester.tap(find.byTooltip('Назад'));
       await _settle(tester);
-      await _tapNext(tester); // снова шаг 5
+      expect(find.byKey(const ValueKey<String>('onboarding-finni-name')),
+          findsOneWidget,
+          reason: 'из первой сценки назад — облик и имя');
+      await _tapNext(tester); // снова сценки
       expect(ws.snapshot.weekNo, 1);
-      expect(ws.snapshot.unallocated, 400);
+      expect(ws.snapshot.unallocated, pool);
     });
 
     // Переполнение Flex бросает исключение, и тест упадёт на нём.
@@ -128,7 +264,7 @@ void main() {
 
     // Ловит: после перезапуска онбординг начинается с нуля и ник потерян —
     // экран должен продолжить с сохранённого шага (A14).
-    testWidgets('сохранённый шаг 3: экран продолжает с облика, ник на месте',
+    testWidgets('сохранённый шаг облика: экран продолжает с него, ник на месте',
         (WidgetTester tester) async {
       final World world = kind.make(
         onboarding: const OnboardingProgress(
@@ -137,7 +273,7 @@ void main() {
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: world);
       await _settle(tester);
-      expect(find.text('Шаг 4 из 6'), findsOneWidget);
+      expect(find.text('Шаг 2 из 2'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('gender:boy')), findsOneWidget);
 
       await tester.tap(find.byTooltip('Назад'));
@@ -155,8 +291,6 @@ void main() {
           saveOnboarding: (Map<String, Object?> json) async => saved.add(json));
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: world);
-      await _tapNext(tester);
-      await _tapNext(tester);
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
@@ -176,16 +310,17 @@ void main() {
       expect(saved.last['step'], OnboardingProgress.stepMoney);
     });
 
-    // Ловит: цели шага 6 без цены или из списка экранов, а не из каталога мира.
-    testWidgets('цели шага 6 — из каталога мира, цена видна до выбора',
+    // Ловит: цели без цены или из списка экранов, а не из каталога мира;
+    // план подтверждён — экран продолжает со сценки цели, а не с начала.
+    testWidgets('план есть: сценка цели, цели из каталога мира с ценой',
         (WidgetTester tester) async {
       final World world = kind.make();
       ok(world.startWeek());
-      ok(world.plan(needs: 400, wants: 0, goal: 0));
+      ok(world.plan(needs: world.snapshot.unallocated, wants: 0, goal: 0));
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: world);
       await _settle(tester);
-      expect(find.text('Шаг 6 из 6'), findsOneWidget);
+      expect(_planPlus, findsNothing);
       final WorldCatalogItem fish = world.catalogItem('pet_fish')!;
       expect(
           find.byWidgetPredicate((Widget w) =>
@@ -219,6 +354,50 @@ void main() {
     });
   });
 
+  // Ловит: Финни стоит на месте, пока рассказывает про копилку, — первые
+  // шаги по комнате он делает сам (Денис, 941), а предмет подсвечен.
+  testWidgets('сценка копилки: Финни сам подходит к ней, копилка подсвечена',
+      (WidgetTester tester) async {
+    // rootBundle кеширует Future из зоны прошлого теста — арт бы не пришёл.
+    rootBundle.clear();
+    // Сценки открыты сразу: арт комнаты читается под runAsync.
+    final World world = contentWorld(
+        onboarding: const OnboardingProgress(
+            step: OnboardingProgress.stepMoney, nickname: 'Кот'));
+    ok(world.startWeek());
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: world);
+      for (int i = 0; i < 12; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await tester.pump();
+      }
+    });
+    await _settle(tester);
+    final Finder spot = find.byKey(const ValueKey<String>('room:finni:spot'));
+    expect(spot, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('room:piggy')), findsOneWidget,
+        reason: 'арт комнаты загрузился: копилка на месте');
+    final double homeX = tester.getRect(spot).center.dx;
+    final int piggy = contentScript.scenes
+        .indexWhere((OnboardingScene s) => s.focus == 'piggy');
+    for (int i = 0;
+        i < 30 &&
+            find
+                .byKey(const ValueKey<String>('room:focus:piggy'))
+                .evaluate()
+                .isEmpty;
+        i++) {
+      await _tapNext(tester);
+    }
+    expect(piggy, greaterThanOrEqualTo(0));
+    expect(
+        find.byKey(const ValueKey<String>('room:focus:piggy')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3)); // дошёл
+    expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
+        reason: 'Финни переместился к копилке');
+  });
+
   // Ловит: сброс оставляет сохранённый онбординг — после перезапуска
   // ребёнок попадает в середину старого профиля. Проводка — ровно как в
   // main.dart: openSavedWorld → WorldState.persistent.
@@ -243,20 +422,16 @@ void main() {
     expect((await loadOnboarding(storage)).nickname, 'Тест');
   });
 
-  // Телефон Алины 28.09 (портрет): на шаге 5 всё уже в НУЖНО, «+» были
+  // Телефон Алины 28.09 (портрет): в плане всё уже в НУЖНО, «+» были
   // погашены — «кнопки не работают». Настоящее касание «+» теперь объясняет.
   forEachWorld((WorldKind kind) {
-    testWidgets('шаг 5: «+» при остатке 0 говорит, что сделать · ${kind.name}',
+    testWidgets('план: «+» при остатке 0 говорит, что сделать · ${kind.name}',
         (WidgetTester tester) async {
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: kind.make(), size: const Size(393, 851));
-      await _tapNext(tester); // 1 → 2
-      await _tapNext(tester); // 2 → 3
-      await tester.enterText(
-          find.byKey(const ValueKey<String>('onboarding-nick')), 'Звёздочка');
-      await tester.pump();
-      await _tapNext(tester); // 3 → 4
-      await _tapNext(tester); // 4 → 5
+      await _register(tester, customise: false);
+      await tester.tap(_skip);
+      await _settle(tester);
       expect(find.text(planAllSpentLine), findsOneWidget);
       final Finder plus = find.byKey(const ValueKey<String>('plus:want'));
       await tester.ensureVisible(plus);
@@ -264,5 +439,27 @@ void main() {
       await tester.pump();
       expect(find.text(planAllSpentHint), findsOneWidget);
     });
+  });
+
+  // Ловит: правят content/onboarding.json, а в сборку едет старая копия.
+  test('копия onboarding.json в assets совпадает с content/', () {
+    final String root = File('../../content/onboarding.json')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
+    final String asset =
+        File(OnboardingScript.path).readAsStringSync().replaceAll('\r\n', '\n');
+    expect(asset, root,
+        reason: 'скопируй content/onboarding.json в ${OnboardingScript.path}');
+  });
+
+  // Ловит: сценка без реплик или с неизвестным предметом доезжает до
+  // ребёнка пустым облаком — разбор называет поле.
+  test('битая сценка называет поле', () {
+    expect(
+        () => OnboardingScript.parse('{"envelopes": {"need": "a", '
+            '"want": "b", "goal": "c"}, "skip": "s", "scenes": [{"id": "x", '
+            '"kind": "talk", "focus": "sofa", "lines": ["a"], "help": "h"}]}'),
+        throwsA(isA<FormatException>().having((FormatException e) => e.message,
+            'message', contains('scenes[0].focus'))));
   });
 }

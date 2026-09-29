@@ -1,29 +1,39 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:provider/provider.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/fridge_stock.dart';
 import '../home/room_scene.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
+import 'onboarding_script.dart';
 import 'onboarding_steps.dart';
 import '../../../core/world_theme.dart';
 
-/// S0 «Финни переезжает» — шесть шагов первого запуска
-/// (`docs/game/onboarding.md`).
+/// S0 «Финни переезжает»: короткая регистрация, потом сценки в комнате
+/// (Денис, 29.09: «не куча вопросов, как в опроснике, а только свой ник и
+/// выбор персонажа Финни, дальше Финни должен объяснить уже в самой игре»).
 ///
-/// 1 комната и цель игры · 2 три решения · 3 ник · 4 облик и имя Финни ·
-/// 5 первые карманные и конверты (`startWeek` + `plan`) · 6 первая цель
-/// (`chooseGoal`) → комната S1.
+/// Регистрация — два шага: ник · облик и имя Финни (превью сразу). Переход с
+/// облика начинает неделю 1 (`startWeek`). Дальше — комната: Финни сам
+/// подходит к копилке, холодильнику и двери и говорит короткими репликами
+/// из `onboarding.json`; в сценке плана ребёнок раскладывает карманные по
+/// конвертам, в сценке цели — выбирает цель. «Пропустить» ведёт сразу к
+/// плану: план и цель — решения ребёнка, их не пропускают.
+///
+/// Сохранённый шаг мира ([OnboardingProgress]) не менялся: 0–2 — ник,
+/// 3 — облик, 4 — сценки и план, 5 — цель, 6 — готово.
 ///
 /// 🔴 Неделя 1 стартует ровно один раз: `startWeek` зовётся только из
-/// [WeekPhase.onboarding]. Экран, открытый заново посреди онбординга,
+/// [WeekPhase.onboarding]. Экран, открытый заново посреди знакомства,
 /// начинает с шага, который соответствует фазе мира.
 class WorldOnboardingScreen extends StatefulWidget {
   const WorldOnboardingScreen({super.key});
@@ -33,8 +43,8 @@ class WorldOnboardingScreen extends StatefulWidget {
 }
 
 class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
-  static const int _total = 6;
-  static const int _stepNick = OnboardingProgress.stepNickname;
+  /// Шагов регистрации: ник · облик и имя.
+  static const int _regTotal = 2;
   static const int _stepFinni = OnboardingProgress.stepFinni;
   static const int _stepMoney = OnboardingProgress.stepMoney;
   static const int _stepGoal = OnboardingProgress.stepGoal;
@@ -43,18 +53,25 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
       .then<AssetRegistry?>((AssetRegistry r) => r,
           onError: (Object _) => null);
 
+  /// Сценарий сценок: из провайдера (`main.dart`, тесты) или из бандла.
+  late final Future<OnboardingScript> _script;
+  OnboardingScript? _loaded;
+
   late final TextEditingController _nick;
   late final TextEditingController _name;
   late WorldProfile _profile;
+
+  /// Сохранённый шаг: ≤ [_stepFinni] — регистрация, дальше — сценки.
   late int _step;
 
-  /// Раскладка шага 5, пока не подтверждена.
+  /// Сценка и реплика в ней.
+  int _scene = 0;
+  int _line = 0;
+
+  /// Раскладка плана, пока не подтверждена.
   int _needs = 0;
   int _wants = 0;
   int _goal = 0;
-
-  /// Итог `startWeek` — фраза Финни на шаге 5.
-  String? _weekReason;
 
   /// Выбранная цель и фраза мира про неё.
   String? _goalId;
@@ -77,6 +94,25 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     final int resume = saved.resumeFrom(phase: ws.phase, snapshot: ws.snapshot);
     _step = resume > _stepGoal ? _stepGoal : resume;
     if (ws.phase == WeekPhase.planning) _presetPlan(ws.snapshot);
+
+    final OnboardingScript? given = context.read<OnboardingScript?>();
+    _script = given != null
+        ? Future<OnboardingScript>.value(given)
+        : rootBundle
+            .loadString(OnboardingScript.path)
+            .then(OnboardingScript.parse);
+    _loaded = given;
+    if (given != null) {
+      _enterScenes(given);
+    } else {
+      unawaited(_script.then((OnboardingScript s) {
+        if (!mounted) return;
+        setState(() {
+          _loaded = s;
+          _enterScenes(s);
+        });
+      }, onError: (Object _) {}));
+    }
   }
 
   @override
@@ -86,8 +122,28 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     super.dispose();
   }
 
-  /// По умолчанию всё — в НУЖНО, сколько просит счёт недели (400/0/0 на
-  /// первой неделе). Ребёнок может переложить.
+  /// С какой сценки начать: план подтверждён — с цели, иначе с начала.
+  void _enterScenes(OnboardingScript s) {
+    _scene = _step >= _stepGoal ? s.goalIndex : 0;
+    _line = 0;
+  }
+
+  bool get _inScenes => _step >= _stepMoney;
+
+  /// Шаг регистрации: 0 — ник (сохранённые 0–2), 1 — облик и имя.
+  int get _regStep => _step >= _stepFinni ? 1 : 0;
+
+  OnboardingScene? get _current {
+    final OnboardingScript? s = _loaded;
+    if (s == null || !_inScenes) return null;
+    return s.scenes[_scene];
+  }
+
+  bool get _lastScene =>
+      _loaded != null && _scene == _loaded!.scenes.length - 1;
+
+  /// По умолчанию всё — в НУЖНО, сколько просит счёт недели. Ребёнок может
+  /// переложить.
   void _presetPlan(ResourceSnapshot s) {
     final int toBill =
         s.weeklyBill < s.unallocated ? s.weeklyBill : s.unallocated;
@@ -100,18 +156,24 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
 
   String get _finniName {
     final String n = _name.text.trim();
-    return n.isEmpty ? 'Финни' : n;
+    return n.isEmpty ? OnboardingProgress.defaultFinniName : n;
   }
 
-  bool get _canGoOn =>
-      !_busy &&
-      switch (_step) {
-        _stepNick => _nickText.isNotEmpty &&
-            _nickText.length <= OnboardingProgress.maxNameLength,
-        _stepMoney => _canPlan,
-        _stepGoal => _goalId != null,
-        _ => true,
-      };
+  bool get _canGoOn {
+    if (_busy) return false;
+    if (!_inScenes) {
+      return _regStep == 1 ||
+          (_nickText.isNotEmpty &&
+              _nickText.length <= OnboardingProgress.maxNameLength);
+    }
+    final OnboardingScene? sc = _current;
+    if (sc == null) return false;
+    return switch (sc.kind) {
+      SceneKind.talk => true,
+      SceneKind.plan => _canPlan,
+      SceneKind.goal => _goalId != null,
+    };
+  }
 
   bool get _canPlan {
     final WorldState ws = context.read<WorldState>();
@@ -135,10 +197,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         .setFinniLook(species: species, look: look, gender: gender));
   }
 
-  /// Шаг «ник»: мир сохраняет ник и сам переводит на шаг облика.
-  Future<WorldResult> _saveNick(WorldState ws) => ws.setNickname(_nickText);
-
-  /// Шаг «облик и имя»: облик (с выбранным по умолчанию) и имя.
+  /// Облик (с выбранным по умолчанию) и имя.
   Future<WorldResult> _saveLookAndName(WorldState ws) async {
     final WorldResult look = await ws.setFinniLook(
         species: _profile.species,
@@ -152,65 +211,122 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _advance();
+      await (_inScenes ? _nextScene() : _nextRegistration());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _advance() async {
+  Future<void> _nextRegistration() async {
     final WorldState ws = context.read<WorldState>();
-    switch (_step) {
-      case _stepNick:
-        final WorldResult r = await _saveNick(ws);
-        if (!mounted) return;
-        if (!r.ok) return _say(r.reason);
-      case _stepFinni:
-        final WorldResult r = await _saveLookAndName(ws);
-        if (!mounted) return;
-        if (!r.ok) return _say(r.reason);
-        _profile = _profile.copyWith(finniName: ws.onboarding.finniName);
-        if (ws.phase == WeekPhase.onboarding) {
-          final WorldResult w = ws.act((World w) => w.startWeek());
-          if (!w.ok) return _say(w.reason);
-          _weekReason = w.reason;
-          _presetPlan(ws.snapshot);
+    if (_regStep == 0) {
+      final WorldResult r = await ws.setNickname(_nickText);
+      if (!mounted) return;
+      if (!r.ok) return _say(r.reason);
+      setState(() => _step = _stepFinni);
+      return;
+    }
+    final WorldResult r = await _saveLookAndName(ws);
+    if (!mounted) return;
+    if (!r.ok) return _say(r.reason);
+    _profile = _profile.copyWith(finniName: ws.onboarding.finniName);
+    if (ws.phase == WeekPhase.onboarding) {
+      final WorldResult w = ws.act((World w) => w.startWeek());
+      if (!w.ok) return _say(w.reason);
+      _presetPlan(ws.snapshot);
+    }
+    setState(() {
+      _step = _stepMoney;
+      final OnboardingScript? s = _loaded;
+      if (s != null) _enterScenes(s);
+    });
+  }
+
+  Future<void> _nextScene() async {
+    final OnboardingScene? sc = _current;
+    if (sc == null) return;
+    final WorldState ws = context.read<WorldState>();
+    switch (sc.kind) {
+      case SceneKind.talk:
+        if (_line < sc.lines.length - 1) {
+          setState(() => _line++);
+          return;
         }
-      case _stepMoney:
+      case SceneKind.plan:
         if (ws.phase == WeekPhase.planning) {
           final WorldResult r = ws.act(
               (World w) => w.plan(needs: _needs, wants: _wants, goal: _goal));
           if (!r.ok) return _say(r.reason);
         }
-        await ws.setOnboardingStep(_stepGoal);
-        if (!mounted) return;
-      case _stepGoal:
-        await ws.setOnboardingStep(OnboardingProgress.stepDone);
-        if (!mounted) return;
-        unawaited(Navigator.pushReplacementNamed<void, void>(
-            context, WorldRoutes.room));
-        return;
-      default:
-        await ws.setOnboardingStep(_step + 1);
-        if (!mounted) return;
+        if (_step < _stepGoal) {
+          await ws.setOnboardingStep(_stepGoal);
+          if (!mounted) return;
+          _step = _stepGoal;
+        }
+      case SceneKind.goal:
+        break;
     }
-    setState(() => _step++);
+    await _toScene(_scene + 1);
   }
 
-  Future<void> _back() async {
-    if (_step == 0 || _busy) return;
+  /// Сценка [i]; за последней — комната.
+  Future<void> _toScene(int i) async {
+    final OnboardingScript s = _loaded!;
+    if (i < s.scenes.length) {
+      setState(() {
+        _scene = i;
+        _line = 0;
+      });
+      return;
+    }
     final WorldState ws = context.read<WorldState>();
+    await ws.setOnboardingStep(OnboardingProgress.stepDone);
+    if (!mounted) return;
+    unawaited(
+        Navigator.pushReplacementNamed<void, void>(context, WorldRoutes.room));
+  }
+
+  /// «Пропустить»: разговор — да, решения — нет. Сразу к плану недели.
+  void _skip() {
+    final OnboardingScript? s = _loaded;
+    if (s == null || _busy) return;
+    setState(() {
+      _scene = s.planIndex;
+      _line = 0;
+    });
+  }
+
+  bool get _canSkip =>
+      _loaded != null && _inScenes && _scene < _loaded!.planIndex;
+
+  Future<void> _back() async {
+    if (_busy) return;
+    final WorldState ws = context.read<WorldState>();
+    if (_inScenes) {
+      if (_line > 0) return setState(() => _line--);
+      if (_scene > 0) {
+        final OnboardingScene prev = _loaded!.scenes[_scene - 1];
+        return setState(() {
+          _scene--;
+          _line = prev.lines.length - 1;
+        });
+      }
+    } else if (_regStep == 0) {
+      return;
+    }
     setState(() => _busy = true);
     // Уже набранное не теряется: ник и имя сохраняются и при «Назад».
-    if (_step == _stepFinni) await _saveLookAndName(ws);
-    if (_step == _stepNick && _nickText.isNotEmpty) await _saveNick(ws);
-    await ws.setOnboardingStep(_step - 1);
+    if (_regStep == 1 && !_inScenes) await _saveLookAndName(ws);
+    final int to = _inScenes ? _stepFinni : OnboardingProgress.stepNickname;
+    await ws.setOnboardingStep(to);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _step--;
+      _step = to;
     });
   }
+
+  bool get _canBack => _inScenes || _regStep > 0;
 
   void _chooseGoal(String id) {
     final WorldResult r =
@@ -221,7 +337,26 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     });
   }
 
+  /// Подстановки в реплики: числа — от мира, не из файла.
+  Map<String, String> _values(WorldState ws) {
+    final ResourceSnapshot s = ws.snapshot;
+    return <String, String>{
+      'nick': ws.onboarding.nickname,
+      'name': _finniName,
+      'pool':
+          '${ws.phase == WeekPhase.planning ? s.unallocated : s.need + s.want + s.free}',
+      'bill': '${s.weeklyBill}',
+      'saved': '${s.saved}',
+    };
+  }
+
   void _help() {
+    final OnboardingScene? sc = _current;
+    if (sc != null) {
+      showHelp(context, 'Что здесь?',
+          fillLine(sc.help, _values(context.read<WorldState>())));
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -233,51 +368,13 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
       builder: (BuildContext c) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.lg),
-          child: Text(onboardingHint(_step, _finniName),
+          child: Text(registrationHint(_regStep),
               style: const TextStyle(
                   fontSize: 18, height: 1.4, color: WorldColors.text)),
         ),
       ),
     );
   }
-
-  Widget _body(AssetRegistry? reg, WorldState ws, {bool showArt = true}) =>
-      switch (_step) {
-        0 => IntroStep(registry: reg, profile: _profile, showArt: showArt),
-        1 => const DecisionsStep(),
-        _stepNick =>
-          NickStep(controller: _nick, onChanged: () => setState(() {})),
-        _stepFinni => LookStep(
-            registry: reg,
-            profile: _profile,
-            showArt: showArt,
-            name: _name,
-            onPick: (String species, int look) =>
-                _pickLook(species: species, look: look),
-            onGender: (FinniGender g) => _pickLook(gender: g),
-          ),
-        _stepMoney => MoneyStep(
-            snapshot: ws.snapshot,
-            planning: ws.phase == WeekPhase.planning,
-            reason: _weekReason,
-            needs: _needs,
-            wants: _wants,
-            goal: _goal,
-            onChange: (int n, int w, int g) => setState(() {
-              _needs = n;
-              _wants = w;
-              _goal = g;
-            }),
-          ),
-        _ => GoalStep(
-            saved: ws.snapshot.goal,
-            goals: onboardingGoals(ws.world.catalog),
-            finniName: _finniName,
-            chosen: _goalId,
-            reason: _goalReason,
-            onChoose: _chooseGoal,
-          ),
-      };
 
   Widget _backButton() => IconButton(
         tooltip: 'Назад',
@@ -291,23 +388,20 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         onPressed: _help,
       );
 
-  Widget _steps(WorldState ws, {bool showArt = true}) =>
-      FutureBuilder<AssetRegistry?>(
-        future: _registry,
-        builder: (BuildContext c, AsyncSnapshot<AssetRegistry?> s) =>
-            AnimatedSwitcher(
-          duration: context.motion(Motion.state),
-          child: KeyedSubtree(
-            key: ValueKey<int>(_step),
-            child: _body(s.data, ws, showArt: showArt),
-          ),
-        ),
-      );
-
   /// [compact] — альбомная: кнопка 56 dp вместо 64, чтобы шагу осталась
   /// высота.
   Widget _nextButton({bool compact = false}) {
-    final bool last = _step == _total - 1;
+    final OnboardingScene? sc = _current;
+    final String label = !_inScenes
+        ? (_regStep == 0 ? 'Дальше' : 'Поехали')
+        : switch (sc?.kind) {
+            SceneKind.plan
+                when context.read<WorldState>().phase == WeekPhase.planning =>
+              'Готово',
+            SceneKind.talk when _lastScene && _line == sc!.lines.length - 1 =>
+              'В комнату',
+            _ => 'Дальше',
+          };
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
@@ -317,12 +411,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                 minimumSize: const Size.fromHeight(TapSize.min))
             : null,
         onPressed: _canGoOn ? _next : null,
-        child: Text(switch (_step) {
-          0 => 'Начать',
-          _stepMoney => 'Готово',
-          _ when last => 'Поехали',
-          _ => 'Дальше',
-        }),
+        child: Text(label),
       ),
     );
   }
@@ -330,15 +419,47 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
+    if (_inScenes) {
+      return OrientationSplit(
+        landscape: (BuildContext context) => _scenesLandscape(ws),
+        portrait: (BuildContext context) => _scenesPortrait(ws),
+      );
+    }
     return OrientationSplit(
-      landscape: (BuildContext context) => _landscape(ws),
-      portrait: (BuildContext context) => _portrait(ws),
+      landscape: (BuildContext context) => _regLandscape(ws),
+      portrait: (BuildContext context) => _regPortrait(ws),
     );
   }
 
-  /// Альбомная — основная: слева комната с Финни (выбранный облик виден
-  /// сразу), справа шаг и кнопка «Дальше»; шапка — одна строка.
-  Widget _landscape(WorldState ws) => Scaffold(
+  // ───────────────────────────── регистрация ─────────────────────────────
+
+  Widget _regBody(AssetRegistry? reg, {bool showArt = true}) => _regStep == 0
+      ? NickStep(controller: _nick, onChanged: () => setState(() {}))
+      : LookStep(
+          registry: reg,
+          profile: _profile,
+          showArt: showArt,
+          name: _name,
+          onPick: (String species, int look) =>
+              _pickLook(species: species, look: look),
+          onGender: (FinniGender g) => _pickLook(gender: g),
+        );
+
+  Widget _regSteps({bool showArt = true}) => FutureBuilder<AssetRegistry?>(
+        future: _registry,
+        builder: (BuildContext c, AsyncSnapshot<AssetRegistry?> s) =>
+            AnimatedSwitcher(
+          duration: context.motion(Motion.state),
+          child: KeyedSubtree(
+            key: ValueKey<int>(_regStep),
+            child: _regBody(s.data, showArt: showArt),
+          ),
+        ),
+      );
+
+  /// Альбомная: слева комната с Финни (выбранный облик виден сразу), справа
+  /// шаг и кнопка «Дальше»; шапка — одна строка.
+  Widget _regLandscape(WorldState ws) => Scaffold(
         body: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,16 +468,16 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                 height: 52,
                 child: Row(
                   children: <Widget>[
-                    if (_step == 0)
-                      const SizedBox(width: Gap.md)
+                    if (_canBack)
+                      _backButton()
                     else
-                      _backButton(),
-                    Text('Шаг ${_step + 1} из $_total',
+                      const SizedBox(width: Gap.md),
+                    Text('Шаг ${_regStep + 1} из $_regTotal',
                         style: AppType.title(18, color: WorldColors.text)),
                     Expanded(
                       child: StepBar(
-                        step: _step,
-                        total: _total,
+                        step: _regStep,
+                        total: _regTotal,
                         padding: const EdgeInsets.symmetric(horizontal: Gap.md),
                       ),
                     ),
@@ -381,9 +502,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                               borderRadius:
                                   BorderRadius.circular(Radii.envelope),
                               child: _Stage(
-                                  profile: _profile,
-                                  snapshot: ws.snapshot,
-                                  suitcase: _step == 0),
+                                  profile: _profile, snapshot: ws.snapshot),
                             ),
                           ),
                         ),
@@ -391,7 +510,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              Expanded(child: _steps(ws, showArt: false)),
+                              Expanded(child: _regSteps(showArt: false)),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                     Gap.md, Gap.xs, Gap.md, Gap.md),
@@ -410,18 +529,18 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         ),
       );
 
-  Widget _portrait(WorldState ws) => Scaffold(
+  Widget _regPortrait(WorldState ws) => Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leading: _step == 0 ? null : _backButton(),
-          title: Text('Шаг ${_step + 1} из $_total'),
+          leading: _canBack ? _backButton() : null,
+          title: Text('Шаг ${_regStep + 1} из $_regTotal'),
           actions: <Widget>[_helpButton()],
         ),
         body: SafeArea(
           child: Column(
             children: <Widget>[
-              StepBar(step: _step, total: _total),
-              Expanded(child: _steps(ws)),
+              StepBar(step: _regStep, total: _regTotal),
+              Expanded(child: _regSteps()),
               Padding(
                 padding:
                     const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
@@ -431,20 +550,244 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           ),
         ),
       );
+
+  // ──────────────────────────────── сценки ────────────────────────────────
+
+  /// Шапка сценок: назад · «Знакомство» или «Пропустить» · «?». Пока
+  /// можно пропустить, вместо заголовка — кнопка: на 640 × 360 правой
+  /// панели не хватает ширины на оба.
+  Widget _scenesBar() => SizedBox(
+        height: 52,
+        child: Row(
+          children: <Widget>[
+            _backButton(),
+            Expanded(
+              child: _canSkip
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: const ValueKey<String>('onboarding:skip'),
+                        style: TextButton.styleFrom(
+                            minimumSize: const Size(TapSize.min, TapSize.min)),
+                        onPressed: _skip,
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown, child: Text(_loaded!.skip)),
+                      ),
+                    )
+                  : Text('Знакомство',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.title(18, color: WorldColors.text)),
+            ),
+            _helpButton(),
+          ],
+        ),
+      );
+
+  /// Комната: Финни подходит к предмету сцены. Касание комнаты в разговоре —
+  /// то же, что «Дальше».
+  Widget _room(WorldState ws) {
+    final OnboardingScene? sc = _current;
+    final bool talk = sc?.kind == SceneKind.talk;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: talk && _canGoOn ? _next : null,
+      child: ExcludeSemantics(
+        // Для TalkBack комната здесь — картинка: действие одно, «Дальше».
+        child: _SceneRoom(
+          profile: _profile.copyWith(finniName: _finniName),
+          snapshot: ws.snapshot,
+          focus: sc?.focus,
+        ),
+      ),
+    );
+  }
+
+  /// Реплика Финни и то, что под ней: конверты, план или цели.
+  Widget _speech(WorldState ws) {
+    final OnboardingScript? s = _loaded;
+    final OnboardingScene? sc = _current;
+    if (s == null || sc == null) return const SizedBox(height: 48);
+    final Map<String, String> v = _values(ws);
+    final String line = sc.kind == SceneKind.talk
+        ? fillLine(sc.lines[_line], v)
+        : sc.lines.map((String l) => fillLine(l, v)).join(' ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(_finniName, style: AppType.title(16, color: WorldColors.gold)),
+        const SizedBox(height: 2),
+        AnimatedSwitcher(
+          duration: context.motion(Motion.state),
+          // Реплика прижата влево, как имя над ней, а не по центру.
+          layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
+            alignment: Alignment.topLeft,
+            children: <Widget>[...previous, if (current != null) current],
+          ),
+          child: Text(
+            line,
+            key: ValueKey<String>('onboarding:line:${sc.id}:$_line'),
+            style: const TextStyle(
+                fontSize: 18, height: 1.35, color: WorldColors.text),
+          ),
+        ),
+        if (sc.showEnvelopes) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          EnvelopeCards(
+              need: s.envelopes.need,
+              want: s.envelopes.want,
+              goal: s.envelopes.goal),
+        ],
+        if (sc.isPlan) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          PlanEditor(
+            snapshot: ws.snapshot,
+            planning: ws.phase == WeekPhase.planning,
+            meanings: s.envelopes,
+            needs: _needs,
+            wants: _wants,
+            goal: _goal,
+            onChange: (int n, int w, int g) => setState(() {
+              _needs = n;
+              _wants = w;
+              _goal = g;
+            }),
+          ),
+        ],
+        if (sc.isGoal) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          GoalPicker(
+            saved: ws.snapshot.goal,
+            goals: onboardingGoals(ws.world.catalog),
+            chosen: _goalId,
+            reason: _goalReason,
+            onChoose: _chooseGoal,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Панель реплики: текст на тёмной панели, не на картинке (дизайн-система
+  /// §1 п. 1); длинное (план, цели) прокручивается, «Дальше» — всегда внизу.
+  Widget _panel(WorldState ws, {required bool compact}) => Material(
+        color: WorldColors.panel,
+        child: Column(
+          // Портрет: панель по содержимому, остальное — комнате.
+          mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Flexible(
+              child: SingleChildScrollView(
+                key: ValueKey<String>('onboarding:panel:$_scene'),
+                padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, 0),
+                child: _speech(ws),
+              ),
+            ),
+            Padding(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
+              child: _nextButton(compact: compact),
+            ),
+          ],
+        ),
+      );
+
+  Widget _scenesPortrait(WorldState ws) => Scaffold(
+        backgroundColor: WorldColors.night,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Material(color: WorldColors.panel, child: _scenesBar()),
+                Expanded(child: _room(ws)),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.62),
+                  child: _panel(ws, compact: false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _scenesLandscape(WorldState ws) => Scaffold(
+        backgroundColor: WorldColors.night,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              final double side =
+                  (box.maxWidth * 0.46).clamp(280.0, 460.0).toDouble();
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(child: _room(ws)),
+                  SizedBox(
+                    width: side,
+                    child: Material(
+                      color: WorldColors.panel,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _scenesBar(),
+                          Expanded(child: _panel(ws, compact: true)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
 }
 
-/// Левая панель альбомной: комната из S1 с Финни выбранного вида и облика
-/// в целом масштабе. На первом шаге рядом стоит чемодан.
-class _Stage extends StatefulWidget {
-  const _Stage({
+/// Комната сценок: та же, что в S1, Финни выбранного облика подходит к
+/// предмету сцены ([focus]).
+class _SceneRoom extends StatefulWidget {
+  const _SceneRoom({
     required this.profile,
     required this.snapshot,
-    required this.suitcase,
+    required this.focus,
   });
 
   final WorldProfile profile;
   final ResourceSnapshot snapshot;
-  final bool suitcase;
+  final String? focus;
+
+  @override
+  State<_SceneRoom> createState() => _SceneRoomState();
+}
+
+class _SceneRoomState extends State<_SceneRoom> {
+  late final Future<RoomArt> _art = RoomArt.load();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<RoomArt>(
+        future: _art,
+        builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
+          key: const ValueKey<String>('onboarding:stage'),
+          art: a.data,
+          stage: widget.snapshot.stage,
+          species: widget.profile.species,
+          idleTag: widget.profile.idleTag,
+          finniName: widget.profile.finniName,
+          happiness: widget.snapshot.happiness,
+          fridge: fridgeOf(widget.snapshot),
+          focus: widget.focus,
+        ),
+      );
+}
+
+/// Левая панель альбомной регистрации: комната из S1 с Финни выбранного
+/// вида и облика в целом масштабе.
+class _Stage extends StatefulWidget {
+  const _Stage({required this.profile, required this.snapshot});
+
+  final WorldProfile profile;
+  final ResourceSnapshot snapshot;
 
   @override
   State<_Stage> createState() => _StageState();
@@ -454,29 +797,16 @@ class _StageState extends State<_Stage> {
   late final Future<RoomArt> _art = RoomArt.load();
 
   @override
-  Widget build(BuildContext context) => Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          FutureBuilder<RoomArt>(
-            future: _art,
-            builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
-                RoomScene(
-              key: const ValueKey<String>('onboarding:stage'),
-              art: a.data,
-              stage: widget.snapshot.stage,
-              species: widget.profile.species,
-              idleTag: widget.profile.idleTag,
-              finniName: widget.profile.finniName,
-              happiness: widget.snapshot.happiness,
-            ),
-          ),
-          if (widget.suitcase)
-            const Positioned(
-              right: Gap.sm,
-              bottom: Gap.xs,
-              child: Text('🧳',
-                  style: TextStyle(fontSize: 40), semanticsLabel: 'чемодан'),
-            ),
-        ],
+  Widget build(BuildContext context) => FutureBuilder<RoomArt>(
+        future: _art,
+        builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => RoomScene(
+          key: const ValueKey<String>('onboarding:stage'),
+          art: a.data,
+          stage: widget.snapshot.stage,
+          species: widget.profile.species,
+          idleTag: widget.profile.idleTag,
+          finniName: widget.profile.finniName,
+          happiness: widget.snapshot.happiness,
+        ),
       );
 }

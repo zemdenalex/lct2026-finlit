@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
+import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/phrases.dart';
@@ -265,6 +266,30 @@ List<Rect> fridgeSpots(List<Rect> shelves, int count, {int perShelf = 2}) {
 String fridgeLabel(FridgeStock f) =>
     'Холодильник: еды на ${f.portions} ${Phrases.dayWord(f.portions)}';
 
+/// Прямоугольник предмета [id] в px фона — к нему подходит Финни в
+/// сценке. Копилка — зона в арте (город, Москва) или комод (деревня).
+/// Нет предмета в этой комнате — null.
+Rect? focusRectOf(String? id, RoomSlots slots, Map<String, Rect> placed) =>
+    switch (id) {
+      'piggy' => slots.taps['piggy'] ?? placed['dresser'],
+      'bed' => slots.taps['bed'],
+      'fridge' || 'door' => placed[id],
+      _ => null,
+    };
+
+/// Где стоит Финни у предмета [r] (x в px фона): сбоку от предмета со
+/// стороны его места [home], на [gap] от края, внутри сцены
+/// [sceneLeft]..[sceneRight] (поле сбоку — за краями фона).
+double finniXNear(Rect r,
+    {required double home,
+    required double gap,
+    required double sceneLeft,
+    required double sceneRight}) {
+  final double x = r.center.dx <= home ? r.right + gap : r.left - gap;
+  final double lo = sceneLeft + gap, hi = sceneRight - gap;
+  return lo > hi ? home : x.clamp(lo, hi).toDouble();
+}
+
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
 class RoomArt {
   const RoomArt(this.registry, this.slots,
@@ -379,6 +404,7 @@ class RoomScene extends StatelessWidget {
     this.onPiggyTap,
     this.fridge = FridgeStock.empty,
     this.onFridgeTap,
+    this.focus,
   });
 
   final RoomArt? art;
@@ -406,6 +432,12 @@ class RoomScene extends StatelessWidget {
   /// ходу недели ([fridgeOf]). Касание — магазин на вкладке «Еда».
   final FridgeStock fridge;
   final VoidCallback? onFridgeTap;
+
+  /// Предмет, к которому Финни подошёл сам (сценки знакомства): `piggy`,
+  /// `fridge`, `door`, `bed`. Предмет подсвечен рамкой, Финни стоит рядом.
+  /// `finni` или null — Финни на своём месте. Предмета нет в арте этой
+  /// комнаты (или арт ещё не загрузился) — Финни тоже на своём месте.
+  final String? focus;
 
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
@@ -475,6 +507,22 @@ class RoomScene extends StatelessWidget {
       // Копилка: в арте города и Москвы она на полке; в деревне — на комоде.
       final bool piggyOnDresser =
           !slots.taps.containsKey('piggy') && placed.containsKey('dresser');
+
+      // Предмет в фокусе — в px фона; Финни встаёт сбоку от него, со
+      // стороны своего места, и не выходит за края сцены.
+      final Rect? focusRect = focusRectOf(focus, slots, placed);
+      final Offset home = slots.slot('finni');
+      final double finniX = focusRect == null
+          ? home.dx
+          : finniXNear(focusRect,
+              home: home.dx,
+              gap: slots.size.height * 0.07,
+              sceneLeft: -left / k,
+              sceneRight: (w - left) / k);
+      final Duration walk = context.motion(Duration(
+          milliseconds:
+              (((finniX - home.dx).abs() / slots.size.width) * 1400 + 350)
+                  .round()));
 
       Widget thing(String id, String key, String label, VoidCallback? onTap) =>
           Positioned.fromRect(
@@ -589,21 +637,50 @@ class RoomScene extends StatelessWidget {
                           ),
                   ),
                 ),
-              at(
-                'finni',
-                Semantics(
-                  button: true,
-                  label: '$finniName. Настроение $happiness',
-                  excludeSemantics: true,
-                  onTap:
-                      onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-                  child: GestureDetector(
-                    key: const ValueKey<String>('room:finni'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onFinniTap,
-                    child: finni == null
-                        ? _SpriteStub(label: '🙂', size: 60.0 * k)
-                        : SpriteAnim(sprite: finni, tag: idleTag, scale: k),
+              if (focusRect != null)
+                Positioned.fromRect(
+                  // Рамка целиком в кадре: дверь выше сцены не режет её край.
+                  rect: onScreen(focusRect)
+                      .inflate(4)
+                      .intersect((Offset.zero & Size(w, h)).deflate(2)),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: ValueKey<String>('room:focus:$focus'),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(Radii.chip),
+                        border: Border.all(color: WorldColors.gold, width: 3),
+                      ),
+                    ),
+                  ),
+                ),
+              // Финни идёт только от предмета к предмету. Пришёл арт или
+              // сменился размер сцены — встаёт на место сразу, а не едет
+              // через экран из прежних координат.
+              KeyedSubtree(
+                key: ValueKey<String>('finni:frame:$bg:$w:$h'),
+                child: AnimatedPositioned(
+                  key: const ValueKey<String>('room:finni:spot'),
+                  duration: walk,
+                  curve: Curves.easeInOut,
+                  left: left + finniX * k,
+                  top: top + home.dy * k,
+                  child: FractionalTranslation(
+                    translation: const Offset(-0.5, -1),
+                    child: Semantics(
+                      button: true,
+                      label: '$finniName. Настроение $happiness',
+                      excludeSemantics: true,
+                      onTap:
+                          onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
+                      child: GestureDetector(
+                        key: const ValueKey<String>('room:finni'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onFinniTap,
+                        child: finni == null
+                            ? _SpriteStub(label: '🙂', size: 60.0 * k)
+                            : SpriteAnim(sprite: finni, tag: idleTag, scale: k),
+                      ),
+                    ),
                   ),
                 ),
               ),

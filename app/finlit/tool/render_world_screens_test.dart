@@ -54,6 +54,30 @@ World _living() {
 
 World _review() => _living()..sleep();
 
+/// Знакомство: ник и облик выбраны, неделя 1 ждёт плана — сценки в комнате.
+World _scenes() {
+  final World w = contentWorld(
+      onboarding: const OnboardingProgress(
+          step: OnboardingProgress.stepMoney,
+          nickname: 'Звёздочка',
+          finniSpecies: 'finni-a2',
+          finniLook: 3));
+  w.startWeek();
+  return w;
+}
+
+/// Знакомство: план подтверждён, сценка первой цели.
+World _scenesGoal() {
+  final World w = _scenes();
+  w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+  return w;
+}
+
+/// Регистрация: ник есть, шаг облика и имени.
+World _look() => contentWorld(
+    onboarding: const OnboardingProgress(
+        step: OnboardingProgress.stepFinni, nickname: 'Звёздочка'));
+
 /// Стадия «В Москве»: автопилот демо доигрывает до неё настоящими неделями —
 /// за городом встают башни Москва-Сити.
 World _moscow() {
@@ -90,6 +114,14 @@ World _history() {
 final Map<String, (Widget, World Function())> _screens =
     <String, (Widget, World Function())>{
   's00-onboarding': (const WorldOnboardingScreen(), contentWorld),
+  's00-look': (const WorldOnboardingScreen(), _look),
+  's00-scene-hello': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-envelopes': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-piggy': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-fridge': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-door': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-plan': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-goal': (const WorldOnboardingScreen(), _scenesGoal),
   's01-room': (const RoomScreen(), _living),
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
@@ -111,6 +143,28 @@ final Map<String, (Widget, World Function())> _screens =
   's14-adult': (const WorldAdultScreen(), _living),
   's15-settings': (const WorldSettingsScreen(), _living),
   's16-demo': (const WorldDemoScreen(), _living),
+};
+
+/// Сценки знакомства: сколько раз нажать «Дальше» (или «Пропустить») до
+/// снимка.
+final Map<String, List<String>> _taps = <String, List<String>>{
+  's00-scene-envelopes': <String>[
+    'onboarding-next',
+    'onboarding-next',
+    'onboarding-next',
+    'onboarding-next',
+    'onboarding-next',
+  ],
+  's00-scene-piggy': <String>[
+    for (int i = 0; i < 9; i++) 'onboarding-next',
+  ],
+  's00-scene-fridge': <String>[
+    for (int i = 0; i < 10; i++) 'onboarding-next',
+  ],
+  's00-scene-door': <String>[
+    for (int i = 0; i < 12; i++) 'onboarding-next',
+  ],
+  's00-scene-plan': <String>['onboarding:skip'],
 };
 
 /// Экраны, которым нужен профиль старой игры (AppState): настройки, словарик.
@@ -157,6 +211,13 @@ void main() {
           for (int i = 0; i < 8; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 40));
             await tester.pump();
+          }
+          for (final String tap in _taps[s.key] ?? const <String>[]) {
+            await tester.tap(find.byKey(ValueKey<String>(tap)));
+            for (int i = 0; i < 6; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 40));
+              await tester.pump(const Duration(milliseconds: 400));
+            }
           }
           final RenderRepaintBoundary b =
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

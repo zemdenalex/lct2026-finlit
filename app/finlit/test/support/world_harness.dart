@@ -10,6 +10,7 @@ import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/jobs/job_games.dart';
+import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,10 @@ final WorldConfig contentConfig = worldConfigFromContent(shippedContent);
 
 /// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
 final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData);
+
+/// Сценки знакомства из того же `onboarding.json`, что едет в сборку.
+final OnboardingScript contentScript =
+    OnboardingScript.parse(File(OnboardingScript.path).readAsStringSync());
 
 String _readContent(String file) =>
     File('${WorldContentLoader.base}/$file').readAsStringSync();
@@ -106,6 +111,8 @@ WorldResult ok(WorldResult r) {
 /// Сброс собирает новый мир того же вида. Маршруты нового мира подключены,
 /// так что переходы между экранами тоже проверяются.
 ///
+/// [script] — сценки знакомства; по умолчанию — из сборки ([contentScript]).
+///
 /// [app] — профиль старой игры с настройками звука и движения
 /// (`core/feel.dart`); без него действуют настройки по умолчанию.
 Future<WorldState> pumpWorldScreen(
@@ -116,6 +123,7 @@ Future<WorldState> pumpWorldScreen(
   Size size = const Size(360, 640),
   double textScale = 1,
   AppState? app,
+  OnboardingScript? script,
 }) async {
   final World w = world ?? contentWorld();
   final WorldState ws = state ??
@@ -126,19 +134,22 @@ Future<WorldState> pumpWorldScreen(
   addTearDown(tester.view.reset);
   final Widget root = Provider<JobGames>.value(
     value: contentJobGames,
-    child: ChangeNotifierProvider<WorldState>.value(
-      value: ws,
-      child: MaterialApp(
-        theme: buildAppTheme(),
-        routes: worldRoutes,
-        builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+    child: Provider<OnboardingScript>.value(
+      value: script ?? contentScript,
+      child: ChangeNotifierProvider<WorldState>.value(
+        value: ws,
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          routes: worldRoutes,
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          // Экран в теме мира, как его строят маршруты `/w/…`: проверки
+          // контраста и раскладки должны видеть то же, что ребёнок.
+          home: WorldTheme(child: screen),
         ),
-        // Экран в теме мира, как его строят маршруты `/w/…`: проверки
-        // контраста и раскладки должны видеть то же, что ребёнок.
-        home: WorldTheme(child: screen),
       ),
     ),
   );
