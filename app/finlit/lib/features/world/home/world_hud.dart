@@ -50,6 +50,7 @@ class WorldHud extends StatelessWidget {
       String max = '',
       double? fill,
       Color color = WorldColors.gold,
+      String? reason,
       required String fallbackTitle}) async {
     Map<String, Object?> e = const <String, Object?>{};
     try {
@@ -66,7 +67,10 @@ class WorldHud extends StatelessWidget {
     final String title =
         e['title'] is String ? e['title']! as String : fallbackTitle;
     final String line = e['value'] is String ? fill_(e['value']) : value;
-    final String text = fill_(e['text']);
+    final String text = <String>[
+      if (reason != null && reason.isNotEmpty) reason,
+      fill_(e['text']),
+    ].where((String t) => t.isNotEmpty).join('\n\n');
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -86,6 +90,7 @@ class WorldHud extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: LinearProgressIndicator(
+                    key: const ValueKey<String>('hud:hint:bar'),
                     value: fill.clamp(0.0, 1.0),
                     minHeight: 12,
                     color: color,
@@ -107,6 +112,33 @@ class WorldHud extends StatelessWidget {
     );
   }
 
+  /// Подсказки по показателям — одни у полосы HUD и у фишек поверх сцены
+  /// ([HudChips]): карточка [explain] с текущим значением.
+  static void hintCoins(BuildContext context, {int? coins}) =>
+      explain(context, 'coins',
+          value: coins == null ? '' : '$coins', fallbackTitle: 'Монеты');
+
+  static void hintSaved(BuildContext context, {int? saved}) =>
+      explain(context, 'saved',
+          value: saved == null ? '' : '$saved', fallbackTitle: 'Копилка');
+
+  static void hintEnergy(BuildContext context, {double? energy}) =>
+      explain(context, 'energy',
+          value: energy == null ? '' : energyText(energy),
+          max: energyText(energyMax),
+          fill: energy == null ? null : energy / energyMax,
+          color: WorldColors.energy,
+          fallbackTitle: 'Энергия');
+
+  static void hintMood(BuildContext context, {int? mood, String? reason}) =>
+      explain(context, 'happiness',
+          value: mood == null ? '' : '$mood',
+          max: '100',
+          fill: mood == null ? null : mood / 100,
+          color: WorldColors.mood,
+          reason: reason,
+          fallbackTitle: 'Настроение');
+
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
@@ -118,8 +150,7 @@ class WorldHud extends StatelessWidget {
       value: '${s.available}',
       caption: 'есть',
       semantic: 'Монет доступно: ${s.available}',
-      onTap: () => explain(context, 'coins',
-          value: '${s.available}', fallbackTitle: 'Монеты'),
+      onTap: () => hintCoins(context, coins: s.available),
     );
     // Копилки в HUD нет (Денис 29.09): её сумма — над копилкой в комнате и
     // в плане недели.
@@ -131,12 +162,7 @@ class WorldHud extends StatelessWidget {
       color: WorldColors.energy,
       value: energy,
       semantic: 'Энергия: $energy из 14',
-      onTap: () => explain(context, 'energy',
-          value: energy,
-          max: energyText(energyMax),
-          fill: s.energy / energyMax,
-          color: WorldColors.energy,
-          fallbackTitle: 'Энергия'),
+      onTap: () => hintEnergy(context, energy: s.energy),
     );
     final Widget happinessMeter = _Meter(
       key: const ValueKey<String>('hud:happiness'),
@@ -146,12 +172,7 @@ class WorldHud extends StatelessWidget {
       color: WorldColors.mood,
       value: '${s.happiness}',
       semantic: 'Настроение: ${s.happiness} из 100',
-      onTap: () => explain(context, 'happiness',
-          value: '${s.happiness}',
-          max: '100',
-          fill: s.happiness / 100,
-          color: WorldColors.mood,
-          fallbackTitle: 'Настроение'),
+      onTap: () => hintMood(context, mood: s.happiness),
     );
     // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
     // осталась высота. Портрет — две строки, как раньше.
