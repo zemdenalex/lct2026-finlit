@@ -19,6 +19,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pages_prompts import CSS_EXTRA, JS_COPY, all_codes, build_prompts, build_upload  # noqa: E402
 import prompts_all  # noqa: E402
+import vybor  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "site-build"
@@ -100,7 +101,7 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
 def page(title, body, depth=0):
     up = "../" * depth
     nav = (f'<header class="top"><b>Финни</b><nav><a href="{up}index.html">Главная</a><a href="{up}visual.html">Визуалы</a>'
-           f'<a href="{up}art.html">Арт</a><a href="{up}prompts-all.html">Все промпты</a><a href="{up}prompts.html">Промпты</a><a href="{up}upload.html">Загрузки</a><a href="{up}index.html#docs">Документы</a><a href="{up}index.html#files">Файлы</a></nav></header>')
+           f'<a href="{up}art.html">Арт</a><a href="{up}prompts-all.html">Все промпты</a><a href="{up}prompts.html">Промпты</a><a href="{up}upload.html">Загрузки</a><a href="{up}vybor.html">Выбор</a><a href="{up}index.html#docs">Документы</a><a href="{up}index.html#files">Файлы</a></nav></header>')
     return (f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{html.escape(title)} · Финни</title>{FONTS}'
             f'<link rel="stylesheet" href="{up}site.css"></head><body><div class="wrap">{nav}{body}</div></body></html>')
@@ -186,6 +187,7 @@ def build():
     build_art()
     build_prompts(REPO, OUT, page)
     prompts_all.build_page(REPO, OUT, page, JS_COPY)
+    vybor.build_page(REPO, OUT, page)
     codes = prompts_all.codes(REPO) + all_codes(REPO)
     build_upload(OUT, page, codes)
     # Pages that used to be copied onto the server by hand: a deploy wipes /opt/finni-site, so they ride along.
