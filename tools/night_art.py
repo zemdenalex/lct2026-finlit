@@ -516,6 +516,17 @@ for _id, (_head, _seed) in ART2_REDO.items():
     if _id in RESEED:
         RESEED[_id] = _seed
 
+RU.update({
+    "room_bed_village": "Кровать — деревня", "room_bed_town": "Кровать — город", "room_bed_moscow": "Кровать — Москва",
+    "room_desk_village": "Стол со стулом — деревня", "room_desk_town": "Стол со стулом — город",
+    "room_desk_moscow": "Стол со стулом — Москва", "room_piggy": "Копилка на тумбе", "room_cabinet": "Тумба",
+    "room_pet_corner": "Место питомца", "tech_laptop": "Ноутбук", "tech_laptop_pro": "Мощный ноутбук",
+    "transport_bike": "Велосипед", "transport_scooter": "Самокат", "transport_skateboard": "Скейт",
+    "work_cash_register": "Работа: касса", "work_garden_tools": "Работа: садовые инструменты",
+    "work_courier_bag": "Работа: сумка курьера", "work_ledger": "Работа: тетрадь учёта и калькулятор",
+    "work_price_tags": "Работа: ценники", "work_dog_leash": "Работа: поводок",
+})
+
 _reseed()
 
 

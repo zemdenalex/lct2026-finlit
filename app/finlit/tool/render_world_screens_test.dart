@@ -101,6 +101,19 @@ World _livingAt(WorldStage stage) {
   return w;
 }
 
+/// Комната с купленными вещами (трек арта 2, 29.09): мишка и книги — каждая
+/// на своём месте общей раскладки.
+World _decorated() {
+  // Первая неделя: план — всё свободное в ХОЧУ, потом покупки.
+  final World w = contentWorld()..startWeek();
+  w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
+  w.chooseGoal('pet_fish');
+  for (final String id in <String>['decor_bear', 'decor_books']) {
+    w.buy(id);
+  }
+  return w;
+}
+
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
 
@@ -127,6 +140,7 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room': (const RoomScreen(), _living),
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
+  's01-room-decor': (const RoomScreen(), _decorated),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   's04-shop': (const WorldShopScreen(), _living),
