@@ -71,35 +71,6 @@ class _RoomScreenState extends State<RoomScreen>
   /// Где лежит джойстик поверх сцены (координаты сцены); null — его нет.
   Rect? _stickRect;
 
-  /// Плавающий джойстик (Денис 29.09: «снизу слишком много кнопок»): его не
-  /// видно, пока палец не лёг на пол и не повёл. Центр — где коснулись;
-  /// null — не показан.
-  Offset? _padCenter;
-  Offset _padKnob = Offset.zero;
-
-  /// Ход ручки — как у [Joystick]: ручка целиком внутри круга.
-  static const double _padTravel = stickSize / 2 - stickSize * 0.21;
-
-  void _padStart(Offset at) => setState(() {
-        _padCenter = at;
-        _padKnob = Offset.zero;
-      });
-
-  void _padMove(Offset at) {
-    final Offset? c = _padCenter;
-    if (c == null) return;
-    Offset d = at - c;
-    if (d.distance > _padTravel) d = d / d.distance * _padTravel;
-    setState(() => _padKnob = d);
-    _stick(d / _padTravel);
-  }
-
-  void _padEnd() {
-    if (_padCenter == null) return;
-    _stick(Offset.zero);
-    setState(() => _padCenter = null);
-  }
-
   /// Ручка джойстика отведена — Финни идёт.
   bool _moving = false;
 
@@ -692,7 +663,6 @@ class _RoomScreenState extends State<RoomScreen>
               BoxConstraints.tight(Size(area.maxWidth, h));
           _stickRect =
               withStick && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
-          final Offset? pad = _padCenter;
           return Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -706,18 +676,13 @@ class _RoomScreenState extends State<RoomScreen>
                   children: <Widget>[
                     // Касание предмета — его действие; ход пальцем по полу
                     // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
-                    if (withStick && joystick)
-                      GestureDetector(
-                        onPanStart: (DragStartDetails d) =>
-                            _padStart(d.localPosition),
-                        onPanUpdate: (DragUpdateDetails d) =>
-                            _padMove(d.localPosition),
-                        onPanEnd: (_) => _padEnd(),
-                        onPanCancel: _padEnd,
-                        child: scene,
-                      )
-                    else
-                      scene,
+                    // Общий с городом [FloatingJoystick]: в комнате листать
+                    // нечего — джойстик сразу от хода пальцем.
+                    FloatingJoystick(
+                      enabled: withStick && joystick,
+                      onChanged: _stick,
+                      child: scene,
+                    ),
                     if (nearFree != null) _nearAt(box, nearFree),
                     // Невидимое место на пустом полу: сюда можно положить
                     // палец наверняка (и Финни под него не заходит).
@@ -727,14 +692,6 @@ class _RoomScreenState extends State<RoomScreen>
                         child: const IgnorePointer(
                           child: SizedBox.expand(
                               key: ValueKey<String>('room:joystick')),
-                        ),
-                      ),
-                    if (pad != null)
-                      Positioned(
-                        left: pad.dx - stickSize / 2,
-                        top: pad.dy - stickSize / 2,
-                        child: IgnorePointer(
-                          child: _PadView(knob: _padKnob),
                         ),
                       ),
                   ],
@@ -1418,50 +1375,6 @@ class _GoalLine extends StatelessWidget {
                   ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Вид плавающего джойстика: круг и ручка, как у [Joystick]; касания не
-/// ловит — их ведёт сцена.
-class _PadView extends StatelessWidget {
-  const _PadView({required this.knob});
-
-  final Offset knob;
-
-  @override
-  Widget build(BuildContext context) {
-    const double size = _RoomScreenState.stickSize;
-    const double k = size * 0.42;
-    return SizedBox.square(
-      key: const ValueKey<String>('room:pad'),
-      dimension: size,
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: WorldColors.panel.withValues(alpha: 0.55),
-                shape: BoxShape.circle,
-                border: Border.all(color: WorldColors.line, width: 2),
-              ),
-            ),
-          ),
-          Positioned(
-            left: size / 2 + knob.dx - k / 2,
-            top: size / 2 + knob.dy - k / 2,
-            width: k,
-            height: k,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: WorldColors.raised,
-                shape: BoxShape.circle,
-                border: Border.all(color: WorldColors.gold, width: 2),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

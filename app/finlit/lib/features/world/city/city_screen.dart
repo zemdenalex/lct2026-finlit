@@ -120,41 +120,30 @@ class _CityScreenState extends State<CityScreen> {
     if (!identical(b, _near) && mounted) setState(() => _near = b);
   }
 
-  /// Полоса внизу под джойстик и кнопку «войти» (Денис, 1001): своё место,
-  /// а не поверх карты и списка — ничего нажимаемого не закрывает (ревью
-  /// 29.09). С выключенными «Анимациями» джойстика нет — ходьбы нет (ТЗ
-  /// 3.6.7); здания, значки и список мест работают как раньше.
+  /// Альбомная: полоса под списком для кнопки «войти» у здания, где Финни
+  /// остановился. Джойстик — плавающий, на карте ([FloatingJoystick]).
   Widget? _stickBar() {
-    final bool on = context.motionOnListening;
     final CityBuilding? near = _near;
-    if (!on && near == null) return null;
+    if (near == null) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
       child: SizedBox(
-        height: 96,
+        height: TapSize.min,
         child: Row(
           children: <Widget>[
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: near == null
-                    ? const SizedBox.shrink()
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _EnterButton(
-                          key: const ValueKey<String>('city:near'),
-                          building: near,
-                          onTap: () => _open(near),
-                        ),
-                      ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _EnterButton(
+                    key: const ValueKey<String>('city:near'),
+                    building: near,
+                    onTap: () => _open(near),
+                  ),
+                ),
               ),
             ),
-            if (on)
-              Joystick(
-                key: const ValueKey<String>('city:joystick'),
-                size: 96,
-                onChanged: (Offset d) => _stick.value = d,
-              ),
           ],
         ),
       ),
@@ -358,12 +347,11 @@ class _CityScreenState extends State<CityScreen> {
   /// переносится, а не режется.
   static const double _landListWidth = 220;
 
-  /// Портрет: подсказка, окно камеры на всё место, джойстик поверх карты
-  /// справа внизу (полупрозрачный), внизу — тонкая полоса с кнопкой «Все
+  /// Портрет: подсказка, окно камеры на всё место (джойстик — плавающий,
+  /// «нажал и держишь» на карте), внизу — тонкая полоса с кнопкой «Все
   /// места» (список — листом) и «войти» у здания. Полоса ≤ 12 % высоты.
   Widget _portrait(BuildContext context, CityBuilding? ev) {
     final TextTheme text = Theme.of(context).textTheme;
-    final bool on = context.motionOnListening;
     final CityBuilding? near = _near;
     return Scaffold(
       body: SafeArea(
@@ -393,19 +381,6 @@ class _CityScreenState extends State<CityScreen> {
               child: Stack(
                 children: <Widget>[
                   Positioned.fill(child: _map(ev)),
-                  if (on)
-                    Positioned(
-                      right: Gap.sm,
-                      bottom: Gap.sm,
-                      child: Opacity(
-                        opacity: _stickOpacity,
-                        child: Joystick(
-                          key: const ValueKey<String>('city:joystick'),
-                          size: 96,
-                          onChanged: (Offset d) => _stick.value = d,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -460,9 +435,6 @@ class _CityScreenState extends State<CityScreen> {
     return HudChips(
         snapshot: ws.snapshot, dense: true, trailing: <Widget>[_helpButton()]);
   }
-
-  /// Джойстик поверх карты — полупрозрачный: город под ним виден.
-  static const double _stickOpacity = 0.75;
 
   /// «Все места»: запасной вход ко всем зданиям — лист со списком. «!» на
   /// кнопке — где-то ждёт событие.
@@ -662,8 +634,11 @@ class _CityMapState extends State<_CityMap>
     _follow(_stand(b), animate: true, centre: true);
   }
 
-  void _onStick() {
-    _drive.set(widget.stick.value);
+  void _onStick() => _stickTo(widget.stick.value);
+
+  /// Ручка плавающего джойстика ([FloatingJoystick]) — Финни идёт.
+  void _stickTo(Offset d) {
+    _drive.set(d);
     if (!_drive.moving && _moving) setState(() => _moving = false);
   }
 
@@ -1124,27 +1099,58 @@ class _CityMapState extends State<_CityMap>
           );
           // Камера: окно на карту, листается пальцем по обеим осям, края
           // карты — упор (ClampingScrollPhysics), без «резинки».
-          return SingleChildScrollView(
-            key: const ValueKey<String>('city:cam-y'),
-            controller: _camY,
-            physics: const ClampingScrollPhysics(),
-            child: SingleChildScrollView(
-              key: const ValueKey<String>('city:cam-x'),
-              controller: _camX,
-              scrollDirection: Axis.horizontal,
-              physics: const ClampingScrollPhysics(),
-              // Окно больше карты — поля той же травой, что опушка.
-              child: ColoredBox(
-                color: CityGround.of(widget.stage).outside,
-                child: SizedBox(
-                  width: math.max(view.width, base.width * k),
-                  height: math.max(view.height, base.height * k),
-                  child: Center(child: map),
-                ),
-              ),
+          final Widget camera = _cameraView(map, view, base, k);
+          // Общий с комнатой [FloatingJoystick]. Простой ход пальцем
+          // листает карту, «нажал и держишь» — под пальцем джойстик.
+          final bool stickOn = context.motionOnListening;
+          return FloatingJoystick(
+            enabled: stickOn,
+            holdToStart: true,
+            onChanged: _stickTo,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                camera,
+                // Невидимое место на пустой опушке у левого края окна: сюда
+                // палец кладут тесты (и ребёнок может — оно ничего не
+                // закрывает).
+                if (stickOn)
+                  const Positioned(
+                    left: Gap.sm,
+                    bottom: Gap.sm,
+                    width: FloatingJoystick.size,
+                    height: FloatingJoystick.size,
+                    child: IgnorePointer(
+                      child: SizedBox.expand(
+                          key: ValueKey<String>('city:joystick')),
+                    ),
+                  ),
+              ],
             ),
           );
         },
+      );
+
+  Widget _cameraView(Widget map, Size view, Size base, double k) =>
+      SingleChildScrollView(
+        key: const ValueKey<String>('city:cam-y'),
+        controller: _camY,
+        physics: const ClampingScrollPhysics(),
+        child: SingleChildScrollView(
+          key: const ValueKey<String>('city:cam-x'),
+          controller: _camX,
+          scrollDirection: Axis.horizontal,
+          physics: const ClampingScrollPhysics(),
+          // Окно больше карты — поля той же травой, что опушка.
+          child: ColoredBox(
+            color: CityGround.of(widget.stage).outside,
+            child: SizedBox(
+              width: math.max(view.width, base.width * k),
+              height: math.max(view.height, base.height * k),
+              child: Center(child: map),
+            ),
+          ),
+        ),
       );
 }
 

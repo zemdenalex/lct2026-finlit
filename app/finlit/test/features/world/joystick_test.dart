@@ -10,6 +10,7 @@ import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/joystick.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -196,7 +197,7 @@ void main() {
   testWidgets('джойстик не виден, пока палец не ведёт по полу',
       (WidgetTester tester) async {
     await pump(tester);
-    final Finder pad = find.byKey(const ValueKey<String>('room:pad'));
+    final Finder pad = find.byKey(const ValueKey<String>('joystick:pad'));
     expect(pad, findsNothing, reason: 'без касания джойстика не видно');
     final Offset start = feet(tester);
     final TestGesture g = await hold(tester, const Offset(1, 0), 300);
@@ -239,9 +240,12 @@ void main() {
   Offset cityFeet(WidgetTester tester) =>
       tester.getRect(find.byKey(const ValueKey<String>('city:finni'))).topLeft;
 
+  /// Город: простой ход пальцем листает карту — Финни берут «нажал и
+  /// держишь» ([FloatingJoystick.hold]), потом ведут.
   Future<void> holdCity(WidgetTester tester, Offset dir, int ms) async {
     final TestGesture g =
         await tester.startGesture(tester.getCenter(cityStick));
+    await tester.pump(FloatingJoystick.hold + const Duration(milliseconds: 50));
     await g.moveBy(dir * 20);
     await g.moveBy(dir * 28);
     for (int t = 0; t < ms; t += 50) {
@@ -435,6 +439,64 @@ void main() {
       }
     });
   }
+
+  // Денис 29.09, 15:42: «одинаковое управление и в доме и в городе» —
+  // джойстик один и тот же, появляется под пальцем, пропадает после, а
+  // без касания его нет (ничего нажимаемого не закрывает).
+  for (final bool city in <bool>[false, true]) {
+    final String where = city ? 'город' : 'комната';
+    testWidgets('$where: общий плавающий джойстик — под пальцем, пропал после',
+        (WidgetTester tester) async {
+      if (city) {
+        await pumpCity(tester);
+      } else {
+        await pump(tester);
+      }
+      final Finder pad = find.byKey(const ValueKey<String>('joystick:pad'));
+      expect(find.byType(FloatingJoystick), findsOneWidget,
+          reason: 'тот же виджет в обоих экранах');
+      expect(pad, findsNothing, reason: 'без касания джойстика нет');
+      final Offset at = tester.getCenter(city ? cityStick : stick);
+      final TestGesture g = await tester.startGesture(at);
+      if (city) {
+        await tester
+            .pump(FloatingJoystick.hold + const Duration(milliseconds: 50));
+      }
+      await g.moveBy(const Offset(12, 0));
+      await tester.pump();
+      await g.moveBy(const Offset(12, 0));
+      await tester.pump();
+      expect(pad, findsOneWidget, reason: 'палец ведёт — джойстик под ним');
+      expect((tester.getCenter(pad) - at).distance, lessThan(1.5),
+          reason: 'центр — там, где палец лёг');
+      await g.up();
+      await tester.pump();
+      expect(pad, findsNothing, reason: 'палец поднят — джойстика нет');
+    });
+  }
+
+  // Город: простой ход пальцем — прокрутка карты, не Финни.
+  testWidgets('город: ход пальцем без задержки листает карту, джойстика нет',
+      (WidgetTester tester) async {
+    await pumpCity(tester);
+    final Offset feet0 = cityFeet(tester);
+    final Offset map0 =
+        tester.getTopLeft(find.byKey(const ValueKey<String>('city:map')));
+    final TestGesture g =
+        await tester.startGesture(tester.getCenter(cityStick));
+    for (int i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byKey(const ValueKey<String>('joystick:pad')), findsNothing);
+    await g.up();
+    await tester.pumpAndSettle();
+    final Offset map1 =
+        tester.getTopLeft(find.byKey(const ValueKey<String>('city:map')));
+    expect(map1.dx, lessThan(map0.dx), reason: 'карта уехала');
+    expect(cityFeet(tester).dx - map1.dx, closeTo(feet0.dx - map0.dx, 0.5),
+        reason: 'Финни на карте не сдвинулся');
+  });
 }
 
 /// Комната стадии [stage] посреди недели — как стенд `tool/render_world_screens_test.dart`.
