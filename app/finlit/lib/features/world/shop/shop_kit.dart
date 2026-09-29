@@ -550,6 +550,48 @@ class MarkLine extends StatelessWidget {
 int kitColumns(double width, {double minCard = 176, int max = 3}) =>
     ((width + Gap.sm) / (minCard + Gap.sm)).floor().clamp(1, max);
 
+/// Ширина колонки [CardGrid] для карточки внутри неё. Карточке нельзя
+/// мерить себя LayoutBuilder'ом (ряд меряет её высоту через
+/// IntrinsicHeight), поэтому ширину сообщает сама сетка.
+class CardWidth extends InheritedWidget {
+  const CardWidth({super.key, required this.width, required super.child});
+
+  final double width;
+
+  /// Ширина колонки или null — карточка не в [CardGrid].
+  static double? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CardWidth>()?.width;
+
+  @override
+  bool updateShouldNotify(CardWidth old) => old.width != width;
+}
+
+/// Размер шрифта названия: самый крупный из [sizes], при котором самое
+/// длинное слово [text] влезает в [width] целиком. Слово не рвётся
+/// посреди («Котлета с карто|шкой» на 360 dp при шрифте 1,3). Ни один
+/// не влез — самый мелкий (не меньше 16 sp, ТЗ).
+double fitWordsFontSize(
+    BuildContext context, String text, TextStyle style, double width,
+    {List<double> sizes = const <double>[20, 18, 16]}) {
+  final String longest = text
+      .split(RegExp(r'\s+'))
+      .fold('', (String a, String b) => b.length > a.length ? b : a);
+  final TextStyle base = DefaultTextStyle.of(context).style.merge(style);
+  final TextScaler scaler = MediaQuery.textScalerOf(context);
+  for (final double size in sizes) {
+    final TextPainter tp = TextPainter(
+      text: TextSpan(text: longest, style: base.copyWith(fontSize: size)),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final double w = tp.width;
+    tp.dispose();
+    if (w <= width) return size;
+  }
+  return sizes.last;
+}
+
 /// Карточки сеткой: в альбомной 2–3 колонки, чтобы экран высотой 360 dp
 /// показывал сразу несколько позиций; в портрете — столбик, как раньше.
 ///
@@ -572,10 +614,14 @@ class CardGrid extends StatelessWidget {
         builder: (BuildContext context, BoxConstraints box) {
           final int cols =
               kitColumns(box.maxWidth, minCard: minCard, max: maxColumns);
+          final double colWidth = (box.maxWidth - Gap.sm * (cols - 1)) / cols;
           if (cols == 1) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+            return CardWidth(
+              width: colWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
             );
           }
           return Column(
@@ -590,7 +636,8 @@ class CardGrid extends StatelessWidget {
                         if (c > 0) const SizedBox(width: Gap.sm),
                         Expanded(
                           child: i + c < children.length
-                              ? children[i + c]
+                              ? CardWidth(
+                                  width: colWidth, child: children[i + c])
                               : const SizedBox.shrink(),
                         ),
                       ],

@@ -370,6 +370,7 @@ void main() {
         final World world = _living(kind);
         final JobOffer offer = world.offer('cashier')!;
         final int free = world.snapshot.free;
+        final int mood = world.snapshot.happiness;
         await pumpWorldScreen(
             tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
             world: world, size: landscape, textScale: 1.3);
@@ -394,6 +395,14 @@ void main() {
           await _tap(tester, 'lesson:recount');
           expect(find.byKey(const ValueKey<String>('lesson:result')),
               findsOneWidget);
+          // Ловит (смоук 29.09): строка «Настроение» без −1 урока, а 😊 в
+          // шапке уже меньше. Строка = вся перемена 😊 со старта смены.
+          final int d = world.snapshot.happiness - mood;
+          final Finder row =
+              find.byKey(const ValueKey<String>('job:result:happiness'));
+          await tester.ensureVisible(row);
+          expect(tester.widget<Text>(row).data, d > 0 ? '+$d' : '−${-d}');
+          expect(find.text('Настроение (с уроком)'), findsOneWidget);
         }
         expect(world.snapshot.free - free, offer.pay);
         final Finder toBoard =

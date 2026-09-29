@@ -69,7 +69,10 @@ class AssetRegistry {
 
   /// Картинка вещи каталога по id из `economy.json` (`snack`, `cloth_cap`,
   /// `poster_city`, …) — hi-res, плотность в имени файла. Нет арта — null.
-  String? item(String id) => _path(_entry('items', id)?['image']);
+  /// Сначала `items`, потом `night_items` — заготовки трека арта для
+  /// новых блюд и декора (29.09): оживают, когда id есть в `economy.json`.
+  String? item(String id) =>
+      _path((_entry('items', id) ?? _entry('night_items', id))?['image']);
 
   /// Финни по виду (`finni-a1`, `finni-a2`, `finni-a3`).
   /// Теги: `idle-1`…`idle-4` (облик), у a1 ещё `walk`.

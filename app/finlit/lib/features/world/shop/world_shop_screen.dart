@@ -367,16 +367,34 @@ class _Card extends StatelessWidget {
   /// ряду кнопки ([_picture]): узкая колонка сетки не переносит название,
   /// и карточка не растёт в высоту, которой на экране 360 dp мало.
   Widget _head(BuildContext context) {
+    final bool side = picture != null && !WorldLayout.isLandscape(context);
+    // Место под название: колонка сетки минус поля карточки и картинка
+    // слева (в портрете). Длинное слово не рвётся — шрифт мельче (до 16).
+    final double? card = CardWidth.of(context);
+    final double size = card == null
+        ? kitTitle.fontSize!
+        : fitWordsFontSize(
+            context,
+            entry.title,
+            kitTitle,
+            card -
+                2 * Gap.sm -
+                (side ? itemPictureBox(context).width + Gap.sm : 0) -
+                2);
     final Widget text = Wrap(
       spacing: Gap.sm,
       runSpacing: Gap.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        Text(entry.title, style: kitTitle),
+        Text(entry.title,
+            key: ValueKey<String>('title:${entry.id}'),
+            style: kitTitle.copyWith(fontSize: size),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis),
         PriceLine(entry.price, suffix: priceSuffix),
       ],
     );
-    if (picture == null || WorldLayout.isLandscape(context)) return text;
+    if (!side) return text;
     return Row(
       children: <Widget>[
         _picture(context)!,

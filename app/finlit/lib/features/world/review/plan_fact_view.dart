@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/models/envelope.dart';
@@ -97,23 +96,16 @@ class _Row extends StatelessWidget {
   /// Факт минус план; null — сравнивать пока не с чем.
   final int? diff;
 
-  /// Тот же значок, что в листе плана.
-  Pic get _pic => switch (envelope) {
-        Envelope.needs => Pic.basket,
-        Envelope.wants => Pic.heart,
-        Envelope.savings => Pic.jar,
-      };
-
   @override
   Widget build(BuildContext context) {
     final int? d = planMade ? diff : null;
     final String mark = d == null
         ? ''
         : d == 0
-            ? ' · ровно'
+            ? 'ровно'
             : d > 0
-                ? ' · на\u00A0$d\u00A0больше'
-                : ' · на\u00A0${-d}\u00A0меньше';
+                ? 'на\u00A0$d\u00A0больше'
+                : 'на\u00A0${-d}\u00A0меньше';
     // Знак «чека» (критерии ночи §8 п. 2): ▲ больше плана, ▼ меньше, = ровно
     // — значком (в шрифте игры нет ▲▼), вместе со словами, не только цветом.
     final IconData? sign = d == null
@@ -133,20 +125,13 @@ class _Row extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
       child: Text.rich(
         TextSpan(children: <InlineSpan>[
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsets.only(right: Gap.xs),
-              child: Pictogram(_pic, size: 20, color: WorldColors.of(envelope)),
-            ),
-          ),
+          // Строка 1 — вывод «чека»: конверт, ▲/▼ и «на N больше»; строка 2 —
+          // числа. Строка не рвётся посреди фразы и при шрифте 1,3 занимает
+          // две строки, а не три (review_fits_test). Конверт — словом и
+          // цветной полосой слева.
           TextSpan(
-              text: '$label  ',
+              text: '$label ',
               style: const TextStyle(fontWeight: FontWeight.w800)),
-          TextSpan(
-              text: planMade
-                  ? 'план\u00A0$planned → $fact$mark'
-                  : 'без плана · $fact'),
           if (sign != null)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -155,6 +140,14 @@ class _Row extends StatelessWidget {
                   size: 20,
                   color: WorldColors.text),
             ),
+          if (mark.isNotEmpty)
+            TextSpan(
+                text: ' $mark',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          TextSpan(
+              text: planMade
+                  ? '\nплан\u00A0$planned → $fact'
+                  : '\nбез плана · $fact'),
         ]),
         style: const TextStyle(fontSize: 16, color: WorldColors.text),
       ),
@@ -187,8 +180,8 @@ String planFactTakeaway(WeekPlanFact w) {
     // Переложить в НУЖНО можно, только если что-то лежало в ХОЧУ или ЦЕЛИ;
     // иначе карманных просто меньше счёта — разницу закрывают смены.
     return w.want.planned + w.goal.planned > 0
-        ? 'Счета вышли на $need больше, чем мы положили в НУЖНО. '
-            'В следующий раз положим туда побольше.'
+        ? 'Счета вышли на $need больше плана НУЖНО — в следующий раз '
+            'положим туда больше.'
         : 'Счета вышли на $need больше карманных — такую разницу мы '
             'закрываем сменами.';
   }

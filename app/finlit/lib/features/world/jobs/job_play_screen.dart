@@ -328,6 +328,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final bool good = shown?.isGoodScore(_score) ?? false;
     final bool land = WorldLayout.isLandscape(context);
     final Size wide = Size.fromHeight(land ? 48 : TapSize.min);
+    final WorldResult? lessonDone = _lesson;
+    final int lessonMood =
+        lessonDone != null && lessonDone.ok ? lessonDone.happiness : 0;
+    final int mood = r.happiness + lessonMood;
     final List<Widget> leave = <Widget>[
       FilledButton.icon(
         key: const ValueKey<String>('job:toBoard'),
@@ -396,11 +400,13 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                 : 'Энергии потрачено',
             value: WorldHud.energyText(-r.energy),
             valueKey: 'job:result:energy'),
-        if (r.happiness != 0)
+        // Смена и урок вместе: иначе строка «−2», а 😊 в шапке уже на 1
+        // меньше (смоук 29.09: «Пересчитать» −1).
+        if (mood != 0)
           _Row(
               icon: Pic.smile,
-              label: 'Настроение',
-              value: r.happiness > 0 ? '+${r.happiness}' : '−${-r.happiness}',
+              label: lessonMood != 0 ? 'Настроение (с уроком)' : 'Настроение',
+              value: mood > 0 ? '+$mood' : '−${-mood}',
               valueKey: 'job:result:happiness'),
         if (good)
           const _Row(

@@ -198,6 +198,13 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             ..._billsStep(now, compact: true),
           ]
         : <Widget>[
+            // Портрет после оплаты: «чек» ▲/▼ и «Что мы поняли» — первыми,
+            // без прокрутки на 360×640 и при шрифте 1,3 (review_fits_test);
+            // почему неделя кончилась и счета — под ними.
+            if (_paid) ...<Widget>[
+              _factBox(now, ws.world),
+              const SizedBox(height: Gap.md),
+            ],
             ended,
             const SizedBox(height: Gap.md),
             ..._billsStep(now, compact: false),
@@ -208,9 +215,11 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     final List<Widget> outcome = <Widget>[
       // В альбомной справа рост и «почему кончилась»; план — слева.
       if (_paid) ...<Widget>[
-        if (land) _growthBox(now, ws.world) else _factBox(now, ws.world),
-        const SizedBox(height: Gap.md),
-        if (land) ended else _growthBox(now, ws.world),
+        _growthBox(now, ws.world),
+        if (land) ...<Widget>[
+          const SizedBox(height: Gap.md),
+          ended,
+        ],
         if (_startRefused != null) ...<Widget>[
           const SizedBox(height: Gap.md),
           _Box(
