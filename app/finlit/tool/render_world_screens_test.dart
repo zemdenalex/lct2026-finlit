@@ -32,7 +32,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../test/support/world_harness.dart' show contentWorld;
+import 'package:finlit/features/world/onboarding/onboarding_script.dart';
+
+import '../test/support/world_harness.dart' show contentScript, contentWorld;
 import 'test_fonts.dart';
 
 /// Стенд экранов нового мира в обеих ориентациях:
@@ -184,13 +186,18 @@ void main() {
           final AppState? app =
               _withProfile.contains(s.key) ? AppState(MemoryStorage()) : null;
           await app?.boot();
-          final Widget screen = ChangeNotifierProvider<WorldState>.value(
-            value: WorldState(s.value.$2()),
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: buildAppTheme(),
-              routes: worldRoutes,
-              home: WorldTheme(child: s.value.$1),
+          // Сценарий знакомства — как в main.dart, до первого кадра: иначе
+          // кадр ловит его загрузку («Дальше» ещё погашена).
+          final Widget screen = Provider<OnboardingScript>.value(
+            value: contentScript,
+            child: ChangeNotifierProvider<WorldState>.value(
+              value: WorldState(s.value.$2()),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                routes: worldRoutes,
+                home: WorldTheme(child: s.value.$1),
+              ),
             ),
           );
           await tester.pumpWidget(RepaintBoundary(

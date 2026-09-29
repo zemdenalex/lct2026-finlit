@@ -2,6 +2,7 @@ import 'package:finlit/app_state.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/finni_walker.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
@@ -9,6 +10,7 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,22 +52,47 @@ void main() {
       tester.getRect(find.byKey(ValueKey<String>(key))).center.dx;
 
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
-    testWidgets('комната · ${o.key}: копилка — Финни идёт к ней, потом S9',
+    // Все четыре предмета: сначала Финни идёт (цель ходьбы — у предмета),
+    // через 150 мс действия ещё нет, после [RoomScene.roomWalk] — есть.
+    for (final (String key, Finder Function() done)
+        in <(String, Finder Function())>[
+      ('room:bed', () => find.text('Лечь спать?')),
+      ('room:fridge', () => find.byType(WorldShopScreen)),
+      ('room:door', () => find.byType(CityScreen)),
+      ('room:piggy', () => find.byType(PiggyScreen)),
+    ]) {
+      testWidgets('комната · ${o.key}: $key — Финни идёт, потом действие',
+          (WidgetTester tester) async {
+        await pump(tester, const RoomScreen(), size: o.value);
+        Offset target() => tester
+            .widget<FinniWalker>(
+                find.byKey(const ValueKey<String>('room:finni:spot')))
+            .at;
+        final Offset before = target();
+        await tester.tapAt(_pointOn(tester, key));
+        await tester.pump(); // кадр, с которого идёт ход
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(done(), findsNothing, reason: 'сначала Финни идёт, потом $key');
+        expect(target(), isNot(before), reason: 'Финни пошёл к $key');
+        await tester.pump(RoomScene.roomWalk);
+        await tester.pump();
+        expect(done(), findsOneWidget, reason: key);
+      });
+    }
+
+    testWidgets('комната · ${o.key}: копилка — Финни в пути уже через 150 мс',
         (WidgetTester tester) async {
       await pump(tester, const RoomScreen(), size: o.value);
       final double home = xOf(tester, 'room:finni:spot');
       await tester.tap(find.byKey(const ValueKey<String>('room:piggy')));
       await tester.pump(); // кадр, с которого идёт ход
       await tester.pump(const Duration(milliseconds: 150));
-      expect(find.byType(PiggyScreen), findsNothing,
-          reason: 'сначала Финни идёт, экран — потом');
       expect(xOf(tester, 'room:finni:spot'), isNot(closeTo(home, 4)),
           reason: 'Финни уже в пути');
-      await tester.pump(RoomScene.roomWalk);
-      await tester.pump();
-      expect(find.byType(PiggyScreen), findsOneWidget);
       expect(RoomScene.roomWalk, lessThan(const Duration(seconds: 1)),
           reason: 'ТЗ §3.4: отклик не дольше секунды');
+      await tester.pump(RoomScene.roomWalk); // дошёл — копилка открылась
+      await tester.pump();
     });
 
     testWidgets('комната · ${o.key}: «Анимации» выкл. — сразу S9, без ходьбы',
@@ -222,4 +249,25 @@ void main() {
       }
     });
   }
+}
+
+/// Точка на экране, где палец попадает в предмет [key], а не в Финни или
+/// питомца над ним.
+Offset _pointOn(WidgetTester tester, String key) {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  final RenderObject target = tester.renderObject(f);
+  final Rect r = tester.getRect(f).intersect(
+      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio);
+  const List<double> steps = <double>[0.5, 0.3, 0.7, 0.15, 0.85];
+  for (final double fy in steps) {
+    for (final double fx in steps) {
+      final Offset p = Offset(r.left + r.width * fx, r.top + r.height * fy);
+      final HitTestResult hit = HitTestResult();
+      tester.binding.hitTestInView(hit, p, tester.view.viewId);
+      if (hit.path.any((HitTestEntry e) => identical(e.target, target))) {
+        return p;
+      }
+    }
+  }
+  fail('$key: не попасть пальцем');
 }
