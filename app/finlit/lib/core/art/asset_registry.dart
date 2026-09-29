@@ -74,6 +74,15 @@ class AssetRegistry {
   String? item(String id) =>
       _path((_entry('items', id) ?? _entry('night_items', id))?['image']);
 
+  /// Картинка работы на доске смен по id работы (`cashier`, `courier`, …):
+  /// группа `job_pictures` называет предмет, картинка — как у [item].
+  String? jobPicture(String jobId) {
+    final Object? id = _root['job_pictures'] is Map<String, Object?>
+        ? (_root['job_pictures']! as Map<String, Object?>)[jobId]
+        : null;
+    return id is String ? item(id) : null;
+  }
+
   /// Финни по виду (`finni-a1`, `finni-a2`, `finni-a3`).
   /// Теги: `idle-1`…`idle-4` (облик), у a1 ещё `walk`.
   SpriteRef? finni(String species) => _sprite('finni', species);
@@ -113,6 +122,16 @@ class AssetRegistry {
   }
 
   /// Файл со слотами комнаты (Финни, питомец, предмет) в пикселях фона.
+  /// Размер фона комнаты [id] в логических px (`size_px`): мир общей
+  /// раскладки комнаты. Нет — null.
+  Size? roomSize(String id) {
+    final Object? v = _entry('room', id)?['size_px'];
+    if (v is! List<Object?> || v.length != 2 || v[0] is! num || v[1] is! num) {
+      return null;
+    }
+    return Size((v[0]! as num).toDouble(), (v[1]! as num).toDouble());
+  }
+
   String? roomSlots({String id = 'home'}) =>
       _path(_entry('room', id)?['slots']);
 

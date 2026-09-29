@@ -810,6 +810,25 @@ class WorldConfig {
         id: 'light_star',
         title: 'Ночник-звезда',
         price: 400,
+        happinessByWeek: <int>[3]),    WorldItem(
+        id: 'decor_globe',
+        title: 'Глобус',
+        price: 450,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books',
+        title: 'Стопка книг',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear',
+        title: 'Мягкий мишка',
+        price: 350,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug',
+        title: 'Круглый ковёр',
+        price: 500,
         happinessByWeek: <int>[3]),
   ];
 

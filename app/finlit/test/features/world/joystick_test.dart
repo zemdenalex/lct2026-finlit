@@ -66,13 +66,21 @@ void main() {
 
   /// Порядок слоёв сцены: Финни раньше переднего плана — он за кроватью.
   bool behindFront(WidgetTester tester) {
-    final Stack stack = tester.widget<Stack>(find
-        .descendant(of: find.byType(RoomScene), matching: find.byType(Stack))
-        .first);
+    // Стек сцены — тот, где стоит Финни (у камеры снаружи есть свой).
+    final Stack stack = tester
+        .widgetList<Stack>(find.descendant(
+            of: find.byType(RoomScene), matching: find.byType(Stack)))
+        .firstWhere((Stack s) => s.children.any((Widget c) =>
+            c.key is ValueKey<String> &&
+            (c.key! as ValueKey<String>).value.startsWith('finni:frame:')));
     int finni = -1, front = -1;
     for (int i = 0; i < stack.children.length; i++) {
       final Key? k = stack.children[i].key;
-      if (k == const ValueKey<String>('room:front')) front = i;
+      // Передний план: прежний слой `front` или кровать общей раскладки.
+      if (k == const ValueKey<String>('room:front') ||
+          k == const ValueKey<String>('room:furniture:bed')) {
+        front = i;
+      }
       if (k is ValueKey<String> && k.value.startsWith('finni:frame:')) {
         finni = i;
       }
@@ -116,7 +124,9 @@ void main() {
   testWidgets('глубина: у стены Финни за кроватью, у края — перед ней',
       (WidgetTester tester) async {
     await pump(tester, size: landscape);
-    TestGesture g = await hold(tester, const Offset(0, -1), 3000);
+    // Кровать общей раскладки — у левого края кадра (Денис 1050): к стене
+    // Финни идёт вверх-влево, к кровати, а не вверх посреди комнаты.
+    TestGesture g = await hold(tester, const Offset(-1, -1), 3000);
     await g.up();
     await tester.pump();
     expect(behindFront(tester), isTrue, reason: 'у стены — за кроватью');
