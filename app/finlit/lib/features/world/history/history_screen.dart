@@ -59,7 +59,11 @@ class HistoryScreen extends StatelessWidget {
     final Widget summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _Summary(now: now, goal: goal, weeks: weeks.length),
+        _Summary(
+            now: now,
+            goal: goal,
+            weeks: weeks.length,
+            catalog: ws.world.catalog),
         const SizedBox(height: Gap.sm),
         LearnedPanel(learning: ws.world.learning),
       ],
@@ -158,7 +162,13 @@ class HistoryScreen extends StatelessWidget {
 
 /// Где Финни сейчас: очки, стадия, до переезда, цель.
 class _Summary extends StatelessWidget {
-  const _Summary({required this.now, required this.goal, required this.weeks});
+  const _Summary(
+      {required this.now,
+      required this.goal,
+      required this.weeks,
+      required this.catalog});
+
+  final List<WorldCatalogItem> catalog;
 
   final ResourceSnapshot now;
   final WorldCatalogItem? goal;
@@ -166,7 +176,6 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int? next = WeekReviewScreen.nextThreshold(now.stage);
     final WorldCatalogItem? g = goal;
     final String goalLine = g == null
         ? '🐷 Цель не выбрана · в копилке ${now.saved}'
@@ -180,9 +189,8 @@ class _Summary extends StatelessWidget {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: Gap.xs),
         _line('🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'),
-        _line(next == null
-            ? '🏁 Это последняя стадия.'
-            : '➡️ До переезда: ещё ${next - now.growthPoints}'),
+        _line(WeekReviewScreen.moveLine(now, catalog) ??
+            '🏁 Это последняя стадия.'),
         _line(goalLine),
         if (g != null && g.price > 0) ...<Widget>[
           const SizedBox(height: Gap.xs),

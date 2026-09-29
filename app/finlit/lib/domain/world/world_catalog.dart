@@ -185,12 +185,13 @@ String _payback(WorldConfig c, int price, List<WorldJob> opened) {
   // чаще `max_shifts_per_job_per_week` раз в неделю (ревью 2b58bdb §3.4).
   final int cap = math.max(1, c.maxShiftsPerJobPerWeek);
   final int weeks = (shifts + cap - 1) ~/ cap;
-  return 'Окупится примерно за $shifts ${_shiftWord(shifts)} '
-      '(≈ $weeks ${_weekWord(weeks)}): '
+  // Словами, не «≈»: в Onest нет U+2248 (font_glyphs_test).
+  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}, то есть '
+      'за $weeks ${_weekWord(weeks)}: '
       '«${best.title}» платит на $gain больше, чем «${base.title}»';
 }
 
-/// «неделю / недели / недель» после «≈ N».
+/// «неделю / недели / недель» после «за N».
 String _weekWord(int n) {
   final int m10 = n % 10;
   final int m100 = n % 100;

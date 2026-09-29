@@ -35,6 +35,11 @@ def dround(x: float) -> int:
     return int(math.floor(abs(x) + 0.5)) * (1 if x >= 0 else -1)
 
 
+def dtens(x: float) -> int:
+    """Shift pay and bonus the child sees: to tens, like roundTens in the domain."""
+    return dround(x / 10) * 10
+
+
 def load(name: str):
     path = CONTENT / name
     if not path.exists():
@@ -90,8 +95,8 @@ class Economy:
         """P6: up to efficiency_bonus_max_share of the rate, scaled by score, good shifts only."""
         if not self.is_good(score):
             return 0
-        top = dround(rate * self.pay_growth.get("efficiency_bonus_max_share", 0.0))  # JobOffer.efficiencyBonusMax
-        return dround(top * score)  # JobOffer.bonusFor
+        top = dtens(rate * self.pay_growth.get("efficiency_bonus_max_share", 0.0))  # JobOffer.efficiencyBonusMax
+        return dtens(top * score)  # JobOffer.bonusFor
 
     def shift_energy(self, base: float, h: float, transport: bool, drain: float) -> float:
         """Same order as the domain: base × mood, then transport delta with min_cost, then +living."""
@@ -361,6 +366,14 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         goals_bought = 0
         meals_left = eco.meals_per_week
 
+        def goal_keep(buffer: bool = False) -> int:
+            # "save_first": the style keeps 10 % of the week's income for the goal before any treat
+            # (leisure, clothes) — the plan comes first. Rounded up so the deposit really reaches 10 %;
+            # a treat also leaves the style's keep_buffer, which the deposit never takes.
+            if not style.get("save_first"):
+                return 0
+            return math.ceil(0.1 * (pocket + earned)) + (style["keep_buffer"] if buffer else 0)
+
         def reserve() -> int:
             return sum(required_cost(st, eco, week, food_id, meals_left)) if style["reserve_required"] else 0
 
@@ -402,7 +415,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 p = eco.ix(pay, week) * mult * eco.experience_mult(st.experience) * eco.pay_step(st.stage)
                 value = p / cost
                 if best is None or value > best[0]:
-                    best = (value, jid, dround(p), cost)
+                    best = (value, jid, dtens(p), cost)
             return best
 
         good_shifts = 0
@@ -462,7 +475,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             cost = l["energy"] * eco.energy_mult(h0) + drain
             if cost > energy + 1e-9:
                 continue
-            if price and st.cash - price < reserve():
+            if price and st.cash - price - goal_keep(buffer=True) < reserve():
                 continue
             if price > st.cash:
                 continue
@@ -484,8 +497,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if style["clothes_every"] and week % style["clothes_every"] == 0:
             for cid, c in sorted(eco.clothing.items(), key=lambda kv: -kv[1]["price"]):
                 # "save_first": the style keeps 10 % of the week's income for the goal before a treat (the plan).
-                keep = 0.1 * (pocket + earned) if style.get("save_first") else 0
-                if st.cash - c["price"] - keep >= reserve() and c["price"] <= st.cash:
+                if st.cash - c["price"] - goal_keep(buffer=True) >= reserve() and c["price"] <= st.cash:
                     st.cash -= c["price"]
                     st.clothes.append((week, c["fade"]))
                     bought.append(cid)
@@ -546,6 +558,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if style["save_share"] > 0:
             free = st.cash - style["keep_buffer"]
             deposit = int(max(0, free) * style["save_share"])
+            # "save_first": the 10 % kept for the goal all week goes in whole, not × save_share.
+            deposit = max(deposit, min(max(0, free), goal_keep()))
             st.cash -= deposit
             st.savings += deposit
 
@@ -656,10 +670,14 @@ def analytic_checks(eco: Economy, weeks: int) -> list[str]:
         pocket = eco.pocket(w)
         room = eco.ix(eco.homes["home_room"]["weekly_cost"], w)
         meals = eco.meals_per_week
-        mn = eco.ix(eco.food["food_simple"]["price"], w) * meals + room
+        # «Неделя без работы» (ревью df2164a §1.3): на одних карманных всё не купить — даже
+        # самое дешёвое блюдо из меню (не только food_simple) и комната дороже стипендии.
+        cheapest = min(eco.ix(f["price"], w) for f in eco.food.values())
+        mn = cheapest * meals + room
         normal = eco.ix(eco.food["food_regular"]["price"], w) * meals + room
         if pocket >= mn:
-            problems.append(f"неделя {w}: карманные {pocket} покрывают минимальное обязательное {mn} — смены не нужны")
+            problems.append(f"неделя {w} без работы: карманные {pocket} покрывают минимальное обязательное {mn} "
+                            f"(самое дешёвое блюдо {cheapest}) — смены не нужны")
         need = math.ceil(max(0, normal - pocket) / eco.ix(pay, w))
         if need > 2:
             problems.append(f"неделя {w}: на обычное обязательное ({normal}) нужно {need} смен консультанта (> 2)")

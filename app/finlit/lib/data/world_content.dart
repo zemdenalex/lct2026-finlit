@@ -1171,14 +1171,11 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
           j['feedback'][k].string;
         }
       case 'gardener':
-        j['duration_sec'].number;
         j['beds'].integer;
         final List<int> grid = j['grid'].integers;
         if (grid.length != 2 || grid[0] * grid[1] != j['beds'].integer) {
           j['grid'].fail('нужно [столбцы, строки], и их произведение = beds');
         }
-        j['dry_interval_sec'].numbers;
-        j['wilt_after_sec'].number;
         j['taps_to_water'].integer;
         j['max_dry_at_once'].integer;
         j['great_share'].number;

@@ -152,6 +152,32 @@ void main() {
     );
   });
 
+  // Ловит (ревью df2164a §1.2): позиция с ценой или оплатой без `_note` —
+  // число, которое нельзя проследить до разведки или решения команды.
+  test('у каждой позиции с ценой или оплатой есть _note', () async {
+    final List<String> missing = <String>[];
+    int positions = 0;
+    void walk(Object? v, String path) {
+      if (v is Map<String, Object?>) {
+        if (v.containsKey('id') &&
+            (v.containsKey('price') || v.containsKey('pay'))) {
+          positions++;
+          if (!v.containsKey('_note')) missing.add('$path/${v['id']}');
+        }
+        v.forEach((String k, Object? x) => walk(x, '$path.$k'));
+      } else if (v is List<Object?>) {
+        for (final Object? x in v) {
+          walk(x, path);
+        }
+      }
+    }
+
+    walk(jsonDecode(await File('../../content/economy.json').readAsString()),
+        'economy');
+    expect(positions, greaterThan(40));
+    expect(missing, isEmpty);
+  });
+
   test('копия в assets совпадает с content/ в корне репозитория', () async {
     // Правят content/, а в сборку едет assets/: забытая копия — это игра
     // на старых числах при зелёном симуляторе.

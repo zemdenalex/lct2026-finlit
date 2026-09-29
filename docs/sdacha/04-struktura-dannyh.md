@@ -133,7 +133,7 @@
 | `lessons` (не работа) | урок после смены по id работы: `topic` (budget / savings / payments), `title`, `situation`, `understood` («что мы поняли»), `word` + `word_term` (Словарик), `choices[]` — 2–3: `label`, `effects` (`goal_share`, `need_share` — доля оплаты смены 0..1; `spend`; `happiness`), `finni` |
 | `university` (не работа) | вуз Финни на доске «Требуется…»: `title`, `intro` (почему открыты финансовые работы), `cards[]` (`title`, `text`, `source` — настоящий источник, без ссылок), `adult_note` — адреса источников, только в разделе взрослого |
 | `cashier` | `coins[]`, `bills[]`, `customers_per_shift` 2, `purchases[]` — 7 покупок (`item`, `price`, `paid_with`; `change` — для людей, сдачу считает код), `feedback` (`{diff}` — на сколько ошибся) |
-| `gardener` | `duration_sec` 30, `beds` 6, `grid` [столбцы, строки], интервалы засыхания, пороги `great_share` / `ok_share`, строки итога, спокойный темп `calm_turns` / `calm_wilt_turns` |
+| `gardener` | `beds` 6, `grid` [столбцы, строки], `max_dry_at_once`, пороги `great_share` / `ok_share`, строки итога, ходы `calm_turns` / `calm_wilt_turns` — игра только по ходам, часов нет (с 29.09) |
 | `courier` | `orders[]` — 3 заказа (`tier`, `maze`, `map` — карта строками: `S` старт, `G` клиент, `.` дорога, буквы — стены; `order_card`, `parcels[]` с `why` у неверных), `walls` — буква → название стены, `wrong_turn_rule` |
 | `programmer` | `tasks[]` — 3 задачи (`tier`, `device`, `goal`, `blocks[]` — палитра, `solution[]` — id блоков, могут повторяться, `hint_on_error`). Id задачи выбирает устройство в коде |
 

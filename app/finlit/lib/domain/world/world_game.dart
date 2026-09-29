@@ -236,7 +236,7 @@ class WorldGame implements World {
         math.pow(config.experienceGrowth, _state.experience).toDouble();
     final double step = _state.stageStep;
     final int pay =
-        (job.pay * growth * step * _payMult * _payPerk(job.id)).round();
+        roundTens(job.pay * growth * step * _payMult * _payPerk(job.id));
     final int left = math.max(
         0,
         math.min(
@@ -254,7 +254,7 @@ class WorldGame implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
+      efficiencyBonusMax: roundTens(pay * config.efficiencyShare),
       energyCost: energyCost,
       shiftsLeft: left,
       goodScoreMin: config.goodScoreMin,
@@ -1939,7 +1939,7 @@ class WorldGame implements World {
       'required_covered': 'обязательное закрыто своими деньгами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода',
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',
     };
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';

@@ -223,35 +223,26 @@ Future<void> _playRobotWithMistake(WidgetTester tester) async {
 
 void main() {
   group('садовник', () {
-    testWidgets('обычный темп: 30 секунд, итог, onDone один раз',
+    // Ловит (критерии ночи §8.8, ревью df2164a): у садовника снова часы —
+    // обратный отсчёт «Осталось N с» при обычных настройках.
+    testWidgets('обычные настройки — по ходам, без часов; onDone один раз',
         (WidgetTester tester) async {
       final List<double> scores = <double>[];
       await _pumpGame(tester,
           GardenerGame(content: contentJobGames.gardener, onDone: scores.add));
+      expect(find.byIcon(Icons.timer_outlined), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(
-          find.byKey(const ValueKey<String>('gardener:left')), findsOneWidget);
-      // Поливаем всё сухое каждые полсекунды, кроме одной паузы.
-      for (int step = 0; step < 64; step++) {
-        await tester.pump(const Duration(milliseconds: 500));
-        if (find
-            .byKey(const ValueKey<String>('gardener:summary'))
-            .evaluate()
-            .isNotEmpty) {
-          break;
-        }
-        if (step < 10 || step > 25) {
-          for (int i = 0; i < contentJobGames.gardener.beds; i++) {
-            if (_bedIs('Полей!', i) || _bedIs('Поникла', i)) {
-              await _tapNow(tester, 'gardener:bed:$i');
-            }
-          }
-        }
-      }
+          find.byKey(const ValueKey<String>('gardener:turn')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 60));
+      expect(
+          find.byKey(const ValueKey<String>('gardener:summary')), findsNothing,
+          reason: 'время само не идёт');
+      await _playGardenerCalm(tester, tapGreenOnce: false);
       expect(_textIn(tester, 'gardener:summary'), contains('Ты полил'));
+      await _tap(tester, 'gardener:done');
       await _tapNow(tester, 'gardener:done');
-      await _tapNow(tester, 'gardener:done');
-      expect(scores, hasLength(1));
-      expect(scores.single, inInclusiveRange(0, 1));
+      expect(scores, <double>[1]);
     });
 
     testWidgets('анимации выключены — по ходам, без часов; проходится',
@@ -260,7 +251,6 @@ void main() {
       await _pumpGame(tester,
           GardenerGame(content: contentJobGames.gardener, onDone: scores.add),
           disableAnimations: true);
-      expect(find.byKey(const ValueKey<String>('gardener:left')), findsNothing);
       expect(
           find.byKey(const ValueKey<String>('gardener:turn')), findsOneWidget);
       // Время само не идёт.

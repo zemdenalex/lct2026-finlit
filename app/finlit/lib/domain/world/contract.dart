@@ -427,9 +427,14 @@ class JobOffer {
   /// [efficiencyBonusMax] × оценка, до монеты.
   int bonusFor(double score) {
     final double s = score.clamp(0.0, 1.0);
-    return isGoodScore(s) ? (efficiencyBonusMax * s).round() : 0;
+    return isGoodScore(s) ? roundTens(efficiencyBonusMax * s) : 0;
   }
 }
+
+/// Монеты, которые ребёнок видит за смену (ставка, бонус), — круглые, до
+/// десятков (ревью df2164a §1.9: «Заплатят 303», «+61» читались как ошибка).
+/// Половина — от нуля, как `num.round()` и `dround` симулятора.
+int roundTens(num x) => (x / 10).round() * 10;
 
 // ═══════════════ C2 (27.09): дыры, найденные потоком B — A10–A14 ═══════════════
 //

@@ -37,6 +37,28 @@ class WeekReviewScreen extends StatefulWidget {
         WorldStage.moscow => null,
       };
 
+  /// Строка «до переезда» в итогах и в истории. Очков уже хватает, а
+  /// ребёнок не переехал — не «ещё −2» (ревью df2164a), а «можно
+  /// переезжать» и хватает ли денег на залог. null — дальше некуда.
+  static String? moveLine(
+      ResourceSnapshot now, List<WorldCatalogItem> catalog) {
+    final int? next = nextThreshold(now.stage);
+    if (next == null) return null;
+    final int left = next - now.growthPoints;
+    if (left > 0) return '➡️ До переезда: ещё $left (нужно $next)';
+    WorldCatalogItem? home;
+    for (final WorldCatalogItem i in catalog) {
+      if (i.category != WorldCatalogCategory.home || now.owned.contains(i.id)) {
+        continue;
+      }
+      if (home == null || i.price < home.price) home = i;
+    }
+    if (home == null) return '➡️ Очков хватает — можно переезжать';
+    return '➡️ Очков хватает — можно переезжать: ${home.title}, залог '
+        '${home.price}. '
+        '${now.goal >= home.price ? 'В копилке хватает.' : 'В копилке ${now.goal} из ${home.price}.'}';
+  }
+
   /// Названия стадий — решение Дениса 28.09 (`economy.json →
   /// growth.stages[].name`). 🟡 Контракт их не отдаёт, поэтому копия здесь;
   /// меняются в файле — меняются и тут.
@@ -186,9 +208,9 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     final List<Widget> outcome = <Widget>[
       // В альбомной справа рост и «почему кончилась»; план — слева.
       if (_paid) ...<Widget>[
-        if (land) _growthBox(now) else _factBox(now, ws.world),
+        if (land) _growthBox(now, ws.world) else _factBox(now, ws.world),
         const SizedBox(height: Gap.md),
-        if (land) ended else _growthBox(now),
+        if (land) ended else _growthBox(now, ws.world),
         if (_startRefused != null) ...<Widget>[
           const SizedBox(height: Gap.md),
           _Box(
@@ -554,9 +576,9 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     );
   }
 
-  Widget _growthBox(ResourceSnapshot now) {
+  Widget _growthBox(ResourceSnapshot now, World world) {
     final int gained = now.growthPoints - _before.growthPoints;
-    final int? next = WeekReviewScreen.nextThreshold(now.stage);
+    final String? move = WeekReviewScreen.moveLine(now, world.catalog);
     final bool moved = now.stage != _before.stage;
     return _Box(
       key: const ValueKey<String>('review:growth'),
@@ -567,10 +589,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         '⭐ Всего: ${now.growthPoints}',
         '🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'
             '${moved ? ' — переезд!' : ''}',
-        if (next != null)
-          '➡️ До переезда: ещё ${next - now.growthPoints} (нужно $next)'
-        else
-          '🏁 Это последняя стадия.',
+        move ?? '🏁 Это последняя стадия.',
       ],
     );
   }

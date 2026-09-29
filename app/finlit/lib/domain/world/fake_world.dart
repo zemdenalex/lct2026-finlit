@@ -437,7 +437,7 @@ class FakeWorld implements World {
     config.payPerks.forEach((String owner, ({String jobId, double mult}) p) {
       if (p.jobId == job.id && _owned.containsKey(owner)) perk *= p.mult;
     });
-    final int pay = (job.pay * growth * step * _payMult * perk).round();
+    final int pay = roundTens(job.pay * growth * step * _payMult * perk);
     final int left = math.max(
         0,
         math.min(
@@ -471,7 +471,7 @@ class FakeWorld implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
+      efficiencyBonusMax: roundTens(pay * config.efficiencyShare),
       energyCost: energyCost,
       shiftsLeft: left,
       goodScoreMin: config.goodScoreMin,
@@ -1850,7 +1850,7 @@ class FakeWorld implements World {
     if (savedRegularly) {
       points += pointsFor('saved_regularly');
       why.add('отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода');
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше');
     }
 
     // Рост недели к прошлой (P7) — то же правило, что у домена.

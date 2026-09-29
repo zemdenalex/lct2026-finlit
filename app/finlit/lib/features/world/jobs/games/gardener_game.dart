@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,19 +13,14 @@ import '../../../../core/world_theme.dart';
 ///
 /// Числа и тексты — `content/jobs.json → jobs.gardener` ([GardenerContent]).
 ///
-/// Два темпа. Обычный — `duration_sec` секунд, грядки сохнут сами.
-/// Спокойный — по ходам, без часов: включается при выключенных анимациях
-/// (ТЗ 3.6.7) или крупном шрифте. Это не «медленнее в N раз», а ходы:
-/// ребёнок сам решает, когда дальше (`calm_turns`, `calm_wilt_turns`).
+/// Один темп — по ходам, без часов и обратного отсчёта (критерии ночи
+/// §8.8: таймеров нет; ревью df2164a). Ребёнок сам решает, когда дальше
+/// (`calm_turns`, `calm_wilt_turns`).
 @immutable
 class GardenerContent {
   const GardenerContent({
-    required this.durationSec,
     required this.beds,
     required this.columns,
-    required this.dryMinSec,
-    required this.dryMaxSec,
-    required this.wiltAfterSec,
     required this.maxDryAtOnce,
     required this.greatShare,
     required this.okShare,
@@ -38,15 +32,10 @@ class GardenerContent {
   });
 
   factory GardenerContent.fromData(JobData d) {
-    final List<double> dry = dNums(d, 'dry_interval_sec');
     final JobData lines = dObj(d, 'result_lines');
     return GardenerContent(
-      durationSec: dNum(d, 'duration_sec'),
       beds: dInt(d, 'beds'),
       columns: dInts(d, 'grid').first,
-      dryMinSec: dry.first,
-      dryMaxSec: dry.last,
-      wiltAfterSec: dNum(d, 'wilt_after_sec'),
       maxDryAtOnce: dInt(d, 'max_dry_at_once'),
       greatShare: dNum(d, 'great_share'),
       okShare: dNum(d, 'ok_share'),
@@ -58,16 +47,11 @@ class GardenerContent {
     );
   }
 
-  final double durationSec;
   final int beds;
 
   /// Грядок в ряду (`grid[0]`).
   final int columns;
 
-  /// Каждые [dryMinSec]–[dryMaxSec] секунд сохнет ещё одна грядка.
-  final double dryMinSec;
-  final double dryMaxSec;
-  final double wiltAfterSec;
   final int maxDryAtOnce;
   final double greatShare;
   final double okShare;
@@ -75,8 +59,7 @@ class GardenerContent {
   final String lineOk;
   final String lineLow;
 
-  /// Спокойный темп: ходов за смену и через сколько ходов сухая грядка
-  /// никнет.
+  /// Ходов за смену и через сколько ходов сухая грядка никнет.
   final int calmTurns;
   final int calmWiltTurns;
 
@@ -88,15 +71,11 @@ class GardenerContent {
           : lineLow;
 }
 
-/// Крупный шрифт, с которого темп спокойный.
-const double gardenerCalmTextScale = 1.3;
-
 const String gardenerHelp = 'Грядки понемногу сохнут: на сухой появляется '
-    'капля и надпись «Полей!». Нажми на такую грядку — она снова растёт. Не '
-    'успел — грядка поникнет, но не пропадёт: полей её, и она оживёт. Смена '
-    'идёт 30 секунд. Если анимации выключены или шрифт крупный, играешь по '
-    'ходам: полей сухие грядки и нажми «Дальше». Оплата от результата не '
-    'зависит.';
+    'капля и надпись «Полей!». Нажми на такую грядку — она снова растёт. '
+    'Полей сухие грядки и нажми «Дальше» — спешить некуда, часов нет. Не '
+    'полил — грядка поникнет, но не пропадёт: полей её, и она оживёт. Оплата '
+    'от результата не зависит.';
 
 Widget buildGardenerGame(BuildContext context, MiniGameArgs args) =>
     GardenerGame(
@@ -121,21 +100,15 @@ class GardenerGame extends StatefulWidget {
 }
 
 class _GardenerGameState extends State<GardenerGame> {
-  static const Duration _tick = Duration(milliseconds: 100);
-
   late final math.Random _rng = math.Random(widget.round);
   GardenerContent get _c => widget.content;
 
   late final List<GardenBed> _beds =
       List<GardenBed>.filled(_c.beds, GardenBed.growing);
 
-  /// Обычный темп: когда грядка начала сохнуть (секунды). Спокойный: ход.
-  late final List<double> _dryAt = List<double>.filled(_c.beds, 0);
+  /// Ход, на котором грядка начала сохнуть.
+  late final List<int> _dryAt = List<int>.filled(_c.beds, 0);
 
-  bool? _calm;
-  Timer? _timer;
-  double _t = 0;
-  double _nextDry = 0;
   int _turn = 0;
   int _dried = 0;
   int _watered = 0;
@@ -144,30 +117,10 @@ class _GardenerGameState extends State<GardenerGame> {
   String? _note;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_calm != null) return;
-    final bool calm = !context.motionOn ||
-        MediaQuery.textScalerOf(context).scale(1) >=
-            gardenerCalmTextScale - 1e-6;
-    _calm = calm;
-    if (calm) {
-      _dryTurn();
-    } else {
-      _dryOne();
-      _nextDry = _interval();
-      _timer = Timer.periodic(_tick, (_) => _onTick());
-    }
+  void initState() {
+    super.initState();
+    _dryTurn();
   }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  double _interval() =>
-      _c.dryMinSec + _rng.nextDouble() * (_c.dryMaxSec - _c.dryMinSec);
 
   int get _dryNow =>
       _beds.where((GardenBed b) => b != GardenBed.growing).length;
@@ -182,31 +135,11 @@ class _GardenerGameState extends State<GardenerGame> {
     if (free.isEmpty) return;
     final int i = free[_rng.nextInt(free.length)];
     _beds[i] = GardenBed.dry;
-    _dryAt[i] = _calm! ? _turn.toDouble() : _t;
+    _dryAt[i] = _turn;
     _dried++;
   }
 
-  void _onTick() {
-    if (!mounted || _over) return;
-    setState(() {
-      _t += _tick.inMilliseconds / 1000;
-      for (int i = 0; i < _c.beds; i++) {
-        if (_beds[i] == GardenBed.dry && _t - _dryAt[i] >= _c.wiltAfterSec) {
-          _beds[i] = GardenBed.wilted;
-        }
-      }
-      if (_t + 1e-9 >= _c.durationSec) {
-        _finish();
-        return;
-      }
-      if (_t + 1e-9 >= _nextDry) {
-        _dryOne();
-        _nextDry = _t + _interval();
-      }
-    });
-  }
-
-  /// Спокойный темп: в начале хода сохнут одна-две грядки.
+  /// В начале хода сохнут одна-две грядки.
   void _dryTurn() {
     final int count = _turn.isEven ? 1 : 2;
     for (int k = 0; k < count; k++) {
@@ -231,8 +164,6 @@ class _GardenerGameState extends State<GardenerGame> {
       });
 
   void _finish() {
-    _timer?.cancel();
-    _timer = null;
     _over = true;
     _note = null;
   }
@@ -263,41 +194,15 @@ class _GardenerGameState extends State<GardenerGame> {
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    final bool calm = _calm ?? false;
     final bool land = WorldLayout.isLandscape(context);
-    final int left = (_c.durationSec - _t).ceil().clamp(0, 999);
-    final List<Widget> clock = <Widget>[
+    final List<Widget> turnInfo = <Widget>[
       if (!_over) ...<Widget>[
-        if (calm)
-          Text(
-            key: const ValueKey<String>('gardener:turn'),
-            'Ход ${_turn + 1} из ${_c.calmTurns}. Полей сухие грядки '
-            'и нажми «Дальше».',
-            style: land ? gameText(context) : text.bodyMedium,
-          )
-        else ...<Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.timer_outlined, color: WorldColors.text),
-              const SizedBox(width: Gap.xs),
-              Text(
-                key: const ValueKey<String>('gardener:left'),
-                'Осталось $left с',
-                style: text.bodyMedium,
-              ),
-            ],
-          ),
-          const SizedBox(height: Gap.xs),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Radii.chip),
-            child: LinearProgressIndicator(
-              value: (1 - _t / _c.durationSec).clamp(0.0, 1.0),
-              minHeight: 10,
-              color: SceneColors.leafDark,
-              backgroundColor: WorldColors.raised,
-            ),
-          ),
-        ],
+        Text(
+          key: const ValueKey<String>('gardener:turn'),
+          'Ход ${_turn + 1} из ${_c.calmTurns}. Полей сухие грядки '
+          'и нажми «Дальше».',
+          style: land ? gameText(context) : text.bodyMedium,
+        ),
         const SizedBox(height: Gap.sm),
       ],
     ];
@@ -337,7 +242,7 @@ class _GardenerGameState extends State<GardenerGame> {
           icon: const Icon(Icons.flag_rounded),
           label: const Text('Закончить смену'),
         ),
-      ] else if (calm)
+      ] else
         FilledButton.icon(
           key: const ValueKey<String>('gardener:next'),
           style: FilledButton.styleFrom(
@@ -349,7 +254,7 @@ class _GardenerGameState extends State<GardenerGame> {
     ];
 
     if (land) {
-      // Альбомная: огород 3 × 2 слева во всю высоту, часы и кнопки справа.
+      // Альбомная: огород 3 × 2 слева во всю высоту, ход и кнопки справа.
       return GameSplit(panes: <GamePane>[
         GamePane(
           LayoutBuilder(
@@ -362,7 +267,7 @@ class _GardenerGameState extends State<GardenerGame> {
         GamePane(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[...clock, ...after],
+            children: <Widget>[...turnInfo, ...after],
           ),
           flex: 2,
         ),
@@ -371,7 +276,7 @@ class _GardenerGameState extends State<GardenerGame> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ...clock,
+        ...turnInfo,
         _bedsGrid(fill: false),
         ...after,
       ],
