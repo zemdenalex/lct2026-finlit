@@ -147,6 +147,20 @@ class _Row extends StatelessWidget {
 
 /// Одна строка вывода недели голосом Финни — «мы», без морали: что
 /// разошлось с планом сильнее всего, или что всё сошлось.
+/// Еда недели против плана НУЖНО одной фразой (критерии ночи 29.09, §2 п. 8):
+/// сколько ушло на еду и какую долю съело «вкусное без пользы». null — еды на
+/// неделе ещё не было.
+String? foodTakeaway(WeekPlanFact w) {
+  if (w.food <= 0) return null;
+  final String head = w.planMade
+      ? 'Еда: ${w.food} из плана НУЖНО ${w.need.planned}'
+      : 'Еда: ${w.food}';
+  if (w.treats <= 0) return '$head — без лишнего на вкусное.';
+  final int pct = (w.treats * 100 / w.food).round();
+  return '$head. Вкусное без пользы (пицца, бургер) съело $pct % еды — '
+      'на полезное и простое ушло бы меньше.';
+}
+
 String planFactTakeaway(WeekPlanFact w) {
   if (!w.planMade) return 'План на эту неделю мы не составляли.';
   final int need = w.need.diff;

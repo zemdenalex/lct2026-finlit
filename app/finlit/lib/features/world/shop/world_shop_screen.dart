@@ -153,6 +153,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   Widget _foodCard(World w, WorldCatalogItem f,
       {required bool home, required Widget scales}) {
     final BlockReason? block = w.canDo(WorldAction.eat, id: f.id);
+    final BlockReason? homeBlock =
+        home ? null : w.canDo(WorldAction.chooseFood, id: f.id);
     return _Card(
       key: ValueKey<String>('card:${f.id}'),
       entry: f,
@@ -160,15 +162,58 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       priceSuffix: 'за раз',
       scales: scales,
       block: isPhaseBlock(block) ? null : block,
-      mark:
-          home ? const MarkLine(Icons.home_rounded, 'Дома по умолчанию') : null,
-      action: OutlinedButton(
-        key: ValueKey<String>('eat:${f.id}'),
-        style: OutlinedButton.styleFrom(minimumSize: kitButton),
-        onPressed: block == null ? () => _eat(f) : null,
-        child: const Text('Съесть'),
+      mark: home ? const MarkLine(Icons.home_rounded, 'Едим дома') : null,
+      action: Wrap(
+        spacing: Gap.sm,
+        runSpacing: Gap.xs,
+        children: <Widget>[
+          // Ревью 174d885: тонкий контур на карточке читался как текст.
+          OutlinedButton(
+            key: ValueKey<String>('eat:${f.id}'),
+            // Контур цвета НУЖНО: видно, что это кнопка, но не золото —
+            // золотая на экране одна (docs/design-system.md, принцип 6).
+            style: OutlinedButton.styleFrom(
+                minimumSize: kitButton,
+                side: const BorderSide(color: WorldColors.needs, width: 2)),
+            onPressed: block == null ? () => _eat(f) : null,
+            child: const Text('Съесть'),
+          ),
+          if (!home)
+            TextButton(
+              key: ValueKey<String>('home:${f.id}'),
+              style: TextButton.styleFrom(minimumSize: kitButton),
+              onPressed: homeBlock == null ? () => _chooseHome(f) : null,
+              child: const Text('Есть дома'),
+            ),
+        ],
       ),
     );
+  }
+
+  /// Домашнее меню: что Финни ест в итогах за приёмы, которые не выбрали
+  /// посреди недели. Меняет счёт недели — показываем «было → станет».
+  Future<void> _chooseHome(WorldCatalogItem food) async {
+    final WorldState st = _state;
+    final ResourceSnapshot s = st.snapshot;
+    final WorldCatalogItem? cur = chosenFood(st.world);
+    final int now = s.weeklyBill;
+    final int after = now + (food.price - (cur?.price ?? 0)) * s.mealsLeft;
+    final bool yes = await confirmAction(
+      context,
+      title: '${food.title} — есть дома?',
+      lines: <String>[
+        'Приёмы, которые ты не выберешь сам, Финни съест дома: '
+            '${food.price} за раз, из конверта НУЖНО в конце недели.',
+        if (effectText(food) case final String fx) fx,
+        'Польза дома придёт на следующую неделю.',
+      ],
+      preview: BillPreview(now: now, after: after, when: 'с этой недели'),
+      yes: 'Есть дома',
+    );
+    if (!yes || !mounted) return;
+    final WorldResult r = st.act((World w) => w.chooseFood(food.id));
+    if (r.ok) rememberFood(st.world, food.id);
+    setState(() => _last = r);
   }
 
   Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {

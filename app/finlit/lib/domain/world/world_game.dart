@@ -167,6 +167,7 @@ class WorldGame implements World {
             config.job(id, variant)?.title ?? id,
         leisure: (String kind) => config.leisureKind(kind)?.title ?? kind,
         event: (String id) => config.event(id)?.title ?? id,
+        treat: (String id) => config.food(id)?.treat ?? false,
       ));
 
   @override

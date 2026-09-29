@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/features/world/review/plan_fact_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -128,6 +129,30 @@ void main() {
     expect(r.snapshot.need, w.snapshot.need);
     expect(r.snapshot.energy, w.snapshot.energy);
     expect(r.weeklyBillParts.food, w.weeklyBillParts.food);
+  });
+
+  // Защищает: итоги недели видят всю еду (посреди недели и дома) и долю
+  // «вкусного без пользы» (ревью 174d885, критерий §2 п. 8). Уронит: еда
+  // посреди недели не попала в факт еды (3 × рыба → «еда 0»), пицца не
+  // посчитана как вкусное, домашний приём потерян.
+  test('итоги недели: вся еда и доля вкусного без пользы', () {
+    final WorldGame w = contentWorld()..startWeek();
+    ok(w.plan(needs: 400, wants: 0, goal: 0));
+    int price(String id) => w.catalogItem(id)!.price;
+    ok(w.completeJob('consultant', score: 0.5)); // денег на пиццу и рыбу
+    ok(w.eat('food_tasty'));
+    ok(w.eat('food_fish'));
+    ok(w.sleep());
+    ok(w.payBills()); // третий приём — дома, простое блюдо
+    final WeekPlanFact week = w.weekHistory.last;
+    final int food =
+        price('food_tasty') + price('food_fish') + price('food_simple');
+    expect(week.food, food);
+    expect(week.treats, price('food_tasty'));
+    expect(week.need.actual, greaterThanOrEqualTo(food));
+    final String line = foodTakeaway(week)!;
+    expect(line, contains('$food'));
+    expect(line, contains('${(price('food_tasty') * 100 / food).round()} %'));
   });
 
   // Защищает: план против факта — еда посреди недели идёт в факт НУЖНО, как

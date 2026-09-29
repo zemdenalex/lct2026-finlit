@@ -1362,7 +1362,10 @@ class FakeWorld implements World {
     final int dh = _happiness - hBefore;
     _moodCause('meal.eaten', dh);
     _mealsThisWeek++;
-    _week?.bills += f.price;
+    _week
+      ?..bills += f.price
+      ..food += f.price
+      ..treats += f.treat ? f.price : 0;
     _write(WorldLedgerKind.mealEaten, '${f.title} за ${f.price}');
     final String full =
         gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
@@ -1805,6 +1808,8 @@ class FakeWorld implements World {
     _billsPaid = true;
     _week
       ?..bills += due
+      ..food += foodDue
+      ..treats += _food(eatenFood).treat ? foodDue : 0
       ..billsPaid = true;
 
     final String shortfall =

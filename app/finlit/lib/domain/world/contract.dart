@@ -950,6 +950,8 @@ class WeekPlanFact {
     this.goalPrice,
     this.savedAtEnd = 0,
     this.parentBonus = false,
+    this.food = 0,
+    this.treats = 0,
   });
 
   final int weekNo;
@@ -986,6 +988,13 @@ class WeekPlanFact {
 
   /// Взрослый открыл на этой неделе дополнительную смену (ТЗ 2.5.12.3).
   final bool parentBonus;
+
+  /// Еда недели: и выбранная посреди недели, и домашняя в счёте (входит в
+  /// [need].actual).
+  final int food;
+
+  /// Из [food] — «вкусное без пользы» (пицца, бургер: `treat` в JSON).
+  final int treats;
 }
 
 /// Бонус взрослого (ТЗ 2.5.12.3, К4 решён 28.09): ключ записи

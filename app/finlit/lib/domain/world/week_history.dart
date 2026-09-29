@@ -20,6 +20,12 @@ class WeekTally {
   /// Счета недели целиком (свои, из копилки и помощь семьи).
   int bills = 0;
 
+  /// Еда недели: приёмы посреди недели и домашние в счёте (часть [bills]).
+  int food = 0;
+
+  /// Из [food] — на «вкусное без пользы» (`food.options[].treat`).
+  int treats = 0;
+
   /// Потрачено на ХОЧУ: покупки, досуг, траты событий.
   int wantSpent = 0;
 
@@ -52,6 +58,8 @@ class WeekTally {
         goalPrice: goalPrice,
         savedAtEnd: savedAtEnd,
         parentBonus: parentBonus,
+        food: food,
+        treats: treats,
       );
 }
 
@@ -62,6 +70,7 @@ typedef WeekHistoryNames = ({
   String Function(String jobId, String? variant) job,
   String Function(String kind) leisure,
   String Function(String eventId) event,
+  bool Function(String foodId) treat,
 });
 
 /// История недель, свёрнутая из журнала. Записи группируются по
@@ -99,10 +108,20 @@ List<WeekPlanFact> foldWeekHistory(
       t.planGoal = e.goal;
       t.saved += e.goal;
     } else if (k == WorldLedgerKind.billPaid) {
-      t.bills += a['amount'] as int? ?? 0;
+      final int amount = a['amount'] as int? ?? 0;
+      t.bills += amount;
+      final Object? foodId = a['foodId'];
+      if (a['bill'] == 'food') {
+        t.food += amount;
+        if (foodId is String && names.treat(foodId)) t.treats += amount;
+      }
     } else if (k == WorldLedgerKind.mealEaten) {
       // Еда посреди недели — обязательная трата: факт НУЖНО, как счёт.
-      t.bills += a['price'] as int? ?? 0;
+      final int price = a['price'] as int? ?? 0;
+      t.bills += price;
+      t.food += price;
+      final Object? foodId = a['foodId'];
+      if (foodId is String && names.treat(foodId)) t.treats += price;
     } else if (k == LedgerKind.periodClosed) {
       t.billsPaid = true;
     } else if (k == LedgerKind.purchase || k == WorldLedgerKind.itemOwned) {

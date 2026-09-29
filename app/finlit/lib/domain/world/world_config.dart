@@ -23,10 +23,15 @@ class WorldFood {
     required this.price,
     required this.happiness,
     required this.energyNow,
+    this.treat = false,
   });
 
   final String id;
   final String title;
+
+  /// «Вкусное без пользы» (`food.options[].treat`): итоги недели называют,
+  /// какую долю еды оно съело (критерии ночи 29.09, §2 п. 8).
+  final bool treat;
 
   /// Монет за один приём.
   final int price;
@@ -462,13 +467,15 @@ class WorldConfig {
         title: 'Бургер с картошкой',
         price: 160,
         happiness: 3,
-        energyNow: 0),
+        energyNow: 0,
+        treat: true),
     WorldFood(
         id: 'food_tasty',
         title: 'Пицца',
         price: 200,
         happiness: 4,
-        energyNow: 0.5),
+        energyNow: 0.5,
+        treat: true),
     WorldFood(
         id: 'food_fish',
         title: 'Рыба с овощами',

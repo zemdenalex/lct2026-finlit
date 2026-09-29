@@ -543,6 +543,12 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
                     key: const ValueKey<String>('review:takeaway'),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700)),
+                if (foodTakeaway(w) case final String food) ...<Widget>[
+                  const SizedBox(height: Gap.xs),
+                  PicText(food,
+                      key: const ValueKey<String>('review:food'),
+                      style: const TextStyle(fontSize: 16)),
+                ],
               ],
             ),
     );

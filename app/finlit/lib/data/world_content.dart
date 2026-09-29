@@ -53,10 +53,14 @@ class FoodOption {
     required this.price,
     required this.happiness,
     required this.energyNow,
+    this.treat = false,
   });
 
   final String id;
   final String name;
+
+  /// «Вкусное без пользы» (`treat`): итоги недели считают его долю в еде.
+  final bool treat;
 
   /// Монет за один приём пищи.
   final int price;
@@ -673,6 +677,7 @@ EconomyContent _parseEconomy(_Node r) {
           price: o['price'].integer,
           happiness: o['happiness'].integer,
           energyNow: o['energy_now'].number,
+          treat: o.opt('treat')?.boolean ?? false,
         ),
       )
       .toList();
