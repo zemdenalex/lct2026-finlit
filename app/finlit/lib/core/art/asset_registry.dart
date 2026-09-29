@@ -75,6 +75,11 @@ class AssetRegistry {
   /// Теги: `idle-1`…`idle-4` (облик), у a1 ещё `walk`.
   SpriteRef? finni(String species) => _sprite('finni', species);
 
+  /// Кадры ходьбы вида Финни для всех обликов (`finni_walk`, теги
+  /// `walk-1`…`walk-4` по номеру облика) — ветка арта 29.09. Нет группы в
+  /// реестре — null, и Финни идёт прежними кадрами или покачиваясь.
+  SpriteRef? finniWalk(String species) => _sprite('finni_walk', species);
+
   /// Есть ли у вида Финни тег анимации ([tag]: `walk`, `wave`, …) — по
   /// списку `tags` реестра.
   bool finniHasTag(String species, String tag) {

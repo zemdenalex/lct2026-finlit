@@ -242,8 +242,14 @@ RoomFrame roomFrame(RoomSlots slots,
   final double focus = (hasPet ? (f.dx + p.dx) / 2 : f.dx) * k;
   final double left =
       rw <= w ? (w - rw) / 2 : (w / 2 - focus).clamp(w - rw, 0.0).toDouble();
+  // Ноги Финни — чуть выше низа кадра; в [cover] ещё и голова в кадре:
+  // низкая полоса над планом показывала одни ноги (ревью 29.09).
+  final double feetUp = h - (f.dy * k + h * 0.12);
+  final double headIn = h * 0.04 - (f.dy - sh * RoomGeometry.height) * k;
   final double top = hires
-      ? (h - (f.dy * k + h * 0.12)).clamp(h - rh, 0.0).toDouble()
+      ? (cover ? math.max(feetUp, headIn) : feetUp)
+          .clamp(h - rh, 0.0)
+          .toDouble()
       : h - rh;
   return (k: k, left: left, top: top);
 }
@@ -308,12 +314,29 @@ class RoomGeometry {
     required this.objects,
     required this.feet,
     required this.unit,
+    this.k = 1,
+    this.origin = Offset.zero,
   });
 
   final Rect walk;
   final Map<String, Rect> objects;
   final Offset feet;
   final double unit;
+
+  /// Масштаб и сдвиг фона в сцене: px фона → px сцены.
+  final double k;
+  final Offset origin;
+
+  /// Полуширина и рост Финни в долях высоты фона.
+  static const double halfWidth = 0.13;
+  static const double height = 0.27;
+
+  /// Где на сцене Финни с ногами в [at] (px сцены).
+  Rect finniOnScreen(Offset at) {
+    final Offset p = origin + at * k;
+    return Rect.fromLTRB(p.dx - unit * halfWidth * k, p.dy - unit * height * k,
+        p.dx + unit * halfWidth * k, p.dy);
+  }
 
   /// Предмет, у которого стоит Финни в [at]: ближайший не дальше 0,12
   /// высоты фона от ног. Нет такого — null.
@@ -626,11 +649,13 @@ class RoomScene extends StatelessWidget {
                   (((finniX - home.dx).abs() / slots.size.width) * 1400 + 350)
                       .round()));
       final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
+      final SpriteRef? walkSheet = reg?.finniWalk(species);
 
       // Где можно ходить (ноги, px фона): пол от стены до низа кадра, по
       // ширине — видимая часть сцены с полями.
       final double sh = slots.size.height;
-      final double margin = sh * 0.06;
+      // Поле — полуширина Финни (≈ 0,1 высоты фона): он целиком в кадре.
+      final double margin = sh * RoomGeometry.halfWidth;
       final double? floorY = slots.floorY;
       final double yMin =
           floorY != null ? floorY + (sh - floorY) * 0.05 : home.dy - sh * 0.08;
@@ -650,6 +675,8 @@ class RoomScene extends StatelessWidget {
         },
         feet: Offset(finniX, home.dy),
         unit: sh,
+        k: k,
+        origin: Offset(left, top),
       );
       if (onGeometry != null) {
         WidgetsBinding.instance
@@ -713,16 +740,22 @@ class RoomScene extends StatelessWidget {
               onTap: onFinniTap,
               child: finni == null
                   ? _SpriteStub(label: '🙂', size: 60.0 * k)
-                  : SpriteAnim(
-                      sprite: finni,
-                      // Кадры ходьбы нарисованы для первого облика —
-                      // остальные идут своим обликом, покачиваясь.
-                      tag: (walking || finniMoving) &&
-                              canWalk &&
-                              idleTag == 'idle-1'
-                          ? 'walk'
-                          : idleTag,
-                      scale: k),
+                  : (walking || finniMoving) && walkSheet != null
+                      // Кадры ходьбы своего облика (`finni_walk`, ветка арта).
+                      ? SpriteAnim(
+                          sprite: walkSheet,
+                          tag: 'walk-${idleTag.replaceFirst('idle-', '')}',
+                          scale: k)
+                      : SpriteAnim(
+                          sprite: finni,
+                          // Кадры ходьбы нарисованы для первого облика —
+                          // остальные идут своим обликом, покачиваясь.
+                          tag: (walking || finniMoving) &&
+                                  canWalk &&
+                                  idleTag == 'idle-1'
+                              ? 'walk'
+                              : idleTag,
+                          scale: k),
             ),
           ),
         ),

@@ -21,6 +21,8 @@ class OnboardingScript {
     required this.species,
     required this.envelopesShort,
     required this.planStep,
+    this.cityHint,
+    this.cityEvent = const <String, String>{},
   });
 
   /// Подписи знакомства, которые должны быть в `ui` (регистрация, кнопки,
@@ -67,6 +69,7 @@ class OnboardingScript {
     final Object? species = root['species'];
     final Object? short = root['envelopes_short'];
     final Object? step = root['plan_step'];
+    final Object? city = root['city'];
     if (env is! Map<String, Object?>) {
       throw const FormatException('onboarding.json → envelopes: ждали объект');
     }
@@ -124,6 +127,16 @@ class OnboardingScript {
         goal: text(short['goal'], 'envelopes_short.goal'),
       ),
       planStep: step,
+      cityHint: city is Map<String, Object?> && city['hint'] is String
+          ? city['hint']! as String
+          : null,
+      cityEvent: <String, String>{
+        if (city is Map<String, Object?> &&
+            city['event'] is Map<String, Object?>)
+          for (final MapEntry<String, Object?> e
+              in (city['event']! as Map<String, Object?>).entries)
+            if (e.value is String) e.key: e.value! as String,
+      },
     );
   }
 
@@ -148,6 +161,12 @@ class OnboardingScript {
 
   /// Шаг кнопок «−» и «+» в плане знакомства.
   final int planStep;
+
+  /// Подсказка над картой города (`city.hint`); нет — запасная в коде.
+  final String? cityHint;
+
+  /// Подсказка, когда у здания «!»: по id здания (`city.event`).
+  final Map<String, String> cityEvent;
 
   /// Подпись [key] с подстановками [values] (`{n}`, `{left}`, …).
   String t(String key,
@@ -203,7 +222,7 @@ class OnboardingScript {
     },
     species: <String, String>{},
     envelopesShort: (need: 'нужное', want: 'желаемое', goal: 'отложить'),
-    planStep: 50,
+    planStep: 10,
   );
 
   /// Сценарий из [read]; файла нет или он битый — [fallback]. Ошибка не

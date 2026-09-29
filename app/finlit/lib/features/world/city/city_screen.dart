@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
@@ -11,6 +13,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../finni_walker.dart';
 import '../joystick.dart';
+import '../onboarding/onboarding_script.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -111,37 +114,45 @@ class _CityScreenState extends State<CityScreen> {
     if (!identical(b, _near) && mounted) setState(() => _near = b);
   }
 
-  /// Джойстик и кнопка «войти» поверх экрана (Денис, 1001). С выключенными
-  /// «Анимациями» джойстика нет — ходьбы нет (ТЗ 3.6.7); здания, значки и
-  /// список мест работают как раньше.
-  List<Widget> _stickLayer({required bool left}) {
+  /// Полоса внизу под джойстик и кнопку «войти» (Денис, 1001): своё место,
+  /// а не поверх карты и списка — ничего нажимаемого не закрывает (ревью
+  /// 29.09). С выключенными «Анимациями» джойстика нет — ходьбы нет (ТЗ
+  /// 3.6.7); здания, значки и список мест работают как раньше.
+  Widget? _stickBar() {
     final bool on = context.motionOnListening;
     final CityBuilding? near = _near;
-    const double size = 96;
-    return <Widget>[
-      if (on)
-        Positioned(
-          left: left ? Gap.sm : null,
-          right: left ? null : Gap.sm,
-          bottom: Gap.sm,
-          child: Joystick(
-            key: const ValueKey<String>('city:joystick'),
-            size: size,
-            onChanged: (Offset d) => _stick.value = d,
-          ),
+    if (!on && near == null) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
+      child: SizedBox(
+        height: 96,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: near == null
+                    ? const SizedBox.shrink()
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _EnterButton(
+                          key: const ValueKey<String>('city:near'),
+                          building: near,
+                          onTap: () => _open(near),
+                        ),
+                      ),
+              ),
+            ),
+            if (on)
+              Joystick(
+                key: const ValueKey<String>('city:joystick'),
+                size: 96,
+                onChanged: (Offset d) => _stick.value = d,
+              ),
+          ],
         ),
-      if (near != null)
-        Positioned(
-          left: left ? Gap.sm : null,
-          right: left ? null : Gap.sm,
-          bottom: on ? size + 2 * Gap.sm : Gap.sm,
-          child: _EnterButton(
-            key: const ValueKey<String>('city:near'),
-            building: near,
-            onTap: () => _open(near),
-          ),
-        ),
-    ];
+      ),
+    );
   }
 
   @override
@@ -197,8 +208,9 @@ class _CityScreenState extends State<CityScreen> {
     showHelp(
         context,
         'Что здесь?',
-        'Это город. Нажми на здание — и Финни дойдёт туда. Значок '
-            'над зданием говорит, что там делают.\n\n'
+        'Это город. Нажми на здание — и Финни дойдёт туда. Или веди '
+            'Финни сам джойстиком внизу и жми кнопку у здания. Значок над '
+            'зданием говорит, что там делают.\n\n'
             'Дом работы — смены и монеты. Магазин и Зоомагазин — покупки. '
             'Парк и Кино — отдых для 😊. Копилка — цель.\n\n'
             '«!» над зданием — там что-то ждёт. Здания есть и кнопками '
@@ -217,9 +229,13 @@ class _CityScreenState extends State<CityScreen> {
         onPressed: _back,
       );
 
-  String _hint(CityBuilding? ev) => ev == null
-      ? 'Куда пойдём? Нажми на здание.'
-      : 'Куда пойдём? В месте «${ev.name}» что-то ждёт — там «!».';
+  /// Подсказка над картой — коротко, для 7–11 лет (корневая сессия, 1014):
+  /// из `onboarding.json → city`; файла нет — запасная.
+  String _hint(CityBuilding? ev) {
+    final OnboardingScript? s = context.read<OnboardingScript?>();
+    if (ev == null) return s?.cityHint ?? 'Куда пойдём? Нажми на здание.';
+    return s?.cityEvent[ev.id] ?? '${ev.name}: там что-то ждёт!';
+  }
 
   Widget _map(CityBuilding? ev) => _CityMap(
         registry: _reg,
@@ -272,54 +288,56 @@ class _CityScreenState extends State<CityScreen> {
             // Джойстик — справа внизу, над пустой правой частью кнопок
             // списка: на карте внизу везде здания.
             Expanded(
-              child: Stack(
+              child: Column(
                 children: <Widget>[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                  Gap.md, Gap.sm, 0, Gap.xs),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text('Город',
-                                      style: AppType.title(20,
-                                          color: WorldColors.text)),
-                                  const SizedBox(height: Gap.xs),
-                                  Text(_hint(ev), style: text.bodyLarge),
-                                ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                    Gap.md, Gap.sm, 0, Gap.xs),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text('Город',
+                                        style: AppType.title(20,
+                                            color: WorldColors.text)),
+                                    const SizedBox(height: Gap.xs),
+                                    Text(_hint(ev), style: text.bodyLarge),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          _helpButton(),
-                        ],
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          key: const ValueKey<String>('city:list'),
-                          padding: const EdgeInsets.fromLTRB(
-                              Gap.md, Gap.xs, Gap.md, Gap.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              for (final CityBuilding b in cityBuildings)
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.only(bottom: Gap.sm),
-                                  child: _button(b, ev),
-                                ),
-                            ],
+                            _helpButton(),
+                          ],
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            key: const ValueKey<String>('city:list'),
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.md, Gap.xs, Gap.md, Gap.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                for (final CityBuilding b in cityBuildings)
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.only(bottom: Gap.sm),
+                                    child: _button(b, ev),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  ..._stickLayer(left: false),
+                  if (_stickBar() case final Widget bar) bar,
                 ],
               ),
             ),
@@ -341,30 +359,43 @@ class _CityScreenState extends State<CityScreen> {
       ),
       body: SafeArea(
         top: false,
-        // Джойстик — справа внизу: слева у кнопок списка подписи.
-        child: Stack(
+        // Джойстик — в своей полосе внизу, под прокруткой.
+        child: Column(
           children: <Widget>[
-            SingleChildScrollView(
-              padding:
-                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(_hint(ev), style: text.bodyLarge),
-                  const SizedBox(height: Gap.sm),
-                  Center(child: _map(ev)),
-                  const SizedBox(height: Gap.md),
-                  Text('Все места', style: text.titleMedium),
-                  const SizedBox(height: Gap.sm),
-                  for (final CityBuilding b in cityBuildings)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: Gap.sm),
-                      child: _button(b, ev),
-                    ),
-                ],
-              ),
+            Expanded(
+              child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints box) {
+                // Окно прокрутки минус подсказка и поля.
+                final double fitHeight = box.maxHeight - 96;
+                return SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(_hint(ev), style: text.bodyLarge),
+                      const SizedBox(height: Gap.sm),
+                      // Карта целиком в окне, без прокрутки до Копилки (ревью
+                      // 29.09); ниже — список мест.
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxHeight: math.max(200, fitHeight)),
+                        child: Center(child: _map(ev)),
+                      ),
+                      const SizedBox(height: Gap.md),
+                      Text('Все места', style: text.titleMedium),
+                      const SizedBox(height: Gap.sm),
+                      for (final CityBuilding b in cityBuildings)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: Gap.sm),
+                          child: _button(b, ev),
+                        ),
+                    ],
+                  ),
+                );
+              }),
             ),
-            ..._stickLayer(left: false),
+            if (_stickBar() case final Widget bar) bar,
           ],
         ),
       ),
@@ -582,6 +613,14 @@ class _CityMapState extends State<_CityMap>
   Widget _finni(AssetRegistry? reg, bool walking, double k) {
     final WorldProfile p = widget.profile;
     final SpriteRef? sheet = reg?.finni(p.species);
+    // Кадры ходьбы своего облика (`finni_walk`, ветка арта), если есть.
+    final SpriteRef? walkSheet = reg?.finniWalk(p.species);
+    if (walking && walkSheet != null) {
+      return SpriteAnim(
+          sprite: walkSheet,
+          tag: 'walk-${p.look}',
+          height: _CityMap.finniHeight * k);
+    }
     if (walking &&
         sheet != null &&
         p.look == 1 &&

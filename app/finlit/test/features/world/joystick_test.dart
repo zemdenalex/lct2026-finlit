@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:finlit/app_state.dart';
+import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
@@ -266,5 +269,68 @@ void main() {
       (WidgetTester tester) async {
     await pumpCity(tester, animations: false);
     expect(cityStick, findsNothing);
+  });
+
+  // Ревью 29.09: Финни уходил наполовину за край и прятался под джойстиком.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets('${o.key}: Финни целиком в кадре и не под джойстиком',
+        (WidgetTester tester) async {
+      await pump(tester, size: o.value);
+      final Rect scene = tester.getRect(find.byType(RoomScene));
+      final Rect pad = tester.getRect(stick);
+      for (final Offset dir in <Offset>[
+        const Offset(1, 0),
+        const Offset(-1, 1),
+        const Offset(-1, 0),
+      ]) {
+        final TestGesture g = await hold(tester, dir, 3000);
+        await g.up();
+        await tester.pump();
+        final Offset f = feet(tester);
+        final RoomGeometry geo = RoomGeometry(
+            walk: Rect.zero,
+            objects: const <String, Rect>{},
+            feet: Offset.zero,
+            unit: 1);
+        expect(geo, isNotNull);
+        final Rect finni =
+            tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
+        final Rect body =
+            finni.isEmpty ? Rect.fromLTWH(f.dx - 1, f.dy - 1, 2, 2) : finni;
+        expect(body.left, greaterThanOrEqualTo(scene.left - 1), reason: '$dir');
+        expect(body.right, lessThanOrEqualTo(scene.right + 1), reason: '$dir');
+        expect(body.overlaps(pad.deflate(8)), isFalse,
+            reason: '$dir: $body под джойстиком $pad');
+      }
+    });
+
+    testWidgets(
+        'город · ${o.key}: джойстик в своей полосе — не на карте и '
+        'не на кнопках', (WidgetTester tester) async {
+      await pumpCity(tester, size: o.value);
+      final Rect pad = tester.getRect(cityStick);
+      // Видимая часть: что под прокруткой, то обрезано её окном.
+      Rect seen(Finder f) => tester.getRect(f).intersect(tester.getRect(
+          find.ancestor(of: f, matching: find.byType(Scrollable)).first));
+      bool covers(Rect r) => r.width > 0 && r.height > 0 && r.overlaps(pad);
+      final Finder map = find.byKey(const ValueKey<String>('city:map'));
+      final Rect m = find
+              .ancestor(of: map, matching: find.byType(Scrollable))
+              .evaluate()
+              .isEmpty
+          ? tester.getRect(map)
+          : seen(map);
+      expect(covers(m), isFalse, reason: 'карта $m, джойстик $pad');
+      for (final CityBuilding b in cityBuildings) {
+        final Rect r =
+            seen(find.byKey(ValueKey<String>('city:button:${b.id}')));
+        expect(covers(r), isFalse, reason: '${b.id} $r');
+      }
+    });
+  }
+
+  test('onboarding.json без «−» (U+2212): в шрифте Onest его нет', () {
+    expect(
+        File(OnboardingScript.path).readAsStringSync().contains('−'), isFalse);
   });
 }

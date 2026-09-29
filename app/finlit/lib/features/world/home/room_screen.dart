@@ -64,6 +64,9 @@ class _RoomScreenState extends State<RoomScreen>
 
   late final JoystickDriver _drive = JoystickDriver(this, onStep: _step);
 
+  /// Где на сцене джойстик (px сцены) — туда Финни не заходит.
+  Rect? _stickArea;
+
   /// Скорость хода джойстиком: полвысоты комнаты в секунду — через всю
   /// комнату меньше чем за 2 с.
   static const double _speed = 0.55;
@@ -80,10 +83,18 @@ class _RoomScreenState extends State<RoomScreen>
     if (g == null || !mounted) return;
     final Offset from = _free ?? g.feet;
     final Offset to = from + dir * (g.unit * _speed * seconds);
-    final Offset kept = Offset(
-      to.dx.clamp(g.walk.left, g.walk.right).toDouble(),
-      to.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
-    );
+    Offset clampIn(Offset o) => Offset(
+          o.dx.clamp(g.walk.left, g.walk.right).toDouble(),
+          o.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
+        );
+    // Под джойстиком Финни не прячется: шаг туда не делается, вдоль края —
+    // можно (ревью 29.09).
+    final Rect? pad = _stickArea;
+    bool free(Offset o) => pad == null || !g.finniOnScreen(o).overlaps(pad);
+    Offset kept = clampIn(to);
+    if (!free(kept)) kept = clampIn(Offset(to.dx, from.dy));
+    if (!free(kept)) kept = clampIn(Offset(from.dx, to.dy));
+    if (!free(kept)) kept = from;
     setState(() {
       _free = kept;
       _moving = true;
@@ -269,7 +280,8 @@ class _RoomScreenState extends State<RoomScreen>
             'бонус.\n\n'
             'Нажми на Финни — узнаешь, какое у Финни настроение.\n\n'
             'Кровать, дверь, копилку и холодильник тоже можно нажимать — '
-            'Финни к ним подойдёт.\n\n'
+            'Финни к ним подойдёт. Или веди Финни сам джойстиком внизу '
+            'слева: у предмета появится кнопка его действия.\n\n'
             'В холодильнике видно, сколько еды осталось на неделю.\n\n'
             'Ползунки вверху — звук и анимации. Замок — раздел для '
             'взрослого.');
@@ -387,36 +399,43 @@ class _RoomScreenState extends State<RoomScreen>
     // кнопки внизу работают как раньше. У предмета — кнопка его действия.
     final bool stick = context.motionOnListening;
     final String? nearFree = _nearFree;
-    final Widget sceneWithStick = Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        scene,
-        if (stick)
-          Positioned(
-            left: Gap.xs,
-            bottom: Gap.xs,
-            child: Joystick(
-                key: const ValueKey<String>('room:joystick'),
-                size: 96,
-                onChanged: _stick),
-          ),
-        if (nearFree != null)
-          Positioned(
-            right: Gap.xs,
-            bottom: Gap.xs,
-            // Не заходит на джойстик: слева от кнопки — его место.
-            left: stick ? 96 + 2 * Gap.xs : Gap.xs,
-            child: Align(
-              alignment: Alignment.bottomRight,
-              child: _NearButton(
-                key: const ValueKey<String>('room:near'),
-                label: _nearLabel(nearFree),
-                onTap: () => _actNear(nearFree),
+    final Widget sceneWithStick =
+        LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
+      _stickArea = stick
+          ? Rect.fromLTWH(Gap.xs, box.maxHeight - Gap.xs - 96, 96, 96)
+          : null;
+      return Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          scene,
+          if (stick)
+            Positioned(
+              left: Gap.xs,
+              bottom: Gap.xs,
+              child: Joystick(
+                  key: const ValueKey<String>('room:joystick'),
+                  size: 96,
+                  onChanged: _stick),
+            ),
+          if (nearFree != null)
+            // Вверху справа: внизу у пола она ложилась на предмет и на самого
+            // Финни (ревью 29.09).
+            Positioned(
+              right: Gap.xs,
+              top: Gap.xs,
+              left: Gap.xs,
+              child: Align(
+                alignment: Alignment.topRight,
+                child: _NearButton(
+                  key: const ValueKey<String>('room:near'),
+                  label: _nearLabel(nearFree),
+                  onTap: () => _actNear(nearFree),
+                ),
               ),
             ),
-          ),
-      ],
-    );
+        ],
+      );
+    });
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
     final WorldCatalogItem? goal =

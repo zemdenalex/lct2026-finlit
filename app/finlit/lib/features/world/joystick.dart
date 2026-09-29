@@ -27,12 +27,15 @@ class _JoystickState extends State<Joystick> {
 
   double get _radius => widget.size / 2;
 
+  /// Ход ручки: она целиком внутри круга.
+  double get _travel => _radius - widget.size * 0.21;
+
   void _move(Offset local) {
     final Offset c = Offset(_radius, _radius);
     Offset d = local - c;
-    if (d.distance > _radius) d = d / d.distance * _radius;
+    if (d.distance > _travel) d = d / d.distance * _travel;
     setState(() => _knob = d);
-    widget.onChanged(d / _radius);
+    widget.onChanged(d / _travel);
   }
 
   void _end() {
