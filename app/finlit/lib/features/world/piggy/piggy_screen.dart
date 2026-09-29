@@ -490,7 +490,8 @@ class _GoalRow extends StatelessWidget {
                 // Инструмент — вложение: что открывает и за сколько смен
                 // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
                 if (e.category == WorldCatalogCategory.tech ||
-                    e.category == WorldCatalogCategory.transport)
+                    e.category == WorldCatalogCategory.transport ||
+                    e.category == WorldCatalogCategory.home)
                   if (e.perk case final String perk)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),

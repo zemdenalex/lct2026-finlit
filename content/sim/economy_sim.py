@@ -157,7 +157,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 1.0,
         "keep_buffer": 0,
-        "goals": ["pet_hamster", "transport", "pet_turtle", "home_flat"],
+        "goals": ["pet_hamster", "home_flat", "transport", "pet_turtle", "home_house"],
         "clothes_every": 0,
         "snacks": 0,
         "scores": [1.0],
@@ -189,7 +189,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 1.0,
         "keep_buffer": 0,
-        "goals": ["transport", "tech_laptop", "pet_kitten", "home_flat", "pet_dog"],
+        "goals": ["home_flat", "transport", "home_house", "tech_laptop", "pet_kitten", "pet_dog"],
         "clothes_every": 0,
         "snacks": 2,
         "scores": [1.0],
@@ -221,7 +221,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 0.9,
         "keep_buffer": 5,
-        "goals": ["pet_hamster", "transport", "home_flat"],
+        "goals": ["pet_hamster", "home_flat", "transport", "home_house"],
         "clothes_every": 4,
         "snacks": 0,
         "scores": [1.0, 0.75, 0.5],
@@ -550,6 +550,11 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             price = eco.goal_price(goal)
             if st.savings < price:
                 break
+            # Stage = rent (Denis 29.09, 941 #3): a move opens with the growth points of its stage.
+            if goal in eco.homes and eco.growth.get("stage_by_rent") and eco.homes[goal].get("stage"):
+                need = next(s["min_points"] for s in eco.growth["stages"] if s["place"] == eco.homes[goal]["stage"])
+                if st.growth_points < need:
+                    break
             st.savings -= price
             st.goal_idx += 1
             goals_bought += 1
@@ -564,7 +569,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 st.tech.append(goal)
             else:
                 st.home = goal
-            if price >= eco.transport["price"]:
+            # A big purchase: at least the transport price, or a move (renting a better home is the big step).
+            if price >= eco.transport["price"] or goal in eco.homes:
                 first_big_week = first_big_week or week
 
         # --- growth points (proposal)
@@ -578,8 +584,13 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         saved_regularly = bool(income and net_saved > 0 and net_saved >= g["saved_regularly_min_share"] * income)
         if saved_regularly:
             st.growth_points += g["points"]["saved_regularly"]
+        home_place = eco.homes[st.home].get("stage")
         for s in g["stages"]:
             if st.growth_points >= s["min_points"]:
+                if g.get("stage_by_rent") and home_place:
+                    order = [x["place"] for x in g["stages"]]
+                    if order.index(s["place"]) > order.index(home_place):
+                        break  # points are there, the move is not: stage = the rented home
                 if s["id"] not in stage_weeks:
                     stage_weeks[s["id"]] = week
                 st.stage = s["id"]

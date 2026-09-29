@@ -10,6 +10,7 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -57,14 +58,20 @@ class WorldHome {
     required this.weeklyCost,
     required this.energyPerWeek,
     required this.happinessPerWeek,
+    this.stage,
   });
 
   final String id;
   final String title;
+
+  /// Залог и первая неделя (аренда; платится из ЦЕЛИ). У стартового — 0.
   final int price;
   final int weeklyCost;
   final double energyPerWeek;
   final int happinessPerWeek;
+
+  /// Где это жильё: переезд сюда меняет стадию ([WorldConfig.stageByRent]).
+  final WorldStage? stage;
 
   bool get isGoal => price > 0;
 }
@@ -293,6 +300,7 @@ class WorldConfig {
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
     this.mealsPerWeek = 3,
+    this.stageByRent = true,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.02,
@@ -399,6 +407,11 @@ class WorldConfig {
   final String simpleFoodId;
   final String startFoodId;
   final String startHomeId;
+
+  /// Стадия = снятое жильё (`growth.stage_by_rent`, Денис 941 п. 3): очки
+  /// роста открывают переезд, переезжает ребёнок сам, когда накопил на залог.
+  /// false — стадия по очкам, как до 29.09.
+  final bool stageByRent;
 
   /// `food.meals_per_week`: сколько раз за неделю Финни ест. Приёмы, которые
   /// ребёнок не выбрал сам, входят в счёт недели по цене домашнего меню.
@@ -573,25 +586,28 @@ class WorldConfig {
   static const List<WorldHome> _homes = <WorldHome>[
     WorldHome(
         id: 'home_room',
-        title: 'Комната',
+        title: 'Комната в деревне',
         price: 0,
         weeklyCost: 250,
         energyPerWeek: 0,
-        happinessPerWeek: 0),
+        happinessPerWeek: 0,
+        stage: WorldStage.village),
     WorldHome(
         id: 'home_flat',
-        title: 'Квартира',
-        price: 4000,
+        title: 'Квартира в городе',
+        price: 1200,
         weeklyCost: 400,
         energyPerWeek: 1,
-        happinessPerWeek: 4),
+        happinessPerWeek: 4,
+        stage: WorldStage.town),
     WorldHome(
         id: 'home_house',
-        title: 'Дом',
-        price: 12000,
-        weeklyCost: 700,
+        title: 'Квартира в Москве',
+        price: 2000,
+        weeklyCost: 1000,
         energyPerWeek: 2,
-        happinessPerWeek: 8),
+        happinessPerWeek: 8,
+        stage: WorldStage.moscow),
   ];
 
   /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.

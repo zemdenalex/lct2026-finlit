@@ -1132,6 +1132,8 @@ class WorldGame implements World {
       if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
+      final BlockReason? move = _moveBlock(itemId);
+      if (move != null) return move;
       if (_state.goal < price) {
         return BlockReason(
             'buy.goal_short', 'Не хватает ${price - _state.goal} в копилке.',
@@ -1321,11 +1323,35 @@ class WorldGame implements World {
       config.tech(id) != null ||
       (config.home(id)?.isGoal ?? false);
 
+  /// Переезд = аренда (Денис 941 п. 3): жильё стадии выше нынешней
+  /// открывается очками роста (решения за несколько недель, ТЗ 2.5.10.2).
+  BlockReason? _moveBlock(String homeId) {
+    final WorldHome? h = config.home(homeId);
+    final WorldStage? to = h?.stage;
+    if (!config.stageByRent || h == null || to == null) return null;
+    final int need = to.index < config.stageMinPoints.length
+        ? config.stageMinPoints[to.index]
+        : 0;
+    if (_state.growthPoints >= need) return null;
+    return BlockReason(
+        'buy.points',
+        'Переезд откроется при $need очках роста — сейчас '
+            '${_state.growthPoints}.',
+        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+  }
+
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
   /// возможности уже даёт купленная (мощный ноутбук вместо простого).
   bool _alreadyHas(String id) {
     if (_state.owned.containsKey(id)) return true;
     if (config.transports.containsKey(id)) return _state.hasTransport;
+    // Жильё не хуже нынешнего — «уже есть»: назад переезжать незачем.
+    final WorldStage? to = config.home(id)?.stage;
+    if (config.stageByRent && to != null) {
+      final WorldStage now =
+          config.home(_state.homeId)?.stage ?? WorldStage.village;
+      if (to.index <= now.index) return true;
+    }
     final WorldTech? t = config.tech(id);
     return t != null && t.unlocks.every(_state.hasAbility);
   }
@@ -1585,10 +1611,25 @@ class WorldGame implements World {
                   ? WorldLedgerKind.techBought
                   : WorldLedgerKind.homeBought;
       final int dh = _happinessDelta(config.goalReachedBonus);
+      final WorldStage stageBefore = _state.stage;
       _write(kind, 'buy.goal',
           goal: -price,
           happiness: dh,
           args: <String, Object?>{'itemId': itemId, 'price': price});
+      final WorldHome? home = config.home(itemId);
+      if (home != null && _state.stage != stageBefore) {
+        _write(WorldLedgerKind.stageChanged, 'stage.changed',
+            args: <String, Object?>{'stage': _state.stage.name});
+        return WorldResult(
+          ok: true,
+          reasonCode: 'buy.goal',
+          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+              '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
+              'больше, но и всё дороже.',
+          goal: -price,
+          happiness: dh,
+        );
+      }
       final WorldPet? pet = config.pet(itemId);
       final String food = pet != null
           ? ' Корм +${pet.foodPerWeek} к счёту со следующей недели.'
@@ -1793,7 +1834,7 @@ class WorldGame implements World {
     // рост или застой − остывание.
     final _WeekGrowth g = _growthCheck(
       savedRegularly: savedRegularly,
-      stageUp: _state.stageAt(_state.growthPoints + points) != stageBefore,
+      stageUp: _state.stageFor(_state.growthPoints + points) != stageBefore,
     );
     final int weekly =
         _weeklyHappiness(bills.eatenFood, bills.homeMeals) + g.delta;
@@ -1851,12 +1892,26 @@ class WorldGame implements World {
           'Очки роста: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
-          '${grew ? ' Финни переезжает дальше!' : ''}',
+          '${grew ? ' Финни переезжает дальше!' : ''}'
+          '${_moveReadyLine()}',
       nextStep: 'Новая неделя',
       coins: -bills.fromPockets,
       goal: -withdrawn,
       happiness: _state.happiness - happinessBefore,
     );
+  }
+
+  /// Очков хватает на переезд, а Финни ещё не переехал — одна фраза в итогах
+  /// недели (стадия = аренда): переезд — выбор ребёнка, не автомат.
+  String _moveReadyLine() {
+    if (!config.stageByRent) return '';
+    for (final WorldHome h in config.homes) {
+      final WorldStage? to = h.stage;
+      if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
+      return ' Очков роста хватает на переезд: ${h.title} — залог '
+          '${h.price}, копи в копилке.';
+    }
+    return '';
   }
 
   /// P7: выросла ли неделя по сравнению с прошлой. Неделя 1 — сравнивать не с

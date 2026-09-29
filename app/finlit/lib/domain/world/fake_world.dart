@@ -75,11 +75,12 @@ class FakeWorld implements World {
   /// приём. Простое блюдо — домашнее меню по умолчанию.
   static const String _simpleFood = 'food_simple';
 
-  static const Map<String, _Home> _homes = <String, _Home>{
-    'home_room': _Home('Комната', 0, 250, 0, 0),
-    'home_flat': _Home('Квартира', 4000, 400, 1, 4),
-    'home_house': _Home('Дом', 12000, 700, 2, 8),
-  };
+  /// Жильё — из [config] (`homes.options`), как у домена: аренда, стадия.
+  Map<String, _Home> get _homes => <String, _Home>{
+        for (final WorldHome h in config.homes)
+          h.id: _Home(h.title, h.price, h.weeklyCost, h.energyPerWeek,
+              h.happinessPerWeek),
+      };
 
   /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.
   static const Map<String, _Pet> _pets = <String, _Pet>{
@@ -268,7 +269,28 @@ class FakeWorld implements World {
   @override
   WeekPhase get phase => _phase;
 
-  WorldStage get _stage => _stageAt(_growthPoints);
+  WorldStage get _stage => _stageFor(_growthPoints);
+
+  /// Как `WorldState.stageFor`: стадия по очкам, не выше снятого жилья.
+  WorldStage _stageFor(int points) {
+    final WorldStage byPoints = _stageAt(points);
+    if (!config.stageByRent) return byPoints;
+    final WorldStage home = config.home(_homeId)?.stage ?? WorldStage.village;
+    return home.index < byPoints.index ? home : byPoints;
+  }
+
+  BlockReason? _moveBlock(String homeId) {
+    final WorldHome? h = config.home(homeId);
+    final WorldStage? to = h?.stage;
+    if (!config.stageByRent || h == null || to == null) return null;
+    final int need = to.index < config.stageMinPoints.length
+        ? config.stageMinPoints[to.index]
+        : 0;
+    if (_growthPoints >= need) return null;
+    return BlockReason('buy.points',
+        'Переезд откроется при $need очках роста — сейчас $_growthPoints.',
+        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+  }
 
   WorldStage _stageAt(int points) {
     WorldStage stage = WorldStage.village;
@@ -296,6 +318,11 @@ class FakeWorld implements World {
   bool _alreadyHas(String id) {
     if (_owned.containsKey(id)) return true;
     if (_transports.containsKey(id)) return _hasTransport;
+    final WorldStage? to = config.home(id)?.stage;
+    if (config.stageByRent && to != null) {
+      final WorldStage now = config.home(_homeId)?.stage ?? WorldStage.village;
+      if (to.index <= now.index) return true;
+    }
     final WorldTech? t = config.tech(id);
     return t != null && t.unlocks.every(_hasAbility);
   }
@@ -715,6 +742,8 @@ class FakeWorld implements World {
       if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
+      final BlockReason? move = _moveBlock(itemId);
+      if (move != null) return move;
       if (_goal < price) {
         return BlockReason(
             'buy.goal_short', 'Не хватает ${price - _goal} в копилке.',
@@ -1582,8 +1611,12 @@ class FakeWorld implements World {
       } else if (config.tech(itemId) != null) {
         _write(WorldLedgerKind.techBought, '$title за $price');
       } else {
+        final WorldStage stageBefore = _stage;
         _homeId = itemId;
         _write(WorldLedgerKind.homeBought, '$title за $price');
+        if (_stage != stageBefore) {
+          _write(WorldLedgerKind.stageChanged, 'Новая стадия: ${_stage.name}');
+        }
       }
       if (_activeGoalId == itemId) _activeGoalId = null;
       _week
@@ -1595,7 +1628,11 @@ class FakeWorld implements World {
       return WorldResult(
         ok: true,
         reasonCode: 'buy.goal',
-        reason: 'Цель достигнута: $title!$food',
+        reason: config.home(itemId) != null && _stage.index > 0
+            ? 'Финни переезжает: $title! Залог и первая неделя — $price. '
+                'Дальше ${_homes[itemId]!.rent} в неделю: жизнь лучше и платят '
+                'больше, но и всё дороже.'
+            : 'Цель достигнута: $title!$food',
         goal: -price,
         happiness: _happiness - before,
       );
@@ -1811,7 +1848,7 @@ class FakeWorld implements World {
                       _eps) ||
           savedRegularly ||
           _goalsBoughtThisWeek > 0 ||
-          _stageAt(_growthPoints + points) != stageBefore;
+          _stageFor(_growthPoints + points) != stageBefore;
       if (up) {
         growth = weekGrowthUp;
         growthDelta = config.weekGrowthBonus;
