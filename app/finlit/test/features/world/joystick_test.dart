@@ -284,10 +284,11 @@ void main() {
     final Finder near = find.byKey(const ValueKey<String>('city:near'));
     final Finder label =
         find.descendant(of: near, matching: find.text('Магазин'));
-    final Rect shop = tester
+    // Камера едет за Финни — место Магазина на экране меняется по пути.
+    Rect shop() => tester
         .getRect(find.byKey(const ValueKey<String>('city:building:grocery')));
     for (int i = 0; i < 60 && label.evaluate().isEmpty; i++) {
-      final Offset d = shop.bottomCenter - cityFeet(tester);
+      final Offset d = shop().bottomCenter - cityFeet(tester);
       if (d.distance < 1) break;
       await holdCity(tester, d / d.distance, 100);
     }
@@ -342,26 +343,32 @@ void main() {
       }
     });
 
-    testWidgets(
-        'город · ${o.key}: джойстик в своей полосе — не на карте и '
-        'не на кнопках', (WidgetTester tester) async {
+    // Портрет: джойстик поверх карты (полупрозрачный, справа внизу) —
+    // координатор 29.09 по ревью «пустая полоса „Все места“»; альбомная —
+    // своя полоса под списком. В обоих — не на кнопках, и Финни камера
+    // держит в середине окна, не под джойстиком.
+    testWidgets('город · ${o.key}: джойстик не на кнопках и не на Финни',
+        (WidgetTester tester) async {
       await pumpCity(tester, size: o.value);
       final Rect pad = tester.getRect(cityStick);
-      // Видимая часть: что под прокруткой, то обрезано её окном.
-      Rect seen(Finder f) => tester.getRect(f).intersect(tester.getRect(
-          find.ancestor(of: f, matching: find.byType(Scrollable)).first));
       bool covers(Rect r) => r.width > 0 && r.height > 0 && r.overlaps(pad);
-      final Finder map = find.byKey(const ValueKey<String>('city:map'));
-      final Rect m = find
-              .ancestor(of: map, matching: find.byType(Scrollable))
-              .evaluate()
-              .isEmpty
-          ? tester.getRect(map)
-          : seen(map);
-      expect(covers(m), isFalse, reason: 'карта $m, джойстик $pad');
+      final Rect finni =
+          tester.getRect(find.byKey(const ValueKey<String>('city:finni')));
+      expect(covers(finni), isFalse, reason: 'Финни $finni, джойстик $pad');
+      for (final String k in <String>[
+        'city:places',
+        'city:back',
+        'city:help'
+      ]) {
+        final Finder f = find.byKey(ValueKey<String>(k));
+        if (f.evaluate().isEmpty) continue;
+        expect(covers(tester.getRect(f)), isFalse, reason: k);
+      }
       for (final CityBuilding b in cityBuildings) {
-        final Rect r =
-            seen(find.byKey(ValueKey<String>('city:button:${b.id}')));
+        final Finder f = find.byKey(ValueKey<String>('city:button:${b.id}'));
+        if (f.evaluate().isEmpty) continue; // портрет: список — листом
+        final Rect r = tester.getRect(f).intersect(
+            tester.getRect(find.byKey(const ValueKey<String>('city:list'))));
         expect(covers(r), isFalse, reason: '${b.id} $r');
       }
     });

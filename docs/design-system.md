@@ -14,7 +14,7 @@ more like modern games, but the interface itself needs to be smooth for children
 НУЖНО / ХОЧУ / ЦЕЛЬ, модалка магазина поверх комнаты.
 
 Два других варианта (всё гладкое · всё пиксельное) собраны для сравнения — `docs/design/variants/`, страница
-`/demo/variants/`. Решение записано в очередь как `ratify`.
+`/demo/variants/`. Выбран вариант, описанный выше; два других оставлены для сравнения.
 
 ## 1. Принципы (дети 7–11)
 

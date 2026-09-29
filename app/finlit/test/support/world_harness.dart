@@ -182,3 +182,12 @@ Offset pointOn(WidgetTester tester, String key) {
   }
   fail('$key: не попасть пальцем');
 }
+
+/// Город в портрете: список мест — в листе «Все места». Открывает лист,
+/// если кнопка есть (в альбомной список и так столбцом справа).
+Future<void> openCityPlaces(WidgetTester tester) async {
+  final Finder chip = find.byKey(const ValueKey<String>('city:places'));
+  if (chip.evaluate().isEmpty) return;
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}

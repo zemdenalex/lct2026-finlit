@@ -107,66 +107,74 @@ void main() {
       expect(find.byType(PiggyScreen), findsOneWidget);
     });
 
-    testWidgets('город · ${o.key}: здание — Финни идёт к нему, потом экран',
-        (WidgetTester tester) async {
-      await pump(tester, const CityScreen(), size: o.value);
-      // Дом и копилка на одной вертикали: Финни идёт вниз по улице.
-      Offset at() => tester
-          .getRect(find.byKey(const ValueKey<String>('city:finni')))
-          .center;
-      final Offset start = at();
-      await tester.ensureVisible(
-          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
-      await tester.pump();
-      final Rect bank = tester.getRect(
-          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
-      await tester.tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
-      await tester.pump(); // кадр, с которого идёт ход
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.byType(PiggyScreen), findsNothing,
-          reason: 'сначала Финни идёт, экран — потом');
-      expect((at() - start).distance, greaterThan(2),
-          reason: 'Финни уже в пути');
-      await tester.pump(const Duration(milliseconds: 850));
-      await tester.pump();
-      expect(find.byType(PiggyScreen), findsOneWidget,
-          reason: 'путь по карте не дольше секунды (ТЗ §3.4)');
-    });
+    for (final CityVariant v in CityVariant.values) {
+      testWidgets(
+          'город · ${v.name} · ${o.key}: здание — Финни идёт к нему, потом экран',
+          (WidgetTester tester) async {
+        await pump(tester, CityScreen(variant: v), size: o.value);
+        // Дом и копилка на одной вертикали: Финни идёт вниз по улице.
+        Offset at() => tester
+            .getRect(find.byKey(const ValueKey<String>('city:finni')))
+            .center;
+        final Offset start = at();
+        await tester.ensureVisible(
+            find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+        await tester.pump();
+        final Rect bank = tester.getRect(
+            find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+        await tester
+            .tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
+        await tester.pump(); // кадр, с которого идёт ход
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(PiggyScreen), findsNothing,
+            reason: 'сначала Финни идёт, экран — потом');
+        expect((at() - start).distance, greaterThan(2),
+            reason: 'Финни уже в пути');
+        await tester.pump(const Duration(milliseconds: 850));
+        await tester.pump();
+        expect(find.byType(PiggyScreen), findsOneWidget,
+            reason: 'путь по карте не дольше секунды (ТЗ §3.4)');
+      });
 
-    testWidgets('город · ${o.key}: «Анимации» выкл. — экран сразу',
-        (WidgetTester tester) async {
-      await pump(tester, const CityScreen(), size: o.value, animations: false);
-      await tester.ensureVisible(
-          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
-      await tester.pump();
-      final Rect bank = tester.getRect(
-          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
-      await tester.tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
-      await tester.pump();
-      await tester.pump();
-      expect(find.byType(PiggyScreen), findsOneWidget);
-    });
+      testWidgets(
+          'город · ${v.name} · ${o.key}: «Анимации» выкл. — экран сразу',
+          (WidgetTester tester) async {
+        await pump(tester, CityScreen(variant: v),
+            size: o.value, animations: false);
+        await tester.ensureVisible(
+            find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+        await tester.pump();
+        final Rect bank = tester.getRect(
+            find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+        await tester
+            .tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(PiggyScreen), findsOneWidget);
+      });
 
-    // Ловит: значок роли не над своим зданием или его нет у части зданий
-    // (разведка 29.09, §3; критерий «над каждым зданием иконка»).
-    testWidgets('город · ${o.key}: над каждым зданием — значок его роли',
-        (WidgetTester tester) async {
-      await pump(tester, const CityScreen(), size: o.value);
-      for (final CityBuilding b in cityBuildings) {
-        final Rect house = tester
-            .getRect(find.byKey(ValueKey<String>('city:building:${b.id}')));
-        final Rect icon =
-            tester.getRect(find.byKey(ValueKey<String>('city:icon:${b.id}')));
-        expect(icon.center.dx, closeTo(house.center.dx, 1), reason: b.id);
-        expect(icon.top, lessThan(house.top), reason: b.id);
-        expect(icon.bottom, lessThanOrEqualTo(house.top + icon.height),
-            reason: b.id);
-        final Icon glyph = tester.widget<Icon>(find.descendant(
-            of: find.byKey(ValueKey<String>('city:icon:${b.id}')),
-            matching: find.byType(Icon)));
-        expect(glyph.icon, b.icon, reason: 'значок — тот же, что в списке');
-      }
-    });
+      // Ловит: значок роли не над своим зданием или его нет у части зданий
+      // (разведка 29.09, §3; критерий «над каждым зданием иконка»).
+      testWidgets(
+          'город · ${v.name} · ${o.key}: над каждым зданием — значок его роли',
+          (WidgetTester tester) async {
+        await pump(tester, CityScreen(variant: v), size: o.value);
+        for (final CityBuilding b in cityBuildings) {
+          final Rect house = tester
+              .getRect(find.byKey(ValueKey<String>('city:building:${b.id}')));
+          final Rect icon =
+              tester.getRect(find.byKey(ValueKey<String>('city:icon:${b.id}')));
+          expect(icon.center.dx, closeTo(house.center.dx, 1), reason: b.id);
+          expect(icon.top, lessThan(house.top), reason: b.id);
+          expect(icon.bottom, lessThanOrEqualTo(house.top + icon.height),
+              reason: b.id);
+          final Icon glyph = tester.widget<Icon>(find.descendant(
+              of: find.byKey(ValueKey<String>('city:icon:${b.id}')),
+              matching: find.byType(Icon)));
+          expect(glyph.icon, b.icon, reason: 'значок — тот же, что в списке');
+        }
+      });
+    }
   }
 
   // Ловит: ребёнок нажал предмет и сразу кнопку внизу — после ходьбы
@@ -268,30 +276,75 @@ void main() {
 
   // Ловит: здания и значки снова налезают друг на друга (ревью 29.09:
   // «Дом касается Магазина, значок Копилки на крыше Дома»).
-  for (final MapEntry<String, Size> o in bothOrientations.entries) {
-    testWidgets('город · ${o.key}: здания и значки не накрывают друг друга',
-        (WidgetTester tester) async {
-      await pump(tester, const CityScreen(), size: o.value);
-      final Map<String, Rect> boxes = <String, Rect>{
-        for (final CityBuilding b in cityBuildings) ...<String, Rect>{
-          b.id: tester
-              .getRect(find.byKey(ValueKey<String>('city:building:${b.id}'))),
-          '${b.id}:icon':
-              tester.getRect(find.byKey(ValueKey<String>('city:icon:${b.id}'))),
-        },
-      };
-      // Спрайт прочитан — коробка по картинке, а не заглушка.
-      expect(boxes['park']!.width, lessThan(boxes['home']!.width + 40));
-      final List<String> ids = boxes.keys.toList();
-      for (int i = 0; i < ids.length; i++) {
-        for (int j = i + 1; j < ids.length; j++) {
-          final String a = ids[i], b = ids[j];
-          if (a.split(':').first == b.split(':').first) continue; // свой значок
-          final Rect x = boxes[a]!.intersect(boxes[b]!);
-          expect(x.width <= 0.5 || x.height <= 0.5, isTrue,
-              reason: '$a ${boxes[a]} и $b ${boxes[b]}');
+  for (final CityVariant v in CityVariant.values) {
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      testWidgets(
+          'город · ${v.name} · ${o.key}: здания и значки не накрывают '
+          'друг друга', (WidgetTester tester) async {
+        await pump(tester, CityScreen(variant: v), size: o.value);
+        final Map<String, Rect> boxes = <String, Rect>{
+          for (final CityBuilding b in cityBuildings) ...<String, Rect>{
+            b.id: tester
+                .getRect(find.byKey(ValueKey<String>('city:building:${b.id}'))),
+            '${b.id}:icon': tester
+                .getRect(find.byKey(ValueKey<String>('city:icon:${b.id}'))),
+          },
+        };
+        // Спрайт прочитан — коробка по картинке, а не заглушка.
+        expect(boxes['park']!.width, lessThan(boxes['home']!.width + 40));
+        final List<String> ids = boxes.keys.toList();
+        for (int i = 0; i < ids.length; i++) {
+          for (int j = i + 1; j < ids.length; j++) {
+            final String a = ids[i], b = ids[j];
+            if (a.split(':').first == b.split(':').first) {
+              continue; // свой значок
+            }
+            final Rect x = boxes[a]!.intersect(boxes[b]!);
+            expect(x.width <= 0.5 || x.height <= 0.5, isTrue,
+                reason: '$a ${boxes[a]} и $b ${boxes[b]}');
+          }
         }
+      });
+    }
+  }
+
+  // Ловит: камера прыгает при включённых «Анимациях» или плывёт при
+  // выключенных (ТЗ 3.6.7). Здание из списка — камера едет к нему
+  // (Денис, 29.09: «экран должен следовать за финни»).
+  for (final bool anim in <bool>[true, false]) {
+    testWidgets(
+        'город: камера к зданию из списка — ${anim ? 'плавно' : 'сразу'}',
+        (WidgetTester tester) async {
+      await pump(tester, const CityScreen(variant: CityVariant.iso),
+          size: const Size(360, 640), animations: anim);
+      ScrollPosition camX() => tester
+          .state<ScrollableState>(find
+              .descendant(
+                  of: find.byKey(const ValueKey<String>('city:cam-x'),
+                      skipOffstage: false),
+                  matching: find.byType(Scrollable, skipOffstage: false))
+              .first)
+          .position;
+      final double start = camX().pixels;
+      final Finder btn =
+          find.byKey(const ValueKey<String>('city:button:piggy-bank'));
+      await openCityPlaces(tester);
+      await tester.ensureVisible(btn);
+      await tester.pump();
+      await tester.tap(btn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final double mid = camX().pixels;
+      await tester.pump(const Duration(milliseconds: 400));
+      final double end = camX().pixels;
+      expect((end - start).abs(), greaterThan(20),
+          reason: 'камера поехала к Копилке');
+      if (anim) {
+        expect((mid - end).abs(), greaterThan(1), reason: 'в пути — плавно');
+      } else {
+        expect(mid, closeTo(end, 0.5), reason: 'без анимаций — сразу');
       }
+      await tester.pumpAndSettle();
     });
   }
 }

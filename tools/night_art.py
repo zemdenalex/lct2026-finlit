@@ -335,8 +335,8 @@ def build(ids: list[str]) -> None:
     reg_path = ROOT / "assets" / "registry.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
     night = reg.setdefault("night_items", {})
-    night["_note"] = ("PLACEHOLDER pictures generated the night of 29.09 for proposed content "
-                      "(docs/night-2909/kontent-predlozheniya.md). Not in the game until the rules track adds the "
+    night["_note"] = ("PLACEHOLDER pictures generated the night of 29.09 for proposed content. "
+                      "Not in the game until the rules track adds the "
                       "id to economy.json. Grid-snapped: 1 source cell = 1 logical px = 4 px at @4x, transparent "
                       "background, 24 colours. tools/night_art.py")
     hg.ITEM_SRC = SRC
