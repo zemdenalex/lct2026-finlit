@@ -83,6 +83,9 @@ class _RoomScreenState extends State<RoomScreen> {
     await Future<void>.delayed(walk);
     if (!mounted) return;
     setState(() => _walking = false);
+    // Пока Финни шёл, ребёнок открыл экран кнопкой внизу — комната уже под
+    // ним, второй переход не нужен.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     act();
   }
 

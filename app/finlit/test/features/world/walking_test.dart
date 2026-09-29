@@ -5,6 +5,9 @@ import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:finlit/features/world/world_state.dart';
+import 'package:finlit/domain/world/contract.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +85,9 @@ void main() {
           .getRect(find.byKey(const ValueKey<String>('city:finni')))
           .center;
       final Offset start = at();
+      await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+      await tester.pump();
       final Rect bank = tester.getRect(
           find.byKey(const ValueKey<String>('city:building:piggy-bank')));
       await tester.tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
@@ -100,6 +106,9 @@ void main() {
     testWidgets('город · ${o.key}: «Анимации» выкл. — экран сразу',
         (WidgetTester tester) async {
       await pump(tester, const CityScreen(), size: o.value, animations: false);
+      await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+      await tester.pump();
       final Rect bank = tester.getRect(
           find.byKey(const ValueKey<String>('city:building:piggy-bank')));
       await tester.tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
@@ -126,6 +135,90 @@ void main() {
             of: find.byKey(ValueKey<String>('city:icon:${b.id}')),
             matching: find.byType(Icon)));
         expect(glyph.icon, b.icon, reason: 'значок — тот же, что в списке');
+      }
+    });
+  }
+
+  // Ловит: ребёнок нажал предмет и сразу кнопку внизу — после ходьбы
+  // открывается второй экран поверх первого (ревью 29.09).
+  testWidgets('комната: предмет, а следом кнопка — только один переход',
+      (WidgetTester tester) async {
+    await pump(tester, const RoomScreen(), size: portrait);
+    await tester.tap(find.byKey(const ValueKey<String>('room:piggy')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('room:nav:shop')));
+    await tester.pump();
+    await tester.pump(RoomScene.roomWalk + const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byType(WorldShopScreen), findsOneWidget);
+    expect(find.byType(PiggyScreen), findsNothing,
+        reason: 'комната уже под магазином — копилка не открывается');
+  });
+
+  testWidgets('город: здание, а следом кнопка списка — только один переход',
+      (WidgetTester tester) async {
+    await pump(tester, const CityScreen(), size: landscape);
+    final Rect bank = tester.getRect(
+        find.byKey(const ValueKey<String>('city:building:piggy-bank')));
+    await tester.tapAt(Offset(bank.center.dx, bank.top + bank.height * 0.6));
+    await tester.pump();
+    final Finder shop =
+        find.byKey(const ValueKey<String>('city:button:grocery'));
+    await tester.ensureVisible(shop);
+    await tester.tap(shop);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byType(WorldShopScreen), findsOneWidget);
+    expect(find.byType(PiggyScreen), findsNothing);
+  });
+
+  // Ловит: в городе ходит Финни по умолчанию, а не облик ребёнка (ревью
+  // 29.09: в комнате енот, в городе — зелёный росток).
+  testWidgets('город: Финни на карте — облик, который выбрал ребёнок',
+      (WidgetTester tester) async {
+    final World w = livingWorld(worldKinds.last);
+    await tester.runAsync(() async {
+      final WorldState ws = WorldState(w);
+      await ws.setFinniLook(species: 'finni-a2', look: 3);
+      await pumpWorldScreen(tester, const CityScreen(),
+          state: ws, size: portrait);
+      for (int i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    final Image img = tester.widget<Image>(find.descendant(
+        of: find.byKey(const ValueKey<String>('city:finni')),
+        matching: find.byType(Image)));
+    expect((img.image as AssetImage).assetName, contains('finni-a2-3'));
+  });
+
+  // Ловит: здания и значки снова налезают друг на друга (ревью 29.09:
+  // «Дом касается Магазина, значок Копилки на крыше Дома»).
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets('город · ${o.key}: здания и значки не накрывают друг друга',
+        (WidgetTester tester) async {
+      await pump(tester, const CityScreen(), size: o.value);
+      final Map<String, Rect> boxes = <String, Rect>{
+        for (final CityBuilding b in cityBuildings) ...<String, Rect>{
+          b.id: tester
+              .getRect(find.byKey(ValueKey<String>('city:building:${b.id}'))),
+          '${b.id}:icon':
+              tester.getRect(find.byKey(ValueKey<String>('city:icon:${b.id}'))),
+        },
+      };
+      // Спрайт прочитан — коробка по картинке, а не заглушка.
+      expect(boxes['park']!.width, lessThan(boxes['home']!.width + 40));
+      final List<String> ids = boxes.keys.toList();
+      for (int i = 0; i < ids.length; i++) {
+        for (int j = i + 1; j < ids.length; j++) {
+          final String a = ids[i], b = ids[j];
+          if (a.split(':').first == b.split(':').first) continue; // свой значок
+          final Rect x = boxes[a]!.intersect(boxes[b]!);
+          expect(x.width <= 0.5 || x.height <= 0.5, isTrue,
+              reason: '$a ${boxes[a]} и $b ${boxes[b]}');
+        }
       }
     });
   }

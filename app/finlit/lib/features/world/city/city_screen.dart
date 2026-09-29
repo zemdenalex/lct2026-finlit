@@ -67,8 +67,8 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
 /// зданий, поэтому ни одно здание не закрывают, и в [_CityMapState._hit]
 /// их нет — тап по башне попадает в здание перед ней или никуда.
 const List<(String, Offset)> citySkyline = <(String, Offset)>[
-  ('moscow-city-a', Offset(80, 154)),
-  ('moscow-city-b', Offset(240, 156)),
+  ('moscow-city-a', Offset(80, 231)),
+  ('moscow-city-b', Offset(240, 233)),
 ];
 
 /// S2 · Город: 7 зданий в изометрии, тап по силуэту ведёт в экран здания,
@@ -324,21 +324,23 @@ class _CityMap extends StatefulWidget {
   final ValueChanged<CityBuilding> onOpen;
   final ValueChanged<CityBuilding> onEvent;
 
-  // Шаг сетки 2:1 заметно шире спрайтов (≈ 106–122 px): между зданиями
-  // улицы, по которым ходит Финни (Денис, 938: «город побольше и
-  // просторнее»). Было 136 × 68. Ширина карты — две клетки, 320: влезает
-  // в портрет 360 dp с полями по 16.
+  // Шаг сетки: по ширине — две клетки на карту (320, портрет 360 dp с
+  // полями по 16), по высоте — полклетки не меньше самого высокого здания
+  // (≈ 84): соседи по диагонали не накрывают друг друга (Денис, 938:
+  // «город побольше и просторнее»; ревью 29.09 — «Дом касается Магазина»).
+  // Было 136 × 68.
   static const double tileW = 160;
-  static const double tileH = 80;
+  static const double tileH = 170;
 
   /// Коробка под спрайт, пока арт не пришёл (и для нарезки зон касания).
   static const Size box = Size(122, 82);
 
-  /// Место над картой для значка роли и «!» над ним.
-  static const double topPad = 64;
+  /// Поле над верхней клеткой. Значок роли и «!» над Парком — внутри его
+  /// клетки: клетка выше здания.
+  static const double topPad = 8;
 
   /// Размер карты при 1×.
-  static const Size base = Size(2 * tileW, topPad + 82 + 2 * tileH + 8);
+  static const Size base = Size(2 * tileW, topPad + 3 * tileH + 8);
 
   /// Значок роли над зданием: диаметр в логических px.
   static const double badge = 32;
@@ -404,6 +406,9 @@ class _CityMapState extends State<_CityMap> {
       _walking = false;
       _walk = Duration.zero;
     });
+    // Пока Финни шёл, ребёнок открыл место кнопкой списка — город уже
+    // закрыт другим экраном, второй переход не нужен.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     widget.onOpen(b);
   }
 
@@ -471,13 +476,16 @@ class _CityMapState extends State<_CityMap> {
 
   /// Целый масштаб, при котором карта влезает по ширине и — если высота
   /// ограничена (альбомная) — по высоте. 1×…3×, дробного зума нет.
-  int _scale(BoxConstraints c, Size base) {
-    int k = c.maxWidth.isFinite ? (c.maxWidth / base.width).floor() : 3;
-    if (c.maxHeight.isFinite) {
-      final int kh = (c.maxHeight / base.height).floor();
-      if (kh < k) k = kh;
-    }
-    return k < 1 ? 1 : (k > 3 ? 3 : k);
+  ///
+  /// Не влезает и в 1× (альбомная: карта выше экрана) — дробный масштаб по
+  /// высоте: арт зданий высокого разрешения, мельче он не плывёт.
+  double _scale(BoxConstraints c, Size base) {
+    final double fw = c.maxWidth.isFinite ? c.maxWidth / base.width : 3;
+    final double fh = c.maxHeight.isFinite ? c.maxHeight / base.height : 3;
+    final double fit = fw < fh ? fw : fh;
+    if (fit < 1) return fit;
+    final int k = fit.floor();
+    return (k > 3 ? 3 : k).toDouble();
   }
 
   /// Нижний центр клетки (якорь спрайта) в пикселях карты при 1×.
@@ -486,9 +494,7 @@ class _CityMapState extends State<_CityMap> {
   /// две клетки — вся земля внутри карты, края ромбов не вылезают.
   Offset _anchor(CityBuilding b) => Offset(
         _CityMap.tileW + (b.col - b.row) * _CityMap.tileW / 2,
-        _CityMap.topPad +
-            _CityMap.box.height +
-            (b.col + b.row) * _CityMap.tileH / 2,
+        _CityMap.topPad + _CityMap.tileH + (b.col + b.row) * _CityMap.tileH / 2,
       );
 
   Size _spriteSize(CityBuilding b) {
@@ -523,13 +529,13 @@ class _CityMapState extends State<_CityMap> {
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints c) {
           const Size base = _CityMap.base;
-          final int k = _scale(c, base);
+          final double k = _scale(c, base);
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
             Positioned.fill(
               child: CustomPaint(
                 painter: _GroundPainter(
-                  k: k.toDouble(),
+                  k: k,
                   anchors: <Offset>[
                     for (final CityBuilding b in cityBuildings) _anchor(b),
                   ],
@@ -560,7 +566,7 @@ class _CityMapState extends State<_CityMap> {
                       colors: <Color>[Color(0x00000000), Color(0xFF000000)],
                       stops: <double>[0, 0.3],
                     ).createShader(r),
-                    child: PixelImage(reg?.building(id), scale: k.toDouble()),
+                    child: PixelImage(reg?.building(id), scale: k),
                   ),
                 ),
               ));
@@ -584,7 +590,7 @@ class _CityMapState extends State<_CityMap> {
                     alignment: Alignment.bottomCenter,
                     child: PixelImage(
                       reg?.building(b.id),
-                      scale: k.toDouble(),
+                      scale: k,
                       fallback: _NoArt(b),
                     ),
                   ),
@@ -620,12 +626,12 @@ class _CityMapState extends State<_CityMap> {
             key: ValueKey<String>('city:finni:frame:$k'),
             child: FinniWalker(
               key: const ValueKey<String>('city:finni'),
-              at: _stand(_at) * k.toDouble(),
+              at: _stand(_at) * k,
               duration: _walk,
               bob: 2.0 * k,
               builder: (bool walking) => IgnorePointer(
                 child: ExcludeSemantics(
-                  child: _finni(reg, walking, k.toDouble()),
+                  child: _finni(reg, walking, k),
                 ),
               ),
             ),
@@ -650,7 +656,7 @@ class _CityMapState extends State<_CityMap> {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (TapUpDetails d) {
-              final CityBuilding? b = _hit(d.localPosition / k.toDouble());
+              final CityBuilding? b = _hit(d.localPosition / k);
               if (b != null) _walkTo(b);
             },
             child: SizedBox(
@@ -696,7 +702,7 @@ class _GroundPainter extends CustomPainter {
     }
     // Трава внутри клетки, по краям — дорожки, по ним ходит Финни.
     for (final Offset a in anchors) {
-      canvas.drawPath(diamond(a, 16), grass);
+      canvas.drawPath(diamond(a, 18), grass);
     }
   }
 

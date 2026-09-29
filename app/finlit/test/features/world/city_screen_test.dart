@@ -104,10 +104,16 @@ void main() {
           await pumpCity(tester, state: ws, size: size);
           // Спрайт прочитан: зона касания — размер картинки, а не коробка-заглушка.
           // Парк высокого разрешения (@4x, в коробке 120 × 84): 86,8 × 84.
+          // Масштаб карты: целый, а в альбомной, где карта при 1× выше
+          // экрана, — дробный по высоте.
+          final double k = tester
+                  .getSize(find.byKey(const ValueKey<String>('city:map')))
+                  .width /
+              CityScreen.mapBase.width;
           final Size park = tester.getSize(
               find.byKey(const ValueKey<String>('city:building:park')));
-          expect(park.width, closeTo(86.8, 0.5));
-          expect(park.height, 84);
+          expect(park.width, closeTo(86.8 * k, 0.5));
+          expect(park.height, closeTo(84 * k, 0.5));
           // Башни Москва-Сити — только в Москве и целиком внутри карты.
           final Finder towers = find.byWidgetPredicate((Widget w) =>
               w.key is ValueKey<String> &&
@@ -123,6 +129,10 @@ void main() {
           }
           for (final CityBuilding b in cityBuildings) {
             await pumpCity(tester, state: ws, size: size);
+            // Карта в портрете выше экрана — ребёнок докручивает до здания.
+            await tester.ensureVisible(
+                find.byKey(ValueKey<String>('city:building:${b.id}')));
+            await tester.pump();
             final Rect r = tester
                 .getRect(find.byKey(ValueKey<String>('city:building:${b.id}')));
             // Тело здания, а не угол коробки: там силуэт непрозрачен.
@@ -228,8 +238,14 @@ void main() {
         expect(map.top, greaterThanOrEqualTo(0));
         expect(map.bottom, lessThanOrEqualTo(360));
         expect(map.left, greaterThanOrEqualTo(0));
-        // Целый масштаб: карта CityScreen.mapBase при 1×.
-        expect(map.width % CityScreen.mapBase.width, 0);
+        // Масштаб: целый, если карта влезает в 1×; иначе дробный — и тогда
+        // карта во всю высоту (минус поля), а не мельче.
+        final double k = map.width / CityScreen.mapBase.width;
+        if (k >= 1) {
+          expect(k % 1, closeTo(0, 1e-9));
+        } else {
+          expect(map.height, greaterThan(360 - 3 * 8));
+        }
         final Rect list =
             tester.getRect(find.byKey(const ValueKey<String>('city:list')));
         expect(list.left, greaterThanOrEqualTo(map.right));
