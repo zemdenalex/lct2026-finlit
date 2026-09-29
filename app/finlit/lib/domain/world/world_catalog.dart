@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'contract.dart';
 import 'world_config.dart';
 
@@ -56,6 +58,7 @@ List<WorldCatalogItem> catalogFromConfig(
           weeklyCost: h.weeklyCost,
           happiness: h.happinessPerWeek,
           energy: h.energyPerWeek,
+          perk: _movePerk(c, h),
         ),
     for (final WorldItem i in c.clothes)
       WorldCatalogItem(
@@ -118,6 +121,25 @@ WorldCatalogItem? findCatalogItem(List<WorldCatalogItem> catalog, String id) {
 /// «Курьер · близко» → «Курьер».
 String _baseTitle(String title) => title.split(' · ').first;
 
+/// Что даст переезд (критерии ночи §7 п. 5): стадия, ступень оплаты и
+/// сколько очков роста нужно.
+String? _movePerk(WorldConfig c, WorldHome h) {
+  final WorldStage? s = h.stage;
+  if (s == null) return null;
+  const Map<WorldStage, String> place = <WorldStage, String>{
+    WorldStage.village: 'в деревню',
+    WorldStage.town: 'в город',
+    WorldStage.moscow: 'в Москву',
+  };
+  final double step = s.index < c.stageSteps.length ? c.stageSteps[s.index] : 1;
+  final int points =
+      s.index < c.stageMinPoints.length ? c.stageMinPoints[s.index] : 0;
+  final String pay =
+      step == 1 ? '' : ', оплата смен ×${step.toString().replaceAll('.', ',')}';
+  return 'Переезд ${place[s]}: аренда, залог и первая неделя — ${h.price}$pay. '
+      'Откроется при $points очках роста';
+}
+
 /// Что открывает техника — из замков работ конфига, которые исполняет мир:
 /// «Открывает работу «Программист»: лёгкая, средняя».
 String? _techPerk(WorldConfig c, WorldTech t) {
@@ -159,8 +181,24 @@ String _payback(WorldConfig c, int price, List<WorldJob> opened) {
         'больше, чем «${base.title}», — зато работа новая';
   }
   final int shifts = (price + gain - 1) ~/ gain;
-  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}: '
+  // В неделях — чтобы срок был виден на шкале игры: одну работу берут не
+  // чаще `max_shifts_per_job_per_week` раз в неделю (ревью 2b58bdb §3.4).
+  final int cap = math.max(1, c.maxShiftsPerJobPerWeek);
+  final int weeks = (shifts + cap - 1) ~/ cap;
+  // Словами, не «≈»: в Onest нет U+2248 (font_glyphs_test).
+  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}, то есть '
+      'за $weeks ${_weekWord(weeks)}: '
       '«${best.title}» платит на $gain больше, чем «${base.title}»';
+}
+
+/// «неделю / недели / недель» после «за N».
+String _weekWord(int n) {
+  final int m10 = n % 10;
+  final int m100 = n % 100;
+  if (m100 >= 11 && m100 <= 14) return 'недель';
+  if (m10 == 1) return 'неделю';
+  if (m10 >= 2 && m10 <= 4) return 'недели';
+  return 'недель';
 }
 
 /// «смену / смены / смен» после «за N».

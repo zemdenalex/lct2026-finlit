@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import '../phrases.dart';
 import 'contract.dart';
+import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
@@ -235,7 +236,7 @@ class WorldGame implements World {
         math.pow(config.experienceGrowth, _state.experience).toDouble();
     final double step = _state.stageStep;
     final int pay =
-        (job.pay * growth * step * _payMult * _payPerk(job.id)).round();
+        roundTens(job.pay * growth * step * _payMult * _payPerk(job.id));
     final int left = math.max(
         0,
         math.min(
@@ -253,7 +254,7 @@ class WorldGame implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
+      efficiencyBonusMax: roundTens(pay * config.efficiencyShare),
       energyCost: energyCost,
       shiftsLeft: left,
       goodScoreMin: config.goodScoreMin,
@@ -1131,6 +1132,8 @@ class WorldGame implements World {
       if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
+      final BlockReason? move = _moveBlock(itemId);
+      if (move != null) return move;
       if (_state.goal < price) {
         return BlockReason(
             'buy.goal_short', 'Не хватает ${price - _state.goal} в копилке.',
@@ -1320,11 +1323,63 @@ class WorldGame implements World {
       config.tech(id) != null ||
       (config.home(id)?.isGoal ?? false);
 
+  /// Какой инструмент «работает» на этой смене и сколько он принёс сверх
+  /// лучшей работы, открытой с первого дня (её ставка сейчас, с теми же
+  /// опытом, стадией и 😊). null — работа без инструмента или открыта демо.
+  ({String tool, int premium})? _toolCredit(WorldJob job, int pay) {
+    final String? needs = job.needs;
+    if (needs == null) return null;
+    String? tool;
+    if (needs == 'transport') {
+      for (final String id in config.transports.keys) {
+        if (_state.owned.containsKey(id)) tool ??= id;
+      }
+    } else {
+      for (final WorldTech t in config.techs) {
+        if (t.unlocks.contains(needs) && _state.owned.containsKey(t.id)) {
+          tool ??= t.id;
+        }
+      }
+    }
+    if (tool == null) return null;
+    int base = 0;
+    for (final WorldJob j in config.jobs) {
+      if (j.needs != null) continue;
+      final int p = _offerFor(j).pay;
+      if (p > base) base = p;
+    }
+    return (tool: tool, premium: math.max(0, pay - base));
+  }
+
+  /// Переезд = аренда (Денис 941 п. 3): жильё стадии выше нынешней
+  /// открывается очками роста (решения за несколько недель, ТЗ 2.5.10.2).
+  BlockReason? _moveBlock(String homeId) {
+    final WorldHome? h = config.home(homeId);
+    final WorldStage? to = h?.stage;
+    if (!config.stageByRent || h == null || to == null) return null;
+    final int need = to.index < config.stageMinPoints.length
+        ? config.stageMinPoints[to.index]
+        : 0;
+    if (_state.growthPoints >= need) return null;
+    return BlockReason(
+        'buy.points',
+        'Переезд откроется при $need очках роста — сейчас '
+            '${_state.growthPoints}.',
+        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+  }
+
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
   /// возможности уже даёт купленная (мощный ноутбук вместо простого).
   bool _alreadyHas(String id) {
     if (_state.owned.containsKey(id)) return true;
     if (config.transports.containsKey(id)) return _state.hasTransport;
+    // Жильё не хуже нынешнего — «уже есть»: назад переезжать незачем.
+    final WorldStage? to = config.home(id)?.stage;
+    if (config.stageByRent && to != null) {
+      final WorldStage now =
+          config.home(_state.homeId)?.stage ?? WorldStage.village;
+      if (to.index <= now.index) return true;
+    }
     final WorldTech? t = config.tech(id);
     return t != null && t.unlocks.every(_state.hasAbility);
   }
@@ -1393,6 +1448,10 @@ class WorldGame implements World {
       if (variant != null) 'variant': variant,
       'pay': o.pay,
     };
+    final ({String tool, int premium})? credit =
+        _toolCredit(config.job(jobId, variant)!, o.pay);
+    final int paidBefore =
+        credit == null ? 0 : _state.toolPayback[credit.tool] ?? 0;
     _write(WorldLedgerKind.jobStarted, 'job.started', args: args);
     _write(WorldLedgerKind.jobPayout, 'job.payout',
         free: pay,
@@ -1403,8 +1462,19 @@ class WorldGame implements World {
           'bonus': bonus,
           'score': score,
           'good': good,
+          if (credit != null) 'tool': credit.tool,
+          if (credit != null) 'premium': credit.premium,
         });
-    final String tail = _afterEnergySpent();
+    String paidBack = '';
+    if (credit != null) {
+      final int price = _priceOf(credit.tool);
+      final int now = _state.toolPayback[credit.tool] ?? 0;
+      if (paidBefore < price && now >= price) {
+        paidBack = ' ${_titleOf(credit.tool)} окупился! Смены на нём принесли '
+            '$now сверх работы без него — больше, чем он стоил ($price).';
+      }
+    }
+    final String tail = paidBack + _afterEnergySpent();
     _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,
@@ -1420,6 +1490,85 @@ class WorldGame implements World {
       coins: pay,
       energy: -spent,
       happiness: _state.happiness - happinessBefore,
+    );
+  }
+
+  @override
+  LearningSummary get learning {
+    final Map<String, int> topics = <String, int>{};
+    final List<({String id, String term})> words =
+        <({String id, String term})>[];
+    for (final WorldEntry e in _journal) {
+      if (e.kind == WorldLedgerKind.lessonChoice) {
+        final String? t = e.args['topic'] as String?;
+        if (t != null) topics[t] = (topics[t] ?? 0) + 1;
+        final String? id = e.args['word'] as String?;
+        final String? term = e.args['wordTerm'] as String?;
+        if (id != null &&
+            term != null &&
+            !words.any((({String id, String term}) w) => w.id == id)) {
+          words.add((id: id, term: term));
+        }
+      } else if (e.kind == WorldLedgerKind.eventChoice &&
+          e.reasonCode == 'event.choice') {
+        final String? t = e.args['topic'] as String?;
+        if (t != null) {
+          final String topic = LearningSummary.topicOfEvent(t);
+          topics[topic] = (topics[topic] ?? 0) + 1;
+        }
+      }
+    }
+    return LearningSummary(topics: topics, words: words);
+  }
+
+  @override
+  LessonOffer? get pendingLesson {
+    final String? job = _state.lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) return null;
+    return lessonOffer(l,
+        pay: _state.lessonPay, free: _state.free, want: _state.want);
+  }
+
+  @override
+  WorldResult resolveLesson(String choiceId) {
+    final String? job = _state.lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) {
+      return const WorldResult.refused('lesson.none', 'Сейчас урока нет.');
+    }
+    final WorldLessonChoice? c = l.choice(choiceId);
+    if (c == null) {
+      return WorldResult.refused(
+          'lesson.unknown', 'Такого варианта нет: $choiceId.');
+    }
+    final LessonMove m = lessonMove(c,
+        pay: _state.lessonPay, free: _state.free, want: _state.want);
+    if (m.block != null) return m.block!.refusal;
+    final ResourceSnapshot before = _state.snapshot;
+    _write(WorldLedgerKind.lessonChoice, 'lesson.choice',
+        free: -(m.toGoal + m.toNeed + m.fromFree),
+        want: -m.fromWant,
+        goal: m.toGoal,
+        need: m.toNeed,
+        happiness: _happinessDelta(c.happiness),
+        args: <String, Object?>{
+          'jobId': l.jobId,
+          'choiceId': c.id,
+          'title': l.title,
+          'topic': l.topic,
+          'word': l.word,
+          'wordTerm': l.wordTerm,
+        });
+    final ResourceSnapshot after = _state.snapshot;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'lesson.choice',
+      reason: lessonReason(l, c),
+      nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
+      coins: after.available - before.available,
+      goal: after.goal - before.goal,
+      happiness: after.happiness - before.happiness,
     );
   }
 
@@ -1534,10 +1683,25 @@ class WorldGame implements World {
                   ? WorldLedgerKind.techBought
                   : WorldLedgerKind.homeBought;
       final int dh = _happinessDelta(config.goalReachedBonus);
+      final WorldStage stageBefore = _state.stage;
       _write(kind, 'buy.goal',
           goal: -price,
           happiness: dh,
           args: <String, Object?>{'itemId': itemId, 'price': price});
+      final WorldHome? home = config.home(itemId);
+      if (home != null && _state.stage != stageBefore) {
+        _write(WorldLedgerKind.stageChanged, 'stage.changed',
+            args: <String, Object?>{'stage': _state.stage.name});
+        return WorldResult(
+          ok: true,
+          reasonCode: 'buy.goal',
+          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+              '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
+              'больше, но и всё дороже.',
+          goal: -price,
+          happiness: dh,
+        );
+      }
       final WorldPet? pet = config.pet(itemId);
       final String food = pet != null
           ? ' Корм +${pet.foodPerWeek} к счёту со следующей недели.'
@@ -1742,7 +1906,7 @@ class WorldGame implements World {
     // рост или застой − остывание.
     final _WeekGrowth g = _growthCheck(
       savedRegularly: savedRegularly,
-      stageUp: _state.stageAt(_state.growthPoints + points) != stageBefore,
+      stageUp: _state.stageFor(_state.growthPoints + points) != stageBefore,
     );
     final int weekly =
         _weeklyHappiness(bills.eatenFood, bills.homeMeals) + g.delta;
@@ -1775,7 +1939,7 @@ class WorldGame implements World {
       'required_covered': 'обязательное закрыто своими деньгами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода',
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',
     };
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';
@@ -1800,12 +1964,31 @@ class WorldGame implements World {
           'Очки роста: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
-          '${grew ? ' Финни переезжает дальше!' : ''}',
+          '${grew ? ' Финни переезжает дальше!' : ''}'
+          '${_moveReadyLine()}',
       nextStep: 'Новая неделя',
       coins: -bills.fromPockets,
       goal: -withdrawn,
       happiness: _state.happiness - happinessBefore,
     );
+  }
+
+  /// Очков хватает на переезд, а Финни ещё не переехал — одна фраза в итогах
+  /// недели (стадия = аренда): переезд — выбор ребёнка, не автомат.
+  String _moveReadyLine() {
+    if (!config.stageByRent) return '';
+    for (final WorldHome h in config.homes) {
+      final WorldStage? to = h.stage;
+      if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
+      // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
+      return _state.goal >= h.price
+          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+              '${h.price}, и в копилке уже хватает. Переехать — '
+              'в копилке, если захочешь.'
+          : ' Очков роста хватает на переезд: ${h.title} — залог '
+              '${h.price}, копи в копилке.';
+    }
+    return '';
   }
 
   /// P7: выросла ли неделя по сравнению с прошлой. Неделя 1 — сравнивать не с

@@ -67,6 +67,12 @@ class JobOfferCard extends StatelessWidget {
     final bool locked = o.locked;
     final String energy = energyShown(o.energyCost);
     final BlockReason? block = o.blockReason;
+    // Замок называет вещь и цену всегда, даже до плана недели (ревью
+    // 2b58bdb §3.3): ребёнок сразу видит, что открыть. Другая причина
+    // (фаза недели, лимит, ⚡) — отдельной строкой под ним.
+    final String? lock = o.lockedReason;
+    final String? other =
+        block == null || block.code == 'job.locked' ? null : blockText(block);
     return Panel(
       key: ValueKey<String>('jobs:card:$k'),
       color: locked ? WorldColors.raised : WorldColors.panel,
@@ -166,7 +172,11 @@ class JobOfferCard extends StatelessWidget {
             )
           else
             Semantics(
-              label: 'Сейчас не взять: ${blockText(block)}',
+              label: 'Сейчас не взять: '
+                  '${<String>[
+                if (lock != null) lock,
+                if (other != null) other
+              ].join('. ')}',
               excludeSemantics: true,
               child: Container(
                 key: ValueKey<String>('jobs:blocked:$k'),
@@ -178,19 +188,19 @@ class JobOfferCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(Radii.chip),
                   border: Border.all(color: WorldColors.line),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Icon(
-                        locked
-                            ? Icons.lock_outline_rounded
-                            : Icons.info_outline_rounded,
-                        color: WorldColors.textSoft),
-                    const SizedBox(width: Gap.sm),
-                    Expanded(
-                      child: Text(blockText(block),
-                          style: const TextStyle(
-                              fontSize: 16, color: WorldColors.text)),
-                    ),
+                    if (lock != null)
+                      _ReasonLine(
+                          key: ValueKey<String>('jobs:lock:$k'),
+                          icon: Icons.lock_outline_rounded,
+                          text: lock),
+                    if (lock != null && other != null)
+                      const SizedBox(height: Gap.xs),
+                    if (other != null)
+                      _ReasonLine(
+                          icon: Icons.info_outline_rounded, text: other),
                   ],
                 ),
               ),
@@ -199,6 +209,26 @@ class JobOfferCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Строка причины «не взять»: значок и текст.
+class _ReasonLine extends StatelessWidget {
+  const _ReasonLine({super.key, required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: <Widget>[
+          Icon(icon, color: WorldColors.textSoft),
+          const SizedBox(width: Gap.sm),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+          ),
+        ],
+      );
 }
 
 /// Одно число карточки: значок и подпись словами (цвет — не единственный

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import '../phrases.dart';
 import 'contract.dart';
+import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -74,11 +75,12 @@ class FakeWorld implements World {
   /// приём. Простое блюдо — домашнее меню по умолчанию.
   static const String _simpleFood = 'food_simple';
 
-  static const Map<String, _Home> _homes = <String, _Home>{
-    'home_room': _Home('Комната', 0, 250, 0, 0),
-    'home_flat': _Home('Квартира', 4000, 400, 1, 4),
-    'home_house': _Home('Дом', 12000, 700, 2, 8),
-  };
+  /// Жильё — из [config] (`homes.options`), как у домена: аренда, стадия.
+  Map<String, _Home> get _homes => <String, _Home>{
+        for (final WorldHome h in config.homes)
+          h.id: _Home(h.title, h.price, h.weeklyCost, h.energyPerWeek,
+              h.happinessPerWeek),
+      };
 
   /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.
   static const Map<String, _Pet> _pets = <String, _Pet>{
@@ -118,13 +120,13 @@ class FakeWorld implements World {
   };
 
   static const String _snackId = 'snack';
-  static const int _snackPrice = 120;
+  static const int _snackPrice = 60;
   static const double _snackEnergy = 1;
 
   static const Map<String, _Leisure> _leisure = <String, _Leisure>{
     'park': _Leisure('Парк', 0, 1, 6),
     'cafe': _Leisure('Кафе с друзьями', 200, 1, 9),
-    'cinema': _Leisure('Кино с друзьями', 300, 2, 12),
+    'cinema': _Leisure('Кино с друзьями', 150, 2, 10),
     'pet_play': _Leisure('Игра с питомцем', 0, 1, 4),
   };
 
@@ -135,11 +137,11 @@ class FakeWorld implements World {
     _Job('cashier', null, 'Кассир', 260, 2),
     _Job('accountant', null, 'Помощник бухгалтера', 280, 2),
     _Job('gardener', null, 'Садовник', 180, 1),
-    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2,
+    _Job('programmer', 'easy', 'Программист · лёгкая', 280, 2,
         needs: 'computer'),
-    _Job('programmer', 'medium', 'Программист · средняя', 360, 3,
+    _Job('programmer', 'medium', 'Программист · средняя', 400, 3,
         needs: 'computer'),
-    _Job('programmer', 'hard', 'Программист · сложная', 460, 4,
+    _Job('programmer', 'hard', 'Программист · сложная', 480, 4,
         needs: 'computer_pro'),
     _Job('courier', 'near', 'Курьер · близко', 300, 2, needs: 'transport'),
     _Job('courier', 'district', 'Курьер · район', 400, 3, needs: 'transport'),
@@ -184,6 +186,20 @@ class FakeWorld implements World {
 
   /// Сколько раз Финни поел на этой неделе ([eat]).
   int _mealsThisWeek = 0;
+
+  /// Чему научился (как `WorldGame.learning`, но счётчиками).
+  final Map<String, int> _topics = <String, int>{};
+  final List<({String id, String term})> _words =
+      <({String id, String term})>[];
+
+  @override
+  LearningSummary get learning => LearningSummary(
+      topics: Map<String, int>.unmodifiable(_topics),
+      words: List<({String id, String term})>.unmodifiable(_words));
+
+  /// Урок после последней смены (как `WorldState.lessonJobId`).
+  String? _lessonJobId;
+  int _lessonPay = 0;
   int _incomeThisWeek = 0;
   int _depositsThisWeek = 0;
 
@@ -263,7 +279,28 @@ class FakeWorld implements World {
   @override
   WeekPhase get phase => _phase;
 
-  WorldStage get _stage => _stageAt(_growthPoints);
+  WorldStage get _stage => _stageFor(_growthPoints);
+
+  /// Как `WorldState.stageFor`: стадия по очкам, не выше снятого жилья.
+  WorldStage _stageFor(int points) {
+    final WorldStage byPoints = _stageAt(points);
+    if (!config.stageByRent) return byPoints;
+    final WorldStage home = config.home(_homeId)?.stage ?? WorldStage.village;
+    return home.index < byPoints.index ? home : byPoints;
+  }
+
+  BlockReason? _moveBlock(String homeId) {
+    final WorldHome? h = config.home(homeId);
+    final WorldStage? to = h?.stage;
+    if (!config.stageByRent || h == null || to == null) return null;
+    final int need = to.index < config.stageMinPoints.length
+        ? config.stageMinPoints[to.index]
+        : 0;
+    if (_growthPoints >= need) return null;
+    return BlockReason('buy.points',
+        'Переезд откроется при $need очках роста — сейчас $_growthPoints.',
+        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+  }
 
   WorldStage _stageAt(int points) {
     WorldStage stage = WorldStage.village;
@@ -291,6 +328,11 @@ class FakeWorld implements World {
   bool _alreadyHas(String id) {
     if (_owned.containsKey(id)) return true;
     if (_transports.containsKey(id)) return _hasTransport;
+    final WorldStage? to = config.home(id)?.stage;
+    if (config.stageByRent && to != null) {
+      final WorldStage now = config.home(_homeId)?.stage ?? WorldStage.village;
+      if (to.index <= now.index) return true;
+    }
     final WorldTech? t = config.tech(id);
     return t != null && t.unlocks.every(_hasAbility);
   }
@@ -395,7 +437,7 @@ class FakeWorld implements World {
     config.payPerks.forEach((String owner, ({String jobId, double mult}) p) {
       if (p.jobId == job.id && _owned.containsKey(owner)) perk *= p.mult;
     });
-    final int pay = (job.pay * growth * step * _payMult * perk).round();
+    final int pay = roundTens(job.pay * growth * step * _payMult * perk);
     final int left = math.max(
         0,
         math.min(
@@ -429,7 +471,7 @@ class FakeWorld implements World {
       experiencePercent: ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
-      efficiencyBonusMax: (pay * config.efficiencyShare).round(),
+      efficiencyBonusMax: roundTens(pay * config.efficiencyShare),
       energyCost: energyCost,
       shiftsLeft: left,
       goodScoreMin: config.goodScoreMin,
@@ -710,6 +752,8 @@ class FakeWorld implements World {
       if (_alreadyHas(itemId)) {
         return const BlockReason('buy.owned', 'Это у Финни уже есть.');
       }
+      final BlockReason? move = _moveBlock(itemId);
+      if (move != null) return move;
       if (_goal < price) {
         return BlockReason(
             'buy.goal_short', 'Не хватает ${price - _goal} в копилке.',
@@ -950,6 +994,8 @@ class FakeWorld implements World {
     final _FakeEvent e = _pending!;
     final _FakeChoice c =
         e.choices.firstWhere((_FakeChoice x) => x.id == choiceId);
+    final String topic = LearningSummary.topicOfEvent(e.topic);
+    _topics[topic] = (_topics[topic] ?? 0) + 1;
 
     final int availableBefore = snapshot.available;
     final int goalBefore = _goal;
@@ -1232,6 +1278,7 @@ class FakeWorld implements World {
     _leisureHappinessThisWeek = 0;
     _snacksThisWeek = 0;
     _mealsThisWeek = 0;
+    _lessonJobId = null;
     _dayAtWeekStart = _day;
     _depositsThisWeek = 0;
     _endedBy = null;
@@ -1340,6 +1387,59 @@ class FakeWorld implements World {
   }
 
   @override
+  LessonOffer? get pendingLesson {
+    final String? job = _lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) return null;
+    return lessonOffer(l, pay: _lessonPay, free: _free, want: _want);
+  }
+
+  @override
+  WorldResult resolveLesson(String choiceId) {
+    final String? job = _lessonJobId;
+    final WorldLesson? l = job == null ? null : config.lesson(job);
+    if (l == null) {
+      return const WorldResult.refused('lesson.none', 'Сейчас урока нет.');
+    }
+    final WorldLessonChoice? c = l.choice(choiceId);
+    if (c == null) {
+      return WorldResult.refused(
+          'lesson.unknown', 'Такого варианта нет: $choiceId.');
+    }
+    final LessonMove m =
+        lessonMove(c, pay: _lessonPay, free: _free, want: _want);
+    if (m.block != null) return m.block!.refusal;
+    final int coinsBefore = _need + _want + _free + _unallocated;
+    _free -= m.toGoal + m.toNeed + m.fromFree;
+    _want -= m.fromWant;
+    _goal += m.toGoal;
+    _need += m.toNeed;
+    _depositsThisWeek += m.toGoal;
+    final int hBefore = _happiness;
+    _happiness = (_happiness + c.happiness).clamp(0, 100);
+    _moodCause('lesson.choice', _happiness - hBefore);
+    _lessonJobId = null;
+    _topics[l.topic] = (_topics[l.topic] ?? 0) + 1;
+    if (!_words.any((({String id, String term}) w) => w.id == l.word)) {
+      _words.add((id: l.word, term: l.wordTerm));
+    }
+    _week
+      ?..events.add('Урок: ${l.title}')
+      ..saved += m.toGoal
+      ..wantSpent += m.fromFree + m.fromWant;
+    _write(WorldLedgerKind.lessonChoice, 'Урок: ${l.title} — ${c.label}');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'lesson.choice',
+      reason: lessonReason(l, c),
+      nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
+      coins: _need + _want + _free + _unallocated - coinsBefore,
+      goal: m.toGoal,
+      happiness: _happiness - hBefore,
+    );
+  }
+
+  @override
   WorldResult eat(String foodId) {
     final BlockReason? block = canDo(WorldAction.eat, id: foodId);
     if (block != null) return block.refusal;
@@ -1430,6 +1530,8 @@ class FakeWorld implements World {
     _shiftsThisWeek++;
     _shiftsByJob[jobId] = (_shiftsByJob[jobId] ?? 0) + 1;
     _week?.shifts.add(WeekItem(id: jobId, title: o.title, amount: pay));
+    _lessonJobId = jobId;
+    _lessonPay = pay;
     _moodCause('job.payout', _happiness - before);
     _write(WorldLedgerKind.jobStarted, '${o.title}: ставка ${o.pay}');
     _write(WorldLedgerKind.jobPayout,
@@ -1525,8 +1627,12 @@ class FakeWorld implements World {
       } else if (config.tech(itemId) != null) {
         _write(WorldLedgerKind.techBought, '$title за $price');
       } else {
+        final WorldStage stageBefore = _stage;
         _homeId = itemId;
         _write(WorldLedgerKind.homeBought, '$title за $price');
+        if (_stage != stageBefore) {
+          _write(WorldLedgerKind.stageChanged, 'Новая стадия: ${_stage.name}');
+        }
       }
       if (_activeGoalId == itemId) _activeGoalId = null;
       _week
@@ -1538,7 +1644,11 @@ class FakeWorld implements World {
       return WorldResult(
         ok: true,
         reasonCode: 'buy.goal',
-        reason: 'Цель достигнута: $title!$food',
+        reason: config.home(itemId) != null && _stage.index > 0
+            ? 'Финни переезжает: $title! Залог и первая неделя — $price. '
+                'Дальше ${_homes[itemId]!.rent} в неделю: жизнь лучше и платят '
+                'больше, но и всё дороже.'
+            : 'Цель достигнута: $title!$food',
         goal: -price,
         happiness: _happiness - before,
       );
@@ -1740,7 +1850,7 @@ class FakeWorld implements World {
     if (savedRegularly) {
       points += pointsFor('saved_regularly');
       why.add('отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода');
+          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше');
     }
 
     // Рост недели к прошлой (P7) — то же правило, что у домена.
@@ -1754,7 +1864,7 @@ class FakeWorld implements World {
                       _eps) ||
           savedRegularly ||
           _goalsBoughtThisWeek > 0 ||
-          _stageAt(_growthPoints + points) != stageBefore;
+          _stageFor(_growthPoints + points) != stageBefore;
       if (up) {
         growth = weekGrowthUp;
         growthDelta = config.weekGrowthBonus;

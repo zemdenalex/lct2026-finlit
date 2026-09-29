@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/jobs/games/cashier_game.dart';
 import 'package:finlit/features/world/jobs/games/consultant_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -280,8 +281,52 @@ void main() {
     });
   }
 
+  // Ловит (критерии ночи §4): после смены нет урока-решения; решение не
+  // двигает монеты; итог не начинается с «Что мы поняли»; кнопки решений
+  // меньше 48 dp в портрете 360 × 640 при шрифте 1,3; урок под сгибом —
+  // ниже таблицы оплаты (ревью 2b58bdb §4.7);
+  // рядом с уроком снова ползунок «сколько отложить».
+  testWidgets(
+      'после смены — урок выше оплаты: решение, «Что мы поняли», ≥ 48 dp',
+      (WidgetTester tester) async {
+    final World world = _living(worldKinds.last); // мир из content/
+    ok(world.demoUnlockAllJobs()); // выгульщик — смена одной кнопкой
+    await pumpWorldScreen(
+        tester, const JobPlayScreen(args: JobPlayArgs('dog_walker')),
+        world: world, textScale: 1.3);
+    await _tap(tester, 'job:start');
+    await _tap(tester, 'game:placeholder:do');
+    expect(
+        find.byKey(const ValueKey<String>('lesson:situation')), findsOneWidget);
+    // Урок выше таблицы оплаты; «виден ли без прокрутки» — в
+    // lesson_fits_test.dart (там настоящие шрифты, а не квадраты Ahem).
+    expect(
+        tester.getRect(find.byKey(const ValueKey<String>('lesson:title'))).top,
+        lessThan(tester
+            .getRect(find.byKey(const ValueKey<String>('job:result:pay')))
+            .top));
+    expect(find.byKey(const ValueKey<String>('job:slider')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('job:toPiggy')), findsNothing);
+    final Finder choice = find.byKey(const ValueKey<String>('lesson:cushion'));
+    await tester.ensureVisible(choice);
+    expect(tester.getSize(choice).height, greaterThanOrEqualTo(48));
+    final int goal = world.snapshot.goal;
+    await _tap(tester, 'lesson:cushion');
+    expect(world.snapshot.goal, greaterThan(goal));
+    final Finder done = find.byKey(const ValueKey<String>('lesson:result'));
+    expect(
+        find.descendant(
+            of: done, matching: find.textContaining('Что мы поняли')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey<String>('lesson:situation')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final WorldKind kind in worldKinds) {
-    testWidgets('ползунок «на цель» переносит выбранную сумму · $kind',
+    // Ловит: ползунок с итога смены убрали, а отложить на цель руками
+    // стало негде — кнопка не ведёт в копилку или перенос там не работает.
+    testWidgets('после урока — «Отложить на цель» ведёт в копилку · $kind',
         (WidgetTester tester) async {
       final World world = _living(kind);
       ok(world.demoUnlockAllJobs()); // программист — без ноутбука
@@ -296,19 +341,23 @@ void main() {
       await _tap(tester, 'programmer:run');
       await _tap(tester, 'programmer:done');
 
-      final ResourceSnapshot before = world.snapshot;
-      final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
-      await tester.ensureVisible(slider);
-      await tester.pumpAndSettle();
-      await tester.tap(slider); // середина дорожки
-      await tester.pumpAndSettle();
-      final int chosen = tester.widget<Slider>(slider).value.round();
-      expect(chosen, greaterThan(0));
-      await _tap(tester, 'job:deposit');
+      if (world.pendingLesson != null) {
+        // Пока урок ждёт — кнопки в копилку нет: сначала решение.
+        expect(find.byKey(const ValueKey<String>('job:toPiggy')), findsNothing);
+        await _tap(tester, 'lesson:invest');
+      }
+      await _tap(tester, 'job:toPiggy');
+      expect(
+          find.byKey(const ValueKey<String>('piggy:deposit')), findsOneWidget);
 
+      final ResourceSnapshot before = world.snapshot;
+      for (int i = 0; i < 3; i++) {
+        await _tap(tester, 'deposit:plus');
+      }
+      await _tap(tester, 'deposit:go');
       final ResourceSnapshot after = world.snapshot;
-      expect(after.goal - before.goal, chosen);
-      expect(before.free - after.free, chosen);
+      expect(after.goal - before.goal, 30);
+      expect(before.free - after.free, 30);
     });
   }
 
@@ -316,8 +365,7 @@ void main() {
     // Ловит: в основной ориентации игра не влезает по высоте (переполнение)
     // или кнопки уезжают так, что смену не пройти.
     for (final WorldKind kind in worldKinds) {
-      testWidgets(
-          'кассир: смена с ошибками проходится, итог и «на цель» · $kind',
+      testWidgets('кассир: смена с ошибками проходится, итог и урок · $kind',
           (WidgetTester tester) async {
         final World world = _living(kind);
         final JobOffer offer = world.offer('cashier')!;
@@ -341,14 +389,13 @@ void main() {
         expect(world.snapshot.free - free, offer.pay);
         expect(find.byType(WorldHud), findsOneWidget);
 
-        final Finder slider = find.byKey(const ValueKey<String>('job:slider'));
-        await tester.ensureVisible(slider);
-        await tester.pumpAndSettle();
-        await tester.tap(slider);
-        await tester.pumpAndSettle();
-        final int chosen = tester.widget<Slider>(slider).value.round();
-        await _tap(tester, 'job:deposit');
-        expect(world.snapshot.free - free, offer.pay - chosen);
+        if (world.pendingLesson != null) {
+          // Урок — в правой панели; «пересчитать» стоит 😊, не монет.
+          await _tap(tester, 'lesson:recount');
+          expect(find.byKey(const ValueKey<String>('lesson:result')),
+              findsOneWidget);
+        }
+        expect(world.snapshot.free - free, offer.pay);
         final Finder toBoard =
             find.byKey(const ValueKey<String>('job:toBoard'));
         await tester.ensureVisible(toBoard);
@@ -390,5 +437,28 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  // Ловит (критерии ночи §8 п. 4, 7): пройденный урок не виден в истории
+  // и у взрослого; у взрослого появились оценки.
+  testWidgets('история: «чему мы научились» после урока',
+      (WidgetTester tester) async {
+    final World world = _living(worldKinds.last);
+    ok(world.completeJob('accountant', score: 0.5));
+    ok(world.resolveLesson('goal'));
+    await pumpWorldScreen(tester, const HistoryScreen(), world: world);
+    expect(find.byKey(const ValueKey<String>('learned:panel')), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey<String>('learned:topic:budget')))
+            .data,
+        contains('1 решение'));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey<String>('learned:words')))
+            .data,
+        contains('Смета'));
+    expect(find.textContaining('оценк'), findsNothing);
   });
 }

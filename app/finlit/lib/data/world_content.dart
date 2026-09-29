@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
+import '../domain/world/world_config.dart' show WorldLesson, WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -85,10 +86,14 @@ class HomeOption {
     required this.energyPerWeek,
     required this.happinessPerWeek,
     required this.isGoal,
+    this.stage,
   });
 
   final String id;
   final String name;
+
+  /// Где это жильё (`stage`): переезд сюда меняет стадию.
+  final WorldStage? stage;
 
   /// Цена переезда (цель накопления). У стартового жилья 0.
   final int price;
@@ -395,6 +400,7 @@ class EconomyContent {
     required this.goalReachedBonus,
     required this.food,
     required this.mealsPerWeek,
+    this.stageByRent = false,
     required this.homeStart,
     required this.homes,
     required this.petsHappinessTotalCap,
@@ -470,6 +476,9 @@ class EconomyContent {
 
   /// `food.meals_per_week`: сколько раз за неделю Финни ест.
   final int mealsPerWeek;
+
+  /// `growth.stage_by_rent`: стадия — это жильё, которое Финни снимает.
+  final bool stageByRent;
   final String homeStart;
   final List<HomeOption> homes;
   final int petsHappinessTotalCap;
@@ -611,6 +620,7 @@ class WorldContent {
     required this.jobs,
     required this.events,
     this.university = UniversityContent.empty,
+    this.lessons = const <WorldLesson>[],
   });
 
   final EconomyContent economy;
@@ -619,6 +629,9 @@ class WorldContent {
 
   /// Вуз Финни: карточки советов на доске «Требуется…».
   final UniversityContent university;
+
+  /// Уроки после смен (`jobs.json → lessons`).
+  final List<WorldLesson> lessons;
 
   /// Поля мини-игр по id профессии — для `JobGames.fromData`.
   Map<String, Map<String, Object?>> get jobData =>
@@ -648,6 +661,7 @@ class WorldContent {
       jobs: games,
       events: evs,
       university: _parseUniversity(_Node.root('jobs.json', jobs)),
+      lessons: _parseLessons(_Node.root('jobs.json', jobs), eco),
     );
   }
 }
@@ -703,6 +717,10 @@ EconomyContent _parseEconomy(_Node r) {
           energyPerWeek: o['energy_per_week'].number,
           happinessPerWeek: o['happiness_per_week'].integer,
           isGoal: o['is_goal'].boolean,
+          stage: o.opt('stage') == null
+              ? null
+              : WorldStage.values.byName(o['stage'].oneOf(
+                  WorldStage.values.map((WorldStage w) => w.name).toList())),
         ),
       )
       .toList();
@@ -929,6 +947,7 @@ EconomyContent _parseEconomy(_Node r) {
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,
     mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
+    stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
     homeStart: homeStartNode.string,
     homes: homes,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,
@@ -1001,6 +1020,53 @@ int _mealsPerWeek(_Node n) {
   final int v = n.integer;
   if (v < 1) n.fail('нужен хотя бы один приём пищи в неделю');
   return v;
+}
+
+/// `jobs.json → lessons.<job>`: урок после смены (критерии ночи §4). 2–3
+/// варианта, у каждого — последствие и реплика Финни; доли — от 0 до 1.
+List<WorldLesson> _parseLessons(_Node r, EconomyContent eco) {
+  final _Node ls = r['lessons'];
+  final List<WorldLesson> out = <WorldLesson>[];
+  for (final String job in ls.keys) {
+    final _Node l = ls[job];
+    if (!eco.jobs.containsKey(job)) {
+      l.fail('профессии нет в economy.json → jobs');
+    }
+    final List<_Node> cs = l['choices'].items;
+    if (cs.length < 2 || cs.length > 3) {
+      l['choices'].fail('нужно 2–3 варианта, а их ${cs.length}');
+    }
+    double share(_Node e, String k) {
+      final _Node? n = e.opt(k);
+      if (n == null) return 0;
+      final double v = n.number;
+      if (v < 0 || v > 1) n.fail('доля от 0 до 1');
+      return v;
+    }
+
+    out.add(WorldLesson(
+      jobId: job,
+      topic: l['topic'].oneOf(const <String>['budget', 'savings', 'payments']),
+      title: l['title'].string,
+      situation: l['situation'].string,
+      understood: l['understood'].string,
+      word: l['word'].string,
+      wordTerm: l['word_term'].string,
+      choices: <WorldLessonChoice>[
+        for (final _Node c in cs)
+          WorldLessonChoice(
+            id: c['id'].string,
+            label: c['label'].string,
+            finni: c['finni'].string,
+            goalShare: share(c['effects'], 'goal_share'),
+            needShare: share(c['effects'], 'need_share'),
+            spend: c['effects'].opt('spend')?.integer ?? 0,
+            happiness: c['effects'].opt('happiness')?.integer ?? 0,
+          ),
+      ],
+    ));
+  }
+  return out;
 }
 
 /// `jobs.json → university`. Ссылка в тексте карточки — ошибка: из игры
@@ -1105,14 +1171,11 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
           j['feedback'][k].string;
         }
       case 'gardener':
-        j['duration_sec'].number;
         j['beds'].integer;
         final List<int> grid = j['grid'].integers;
         if (grid.length != 2 || grid[0] * grid[1] != j['beds'].integer) {
           j['grid'].fail('нужно [столбцы, строки], и их произведение = beds');
         }
-        j['dry_interval_sec'].numbers;
-        j['wilt_after_sec'].number;
         j['taps_to_water'].integer;
         j['max_dry_at_once'].integer;
         j['great_share'].number;

@@ -86,6 +86,14 @@ class WorldState {
 
   /// Сколько раз Финни поел на этой неделе ([WorldLedgerKind.mealEaten]).
   int mealsThisWeek = 0;
+
+  /// Окупаемость инструментов: id вещи → прибавка, заработанная сменами
+  /// (`jobPayout.args.premium` с `args.tool`).
+  final Map<String, int> toolPayback = <String, int>{};
+
+  /// Урок после последней смены ждёт выбора: работа и оплата смены.
+  String? lessonJobId;
+  int lessonPay = 0;
   int incomeThisWeek = 0;
 
   /// Заработок недели для проверки роста (P7): оплата смен и деньги событий,
@@ -150,7 +158,16 @@ class WorldState {
   /// Сколько монет в карманах, из которых платятся счета (без ЦЕЛИ).
   int get pockets => need + want + free;
 
-  WorldStage get stage => stageAt(growthPoints);
+  WorldStage get stage => stageFor(growthPoints);
+
+  /// Стадия при [points] очках: по очкам, а если стадия — аренда
+  /// ([WorldConfig.stageByRent]), не выше стадии снятого жилья.
+  WorldStage stageFor(int points) {
+    final WorldStage byPoints = stageAt(points);
+    if (!config.stageByRent) return byPoints;
+    final WorldStage home = config.home(homeId)?.stage ?? WorldStage.village;
+    return home.index < byPoints.index ? home : byPoints;
+  }
 
   /// Стадия при [points] очках роста — и для «станет ли переезд» в итогах.
   WorldStage stageAt(int points) {
@@ -227,6 +244,7 @@ class WorldState {
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        toolPayback: Map<String, int>.unmodifiable(toolPayback),
       );
 
   /// Свернуть журнал с нуля.
@@ -282,6 +300,7 @@ class WorldState {
       leisureHappinessThisWeek = 0;
       snacksThisWeek = 0;
       mealsThisWeek = 0;
+      lessonJobId = null;
       depositsThisWeek = 0;
       incomeThisWeek = 0;
       carryNextWeek = 0;
@@ -304,6 +323,16 @@ class WorldState {
       incomeThisWeek += e.free;
       earnedThisWeek += e.free;
       day++;
+      final Object? tool = a['tool'];
+      if (tool is String) {
+        toolPayback[tool] =
+            (toolPayback[tool] ?? 0) + (a['premium'] as int? ?? 0);
+      }
+      // Урок — только после смены с мини-игрой, не после смены из события.
+      if (e.reasonCode == 'job.payout') {
+        lessonJobId = job;
+        lessonPay = e.free;
+      }
     } else if (k == WorldLedgerKind.leisure) {
       leisureHappinessThisWeek += e.happiness;
       // Досуг события из копилки (`pay_from: savings`) — снятое из ЦЕЛИ.
@@ -348,6 +377,9 @@ class WorldState {
       lastTapDay = day;
     } else if (k == LedgerKind.purchase) {
       if (a['itemId'] == config.snackId) snacksThisWeek++;
+    } else if (k == WorldLedgerKind.lessonChoice) {
+      lessonJobId = null;
+      depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.mealEaten) {
       // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
       mealsThisWeek++;

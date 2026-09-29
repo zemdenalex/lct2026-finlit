@@ -490,8 +490,18 @@ class _GoalRow extends StatelessWidget {
                 // Инструмент — вложение: что открывает и за сколько смен
                 // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
                 if (e.category == WorldCatalogCategory.tech ||
-                    e.category == WorldCatalogCategory.transport)
-                  if (e.perk case final String perk)
+                    e.category == WorldCatalogCategory.transport ||
+                    e.category == WorldCatalogCategory.home)
+                  if (owned && snapshot.toolPayback.containsKey(e.id))
+                    Text(
+                        snapshot.toolPayback[e.id]! >= e.price
+                            ? 'Окупился: принёс ${snapshot.toolPayback[e.id]} '
+                                'сверх работы без него'
+                            : 'Окупилось ${snapshot.toolPayback[e.id]} из '
+                                '${e.price}',
+                        key: ValueKey<String>('payback:${e.id}'),
+                        style: kitSoft)
+                  else if (e.perk case final String perk)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: Text(perk,

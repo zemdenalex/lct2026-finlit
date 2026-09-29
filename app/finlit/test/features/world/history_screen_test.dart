@@ -84,5 +84,29 @@ void main() {
       expect(
           find.byKey(const ValueKey<String>('history:week:2')), findsOneWidget);
     });
+
+    // Ловит (ревью df2164a): очков на переезд уже хватает, а ребёнок не
+    // переехал — прогресс писал «До переезда: ещё −2». Та же строка — в
+    // итогах недели (`WeekReviewScreen.moveLine`).
+    testWidgets('очков хватает — «можно переезжать», без «ещё −N»',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      for (int i = 0; i < 2; i++) {
+        ok(w.startWeek());
+        ok(w.plan(needs: 300, wants: 0, goal: 100));
+        ok(w.completeJob('consultant', score: 0.5));
+        ok(w.sleep());
+        // Отложено ≥ 10 % — итог говорит, зачем (ревью df2164a §1.7).
+        expect(ok(w.payBills()).reason, contains('к цели приходят раньше'));
+      }
+      ok(w.startWeek());
+      expect(w.snapshot.growthPoints, greaterThanOrEqualTo(4));
+      expect(w.snapshot.stage, WorldStage.village);
+      await pumpWorldScreen(tester, const HistoryScreen(), world: w);
+      final String summary = textOf(tester, 'history:summary');
+      expect(summary, contains('Очков хватает — можно переезжать'));
+      expect(summary, contains('В копилке'));
+      expect(summary, isNot(matches(RegExp(r'ещё [−-]'))));
+    });
   });
 }

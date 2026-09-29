@@ -43,8 +43,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
   double _score = 0;
-  WorldResult? _deposit;
-  double _toGoal = 0;
+
+  /// Итог урока после смены (критерии ночи §4).
+  WorldResult? _lesson;
   int _round = 0;
 
   JobPlayArgs? get _args {
@@ -91,19 +92,68 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     setState(() {
       _result = r;
       _score = s;
-      _toGoal = 0;
+      _lesson = null;
       _stage = _Stage.result;
     });
     if (r.ok) context.cue(Cue.earn);
   }
 
-  void _depositNow() {
-    final int amount = _toGoal.round();
+  void _chooseLesson(String choiceId) {
     final WorldResult r =
-        context.read<WorldState>().act((World w) => w.depositToGoal(amount));
-    setState(() => _deposit = r);
+        context.read<WorldState>().act((World w) => w.resolveLesson(choiceId));
+    setState(() => _lesson = r);
     if (r.ok) context.cue(Cue.done);
   }
+
+  /// Урок после смены: ситуация и 2–3 решения с последствием; после
+  /// выбора — «Что мы поняли…» и новое слово (критерии ночи §4).
+  List<Widget> _lessonBlock(BuildContext context, World world, String jobId) {
+    final WorldResult? done = _lesson;
+    if (done != null) {
+      return <Widget>[
+        KeyedSubtree(
+          key: const ValueKey<String>('lesson:result'),
+          child: _Note(
+              icon: done.ok ? Icons.lightbulb_rounded : Icons.info_rounded,
+              text: done.nextStep == null
+                  ? done.reason
+                  : '${done.reason} ${done.nextStep}.'),
+        ),
+        const SizedBox(height: Gap.sm),
+      ];
+    }
+    final LessonOffer? l = world.pendingLesson;
+    if (l == null || l.jobId != jobId) return const <Widget>[];
+    return <Widget>[
+      Text(l.title,
+          key: const ValueKey<String>('lesson:title'),
+          style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: Gap.xs),
+      Text(l.situation,
+          key: const ValueKey<String>('lesson:situation'),
+          style: gameText(context)),
+      const SizedBox(height: Gap.sm),
+      for (final LessonChoiceView c in l.choices) ...<Widget>[
+        OutlinedButton(
+          key: ValueKey<String>('lesson:${c.id}'),
+          style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(TapSize.min),
+              alignment: Alignment.centerLeft,
+              side: const BorderSide(color: WorldColors.needs, width: 2)),
+          onPressed: c.available ? () => _chooseLesson(c.id) : null,
+          child: PicText(
+              c.preview.isEmpty ? c.label : '${c.label} (${c.preview.text})',
+              style: const TextStyle(fontSize: 16)),
+        ),
+        const SizedBox(height: Gap.xs),
+      ],
+      const SizedBox(height: Gap.sm),
+    ];
+  }
+
+  /// Отложить на цель — в копилке (S9): там перенос с подтверждением и
+  /// видно, сколько осталось до цели. На итоге смены главное — урок.
+  void _toPiggy() => Navigator.of(context).pushNamed(WorldRoutes.piggy);
 
   @override
   Widget build(BuildContext context) {
@@ -276,9 +326,6 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final int pay = shown?.pay ?? r.coins;
     final int bonus = shown?.bonusFor(_score) ?? 0;
     final bool good = shown?.isGoodScore(_score) ?? false;
-    final int earned = r.coins;
-    final int maxGoal = earned < ws.snapshot.free ? earned : ws.snapshot.free;
-    final bool deposited = _deposit?.ok ?? false;
     final bool land = WorldLayout.isLandscape(context);
     final Size wide = Size.fromHeight(land ? 48 : TapSize.min);
     final List<Widget> leave = <Widget>[
@@ -314,7 +361,15 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ],
       );
     }
-    final bool slider = maxGoal > 0 && !deposited;
+    // Урок — главное на итоге смены (ревью 2b58bdb §4.7): в портрете он
+    // сразу под заголовком, выше таблицы оплаты, и виден без прокрутки
+    // на 360×640 при шрифте 1,3; в альбомной — вверху правой панели.
+    final List<Widget> lesson =
+        _lessonBlock(context, ws.world, _args?.jobId ?? '');
+    final bool lessonWaits = ws.world.pendingLesson != null;
+    // Бывший ползунок «Сколько отложить на цель?» убран: решение о деньгах
+    // теперь в уроке. Отложить руками — в копилке, пока урок не ждёт.
+    final bool piggy = !lessonWaits && ws.snapshot.free > 0;
     return _split(
       context,
       const ValueKey<String>('job:result'),
@@ -323,6 +378,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             key: const ValueKey<String>('job:result:title'),
             style: text.titleLarge),
         const SizedBox(height: Gap.sm),
+        if (!land) ...lesson,
         _Row(
             icon: Pic.coin,
             label: 'Оплата',
@@ -356,42 +412,18 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
       ],
       <Widget>[
-        if (slider) ...<Widget>[
-          if (!land) const SizedBox(height: Gap.md),
-          Text('Сколько отложить на цель? ${_toGoal.round()}',
-              key: const ValueKey<String>('job:slider:value'),
-              style: text.titleMedium),
-          Slider(
-            key: const ValueKey<String>('job:slider'),
-            value: _toGoal.clamp(0, maxGoal.toDouble()),
-            max: maxGoal.toDouble(),
-            divisions: maxGoal,
-            label: '${_toGoal.round()}',
-            semanticFormatterCallback: (double v) =>
-                'На цель ${v.round()} из $maxGoal',
-            onChanged: (double v) => setState(() {
-              _toGoal = v;
-              _deposit = null;
-            }),
-          ),
+        if (!land) const SizedBox(height: Gap.md),
+        if (land) ...lesson,
+        if (piggy) ...<Widget>[
           OutlinedButton.icon(
-            key: const ValueKey<String>('job:deposit'),
+            key: const ValueKey<String>('job:toPiggy'),
             style: OutlinedButton.styleFrom(minimumSize: wide),
-            onPressed: _toGoal.round() > 0 ? _depositNow : null,
+            onPressed: _toPiggy,
             icon: const Icon(Icons.savings_rounded),
-            label: Text('Отложить ${_toGoal.round()} на цель'),
+            label: const Text('Отложить на цель — в копилке'),
           ),
+          const SizedBox(height: Gap.sm),
         ],
-        if (_deposit != null) ...<Widget>[
-          if (!land || slider) const SizedBox(height: Gap.sm),
-          _Note(
-              icon: _deposit!.ok
-                  ? Icons.check_circle_rounded
-                  : Icons.info_rounded,
-              text: _deposit!.reason),
-        ],
-        // В альбомной правая панель не начинается с пустого отступа.
-        if (!land || slider || _deposit != null) const SizedBox(height: Gap.md),
         ...leave,
       ],
     );

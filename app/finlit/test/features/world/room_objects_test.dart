@@ -21,10 +21,13 @@ import '../../support/world_harness.dart';
 /// Мир посреди недели на стадии [stage]: неделя идёт, «Спать» доступно.
 World _livingAt(WorldStage stage) {
   final World w = FakeWorld(
-      config: WorldConfig(stageMinPoints: <int>[
-    for (final WorldStage s in WorldStage.values)
-      s.index <= stage.index ? 0 : 1000,
-  ]));
+      config: WorldConfig(
+          // Стадия по очкам: тест про экран стадии, а не про переезд.
+          stageByRent: false,
+          stageMinPoints: <int>[
+        for (final WorldStage s in WorldStage.values)
+          s.index <= stage.index ? 0 : 1000,
+      ]));
   ok(w.startWeek());
   ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
   expect(w.snapshot.stage, stage, reason: 'настройка теста');

@@ -35,6 +35,11 @@ def dround(x: float) -> int:
     return int(math.floor(abs(x) + 0.5)) * (1 if x >= 0 else -1)
 
 
+def dtens(x: float) -> int:
+    """Shift pay and bonus the child sees: to tens, like roundTens in the domain."""
+    return dround(x / 10) * 10
+
+
 def load(name: str):
     path = CONTENT / name
     if not path.exists():
@@ -90,8 +95,8 @@ class Economy:
         """P6: up to efficiency_bonus_max_share of the rate, scaled by score, good shifts only."""
         if not self.is_good(score):
             return 0
-        top = dround(rate * self.pay_growth.get("efficiency_bonus_max_share", 0.0))  # JobOffer.efficiencyBonusMax
-        return dround(top * score)  # JobOffer.bonusFor
+        top = dtens(rate * self.pay_growth.get("efficiency_bonus_max_share", 0.0))  # JobOffer.efficiencyBonusMax
+        return dtens(top * score)  # JobOffer.bonusFor
 
     def shift_energy(self, base: float, h: float, transport: bool, drain: float) -> float:
         """Same order as the domain: base × mood, then transport delta with min_cost, then +living."""
@@ -157,7 +162,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 1.0,
         "keep_buffer": 0,
-        "goals": ["pet_hamster", "transport", "pet_turtle", "home_flat"],
+        "goals": ["pet_hamster", "home_flat", "transport", "pet_turtle", "home_house"],
         "clothes_every": 0,
         "snacks": 0,
         "scores": [1.0],
@@ -171,10 +176,12 @@ STYLES = {
         "pet_play": True,
         "sleep_early": True,
         "reserve_required": False,
-        "save_share": 0.0,
+        # Lessons after shifts offer "put part of the pay to the goal" (jobs.json -> lessons); the spender takes it
+        # now and then — a fifth of what is left. Without it the style never reaches any goal (criteria §1 p. 4).
+        "save_share": 0.3,
         "keep_buffer": 0,
-        "goals": ["pet_hamster"],
-        "clothes_every": 3,
+        "goals": ["pet_fish", "pet_hamster"],
+        "clothes_every": 5,
         "snacks": 0,
         "scores": [0.5, 1.0],
     },
@@ -189,7 +196,7 @@ STYLES = {
         "reserve_required": True,
         "save_share": 1.0,
         "keep_buffer": 0,
-        "goals": ["transport", "tech_laptop", "pet_kitten", "home_flat", "pet_dog"],
+        "goals": ["home_flat", "transport", "home_house", "tech_laptop", "pet_kitten", "pet_dog"],
         "clothes_every": 0,
         "snacks": 2,
         "scores": [1.0],
@@ -220,8 +227,9 @@ STYLES = {
         "sleep_early": True,
         "reserve_required": True,
         "save_share": 0.9,
+        "save_first": True,
         "keep_buffer": 5,
-        "goals": ["pet_hamster", "transport", "home_flat"],
+        "goals": ["pet_hamster", "home_flat", "transport", "home_house"],
         "clothes_every": 4,
         "snacks": 0,
         "scores": [1.0, 0.75, 0.5],
@@ -358,6 +366,14 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         goals_bought = 0
         meals_left = eco.meals_per_week
 
+        def goal_keep(buffer: bool = False) -> int:
+            # "save_first": the style keeps 10 % of the week's income for the goal before any treat
+            # (leisure, clothes) — the plan comes first. Rounded up so the deposit really reaches 10 %;
+            # a treat also leaves the style's keep_buffer, which the deposit never takes.
+            if not style.get("save_first"):
+                return 0
+            return math.ceil(0.1 * (pocket + earned)) + (style["keep_buffer"] if buffer else 0)
+
         def reserve() -> int:
             return sum(required_cost(st, eco, week, food_id, meals_left)) if style["reserve_required"] else 0
 
@@ -399,7 +415,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 p = eco.ix(pay, week) * mult * eco.experience_mult(st.experience) * eco.pay_step(st.stage)
                 value = p / cost
                 if best is None or value > best[0]:
-                    best = (value, jid, dround(p), cost)
+                    best = (value, jid, dtens(p), cost)
             return best
 
         good_shifts = 0
@@ -459,7 +475,7 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             cost = l["energy"] * eco.energy_mult(h0) + drain
             if cost > energy + 1e-9:
                 continue
-            if price and st.cash - price < reserve():
+            if price and st.cash - price - goal_keep(buffer=True) < reserve():
                 continue
             if price > st.cash:
                 continue
@@ -480,7 +496,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         # --- clothes (optional, not indexed)
         if style["clothes_every"] and week % style["clothes_every"] == 0:
             for cid, c in sorted(eco.clothing.items(), key=lambda kv: -kv[1]["price"]):
-                if st.cash - c["price"] >= reserve() and c["price"] <= st.cash:
+                # "save_first": the style keeps 10 % of the week's income for the goal before a treat (the plan).
+                if st.cash - c["price"] - goal_keep(buffer=True) >= reserve() and c["price"] <= st.cash:
                     st.cash -= c["price"]
                     st.clothes.append((week, c["fade"]))
                     bought.append(cid)
@@ -541,6 +558,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if style["save_share"] > 0:
             free = st.cash - style["keep_buffer"]
             deposit = int(max(0, free) * style["save_share"])
+            # "save_first": the 10 % kept for the goal all week goes in whole, not × save_share.
+            deposit = max(deposit, min(max(0, free), goal_keep()))
             st.cash -= deposit
             st.savings += deposit
 
@@ -550,6 +569,11 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
             price = eco.goal_price(goal)
             if st.savings < price:
                 break
+            # Stage = rent (Denis 29.09, 941 #3): a move opens with the growth points of its stage.
+            if goal in eco.homes and eco.growth.get("stage_by_rent") and eco.homes[goal].get("stage"):
+                need = next(s["min_points"] for s in eco.growth["stages"] if s["place"] == eco.homes[goal]["stage"])
+                if st.growth_points < need:
+                    break
             st.savings -= price
             st.goal_idx += 1
             goals_bought += 1
@@ -564,7 +588,8 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
                 st.tech.append(goal)
             else:
                 st.home = goal
-            if price >= eco.transport["price"]:
+            # A big purchase: at least the transport price, or a move (renting a better home is the big step).
+            if price >= eco.transport["price"] or goal in eco.homes:
                 first_big_week = first_big_week or week
 
         # --- growth points (proposal)
@@ -578,8 +603,13 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         saved_regularly = bool(income and net_saved > 0 and net_saved >= g["saved_regularly_min_share"] * income)
         if saved_regularly:
             st.growth_points += g["points"]["saved_regularly"]
+        home_place = eco.homes[st.home].get("stage")
         for s in g["stages"]:
             if st.growth_points >= s["min_points"]:
+                if g.get("stage_by_rent") and home_place:
+                    order = [x["place"] for x in g["stages"]]
+                    if order.index(s["place"]) > order.index(home_place):
+                        break  # points are there, the move is not: stage = the rented home
                 if s["id"] not in stage_weeks:
                     stage_weeks[s["id"]] = week
                 st.stage = s["id"]
@@ -640,10 +670,14 @@ def analytic_checks(eco: Economy, weeks: int) -> list[str]:
         pocket = eco.pocket(w)
         room = eco.ix(eco.homes["home_room"]["weekly_cost"], w)
         meals = eco.meals_per_week
-        mn = eco.ix(eco.food["food_simple"]["price"], w) * meals + room
+        # «Неделя без работы» (ревью df2164a §1.3): на одних карманных всё не купить — даже
+        # самое дешёвое блюдо из меню (не только food_simple) и комната дороже стипендии.
+        cheapest = min(eco.ix(f["price"], w) for f in eco.food.values())
+        mn = cheapest * meals + room
         normal = eco.ix(eco.food["food_regular"]["price"], w) * meals + room
         if pocket >= mn:
-            problems.append(f"неделя {w}: карманные {pocket} покрывают минимальное обязательное {mn} — смены не нужны")
+            problems.append(f"неделя {w} без работы: карманные {pocket} покрывают минимальное обязательное {mn} "
+                            f"(самое дешёвое блюдо {cheapest}) — смены не нужны")
         need = math.ceil(max(0, normal - pocket) / eco.ix(pay, w))
         if need > 2:
             problems.append(f"неделя {w}: на обычное обязательное ({normal}) нужно {need} смен консультанта (> 2)")
@@ -670,6 +704,16 @@ def result_checks(results: dict, eco: Economy, demo_weeks: int = 5) -> list[str]
             problems.append(f"{sid}: 😊 застряло у нуля")
         if len(logs) >= 3 and logs[-1].savings + logs[-1].cash > 3 * sum(l.pocket for l in logs):
             problems.append(f"{sid}: денег к концу больше трёх сумм карманных — рост без предела")
+    # Criteria §1 p. 8: pay grows, but weekly earnings do not double over the run (stage steps and experience included).
+    for sid, r in results.items():
+        logs = r["logs"]
+        if len(logs) >= 5 and logs[0].earned > 0 and logs[-1].earned >= 2 * logs[0].earned:
+            problems.append(f"{sid}: заработок недели вырос ×{logs[-1].earned / logs[0].earned:.2f} (≥ ×2)")
+    # Criteria §1 p. 4: every style that saves at all reaches its first goal within the run.
+    for sid, r in results.items():
+        st_goals = STYLES[sid]["goals"]
+        if st_goals and len(r["logs"]) >= 10 and not any(any(b.startswith("GOAL:") for b in l.bought) for l in r["logs"]):
+            problems.append(f"{sid}: ни одной цели за {len(r['logs'])} недель")
     # P7: standing still makes Finni sadder slowly; growing keeps him up.
     stay = results.get("stagnant")
     if stay:

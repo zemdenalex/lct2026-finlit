@@ -192,9 +192,10 @@ class JobBoardScreen extends StatelessWidget {
                       _Banner(text: banner),
                       const SizedBox(height: Gap.md),
                     ],
-                    // Вуз — сразу после открытых работ, а не в самом низу
-                    // (ревью 28d9a1f): ниже — работы с замками.
-                    if (sections.isNotEmpty) sections.first,
+                    // Сначала все работы, и открытые, и с замками: замок
+                    // говорит, что купить, чтобы работа открылась (ревью
+                    // 2b58bdb §3.3). Вуз — под работами.
+                    ...sections,
                     if (uni.cards.isNotEmpty) ...<Widget>[
                       const SizedBox(height: Gap.sm),
                       Semantics(
@@ -220,7 +221,6 @@ class JobBoardScreen extends StatelessWidget {
                           ]),
                       const SizedBox(height: Gap.sm),
                     ],
-                    ...sections.skip(1),
                   ],
                 ),
               ),

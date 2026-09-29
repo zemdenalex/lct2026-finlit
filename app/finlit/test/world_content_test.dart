@@ -75,7 +75,8 @@ void main() {
     // В файле базовая ⚡ работы; +1 «на жизнь» добавляет домен.
     expect(e.jobs['consultant']!.tier(null)!.energy, 2);
     expect(e.jobs['courier']!.tier('far')!.pay, 520);
-    expect(e.stages.map((StageRule s) => s.payStep), <double>[1, 1.25, 1.5]);
+    expect(e.stages.map((StageRule s) => s.payStep),
+        <double>[1, 1.2, 1.35]); // перепроверка 29.09
     expect(e.stageRule(WorldStage.moscow).minPoints, 9);
     expect(
       c.jobs.keys,
@@ -139,6 +140,42 @@ void main() {
       (_) => 'Подробнее: https://fincult.info',
       'university.cards[0].text: ссылок в игре нет',
     );
+  });
+
+  // Защищает: битый урок называет поле (критерии §4 п. 10).
+  test('урок: доля вне 0..1 — ошибка с путём', () async {
+    await expectFieldError(
+      'jobs.json',
+      <Object>['lessons', 'accountant', 'choices', 1, 'effects', 'goal_share'],
+      (_) => 2,
+      'lessons.accountant.choices[1].effects.goal_share: доля от 0 до 1',
+    );
+  });
+
+  // Ловит (ревью df2164a §1.2): позиция с ценой или оплатой без `_note` —
+  // число, которое нельзя проследить до разведки или решения команды.
+  test('у каждой позиции с ценой или оплатой есть _note', () async {
+    final List<String> missing = <String>[];
+    int positions = 0;
+    void walk(Object? v, String path) {
+      if (v is Map<String, Object?>) {
+        if (v.containsKey('id') &&
+            (v.containsKey('price') || v.containsKey('pay'))) {
+          positions++;
+          if (!v.containsKey('_note')) missing.add('$path/${v['id']}');
+        }
+        v.forEach((String k, Object? x) => walk(x, '$path.$k'));
+      } else if (v is List<Object?>) {
+        for (final Object? x in v) {
+          walk(x, path);
+        }
+      }
+    }
+
+    walk(jsonDecode(await File('../../content/economy.json').readAsString()),
+        'economy');
+    expect(positions, greaterThan(40));
+    expect(missing, isEmpty);
   });
 
   test('копия в assets совпадает с content/ в корне репозитория', () async {

@@ -10,6 +10,7 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -57,14 +58,20 @@ class WorldHome {
     required this.weeklyCost,
     required this.energyPerWeek,
     required this.happinessPerWeek,
+    this.stage,
   });
 
   final String id;
   final String title;
+
+  /// Залог и первая неделя (аренда; платится из ЦЕЛИ). У стартового — 0.
   final int price;
   final int weeklyCost;
   final double energyPerWeek;
   final int happinessPerWeek;
+
+  /// Где это жильё: переезд сюда меняет стадию ([WorldConfig.stageByRent]).
+  final WorldStage? stage;
 
   bool get isGoal => price > 0;
 }
@@ -101,6 +108,73 @@ class WorldTech {
   final String title;
   final int price;
   final List<String> unlocks;
+}
+
+/// Вариант урока после смены (`jobs.json → lessons.<job>.choices[]`).
+/// Доли — от оплаты этой смены, округляются до десятков.
+class WorldLessonChoice {
+  const WorldLessonChoice({
+    required this.id,
+    required this.label,
+    required this.finni,
+    this.goalShare = 0,
+    this.needShare = 0,
+    this.spend = 0,
+    this.happiness = 0,
+  });
+
+  final String id;
+  final String label;
+
+  /// Реплика Финни после выбора.
+  final String finni;
+
+  /// Доля оплаты смены: из кошелька в ЦЕЛЬ (`goal_share`).
+  final double goalShare;
+
+  /// Доля оплаты смены: из кошелька в НУЖНО (`need_share`).
+  final double needShare;
+
+  /// Потратить столько монет: из кошелька, потом из ХОЧУ (`spend`).
+  final int spend;
+  final int happiness;
+}
+
+/// Урок после смены (Денис 29.09, 938; критерии ночи §4): ситуация, связанная
+/// с работой, и 2–3 варианта с последствием. Тексты — `jobs.json → lessons`.
+class WorldLesson {
+  const WorldLesson({
+    required this.jobId,
+    required this.topic,
+    required this.title,
+    required this.situation,
+    required this.understood,
+    required this.word,
+    required this.wordTerm,
+    required this.choices,
+  });
+
+  final String jobId;
+
+  /// Тема ТЗ: `budget`, `savings`, `payments`.
+  final String topic;
+  final String title;
+  final String situation;
+
+  /// «Что мы поняли» — первая фраза итога.
+  final String understood;
+
+  /// Новое слово Словарика: id (`glossary.json`) и само слово.
+  final String word;
+  final String wordTerm;
+  final List<WorldLessonChoice> choices;
+
+  WorldLessonChoice? choice(String id) {
+    for (final WorldLessonChoice c in choices) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
 }
 
 /// Самая дешёвая техника с возможностью [ability] (`computer` → ноутбук),
@@ -226,9 +300,10 @@ class WorldConfig {
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
     this.mealsPerWeek = 3,
+    this.stageByRent = true,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
-    this.experienceGrowth = 1.02,
+    this.experienceGrowth = 1.01,
     this.goodScoreMin = 0.75,
     this.goodShiftEnergyExtra = 0.5,
     this.goodShiftHappiness = -1,
@@ -240,9 +315,9 @@ class WorldConfig {
       'saved_regularly': 1,
     },
     this.stageMinPoints = const <int>[0, 4, 9],
-    this.stageSteps = const <double>[1, 1.25, 1.5],
+    this.stageSteps = const <double>[1, 1.2, 1.35],
     this.snackId = 'snack',
-    this.snackPrice = 120,
+    this.snackPrice = 60,
     this.snackEnergyNow = 1,
     this.snackMaxPerWeek = 2,
     this.transportPrice = 1800,
@@ -253,6 +328,7 @@ class WorldConfig {
     this.pets = _pets,
     this.transports = _transports,
     this.techs = _techs,
+    this.lessons = const <WorldLesson>[],
     this.clothes = _clothes,
     this.decor = _decor,
     this.leisure = _leisure,
@@ -332,6 +408,11 @@ class WorldConfig {
   final String startFoodId;
   final String startHomeId;
 
+  /// Стадия = снятое жильё (`growth.stage_by_rent`, Денис 941 п. 3): очки
+  /// роста открывают переезд, переезжает ребёнок сам, когда накопил на залог.
+  /// false — стадия по очкам, как до 29.09.
+  final bool stageByRent;
+
   /// `food.meals_per_week`: сколько раз за неделю Финни ест. Приёмы, которые
   /// ребёнок не выбрал сам, входят в счёт недели по цене домашнего меню.
   final int mealsPerWeek;
@@ -392,6 +473,13 @@ class WorldConfig {
 
   /// Техника — цели, которые открывают работы.
   final List<WorldTech> techs;
+
+  /// Уроки после смен (`jobs.json → lessons`). По умолчанию пусто: тексты
+  /// живут только в файле, как у событий.
+  final List<WorldLesson> lessons;
+
+  WorldLesson? lesson(String jobId) =>
+      _find(lessons, (WorldLesson l) => l.jobId == jobId);
   final List<WorldItem> clothes;
   final List<WorldItem> decor;
   final List<WorldLeisure> leisure;
@@ -498,25 +586,28 @@ class WorldConfig {
   static const List<WorldHome> _homes = <WorldHome>[
     WorldHome(
         id: 'home_room',
-        title: 'Комната',
+        title: 'Комната в деревне',
         price: 0,
         weeklyCost: 250,
         energyPerWeek: 0,
-        happinessPerWeek: 0),
+        happinessPerWeek: 0,
+        stage: WorldStage.village),
     WorldHome(
         id: 'home_flat',
-        title: 'Квартира',
-        price: 4000,
+        title: 'Квартира в городе',
+        price: 1200,
         weeklyCost: 400,
         energyPerWeek: 1,
-        happinessPerWeek: 4),
+        happinessPerWeek: 4,
+        stage: WorldStage.town),
     WorldHome(
         id: 'home_house',
-        title: 'Дом',
-        price: 12000,
-        weeklyCost: 700,
+        title: 'Квартира в Москве',
+        price: 2000,
+        weeklyCost: 1000,
         energyPerWeek: 2,
-        happinessPerWeek: 8),
+        happinessPerWeek: 8,
+        stage: WorldStage.moscow),
   ];
 
   /// Рыбка 400 — решение 27.09 (docx Насти, P3); в слайдах v13 ещё 500.
@@ -564,12 +655,12 @@ class WorldConfig {
     WorldTech(
         id: 'tech_laptop',
         title: 'Ноутбук',
-        price: 4500,
+        price: 3000,
         unlocks: <String>['computer']),
     WorldTech(
         id: 'tech_laptop_pro',
         title: 'Мощный ноутбук',
-        price: 8000,
+        price: 6000,
         unlocks: <String>['computer', 'computer_pro']),
   ];
 
@@ -655,9 +746,9 @@ class WorldConfig {
     WorldLeisure(
         id: 'cinema',
         title: 'Кино с друзьями',
-        price: 300,
+        price: 150,
         energy: 2,
-        happiness: 12),
+        happiness: 10),
     WorldLeisure(
         id: 'pet_play',
         title: 'Игра с питомцем',
@@ -679,21 +770,21 @@ class WorldConfig {
         id: 'programmer',
         variant: 'easy',
         title: 'Программист · лёгкая',
-        pay: 260,
+        pay: 280,
         energy: 2,
         needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'medium',
         title: 'Программист · средняя',
-        pay: 360,
+        pay: 400,
         energy: 3,
         needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'hard',
         title: 'Программист · сложная',
-        pay: 460,
+        pay: 480,
         energy: 4,
         needs: 'computer_pro'),
     WorldJob(

@@ -140,6 +140,10 @@ enum WorldLedgerKind {
   /// «на жизнь» (P7). Пишется перед записью самого действия.
   dayPassed,
 
+  /// Урок после смены (критерии ночи §4): выбор ребёнка и его последствие
+  /// — монеты в конверт, трата, 😊. `args.jobId`, `args.choiceId`.
+  lessonChoice,
+
   /// Финни поел (Денис 29.09, 938): блюдо `args.foodId` за `args.price` из
   /// НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу. Не игровой день.
   mealEaten,
@@ -173,6 +177,7 @@ class ResourceSnapshot {
     this.snacksThisWeek = 0,
     this.mealsThisWeek = 0,
     this.mealsPerWeek = 0,
+    this.toolPayback = const <String, int>{},
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -249,6 +254,11 @@ class ResourceSnapshot {
   /// Сколько раз за неделю Финни ест (`food.meals_per_week`); 0 — мир не
   /// знает.
   final int mealsPerWeek;
+
+  /// Окупаемость инструментов (ноутбук, транспорт): id вещи → сколько уже
+  /// принесли смены сверх лучшей работы, открытой с первого дня. Дошло до
+  /// цены — вещь окупилась (перепроверка экономики 29.09, Денис 1001).
+  final Map<String, int> toolPayback;
 
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
@@ -417,9 +427,14 @@ class JobOffer {
   /// [efficiencyBonusMax] × оценка, до монеты.
   int bonusFor(double score) {
     final double s = score.clamp(0.0, 1.0);
-    return isGoodScore(s) ? (efficiencyBonusMax * s).round() : 0;
+    return isGoodScore(s) ? roundTens(efficiencyBonusMax * s) : 0;
   }
 }
+
+/// Монеты, которые ребёнок видит за смену (ставка, бонус), — круглые, до
+/// десятков (ревью df2164a §1.9: «Заплатят 303», «+61» читались как ошибка).
+/// Половина — от нуля, как `num.round()` и `dround` симулятора.
+int roundTens(num x) => (x / 10).round() * 10;
 
 // ═══════════════ C2 (27.09): дыры, найденные потоком B — A10–A14 ═══════════════
 //
@@ -639,6 +654,72 @@ class WorldCatalogItem {
       category == WorldCatalogCategory.transport ||
       category == WorldCatalogCategory.home ||
       category == WorldCatalogCategory.tech;
+}
+
+/// Чему Финни научился (критерии ночи §8): сколько решений принято по темам
+/// ТЗ и какие слова Словарика встретились в уроках. Только из журнала,
+/// без оценок: число — это сколько раз тема была в игре, а не балл.
+class LearningSummary {
+  const LearningSummary({
+    this.topics = const <String, int>{},
+    this.words = const <({String id, String term})>[],
+  });
+
+  /// Тема ТЗ (`budget`, `savings`, `payments`) → решений по ней: уроки после
+  /// смен и выборы в событиях (событие «планирование» — это бюджет).
+  final Map<String, int> topics;
+
+  /// Слова из уроков — в порядке первой встречи, без повторов.
+  final List<({String id, String term})> words;
+
+  /// Темы ТЗ по порядку и их названия для ребёнка.
+  static const List<(String, String)> topicNames = <(String, String)>[
+    ('budget', 'Бюджет'),
+    ('savings', 'Сбережения'),
+    ('payments', 'Платежи и покупки'),
+  ];
+
+  /// Тема события → тема ТЗ.
+  static String topicOfEvent(String eventTopic) =>
+      eventTopic == 'planning' ? 'budget' : eventTopic;
+}
+
+/// Урок после смены, который ждёт выбора ([World.pendingLesson]).
+class LessonOffer {
+  const LessonOffer({
+    required this.jobId,
+    required this.topic,
+    required this.title,
+    required this.situation,
+    required this.wordTerm,
+    required this.choices,
+  });
+
+  final String jobId;
+  final String topic;
+  final String title;
+  final String situation;
+
+  /// Новое слово Словарика, которое даёт урок.
+  final String wordTerm;
+  final List<LessonChoiceView> choices;
+}
+
+/// Вариант урока: подпись, что изменится (до выбора) и почему нельзя.
+class LessonChoiceView {
+  const LessonChoiceView({
+    required this.id,
+    required this.label,
+    required this.preview,
+    this.blockReason,
+  });
+
+  final String id;
+  final String label;
+  final EffectPreview preview;
+  final BlockReason? blockReason;
+
+  bool get available => blockReason == null;
 }
 
 /// Что изменится, если выбрать вариант события — показывается **до** выбора
@@ -1052,6 +1133,17 @@ abstract class World {
   /// Выбрать домашнее меню (`food.options[].id`): что Финни ест в итогах
   /// недели за невыбранные приёмы. Меняет счёт недели.
   WorldResult chooseFood(String foodId);
+
+  /// Урок после последней смены (критерии ночи §4), или null — урока нет
+  /// или он уже решён. Держится до следующей смены или новой недели.
+  LessonOffer? get pendingLesson;
+
+  /// Чему Финни научился: темы ТЗ и слова (критерии ночи §8).
+  LearningSummary get learning;
+
+  /// Выбрать вариант урока: запись журнала `lessonChoice` с причиной. Итог
+  /// начинается с «Что мы поняли». Не игровой день.
+  WorldResult resolveLesson(String choiceId);
 
   /// Поесть сейчас (Денис 29.09, 938): блюдо из НУЖНО → заработок → ХОЧУ,
   /// ⚡ и 😊 сразу, не больше [ResourceSnapshot.mealsPerWeek] раз в неделю.

@@ -148,6 +148,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     startFoodId: simpleFoodId,
     startHomeId: e.homeStart,
     mealsPerWeek: e.mealsPerWeek,
+    stageByRent: e.stageByRent,
     maxShiftsPerWeek: e.maxShiftsPerWeek,
     maxShiftsPerJobPerWeek: e.maxShiftsPerJobPerWeek,
     experienceGrowth: e.experienceMultPerShift,
@@ -191,6 +192,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           weeklyCost: h.weeklyCost,
           energyPerWeek: h.energyPerWeek,
           happinessPerWeek: h.happinessPerWeek,
+          stage: h.stage,
         ),
     ],
     pets: <WorldPet>[
@@ -242,6 +244,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     decayPerks: decayPerks,
     payPerks: payPerks,
     events: _events(content.events),
+    lessons: content.lessons,
   );
 }
 
