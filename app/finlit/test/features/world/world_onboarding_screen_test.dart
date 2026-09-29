@@ -356,6 +356,47 @@ void main() {
       expect(saved.last['step'], OnboardingProgress.stepDone);
     });
 
+    // Ловит: ребёнок выбрал «Девочка», а Финни говорит о себе «вырос»,
+    // «снял» (ревью 29.09) — реплики с родом берутся из lines_girl.
+    testWidgets('Девочка: Финни говорит о себе в женском роде',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester); // «Девочка», имя «Бублик»
+      await _tapNext(tester); // вторая реплика знакомства
+      final OnboardingScene hello = contentScript.scenes.first;
+      expect(hello.linesGirl, isNotNull);
+      expect(_say(hello.linesFor(FinniGender.girl)[1]), findsOneWidget);
+      expect(_say(hello.lines[1]), findsNothing);
+      expect(hello.linesFor(FinniGender.girl)[1], isNot(hello.lines[1]));
+      expect(find.byKey(const ValueKey<String>('room:name')), findsNothing,
+          reason: 'имя — над репликой, табличка в углу не ложится на дверь');
+    });
+
+    // Ловит: перезапуск посреди сценок снова спрашивает ник или второй раз
+    // начисляет карманные — продолжаем сценками, неделя та же.
+    testWidgets(
+        'перезапуск посреди сценок: снова сценки, ник и карманные '
+        'не повторяются', (WidgetTester tester) async {
+      final World world = kind.make(
+          onboarding: const OnboardingProgress(
+              step: OnboardingProgress.stepMoney, nickname: 'Кот'));
+      ok(world.startWeek());
+      final int pool = world.snapshot.unallocated;
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: world);
+      await _settle(tester);
+      expect(
+          find.byKey(const ValueKey<String>('onboarding-nick')), findsNothing);
+      expect(
+          _say(fillLine(contentScript.scenes.first.lines.first,
+              <String, String>{'nick': 'Кот', 'name': 'Финни'})),
+          findsOneWidget);
+      expect(ws.snapshot.weekNo, 1);
+      expect(ws.snapshot.unallocated, pool);
+    });
+
     // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни
     // и управление шага должны стоять рядом, «Дальше» — в правой панели.
     testWidgets('альбомная: Финни слева, шаг и «Дальше» справа',
@@ -383,8 +424,10 @@ void main() {
   });
 
   /// Сценки открыты сразу (арт комнаты читается под runAsync); «Дальше»
-  /// до сценки копилки. Возвращает, где Финни стоял до неё.
-  Future<({Finder spot, double homeX})> toPiggyScene(WidgetTester tester,
+  /// до сценки, где Финни подходит к [object]. Возвращает, где Финни стоял
+  /// до неё.
+  Future<({Finder spot, double homeX})> toScene(
+      WidgetTester tester, String object,
       {bool animations = true}) async {
     // rootBundle кеширует Future из зоны прошлого теста — арт бы не пришёл.
     rootBundle.clear();
@@ -413,9 +456,10 @@ void main() {
     expect(find.byKey(const ValueKey<String>('room:piggy')), findsOneWidget,
         reason: 'арт комнаты загрузился: копилка на месте');
     final double homeX = tester.getRect(spot).center.dx;
-    expect(contentScript.scenes.any((OnboardingScene s) => s.focus == 'piggy'),
-        isTrue);
-    final Finder focus = find.byKey(const ValueKey<String>('room:focus:piggy'));
+    expect(contentScript.scenes.any((OnboardingScene s) => s.focus == object),
+        isTrue,
+        reason: 'в onboarding.json есть сценка у $object');
+    final Finder focus = find.byKey(ValueKey<String>('room:focus:$object'));
     for (int i = 0; i < 30 && focus.evaluate().isEmpty; i++) {
       await tester.tap(_next);
       await tester.pump(); // без хода часов: только перестройка
@@ -424,39 +468,50 @@ void main() {
     return (spot: spot, homeX: homeX);
   }
 
-  // Ловит: Финни стоит на месте, пока рассказывает про копилку, — первые
-  // шаги по комнате он делает сам (Денис, 941), а предмет подсвечен и
-  // нажимается (для TalkBack — кнопка «Копилка»).
-  testWidgets('сценка копилки: Финни сам подходит к ней, копилка подсвечена',
-      (WidgetTester tester) async {
-    final (:Finder spot, :double homeX) = await toPiggyScene(tester);
-    await tester.pump(const Duration(seconds: 3)); // дошёл
-    expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
-        reason: 'Финни переместился к копилке');
-    final String line = find
-        .byWidgetPredicate((Widget w) =>
-            w.key is ValueKey<String> &&
-            (w.key! as ValueKey<String>).value.startsWith('onboarding:line:'))
-        .evaluate()
-        .single
-        .widget
-        .key
-        .toString();
-    await tester.tap(find.byKey(const ValueKey<String>('room:piggy')));
-    await _settle(tester);
-    expect(
-        find.byWidgetPredicate((Widget w) =>
-            w.key is ValueKey<String> && w.key.toString() == line),
-        findsNothing,
-        reason: 'касание копилки — следующая реплика');
-  });
+  /// Ключ реплики на экране (`onboarding:line:<сцена>:<номер>`).
+  String lineKey() => find
+      .byWidgetPredicate((Widget w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('onboarding:line:'))
+      .evaluate()
+      .single
+      .widget
+      .key
+      .toString();
+
+  // Ловит: Финни стоит на месте, пока рассказывает про копилку, холодильник
+  // и дверь, — первые шаги по комнате он делает сам (Денис, 941), а предмет
+  // подсвечен и нажимается (для TalkBack — кнопка с его названием).
+  for (final (String object, String key) in <(String, String)>[
+    ('piggy', 'room:piggy'),
+    ('fridge', 'room:fridge'),
+    ('door', 'room:door'),
+  ]) {
+    testWidgets(
+        'сценка «$object»: Финни сам подходит, предмет подсвечен '
+        'и нажимается', (WidgetTester tester) async {
+      final (:Finder spot, homeX: _) = await toScene(tester, object);
+      await tester.pump(const Duration(seconds: 3)); // дошёл
+      // Стоит рядом: ноги Финни (точка без размера, пока спрайт не
+      // прочитан) — у края предмета, не дальше 64 dp (полшага Финни).
+      final double x = tester.getRect(spot).center.dx;
+      final Rect thing = tester.getRect(find.byKey(ValueKey<String>(key)));
+      expect(
+          (x - x.clamp(thing.left, thing.right)).abs(), lessThanOrEqualTo(64),
+          reason: 'Финни у $object: x $x, предмет $thing');
+      final String line = lineKey();
+      await tester.tap(find.byKey(ValueKey<String>(key)));
+      await _settle(tester);
+      expect(lineKey(), isNot(line), reason: 'касание $object — дальше');
+    });
+  }
 
   // ТЗ 3.6.7. Ловит: с выключенными «Анимациями» Финни всё равно едет по
   // комнате — должен сразу стоять у копилки.
   testWidgets('«Анимации» выкл.: Финни у копилки сразу, без хода',
       (WidgetTester tester) async {
     final (:Finder spot, :double homeX) =
-        await toPiggyScene(tester, animations: false);
+        await toScene(tester, 'piggy', animations: false);
     expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
         reason: 'в том же кадре, без хода часов');
   });

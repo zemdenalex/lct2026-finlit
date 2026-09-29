@@ -405,6 +405,7 @@ class RoomScene extends StatelessWidget {
     this.fridge = FridgeStock.empty,
     this.onFridgeTap,
     this.focus,
+    this.showName = true,
   });
 
   final RoomArt? art;
@@ -438,6 +439,9 @@ class RoomScene extends StatelessWidget {
   /// `finni` или null — Финни на своём месте. Предмета нет в арте этой
   /// комнаты (или арт ещё не загрузился) — Финни тоже на своём месте.
   final String? focus;
+
+  /// Табличка с именем в углу. Сценки знакомства пишут имя над репликой.
+  final bool showName;
 
   /// Какую долю высоты фона сверху можно не показать.
   static const double maxCeilingCrop = 0.25;
@@ -687,19 +691,20 @@ class RoomScene extends StatelessWidget {
               // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
               // комнаты. TalkBack его не читает второй раз: имя уже в
               // подписи самого Финни.
-              Positioned(
-                left: Gap.sm,
-                top: Gap.sm,
-                right: Gap.sm,
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: ExcludeSemantics(
-                    child: _NamePlate(
-                        key: const ValueKey<String>('room:name'),
-                        name: finniName),
+              if (showName)
+                Positioned(
+                  left: Gap.sm,
+                  top: Gap.sm,
+                  right: Gap.sm,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ExcludeSemantics(
+                      child: _NamePlate(
+                          key: const ValueKey<String>('room:name'),
+                          name: finniName),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

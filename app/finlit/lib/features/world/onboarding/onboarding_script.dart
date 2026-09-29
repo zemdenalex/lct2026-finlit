@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../domain/world/contract.dart' show FinniGender;
+
 /// Сценки знакомства в комнате — `assets/content/world/onboarding.json`
 /// (исходник `content/onboarding.json`).
 ///
@@ -101,6 +103,8 @@ class OnboardingScene {
     required this.help,
     this.focus,
     this.showEnvelopes = false,
+    this.linesGirl,
+    this.helpGirl,
   });
 
   factory OnboardingScene._parse(Object? v, String at) {
@@ -113,6 +117,8 @@ class OnboardingScene {
     final Object? help = v['help'];
     final Object? focus = v['focus'];
     final Object? show = v['show'];
+    final Object? linesGirl = v['lines_girl'];
+    final Object? helpGirl = v['help_girl'];
     if (id is! String || id.isEmpty) {
       throw FormatException('onboarding.json → $at.id: ждали строку');
     }
@@ -135,6 +141,16 @@ class OnboardingScene {
       throw FormatException('onboarding.json → $at.focus: '
           'одно из ${sceneFocuses.join(', ')} или null, а не $focus');
     }
+    if (linesGirl != null &&
+        (linesGirl is! List<Object?> ||
+            linesGirl.length != lines.length ||
+            linesGirl.any((Object? l) => l is! String || l.isEmpty))) {
+      throw FormatException('onboarding.json → $at.lines_girl: '
+          'столько же непустых строк, сколько в lines');
+    }
+    if (helpGirl != null && (helpGirl is! String || helpGirl.isEmpty)) {
+      throw FormatException('onboarding.json → $at.help_girl: ждали строку');
+    }
     if (show != null && show != 'envelopes') {
       throw FormatException(
           'onboarding.json → $at.show: envelopes или нет поля, а не $show');
@@ -146,6 +162,8 @@ class OnboardingScene {
       help: help,
       focus: focus as String?,
       showEnvelopes: show == 'envelopes',
+      linesGirl: (linesGirl as List<Object?>?)?.cast<String>(),
+      helpGirl: helpGirl as String?,
     );
   }
 
@@ -168,6 +186,19 @@ class OnboardingScene {
 
   /// Под репликой — три конверта со смыслом.
   final bool showEnvelopes;
+
+  /// Реплики и подсказка, когда Финни — девочка (`lines_girl`,
+  /// `help_girl`); нет — те же, что у мальчика (фразы без рода).
+  final List<String>? linesGirl;
+  final String? helpGirl;
+
+  /// Реплики для выбранного пола Финни.
+  List<String> linesFor(FinniGender? g) =>
+      g == FinniGender.girl ? linesGirl ?? lines : lines;
+
+  /// Подсказка «?» для выбранного пола Финни.
+  String helpFor(FinniGender? g) =>
+      g == FinniGender.girl ? helpGirl ?? help : help;
 
   bool get isPlan => kind == SceneKind.plan;
   bool get isGoal => kind == SceneKind.goal;

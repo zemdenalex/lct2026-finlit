@@ -347,14 +347,18 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           '${ws.phase == WeekPhase.planning ? s.unallocated : s.need + s.want + s.free}',
       'bill': '${s.weeklyBill}',
       'saved': '${s.saved}',
+      'step': '${PlanEditor.step}',
     };
   }
 
   void _help() {
     final OnboardingScene? sc = _current;
     if (sc != null) {
-      showHelp(context, 'Что здесь?',
-          fillLine(sc.help, _values(context.read<WorldState>())));
+      showHelp(
+          context,
+          'Что здесь?',
+          fillLine(sc.helpFor(_profile.gender),
+              _values(context.read<WorldState>())));
       return;
     }
     showModalBottomSheet<void>(
@@ -614,9 +618,10 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     final OnboardingScene? sc = _current;
     if (s == null || sc == null) return const SizedBox(height: 48);
     final Map<String, String> v = _values(ws);
+    final List<String> lines = sc.linesFor(_profile.gender);
     final String line = sc.kind == SceneKind.talk
-        ? fillLine(sc.lines[_line], v)
-        : sc.lines.map((String l) => fillLine(l, v)).join(' ');
+        ? fillLine(lines[_line], v)
+        : lines.map((String l) => fillLine(l, v)).join(' ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -722,8 +727,12 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
-              final double side =
-                  (box.maxWidth * 0.46).clamp(280.0, 460.0).toDouble();
+              // План и цели длиннее реплики: панели — больше ширины, чтобы
+              // смысл конверта вставал в строку, а не по слову.
+              final bool wide = _current?.kind != SceneKind.talk;
+              final double side = (box.maxWidth * (wide ? 0.58 : 0.46))
+                  .clamp(280.0, 520.0)
+                  .toDouble();
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -792,6 +801,8 @@ class _SceneRoomState extends State<_SceneRoom> {
           happiness: widget.snapshot.happiness,
           fridge: fridgeOf(widget.snapshot),
           focus: widget.focus,
+          // Имя — над репликой; табличка в углу легла бы на дверь.
+          showName: false,
           onFinniTap: widget.onFinniTap,
           onPiggyTap: widget.onPiggyTap,
           onFridgeTap: widget.onFridgeTap,

@@ -497,7 +497,8 @@ class PlanEditor extends StatelessWidget {
   final int goal;
   final void Function(int needs, int wants, int goal) onChange;
 
-  static const int _step = 50;
+  /// На сколько меняют сумму «−» и «+» (подстановка `{step}` в подсказке).
+  static const int step = 50;
 
   @override
   Widget build(BuildContext context) {
@@ -538,7 +539,7 @@ class PlanEditor extends StatelessWidget {
           hint: '${meanings.need}. Счета: ${snapshot.weeklyBill}',
           color: WorldColors.needs,
           value: needs,
-          canAdd: left >= _step,
+          canAdd: left >= step,
           onSet: (int v) => onChange(v, wants, goal),
         ),
         _Stepper(
@@ -547,7 +548,7 @@ class PlanEditor extends StatelessWidget {
           hint: meanings.want,
           color: WorldColors.wants,
           value: wants,
-          canAdd: left >= _step,
+          canAdd: left >= step,
           onSet: (int v) => onChange(needs, v, goal),
         ),
         _Stepper(
@@ -556,7 +557,7 @@ class PlanEditor extends StatelessWidget {
           hint: '${meanings.goal}. Уже есть: ${snapshot.goal}',
           color: WorldColors.goal,
           value: goal,
-          canAdd: left >= _step,
+          canAdd: left >= step,
           onSet: (int v) => onChange(needs, wants, v),
         ),
         Text(
@@ -628,8 +629,8 @@ class _Stepper extends StatelessWidget {
                     key: ValueKey<String>('minus:$id'),
                     icon: Icons.remove,
                     label: '$title: меньше',
-                    onTap: value >= PlanEditor._step
-                        ? () => onSet(value - PlanEditor._step)
+                    onTap: value >= PlanEditor.step
+                        ? () => onSet(value - PlanEditor.step)
                         : null,
                   ),
                   SizedBox(
@@ -648,7 +649,7 @@ class _Stepper extends StatelessWidget {
                     icon: Icons.add,
                     label: '$title: больше',
                     onTap: canAdd
-                        ? () => onSet(value + PlanEditor._step)
+                        ? () => onSet(value + PlanEditor.step)
                         : () => ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(const SnackBar(
