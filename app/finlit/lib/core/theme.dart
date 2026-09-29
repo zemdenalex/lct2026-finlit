@@ -274,6 +274,10 @@ class LedgeBorder extends OutlinedBorder {
 /// Onest, и фраза в ней на 360 dp рвётся на три строки.
 abstract final class AppType {
   static const String family = 'Onest';
+
+  /// Знаки, которых нет в Onest (минус U+2212 — ревью 29.09: «−50» читалось
+  /// как «50»), берутся из Unbounded — тот же OFL, уже в приложении.
+  static const List<String> fallback = <String>['Unbounded'];
   static const String display = 'Unbounded';
 
   /// Число монеток и прочие крупные числа.
@@ -310,6 +314,7 @@ final ThemeData _theme = _buildTheme();
 
 ThemeData _buildTheme() {
   const String family = AppType.family;
+  const List<String> fontFallback = AppType.fallback;
   const ColorScheme scheme = ColorScheme.light(
     primary: AppColors.primary,
     onPrimary: Colors.white,
@@ -351,6 +356,7 @@ ThemeData _buildTheme() {
     scaffoldBackgroundColor: AppColors.paper,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     fontFamily: family,
+    fontFamilyFallback: fontFallback,
     // §3.6.4 требует не менее 16 sp для основного текста. Здесь основной
     // 18–20, а заголовки набраны второй гарнитурой.
     textTheme: TextTheme(
@@ -407,12 +413,14 @@ ThemeData _buildTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
-        minimumSize:
-            const WidgetStatePropertyAll<Size>(Size.fromHeight(TapSize.primary)),
+        minimumSize: const WidgetStatePropertyAll<Size>(
+            Size.fromHeight(TapSize.primary)),
         padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
             EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.sm + 4)),
         backgroundColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
-            s.contains(WidgetState.disabled) ? AppColors.grid : AppColors.action),
+            s.contains(WidgetState.disabled)
+                ? AppColors.grid
+                : AppColors.action),
         foregroundColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
             s.contains(WidgetState.disabled)
                 ? AppColors.inkSoft
@@ -421,7 +429,10 @@ ThemeData _buildTheme() {
         elevation: const WidgetStatePropertyAll<double>(0),
         shape: actionShape,
         textStyle: const WidgetStatePropertyAll<TextStyle>(TextStyle(
-            fontFamily: family, fontSize: 19, fontWeight: FontWeight.w800)),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 19,
+            fontWeight: FontWeight.w800)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -438,7 +449,10 @@ ThemeData _buildTheme() {
         side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
         shape: quietShape,
         textStyle: const WidgetStatePropertyAll<TextStyle>(TextStyle(
-            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700)),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 18,
+            fontWeight: FontWeight.w700)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -446,7 +460,10 @@ ThemeData _buildTheme() {
         minimumSize: const Size(TapSize.min, TapSize.min),
         foregroundColor: AppColors.primary,
         textStyle: const TextStyle(
-            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 18,
+            fontWeight: FontWeight.w700),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
@@ -461,7 +478,11 @@ ThemeData _buildTheme() {
           borderRadius: BorderRadius.circular(Radii.scene)),
       titleTextStyle: AppType.title(21),
       contentTextStyle: const TextStyle(
-          fontFamily: family, fontSize: 18, height: 1.45, color: AppColors.ink),
+          fontFamily: family,
+          fontFamilyFallback: fontFallback,
+          fontSize: 18,
+          height: 1.45,
+          color: AppColors.ink),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -485,7 +506,9 @@ ThemeData _buildTheme() {
       trackColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
           s.contains(WidgetState.selected) ? AppColors.needs : AppColors.grid),
       trackOutlineColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
-          s.contains(WidgetState.selected) ? AppColors.needs : AppColors.inkSoft),
+          s.contains(WidgetState.selected)
+              ? AppColors.needs
+              : AppColors.inkSoft),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1),
   );

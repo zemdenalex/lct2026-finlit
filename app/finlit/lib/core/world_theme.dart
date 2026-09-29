@@ -102,6 +102,7 @@ final ThemeData _worldTheme = _buildWorldTheme();
 
 ThemeData _buildWorldTheme() {
   const String family = AppType.family;
+  const List<String> fontFallback = AppType.fallback;
   const ColorScheme scheme = ColorScheme.dark(
     primary: WorldColors.gold,
     onPrimary: WorldColors.onGold,
@@ -144,7 +145,11 @@ ThemeData _buildWorldTheme() {
   });
 
   const TextStyle body = TextStyle(
-      fontFamily: family, fontSize: 18, height: 1.45, color: WorldColors.text);
+      fontFamily: family,
+      fontFamilyFallback: fontFallback,
+      fontSize: 18,
+      height: 1.45,
+      color: WorldColors.text);
 
   return ThemeData(
     useMaterial3: true,
@@ -154,6 +159,7 @@ ThemeData _buildWorldTheme() {
     canvasColor: WorldColors.panel,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     fontFamily: family,
+    fontFamilyFallback: fontFallback,
     textTheme: TextTheme(
       displaySmall: AppType.title(28, color: WorldColors.text)
           .copyWith(fontWeight: FontWeight.w800),
@@ -219,7 +225,10 @@ ThemeData _buildWorldTheme() {
         elevation: const WidgetStatePropertyAll<double>(0),
         shape: actionShape,
         textStyle: const WidgetStatePropertyAll<TextStyle>(TextStyle(
-            fontFamily: family, fontSize: 19, fontWeight: FontWeight.w800)),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 19,
+            fontWeight: FontWeight.w800)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -238,7 +247,10 @@ ThemeData _buildWorldTheme() {
         side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
         shape: quietShape,
         textStyle: const WidgetStatePropertyAll<TextStyle>(TextStyle(
-            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700)),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 18,
+            fontWeight: FontWeight.w700)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -246,7 +258,10 @@ ThemeData _buildWorldTheme() {
         minimumSize: const Size(TapSize.min, TapSize.min),
         foregroundColor: WorldColors.gold,
         textStyle: const TextStyle(
-            fontFamily: family, fontSize: 18, fontWeight: FontWeight.w700),
+            fontFamily: family,
+            fontFamilyFallback: fontFallback,
+            fontSize: 18,
+            fontWeight: FontWeight.w700),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -287,6 +302,7 @@ ThemeData _buildWorldTheme() {
       selectedColor: WorldColors.goalBg,
       labelStyle: const TextStyle(
           fontFamily: family,
+          fontFamilyFallback: fontFallback,
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: WorldColors.text),

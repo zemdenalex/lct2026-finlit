@@ -19,7 +19,10 @@ TextStyle gameText(BuildContext context) => WorldLayout.isLandscape(context)
 /// Подпись узкой кнопки в альбомной. 🔴 Семейство — явно: в стилях
 /// компонентов ThemeData.fontFamily не подставляется.
 const TextStyle gameButtonText = TextStyle(
-    fontFamily: AppType.family, fontSize: 16, fontWeight: FontWeight.w700);
+    fontFamily: AppType.family,
+    fontFamilyFallback: AppType.fallback,
+    fontSize: 16,
+    fontWeight: FontWeight.w700);
 
 /// Высота главной кнопки смены: в альбомной 48 dp (минимум ТЗ), иначе 64.
 double gameButtonHeight(BuildContext context) =>
