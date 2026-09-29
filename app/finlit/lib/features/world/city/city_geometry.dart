@@ -19,6 +19,22 @@ enum CityVariant {
 /// 🔴 Выбор варианта — одна строка. По умолчанию A, пока Денис не выбрал.
 const CityVariant cityVariant = CityVariant.vertical;
 
+/// Камера города — все числа настройки в одном месте (Денис, 29.09, 10:33:
+/// «как в paper mario экран должен следовать за финни»).
+abstract final class CityCamera {
+  /// Мёртвая зона: доля окна в центре, где Финни ходит, а камера стоит.
+  static const double deadZone = 0.3;
+
+  /// Сколько камера догоняет Финни. «Анимации» выкл. — сразу.
+  static const Duration ease = Duration(milliseconds: 250);
+
+  /// Постоянный масштаб карты: здания читаются, карта крупнее окна.
+  static double scale(CityVariant v) => switch (v) {
+        CityVariant.vertical => 1.25,
+        CityVariant.iso => 1.1,
+      };
+}
+
 /// Клетка сетки: (столбец, ряд).
 typedef CityCell = (int, int);
 
@@ -176,16 +192,16 @@ const List<CityDecor> _decorAVillage = <CityDecor>[
   CityDecor(DecorKind.bush, 86, 34),
   CityDecor(DecorKind.tree, 286, 62),
   CityDecor(DecorKind.bushSmall, 238, 30),
-  CityDecor(DecorKind.fenceDown, 14, 120),
+  CityDecor(DecorKind.fenceDown, 16, 120),
   CityDecor(DecorKind.flowers, 44, 150),
-  CityDecor(DecorKind.fenceUp, 306, 120),
+  CityDecor(DecorKind.fenceUp, 304, 120),
   CityDecor(DecorKind.bush, 22, 262),
   CityDecor(DecorKind.bushSmall, 300, 262),
-  CityDecor(DecorKind.tree, 30, 470),
+  CityDecor(DecorKind.tree, 30, 478),
   CityDecor(DecorKind.bush, 70, 516),
-  CityDecor(DecorKind.tree, 292, 470),
+  CityDecor(DecorKind.tree, 292, 478),
   CityDecor(DecorKind.flowers, 256, 512),
-  CityDecor(DecorKind.bushSmall, 18, 400),
+  CityDecor(DecorKind.bushSmall, 12, 404),
   CityDecor(DecorKind.bushSmall, 304, 404),
 ];
 
@@ -198,11 +214,11 @@ const List<CityDecor> _decorATown = <CityDecor>[
   CityDecor(DecorKind.lamp, 80, 94),
   CityDecor(DecorKind.lamp, 240, 94),
   CityDecor(DecorKind.bush, 290, 150),
-  CityDecor(DecorKind.lamp, 80, 264),
-  CityDecor(DecorKind.lamp, 240, 264),
+  CityDecor(DecorKind.lamp, 130, 262),
+  CityDecor(DecorKind.lamp, 190, 262),
   CityDecor(DecorKind.bush, 22, 262),
   CityDecor(DecorKind.bushSmall, 300, 262),
-  CityDecor(DecorKind.tree, 30, 470),
+  CityDecor(DecorKind.tree, 30, 478),
   CityDecor(DecorKind.kiosk, 282, 486),
   CityDecor(DecorKind.bush, 70, 516),
   CityDecor(DecorKind.flowers, 256, 518),
@@ -217,12 +233,12 @@ const List<CityDecor> _decorAMoscow = <CityDecor>[
   CityDecor(DecorKind.lamp, 80, 94),
   CityDecor(DecorKind.lamp, 240, 94),
   CityDecor(DecorKind.kiosk, 290, 152),
-  CityDecor(DecorKind.lamp, 80, 264),
-  CityDecor(DecorKind.lamp, 240, 264),
+  CityDecor(DecorKind.lamp, 130, 262),
+  CityDecor(DecorKind.lamp, 190, 262),
   CityDecor(DecorKind.flowers, 20, 262),
   CityDecor(DecorKind.flowers, 302, 262),
-  CityDecor(DecorKind.lamp, 80, 434),
-  CityDecor(DecorKind.lamp, 240, 434),
+  CityDecor(DecorKind.lamp, 139, 432),
+  CityDecor(DecorKind.lamp, 181, 432),
   CityDecor(DecorKind.flowerbed, 34, 480),
   CityDecor(DecorKind.bench, 284, 484),
   CityDecor(DecorKind.bushSmall, 70, 518),
@@ -326,7 +342,7 @@ const List<CityDecor> _decorBTown = <CityDecor>[
 
 const List<CityDecor> _decorBMoscow = <CityDecor>[
   ..._edgeB,
-  CityDecor(DecorKind.flowerbed, 320, 100),
+  CityDecor(DecorKind.flowers, 320, 100),
   CityDecor(DecorKind.bench, 320, 172),
   CityDecor(DecorKind.flowers, 512, 166),
   CityDecor(DecorKind.kiosk, 128, 276),

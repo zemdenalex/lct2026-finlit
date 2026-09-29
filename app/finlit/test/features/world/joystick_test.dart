@@ -338,8 +338,14 @@ void main() {
       await pumpCity(tester, size: o.value);
       final Rect pad = tester.getRect(cityStick);
       // Видимая часть: что под прокруткой, то обрезано её окном.
-      Rect seen(Finder f) => tester.getRect(f).intersect(tester.getRect(
-          find.ancestor(of: f, matching: find.byType(Scrollable)).first));
+      // Окна всех прокруток над ним (карта — в двух: камера по осям).
+      Rect seen(Finder f) => find
+          .ancestor(of: f, matching: find.byType(Scrollable))
+          .evaluate()
+          .fold(
+              tester.getRect(f),
+              (Rect r, Element e) => r.intersect(tester.getRect(
+                  find.byElementPredicate((Element x) => identical(x, e)))));
       bool covers(Rect r) => r.width > 0 && r.height > 0 && r.overlaps(pad);
       final Finder map = find.byKey(const ValueKey<String>('city:map'));
       final Rect m = find

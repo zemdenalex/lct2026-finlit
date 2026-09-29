@@ -135,13 +135,8 @@ class CityGroundPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final CityGround g = CityGround.of(stage);
     final Rect all = Offset.zero & size;
-    // Опушка: в A — плашка со скруглением шкалы (панель), в B — во всю карту.
-    if (geo.iso) {
-      canvas.drawRect(all, _fill(g.outside));
-    } else {
-      canvas.drawRRect(RRect.fromRectAndRadius(all, const Radius.circular(14)),
-          _fill(g.outside));
-    }
+    // Опушка — во всю карту: камера показывает её край, не плашку.
+    canvas.drawRect(all, _fill(g.outside));
     final double hw = geo.tileW / 2, hh = geo.tileH / 2;
     if (geo.iso) _plate(canvas, g);
     for (final CityCell c in geo.ground) {

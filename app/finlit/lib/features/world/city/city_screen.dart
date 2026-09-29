@@ -98,8 +98,10 @@ class _CityScreenState extends State<CityScreen> {
   /// Куда отведена ручка джойстика — карта ведёт по нему Финни.
   final ValueNotifier<Offset> _stick = ValueNotifier<Offset>(Offset.zero);
 
-  /// Прокрутка карты вбок (B: карта шире окна).
-  final ScrollController _pan = ScrollController();
+  /// Здание, выбранное кнопкой списка или TalkBack: камера едет к нему.
+  /// Счётчик — чтобы повторный выбор того же здания тоже сработал.
+  final ValueNotifier<(CityBuilding, int)?> _focus =
+      ValueNotifier<(CityBuilding, int)?>(null);
 
   CityGeometry get _geo => CityGeometry.of(widget.variant);
 
@@ -109,7 +111,7 @@ class _CityScreenState extends State<CityScreen> {
   @override
   void dispose() {
     _stick.dispose();
-    _pan.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -240,9 +242,9 @@ class _CityScreenState extends State<CityScreen> {
     return s?.cityEvent[ev.id] ?? '${ev.name}: там что-то ждёт!';
   }
 
-  Widget _map(CityBuilding? ev, {bool pan = true}) => _CityMap(
+  Widget _map(CityBuilding? ev) => _CityMap(
         geo: _geo,
-        pan: pan && _geo.iso ? _pan : null,
+        focus: _focus,
         registry: _reg,
         eventBuildingId: ev?.id,
         stage: _stage,
@@ -253,23 +255,15 @@ class _CityScreenState extends State<CityScreen> {
         onEvent: _openEvent,
       );
 
-  /// Карта в портрете: A — по центру; B — от края до края в прокрутке
-  /// вбок (карта шире экрана, как в Clash of Clans).
-  Widget _mapView(CityBuilding? ev) => _geo.iso
-      ? Center(
-          child: SingleChildScrollView(
-            key: const ValueKey<String>('city:pan'),
-            controller: _pan,
-            scrollDirection: Axis.horizontal,
-            child: _map(ev),
-          ),
-        )
-      : Center(child: _map(ev));
-
+  /// Кнопка списка: камера едет к зданию (Денис, 29.09: экран следует за
+  /// Финни), и сразу — экран здания; вернёшься — город стоит у него.
   Widget _button(CityBuilding b, CityBuilding? ev) => _BuildingButton(
         building: b,
         hasEvent: b.id == ev?.id,
-        onTap: () => _open(b),
+        onTap: () {
+          _focus.value = (b, (_focus.value?.$2 ?? 0) + 1);
+          _open(b);
+        },
       );
 
   @override
@@ -291,13 +285,14 @@ class _CityScreenState extends State<CityScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            if (_geo.iso) Expanded(child: _landMap(ev)) else _landMap(ev),
+            Expanded(child: _landMap(ev)),
             const VerticalDivider(
                 width: 1, thickness: 1, color: WorldColors.line),
             // Джойстик — справа внизу, над пустой правой частью кнопок
-            // списка: на карте внизу везде здания. В B карта берёт всё
-            // место, список — узкий столбец.
-            _landSide(
+            // списка. Карта — окно камеры на всё свободное место, список —
+            // узкий столбец.
+            SizedBox(
+              width: _landListWidth,
               child: Column(
                 children: <Widget>[
                   Expanded(
@@ -317,8 +312,6 @@ class _CityScreenState extends State<CityScreen> {
                                     Text('Город',
                                         style: AppType.title(20,
                                             color: WorldColors.text)),
-                                    const SizedBox(height: Gap.xs),
-                                    Text(_hint(ev), style: text.bodyLarge),
                                   ],
                                 ),
                               ),
@@ -334,6 +327,10 @@ class _CityScreenState extends State<CityScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
+                                // Подсказка — в прокрутке: узкий столбец и
+                                // шрифт 1,3 не выдавливают список.
+                                Text(_hint(ev), style: text.bodyLarge),
+                                const SizedBox(height: Gap.sm),
                                 for (final CityBuilding b in cityBuildings)
                                   Padding(
                                     padding:
@@ -357,25 +354,17 @@ class _CityScreenState extends State<CityScreen> {
     );
   }
 
+  /// Альбомная: окно камеры на всю высоту, «Назад» — поверх в углу.
   Widget _landMap(CityBuilding? ev) => Stack(
         children: <Widget>[
-          Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: _geo.iso ? 0 : Gap.sm, vertical: Gap.xs),
-            // Альбомная: город целиком, без прокрутки — B тоже влезает.
-            child: Center(child: _map(ev, pan: false)),
-          ),
+          Positioned.fill(child: _map(ev)),
           Positioned(left: 0, top: 0, child: _backButton()),
         ],
       );
 
-  Widget _landSide({required Widget child}) => _geo.iso
-      ? SizedBox(width: _landListWidth, child: child)
-      : Expanded(child: child);
-
-  /// B, альбомная: ширина столбца мест — «Кино и кафе» при шрифте 1,3
+  /// Альбомная: ширина столбца мест — «Кино и кафе» при шрифте 1,3
   /// переносится, а не режется.
-  static const double _landListWidth = 200;
+  static const double _landListWidth = 220;
 
   /// Портрет: карта, под ней «Все места» столбиком — всё прокручивается.
   Widget _portrait(BuildContext context, CityBuilding? ev) {
@@ -397,13 +386,11 @@ class _CityScreenState extends State<CityScreen> {
                   builder: (BuildContext context, BoxConstraints box) {
                 // Окно прокрутки минус подсказка и поля.
                 final double fitHeight = box.maxHeight - 96;
-                // B: карта от края до края и листается вбок; поля — у
-                // текста и списка.
-                final EdgeInsets side =
-                    EdgeInsets.symmetric(horizontal: _geo.iso ? Gap.md : 0);
+                // Окно камеры — от края до края; поля — у текста и списка.
+                const EdgeInsets side =
+                    EdgeInsets.symmetric(horizontal: Gap.md);
                 return SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(_geo.iso ? 0 : Gap.md, Gap.sm,
-                      _geo.iso ? 0 : Gap.md, Gap.lg),
+                  padding: const EdgeInsets.fromLTRB(0, Gap.sm, 0, Gap.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -412,12 +399,11 @@ class _CityScreenState extends State<CityScreen> {
                         child: Text(_hint(ev), style: text.bodyLarge),
                       ),
                       const SizedBox(height: Gap.sm),
-                      // Карта целиком в окне по высоте, без прокрутки до
-                      // Копилки (ревью 29.09); ниже — список мест.
-                      ConstrainedBox(
-                        constraints:
-                            BoxConstraints(maxHeight: math.max(200, fitHeight)),
-                        child: _mapView(ev),
+                      // Окно камеры во всю высоту экрана под подсказкой;
+                      // ниже, докруткой, — список мест.
+                      SizedBox(
+                        height: math.max(200, fitHeight),
+                        child: _map(ev),
                       ),
                       const SizedBox(height: Gap.md),
                       Padding(
@@ -455,7 +441,7 @@ class _CityMap extends StatefulWidget {
     required this.onNear,
     required this.onOpen,
     required this.onEvent,
-    this.pan,
+    required this.focus,
   });
 
   /// Раскладка варианта: сетка, клетки зданий, дороги, декор.
@@ -475,9 +461,8 @@ class _CityMap extends StatefulWidget {
   final ValueChanged<CityBuilding> onOpen;
   final ValueChanged<CityBuilding> onEvent;
 
-  /// Прокрутка вбок, если карта шире окна (B): карта встаёт на Финни и
-  /// держит его в окне, пока его водят джойстиком. Без прокрутки — null.
-  final ScrollController? pan;
+  /// Здание, выбранное списком или TalkBack: камера едет к нему.
+  final ValueListenable<(CityBuilding, int)?> focus;
 
   /// Коробка под спрайт, пока арт не пришёл (и для нарезки зон касания).
   static const Size box = Size(122, 82);
@@ -518,11 +503,20 @@ class _CityMapState extends State<_CityMap>
   /// Ручка отведена — кадры ходьбы.
   bool _moving = false;
 
-  /// Масштаб последней сборки — для прокрутки к Финни.
-  double _k = 1;
+  /// Масштаб карты — постоянный для варианта ([CityCamera.scale]).
+  double get _k => CityCamera.scale(_geo.variant);
 
-  /// При каком масштабе карта уже вставала на Финни (поворот — заново).
-  double? _centeredAt;
+  /// Камера (Денис, 29.09: «как в paper mario экран должен следовать за
+  /// финни»): карта крупнее окна, окно — две прокрутки. Палец листает
+  /// карту, ходьба Финни везёт камеру за ним.
+  final ScrollController _camX = ScrollController();
+  final ScrollController _camY = ScrollController();
+
+  /// Для какого окна камера уже вставала на Финни (поворот — заново).
+  Size? _centeredFor;
+
+  /// Поле вокруг карты, если окно больше неё: карта по центру окна.
+  Offset _inset = Offset.zero;
 
   /// Двигатель джойстика — создаётся при первом касании ручки. 🔴 Не
   /// `late final`: иначе dispose() создавал бы тикер уже после
@@ -539,6 +533,7 @@ class _CityMapState extends State<_CityMap>
   void initState() {
     super.initState();
     widget.stick.addListener(_onStick);
+    widget.focus.addListener(_onFocus);
   }
 
   @override
@@ -548,14 +543,34 @@ class _CityMapState extends State<_CityMap>
       old.stick.removeListener(_onStick);
       widget.stick.addListener(_onStick);
     }
+    if (!identical(old.focus, widget.focus)) {
+      old.focus.removeListener(_onFocus);
+      widget.focus.addListener(_onFocus);
+    }
     _loadAlpha();
   }
 
   @override
   void dispose() {
     widget.stick.removeListener(_onStick);
+    widget.focus.removeListener(_onFocus);
     _driveOrNull?.dispose();
+    _camX.dispose();
+    _camY.dispose();
     super.dispose();
+  }
+
+  /// Здание выбрано списком или TalkBack: Финни уже там (он вошёл), камера
+  /// едет к зданию.
+  void _onFocus() {
+    final CityBuilding? b = widget.focus.value?.$1;
+    if (b == null || !mounted) return;
+    setState(() {
+      _free = null;
+      _at = b;
+      _walk = Duration.zero;
+    });
+    _follow(_stand(b), animate: true, centre: true);
   }
 
   void _onStick() {
@@ -563,24 +578,42 @@ class _CityMapState extends State<_CityMap>
     if (!_drive.moving && _moving) setState(() => _moving = false);
   }
 
-  /// Держит точку карты [x] (px при 1×) в окне прокрутки: сразу, без
-  /// анимации (с выключенными «Анимациями» джойстика и так нет).
-  void _keepInView(double x, {bool centre = false}) {
-    final ScrollController? pan = widget.pan;
-    if (pan == null || !pan.hasClients) return;
-    final ScrollPosition p = pan.position;
-    final double vp = p.viewportDimension, px = x * _k;
-    const double margin = 64;
-    double to = p.pixels;
-    if (centre) {
-      to = px - vp / 2;
-    } else if (px < p.pixels + margin) {
-      to = px - margin;
-    } else if (px > p.pixels + vp - margin) {
-      to = px - vp + margin;
+  /// Камера держит точку карты [p] (px при 1×) в мёртвой зоне — средних
+  /// [CityCamera.deadZone] окна; вышла — окно сдвигается ровно настолько,
+  /// чтобы вернуть её на край зоны. [centre] — поставить точку в центр.
+  /// Всегда в пределах карты (прокрутка не выходит за края). [animate] —
+  /// плавно за [CityCamera.ease]; «Анимации» выкл. — сразу.
+  void _follow(Offset p, {bool animate = false, bool centre = false}) {
+    final Duration ease =
+        animate ? context.motion(CityCamera.ease) : Duration.zero;
+    for (final (ScrollController cam, double at)
+        in <(ScrollController, double)>[
+      (_camX, p.dx * _k + _inset.dx),
+      (_camY, p.dy * _k + _inset.dy),
+    ]) {
+      if (!cam.hasClients) continue;
+      final ScrollPosition pos = cam.position;
+      final double vp = pos.viewportDimension, now = pos.pixels;
+      double to;
+      if (centre) {
+        to = at - vp / 2;
+      } else {
+        final double zone = vp * CityCamera.deadZone;
+        final double lo = now + (vp - zone) / 2, hi = lo + zone;
+        to = at < lo
+            ? now - (lo - at)
+            : at > hi
+                ? now + (at - hi)
+                : now;
+      }
+      to = to.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if ((to - now).abs() < 0.5) continue;
+      if (ease == Duration.zero) {
+        cam.jumpTo(to);
+      } else {
+        cam.animateTo(to, duration: ease, curve: Curves.easeOut);
+      }
     }
-    to = to.clamp(p.minScrollExtent, p.maxScrollExtent);
-    if (to != p.pixels) pan.jumpTo(to);
   }
 
   /// Шаг от джойстика: по земле; упёрся — скользит вдоль края.
@@ -611,7 +644,7 @@ class _CityMapState extends State<_CityMap>
       _walk = Duration.zero;
       if (near != null) _at = near;
     });
-    _keepInView(to.dx);
+    _follow(to);
     widget.onNear(near);
   }
 
@@ -653,6 +686,7 @@ class _CityMapState extends State<_CityMap>
       _walk = walk;
       _walking = true;
     });
+    _follow(_stand(b), animate: true);
     await Future<void>.delayed(walk);
     if (!mounted) return;
     setState(() {
@@ -729,21 +763,6 @@ class _CityMapState extends State<_CityMap>
     }
   }
 
-  /// Целый масштаб, при котором карта влезает по ширине и — если высота
-  /// ограничена (альбомная) — по высоте. 1×…3×, дробного зума нет.
-  ///
-  /// Не влезает и в 1× (альбомная: карта выше экрана) — дробный масштаб по
-  /// высоте: арт зданий высокого разрешения, мельче он не плывёт. В B карта
-  /// лежит в прокрутке вбок — ширина не ограничена, масштаб задаёт высота.
-  double _scale(BoxConstraints c, Size base) {
-    final double fw = c.maxWidth.isFinite ? c.maxWidth / base.width : 3;
-    final double fh = c.maxHeight.isFinite ? c.maxHeight / base.height : 3;
-    final double fit = fw < fh ? fw : fh;
-    if (fit < 1) return fit;
-    final int k = fit.floor();
-    return (k > 3 ? 3 : k).toDouble();
-  }
-
   /// Нижний угол клетки здания (якорь спрайта) в пикселях карты при 1×.
   Offset _anchor(CityBuilding b) => _geo.anchor(_geo.cells[b.id]!);
 
@@ -779,8 +798,13 @@ class _CityMapState extends State<_CityMap>
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints c) {
           final Size base = _geo.base;
-          final double k = _scale(c, base);
-          _k = k;
+          final double k = _k;
+          // Окно камеры; без границ (карта вне окна) — карта целиком.
+          final Size view = Size(
+              c.hasBoundedWidth ? c.maxWidth : base.width * k,
+              c.hasBoundedHeight ? c.maxHeight : base.height * k);
+          _inset = Offset(math.max(0, (view.width - base.width * k) / 2),
+              math.max(0, (view.height - base.height * k) / 2));
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
             Positioned.fill(
@@ -822,11 +846,10 @@ class _CityMapState extends State<_CityMap>
           // Финни: у здания, где он сейчас, или там, куда довёл джойстик.
           // Сменился масштаб (поворот) — Финни встаёт на место сразу.
           final Offset feet = _free ?? _stand(_at);
-          if (widget.pan != null && _centeredAt != k) {
-            _centeredAt = k;
-            final double x = feet.dx;
+          if (_centeredFor != view) {
+            _centeredFor = view;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _keepInView(x, centre: true);
+              if (mounted) _follow(_free ?? _stand(_at), centre: true);
             });
           }
           final Widget finniLayer = KeyedSubtree(
@@ -879,7 +902,11 @@ class _CityMapState extends State<_CityMap>
                 child: Semantics(
                   button: true,
                   label: b.name,
-                  onTap: () => widget.onOpen(b),
+                  onTap: () {
+                    _at = b;
+                    _follow(_stand(b), animate: true, centre: true);
+                    widget.onOpen(b);
+                  },
                   excludeSemantics: true,
                   child: KeyedSubtree(
                     key: ValueKey<String>('city:building:${b.id}'),
@@ -950,7 +977,7 @@ class _CityMapState extends State<_CityMap>
               ),
             ));
           }
-          return GestureDetector(
+          final Widget map = GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (TapUpDetails d) {
               final CityBuilding? b = _hit(d.localPosition / k);
@@ -961,6 +988,24 @@ class _CityMapState extends State<_CityMap>
               width: base.width * k,
               height: base.height * k,
               child: Stack(clipBehavior: Clip.none, children: layers),
+            ),
+          );
+          // Камера: окно на карту, листается пальцем по обеим осям, края
+          // карты — упор (ClampingScrollPhysics), без «резинки».
+          return SingleChildScrollView(
+            key: const ValueKey<String>('city:cam-y'),
+            controller: _camY,
+            physics: const ClampingScrollPhysics(),
+            child: SingleChildScrollView(
+              key: const ValueKey<String>('city:cam-x'),
+              controller: _camX,
+              scrollDirection: Axis.horizontal,
+              physics: const ClampingScrollPhysics(),
+              child: SizedBox(
+                width: math.max(view.width, base.width * k),
+                height: math.max(view.height, base.height * k),
+                child: Center(child: map),
+              ),
             ),
           );
         },
