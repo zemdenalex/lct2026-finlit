@@ -138,6 +138,12 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     return s.scenes[_scene];
   }
 
+  /// Подписи знакомства: из сценария, пока его нет — запасные.
+  OnboardingScript get _ui => _loaded ?? OnboardingScript.fallback;
+
+  String get _stepOf => _ui.t('step_of',
+      <String, String>{'n': '${_regStep + 1}', 'total': '$_regTotal'});
+
   bool get _lastScene =>
       _loaded != null && _scene == _loaded!.scenes.length - 1;
 
@@ -348,7 +354,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           '${ws.phase == WeekPhase.planning ? s.unallocated : s.need + s.want + s.free}',
       'bill': '${s.weeklyBill}',
       'saved': '${s.saved}',
-      'step': '${PlanEditor.step}',
+      'step': '${_ui.planStep}',
     };
   }
 
@@ -373,7 +379,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
       builder: (BuildContext c) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.lg),
-          child: Text(registrationHint(_regStep),
+          child: Text(_ui.t(_regStep == 0 ? 'nick_help' : 'look_help'),
               style: const TextStyle(
                   fontSize: 18, height: 1.4, color: WorldColors.text)),
         ),
@@ -382,7 +388,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   }
 
   Widget _backButton() => IconButton(
-        tooltip: 'Назад',
+        tooltip: _ui.t('back'),
         iconSize: 28,
         icon: const Icon(Icons.arrow_back),
         onPressed: _back,
@@ -398,14 +404,17 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   Widget _nextButton({bool compact = false}) {
     final OnboardingScene? sc = _current;
     final String label = !_inScenes
-        ? (_regStep == 0 ? 'Дальше' : 'Поехали')
+        ? _ui.t(_regStep == 0 ? 'next' : 'go')
         : switch (sc?.kind) {
             SceneKind.plan
                 when context.read<WorldState>().phase == WeekPhase.planning =>
-              'Готово',
-            SceneKind.talk when _lastScene && _line == sc!.lines.length - 1 =>
-              'В комнату',
-            _ => 'Дальше',
+              _ui.t('plan_done'),
+            _
+                when _lastScene &&
+                    (sc!.kind != SceneKind.talk ||
+                        _line == sc.lines.length - 1) =>
+              _ui.t('to_room'),
+            _ => _ui.t('next'),
           };
     return SizedBox(
       width: double.infinity,
@@ -439,8 +448,9 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   // ───────────────────────────── регистрация ─────────────────────────────
 
   Widget _regBody(AssetRegistry? reg, {bool showArt = true}) => _regStep == 0
-      ? NickStep(controller: _nick, onChanged: () => setState(() {}))
+      ? NickStep(ui: _ui, controller: _nick, onChanged: () => setState(() {}))
       : LookStep(
+          ui: _ui,
           registry: reg,
           profile: _profile,
           showArt: showArt,
@@ -477,12 +487,13 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                       _backButton()
                     else
                       const SizedBox(width: Gap.md),
-                    Text('Шаг ${_regStep + 1} из $_regTotal',
+                    Text(_stepOf,
                         style: AppType.title(18, color: WorldColors.text)),
                     Expanded(
                       child: StepBar(
                         step: _regStep,
                         total: _regTotal,
+                        label: _stepOf,
                         padding: const EdgeInsets.symmetric(horizontal: Gap.md),
                       ),
                     ),
@@ -538,13 +549,13 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: _canBack ? _backButton() : null,
-          title: Text('Шаг ${_regStep + 1} из $_regTotal'),
+          title: Text(_stepOf),
           actions: <Widget>[_helpButton()],
         ),
         body: SafeArea(
           child: Column(
             children: <Widget>[
-              StepBar(step: _regStep, total: _regTotal),
+              StepBar(step: _regStep, total: _regTotal, label: _stepOf),
               Expanded(child: _regSteps()),
               Padding(
                 padding:
@@ -579,7 +590,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                             fit: BoxFit.scaleDown, child: Text(_loaded!.skip)),
                       ),
                     )
-                  : Text('Знакомство',
+                  : Text(_ui.t('scenes_title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.title(18, color: WorldColors.text)),
@@ -626,8 +637,11 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(_finniName, style: AppType.title(16, color: WorldColors.gold)),
-        const SizedBox(height: 2),
+        // План и цель длинные: имя над репликой уступает место конвертам.
+        if (sc.kind == SceneKind.talk) ...<Widget>[
+          Text(_finniName, style: AppType.title(16, color: WorldColors.gold)),
+          const SizedBox(height: 2),
+        ],
         AnimatedSwitcher(
           duration: context.motion(Motion.state),
           // Реплика прижата влево, как имя над ней, а не по центру.
@@ -655,11 +669,11 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               goal: s.envelopes.goal),
         ],
         if (sc.isPlan) ...<Widget>[
-          const SizedBox(height: Gap.sm),
+          const SizedBox(height: Gap.xs),
           PlanEditor(
+            ui: s,
             snapshot: ws.snapshot,
             planning: ws.phase == WeekPhase.planning,
-            meanings: s.envelopes,
             needs: _needs,
             wants: _wants,
             goal: _goal,
@@ -673,6 +687,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         if (sc.isGoal) ...<Widget>[
           const SizedBox(height: Gap.sm),
           GoalPicker(
+            ui: s,
             saved: ws.snapshot.goal,
             goals: onboardingGoals(ws.world.catalog),
             chosen: _goalId,
@@ -701,8 +716,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               ),
             ),
             Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
+              padding: EdgeInsets.fromLTRB(
+                  Gap.md, Gap.sm, Gap.md, compact ? Gap.sm : Gap.md),
               child: _nextButton(compact: compact),
             ),
           ],
@@ -719,7 +734,10 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                 Material(color: WorldColors.panel, child: _scenesBar()),
                 Expanded(child: _room(ws)),
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.62),
+                  // План и цель выше реплики: три конверта — без прокрутки.
+                  constraints: BoxConstraints(
+                      maxHeight: box.maxHeight *
+                          (_current?.kind == SceneKind.talk ? 0.62 : 0.72)),
                   child: _panel(ws, compact: false),
                 ),
               ],
@@ -736,8 +754,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               // План и цели длиннее реплики: панели — больше ширины, чтобы
               // смысл конверта вставал в строку, а не по слову.
               final bool wide = _current?.kind != SceneKind.talk;
-              final double side = (box.maxWidth * (wide ? 0.58 : 0.46))
-                  .clamp(280.0, 520.0)
+              final double side = (box.maxWidth * (wide ? 0.72 : 0.46))
+                  .clamp(280.0, 560.0)
                   .toDouble();
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -809,6 +827,8 @@ class _SceneRoomState extends State<_SceneRoom> {
           focus: widget.focus,
           // Имя — над репликой; табличка в углу легла бы на дверь.
           showName: false,
+          // Полоса комнаты над планом узкая — без швов по бокам.
+          cover: true,
           onFinniTap: widget.onFinniTap,
           onPiggyTap: widget.onPiggyTap,
           onFridgeTap: widget.onFridgeTap,

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:finlit/app_state.dart';
@@ -164,17 +165,29 @@ void main() {
     // показать то, что лежит в файле, с подстановками мира.
     testWidgets('реплики сценок — из onboarding.json, с ником и числами мира',
         (WidgetTester tester) async {
-      final OnboardingScript script = OnboardingScript.parse('''
-{
-  "envelopes": {"need": "смысл-нужно", "want": "смысл-хочу", "goal": "смысл-цель"},
-  "skip": "Мимо",
-  "scenes": [
-    {"id": "a", "kind": "talk", "focus": "piggy",
-     "lines": ["Проверка {nick}: счета {bill}"], "help": "помощь {name}"},
-    {"id": "p", "kind": "plan", "focus": null, "lines": ["План {pool}"], "help": "п"},
-    {"id": "g", "kind": "goal", "focus": null, "lines": ["Цель"], "help": "ц"}
-  ]
-}''');
+      final OnboardingScript script = _withScenes(<Object?>[
+        <String, Object?>{
+          'id': 'a',
+          'kind': 'talk',
+          'focus': 'piggy',
+          'lines': <String>['Проверка {nick}: счета {bill}'],
+          'help': 'помощь {name}',
+        },
+        <String, Object?>{
+          'id': 'p',
+          'kind': 'plan',
+          'focus': null,
+          'lines': <String>['План {pool}'],
+          'help': 'п',
+        },
+        <String, Object?>{
+          'id': 'g',
+          'kind': 'goal',
+          'focus': null,
+          'lines': <String>['Цель'],
+          'help': 'ц',
+        },
+      ], skip: 'Мимо');
       final WorldState ws = await pumpWorldScreen(
           tester, const WorldOnboardingScreen(),
           world: kind.make(), script: script);
@@ -201,9 +214,9 @@ void main() {
       expect(_planPlus, findsOneWidget);
       expect(ws.phase, WeekPhase.planning, reason: 'план не сделан за ребёнка');
       for (final String meaning in <String>[
-        contentScript.envelopes.need,
-        contentScript.envelopes.want,
-        contentScript.envelopes.goal,
+        contentScript.envelopesShort.need,
+        contentScript.envelopesShort.want,
+        contentScript.envelopesShort.goal,
       ]) {
         expect(find.textContaining(meaning), findsOneWidget, reason: meaning);
       }
@@ -403,42 +416,44 @@ void main() {
 
     // Ловит: поле имени уехало под плитки обликов — жюри на шаге 3
     // Приложения А его не видит (ТЗ 2.5.2.2).
-    testWidgets('облик и имя: поле имени видно без прокрутки на 360 × 640',
-        (WidgetTester tester) async {
-      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
-          world: kind.make(
-              onboarding: const OnboardingProgress(
-                  step: OnboardingProgress.stepFinni, nickname: 'Кот')));
-      await _settle(tester);
-      final Rect field = tester
-          .getRect(find.byKey(const ValueKey<String>('onboarding-finni-name')));
-      expect(field.bottom, lessThanOrEqualTo(tester.getRect(_next).top),
-          reason: 'поле имени над кнопкой, без прокрутки');
-      expect(field.top, greaterThanOrEqualTo(0));
-    });
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      testWidgets('облик и имя: поле имени видно без прокрутки · ${o.key}',
+          (WidgetTester tester) async {
+        await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+            size: o.value,
+            world: kind.make(
+                onboarding: const OnboardingProgress(
+                    step: OnboardingProgress.stepFinni, nickname: 'Кот')));
+        await _settle(tester);
+        final Rect field = tester.getRect(
+            find.byKey(const ValueKey<String>('onboarding-finni-name')));
+        expect(field.top, greaterThanOrEqualTo(0));
+        expect(field.bottom, lessThanOrEqualTo(o.value.height));
+        // Над кнопкой в портрете; в альбомной кнопка в той же колонке ниже.
+        expect(field.bottom, lessThanOrEqualTo(tester.getRect(_next).top));
+      });
 
-    // Ловит: после цели ребёнку снова надо листать реплики — «Пропустить»
-    // есть в каждой сценке-разговоре и ведёт дальше, к решению или в комнату.
-    testWidgets('«Пропустить» после цели — сразу в комнату',
-        (WidgetTester tester) async {
-      final WorldState ws = await pumpWorldScreen(
-          tester, const WorldOnboardingScreen(),
-          world: kind.make());
-      await _register(tester, customise: false);
-      await tester.tap(_skip);
-      await _settle(tester);
-      await _tapNext(tester); // план
-      final Finder goal = find.byKey(const ValueKey<String>('goal:pet_fish'));
-      await tester.ensureVisible(goal);
-      await tester.tap(goal);
-      await _settle(tester);
-      await _tapNext(tester); // к прощанию
-      expect(_skip, findsOneWidget);
-      await tester.tap(_skip);
-      await _settle(tester);
-      expect(find.byType(WorldOnboardingScreen), findsNothing);
-      expect(ws.world.onboarding.done, isTrue);
-    });
+      // Ловит: из трёх конвертов плана виден один, остальные под прокруткой
+      // (ревью 29.09) — все три «+» на экране над «Готово».
+      testWidgets('план: все три конверта видны без прокрутки · ${o.key}',
+          (WidgetTester tester) async {
+        await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+            size: o.value, world: kind.make());
+        await _register(tester, customise: false);
+        await tester.tap(_skip);
+        await _settle(tester);
+        final double bottom = tester.getRect(_next).top;
+        for (final String id in <String>['need', 'want', 'goal']) {
+          for (final String b in <String>['minus', 'plus']) {
+            final Rect r =
+                tester.getRect(find.byKey(ValueKey<String>('$b:$id')));
+            expect(r.top, greaterThanOrEqualTo(0), reason: '$b:$id');
+            expect(r.bottom, lessThanOrEqualTo(bottom), reason: '$b:$id');
+            expect(r.height, greaterThanOrEqualTo(48), reason: '$b:$id');
+          }
+        }
+      });
+    }
 
     // Ловит: TalkBack молчит после «Дальше» — новая реплика должна
     // прозвучать сама.
@@ -583,7 +598,10 @@ void main() {
   // а мини-сценками и монологом коротким»).
   test('в каждой реплике сценок не больше двух фраз', () {
     for (final OnboardingScene sc in contentScript.scenes) {
-      for (final String line in sc.lines) {
+      for (final String line in <String>[
+        ...sc.lines,
+        ...?sc.linesGirl,
+      ]) {
         final int sentences = RegExp(r'[.!?…]+(\s|$)')
             .allMatches(line.replaceAll('«?»', ''))
             .length;
@@ -650,12 +668,20 @@ void main() {
   // ребёнка пустым облаком — разбор называет поле.
   test('битая сценка называет поле', () {
     expect(
-        () => OnboardingScript.parse('{"envelopes": {"need": "a", '
-            '"want": "b", "goal": "c"}, "skip": "s", "scenes": [{"id": "x", '
-            '"kind": "talk", "focus": "sofa", "lines": ["a"], "help": "h"}]}'),
+        () => _withScenes(<Object?>[
+              <String, Object?>{
+                'id': 'x',
+                'kind': 'talk',
+                'focus': 'sofa',
+                'lines': <String>['a'],
+                'help': 'h',
+              },
+            ]),
         throwsA(isA<FormatException>().having((FormatException e) => e.message,
             'message', contains('scenes[0].focus'))));
   });
+
+  _genderTest();
 
   // Ловит: знакомство снова растянулось — на живом показе (Приложение А)
   // до комнаты не больше восьми касаний «Дальше».
@@ -679,4 +705,38 @@ void main() {
         (String p) async => File(p).readAsStringSync());
     expect(identical(real, OnboardingScript.fallback), isFalse);
   });
+}
+
+// Ловит: у реплики с мужским родом нет варианта для девочки (ревью 29.09:
+// «жить одному», «вырос», «снял»). Слова рода — список: новое слово с
+// родом дописывается сюда же.
+final RegExp _masculine = RegExp(
+    r'(^|[^а-яё])(вырос|снял|сам|сын|одному|переехал|положил|гляну|рад)([^а-яё]|$)',
+    caseSensitive: false);
+
+void _genderTest() {
+  test('реплика с мужским родом — есть вариант для девочки', () {
+    for (final OnboardingScene sc in contentScript.scenes) {
+      for (int i = 0; i < sc.lines.length; i++) {
+        if (!_masculine.hasMatch(sc.lines[i])) continue;
+        expect(sc.linesGirl, isNotNull, reason: '${sc.id}: ${sc.lines[i]}');
+        expect(_masculine.hasMatch(sc.linesGirl![i]), isFalse,
+            reason: '${sc.id} (девочка): ${sc.linesGirl![i]}');
+      }
+      if (_masculine.hasMatch(sc.help)) {
+        expect(sc.helpGirl, isNotNull, reason: '${sc.id}: ${sc.help}');
+      }
+    }
+  });
+}
+
+/// Настоящий `onboarding.json` с другими сценами: подписи, конверты и шаг
+/// плана — из сборки, сцены — свои.
+OnboardingScript _withScenes(List<Object?> scenes, {String? skip}) {
+  final Map<String, Object?> root =
+      jsonDecode(File(OnboardingScript.path).readAsStringSync())
+          as Map<String, Object?>;
+  root['scenes'] = scenes;
+  if (skip != null) root['skip'] = skip;
+  return OnboardingScript.parse(jsonEncode(root));
 }

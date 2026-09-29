@@ -340,7 +340,8 @@ void main() {
       }
       // Холодильник: число порций — в подписи, касание — магазин с едой.
       await _pumpRoom(tester, _livingAt(stage), landscape);
-      final Finder fridge = find.bySemanticsLabel('Холодильник: еды на 5 дней');
+      final Finder fridge =
+          find.bySemanticsLabel('Холодильник, приёмов пищи осталось: 5');
       expect(fridge, findsOneWidget);
       final SemanticsNode fn = tester.getSemantics(fridge);
       expect(fn.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);

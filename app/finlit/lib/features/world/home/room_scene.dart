@@ -9,7 +9,6 @@ import '../../../core/art/sprite_anim.dart';
 import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
-import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../finni_walker.dart';
@@ -223,13 +222,18 @@ RoomFrame roomFrame(RoomSlots slots,
     {required Size box,
     required bool hires,
     bool hasPet = false,
-    bool petAwake = false}) {
+    bool petAwake = false,
+    bool cover = false}) {
   final double w = box.width, h = box.height;
   final double sw = slots.size.width, sh = slots.size.height;
-  final double k = hires
-      ? math.max(
-          h / sh, math.min(w / sw, h / (sh * (1 - RoomScene.maxHiresCrop))))
-      : pixelScaleFor(sh * (1 - RoomScene.maxCeilingCrop), h).toDouble();
+  // [cover] — фон закрывает сцену целиком, без полей по бокам (сценки
+  // знакомства: узкая полоса комнаты над планом не должна быть в швах).
+  final double k = hires && cover
+      ? math.max(h / sh, w / sw)
+      : hires
+          ? math.max(
+              h / sh, math.min(w / sw, h / (sh * (1 - RoomScene.maxHiresCrop))))
+          : pixelScaleFor(sh * (1 - RoomScene.maxCeilingCrop), h).toDouble();
   final double rw = sw * k;
   final double rh = sh * k;
   final Offset f = slots.slot('finni');
@@ -263,9 +267,10 @@ List<Rect> fridgeSpots(List<Rect> shelves, int count, {int perShelf = 2}) {
   return out;
 }
 
-/// Подпись холодильника для TalkBack: сколько дней ещё есть что поесть.
+/// Подпись холодильника для TalkBack: сколько приёмов пищи осталось на
+/// неделю (после переделки еды на ветке правил 29.09 порция — приём пищи).
 String fridgeLabel(FridgeStock f) =>
-    'Холодильник: еды на ${f.portions} ${Phrases.dayWord(f.portions)}';
+    'Холодильник, приёмов пищи осталось: ${f.portions}';
 
 /// Прямоугольник предмета [id] в px фона — к нему подходит Финни в
 /// сценке. Копилка — зона в арте (город, Москва) или комод (деревня).
@@ -407,6 +412,7 @@ class RoomScene extends StatelessWidget {
     this.onFridgeTap,
     this.focus,
     this.showName = true,
+    this.cover = false,
     this.finniNear,
     this.walkTime,
   });
@@ -445,6 +451,10 @@ class RoomScene extends StatelessWidget {
 
   /// Табличка с именем в углу. Сценки знакомства пишут имя над репликой.
   final bool showName;
+
+  /// Фон закрывает сцену без полей по бокам, даже ценой среза сверху и
+  /// снизу ([roomFrame]).
+  final bool cover;
 
   /// Куда подошёл Финни, если не к [focus]: тот же список предметов. Комната
   /// S1 — предмет, по которому ребёнок нажал (Финни идёт туда, потом
@@ -492,7 +502,8 @@ class RoomScene extends StatelessWidget {
           box: Size(w, h),
           hires: hires,
           hasPet: petId != null,
-          petAwake: petAwake);
+          petAwake: petAwake,
+          cover: cover);
       final double k = frame.k, left = frame.left, top = frame.top;
       final double rw = slots.size.width * k;
       final double rh = slots.size.height * k;

@@ -17,7 +17,39 @@ class OnboardingScript {
     required this.scenes,
     required this.envelopes,
     required this.skip,
+    required this.ui,
+    required this.species,
+    required this.envelopesShort,
+    required this.planStep,
   });
+
+  /// Подписи знакомства, которые должны быть в `ui` (регистрация, кнопки,
+  /// план). Нет ключа — ошибка разбора с его именем.
+  static const List<String> uiKeys = <String>[
+    'step_of',
+    'back',
+    'nick_title',
+    'nick_text',
+    'nick_label',
+    'nick_hint',
+    'nick_help',
+    'look_title',
+    'look_help',
+    'name_label',
+    'boy',
+    'girl',
+    'look_tile',
+    'next',
+    'go',
+    'plan_done',
+    'to_room',
+    'scenes_title',
+    'pool',
+    'unallocated',
+    'plan_ready',
+    'bills',
+    'in_piggy',
+  ];
 
   static const String path = 'assets/content/world/onboarding.json';
 
@@ -31,6 +63,10 @@ class OnboardingScript {
     final Object? env = root['envelopes'];
     final Object? scenes = root['scenes'];
     final Object? skip = root['skip'];
+    final Object? ui = root['ui'];
+    final Object? species = root['species'];
+    final Object? short = root['envelopes_short'];
+    final Object? step = root['plan_step'];
     if (env is! Map<String, Object?>) {
       throw const FormatException('onboarding.json → envelopes: ждали объект');
     }
@@ -43,6 +79,20 @@ class OnboardingScript {
     String text(Object? v, String at) => v is String && v.isNotEmpty
         ? v
         : throw FormatException('onboarding.json → $at: ждали строку');
+    if (ui is! Map<String, Object?>) {
+      throw const FormatException('onboarding.json → ui: ждали объект');
+    }
+    if (species is! Map<String, Object?>) {
+      throw const FormatException('onboarding.json → species: ждали объект');
+    }
+    if (short is! Map<String, Object?>) {
+      throw const FormatException(
+          'onboarding.json → envelopes_short: ждали объект');
+    }
+    if (step is! int || step <= 0) {
+      throw const FormatException(
+          'onboarding.json → plan_step: ждали целое больше нуля');
+    }
     final List<OnboardingScene> list = <OnboardingScene>[
       for (int i = 0; i < scenes.length; i++)
         OnboardingScene._parse(scenes[i], 'scenes[$i]'),
@@ -61,6 +111,19 @@ class OnboardingScript {
         goal: text(env['goal'], 'envelopes.goal'),
       ),
       skip: skip,
+      ui: <String, String>{
+        for (final String k in uiKeys) k: text(ui[k], 'ui.$k'),
+      },
+      species: <String, String>{
+        for (final MapEntry<String, Object?> e in species.entries)
+          e.key: text(e.value, 'species.${e.key}'),
+      },
+      envelopesShort: (
+        need: text(short['need'], 'envelopes_short.need'),
+        want: text(short['want'], 'envelopes_short.want'),
+        goal: text(short['goal'], 'envelopes_short.goal'),
+      ),
+      planStep: step,
     );
   }
 
@@ -73,6 +136,23 @@ class OnboardingScript {
 
   /// Подпись кнопки «Пропустить».
   final String skip;
+
+  /// Подписи знакомства по ключам [uiKeys].
+  final Map<String, String> ui;
+
+  /// Названия видов Финни по id реестра (`finni-a1` → «Росток»).
+  final Map<String, String> species;
+
+  /// Смысл конвертов коротко — у степперов плана, в одну строку.
+  final ({String need, String want, String goal}) envelopesShort;
+
+  /// Шаг кнопок «−» и «+» в плане знакомства.
+  final int planStep;
+
+  /// Подпись [key] с подстановками [values] (`{n}`, `{left}`, …).
+  String t(String key,
+          [Map<String, String> values = const <String, String>{}]) =>
+      fillLine(ui[key] ?? key, values);
 
   /// Запасной сценарий, если `onboarding.json` не прочитался (битая сборка):
   /// без разговора — сразу план и цель, чтобы игра всё равно запустилась.
@@ -96,6 +176,34 @@ class OnboardingScript {
       goal: 'Отложить на мечту',
     ),
     skip: 'Пропустить',
+    ui: <String, String>{
+      'step_of': 'Шаг {n} из {total}',
+      'back': 'Назад',
+      'nick_title': 'Как тебя звать?',
+      'nick_text': 'Придумай ник.',
+      'nick_label': 'Ник',
+      'nick_hint': 'Ник',
+      'nick_help': 'Ник — игровое имя.',
+      'look_title': 'Финни',
+      'look_help': 'Выбери облик и имя.',
+      'name_label': 'Имя',
+      'boy': 'Мальчик',
+      'girl': 'Девочка',
+      'look_tile': '{species} {n}',
+      'next': 'Дальше',
+      'go': 'Дальше',
+      'plan_done': 'Готово',
+      'to_room': 'Дальше',
+      'scenes_title': 'Финни',
+      'pool': 'Пришло:',
+      'unallocated': 'Не разложено: {left}',
+      'plan_ready': 'План готов.',
+      'bills': 'счета {bill}',
+      'in_piggy': 'В копилке:',
+    },
+    species: <String, String>{},
+    envelopesShort: (need: 'нужное', want: 'желаемое', goal: 'отложить'),
+    planStep: 50,
   );
 
   /// Сценарий из [read]; файла нет или он битый — [fallback]. Ошибка не

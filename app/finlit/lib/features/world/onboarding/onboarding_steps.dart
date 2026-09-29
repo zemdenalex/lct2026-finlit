@@ -11,6 +11,7 @@ import '../../../domain/world/contract.dart';
 import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import 'onboarding_script.dart';
 import '../../../core/world_theme.dart';
 
 /// Регистрация S0 (ник, облик и имя) и то, что показывают сценки знакомства
@@ -21,21 +22,6 @@ const TextStyle _text =
     TextStyle(fontSize: 18, height: 1.4, color: WorldColors.text);
 const TextStyle _soft =
     TextStyle(fontSize: 16, height: 1.4, color: WorldColors.textSoft);
-
-/// Подсказка «?» для шага регистрации: 0 — ник, 1 — облик и имя. Сценки
-/// берут подсказку из `onboarding.json`.
-String registrationHint(int step) => switch (step) {
-      0 => 'Ник — игровое имя. Настоящее имя писать не надо.',
-      _ => 'Выбери, мальчик это или девочка, зверька и цвет — Финни сразу '
-          'покажет облик. Имя можно оставить «Финни».',
-    };
-
-/// Названия видов Финни (`assets/registry.json → finni`).
-const Map<String, String> _speciesTitles = <String, String>{
-  'finni-a1': 'Росток',
-  'finni-a2': 'Енот',
-  'finni-a3': 'Бурундук',
-};
 
 /// Виды, если реестр ещё не загрузился.
 const List<String> _speciesFallback = <String>[
@@ -63,16 +49,20 @@ class StepBar extends StatelessWidget {
     super.key,
     required this.step,
     required this.total,
+    required this.label,
     this.padding = const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.sm),
   });
 
   final int step;
   final int total;
+
+  /// Для TalkBack: «Шаг 1 из 2» (`onboarding.json → ui.step_of`).
+  final String label;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Шаг ${step + 1} из $total',
+        label: label,
         excludeSemantics: true,
         child: Padding(
           padding: padding,
@@ -224,15 +214,20 @@ class _Decision extends StatelessWidget {
 
 class NickStep extends StatelessWidget {
   const NickStep(
-      {super.key, required this.controller, required this.onChanged});
+      {super.key,
+      required this.ui,
+      required this.controller,
+      required this.onChanged});
 
+  /// Подписи — из `onboarding.json → ui`.
+  final OnboardingScript ui;
   final TextEditingController controller;
   final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) => _Page(
-        title: 'Как тебя звать?',
-        text: 'Придумай ник. Не настоящее имя — игровое.',
+        title: ui.t('nick_title'),
+        text: ui.t('nick_text'),
         children: <Widget>[
           TextField(
             key: const ValueKey<String>('onboarding-nick'),
@@ -241,9 +236,9 @@ class NickStep extends StatelessWidget {
             maxLengthEnforcement: MaxLengthEnforcement.enforced,
             textCapitalization: TextCapitalization.sentences,
             style: _text,
-            decoration: const InputDecoration(
-              labelText: 'Ник',
-              hintText: 'Например, Звёздочка',
+            decoration: InputDecoration(
+              labelText: ui.t('nick_label'),
+              hintText: ui.t('nick_hint'),
             ),
             onChanged: (_) => onChanged(),
           ),
@@ -256,6 +251,7 @@ class NickStep extends StatelessWidget {
 class LookStep extends StatelessWidget {
   const LookStep({
     super.key,
+    required this.ui,
     required this.registry,
     required this.profile,
     required this.name,
@@ -264,6 +260,8 @@ class LookStep extends StatelessWidget {
     this.showArt = true,
   });
 
+  /// Подписи и названия видов — из `onboarding.json`.
+  final OnboardingScript ui;
   final AssetRegistry? registry;
   final WorldProfile profile;
   final TextEditingController name;
@@ -280,7 +278,7 @@ class LookStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> species = registry?.ids('finni') ?? _speciesFallback;
     return _Page(
-      title: 'Какой он, Финни?',
+      title: ui.t('look_title'),
       children: <Widget>[
         // Имя — рядом с превью, над плитками: на 360 × 640 его видно без
         // прокрутки (ТЗ 2.5.2.2, Приложение А шаг 3).
@@ -299,7 +297,7 @@ class LookStep extends StatelessWidget {
                 maxLengthEnforcement: MaxLengthEnforcement.enforced,
                 textCapitalization: TextCapitalization.sentences,
                 style: _text,
-                decoration: const InputDecoration(labelText: 'Имя героя'),
+                decoration: InputDecoration(labelText: ui.t('name_label')),
               ),
             ),
           ],
@@ -308,8 +306,8 @@ class LookStep extends StatelessWidget {
         Row(
           children: <Widget>[
             for (final (FinniGender g, String title) in <(FinniGender, String)>[
-              (FinniGender.boy, 'Мальчик'),
-              (FinniGender.girl, 'Девочка'),
+              (FinniGender.boy, ui.t('boy')),
+              (FinniGender.girl, ui.t('girl')),
             ]) ...<Widget>[
               if (g != FinniGender.boy) const SizedBox(width: Gap.sm),
               Expanded(
@@ -325,7 +323,7 @@ class LookStep extends StatelessWidget {
         ),
         const SizedBox(height: Gap.sm),
         for (final String s in species) ...<Widget>[
-          Text(_speciesTitles[s] ?? s, style: _soft),
+          Text(ui.species[s] ?? s, style: _soft),
           const SizedBox(height: Gap.xs),
           Row(
             children: <Widget>[
@@ -335,7 +333,10 @@ class LookStep extends StatelessWidget {
                   child: _LookTile(
                     key: ValueKey<String>('look:$s:$look'),
                     path: _lookPath(s, look),
-                    label: '${_speciesTitles[s] ?? s}, цвет $look',
+                    label: ui.t('look_tile', <String, String>{
+                      'species': ui.species[s] ?? s,
+                      'n': '$look',
+                    }),
                     selected: profile.species == s && profile.look == look,
                     onTap: () => onPick(s, look),
                   ),
@@ -485,9 +486,9 @@ class _LookTile extends StatelessWidget {
 class PlanEditor extends StatelessWidget {
   const PlanEditor({
     super.key,
+    required this.ui,
     required this.snapshot,
     required this.planning,
-    required this.meanings,
     required this.needs,
     required this.wants,
     required this.goal,
@@ -499,15 +500,13 @@ class PlanEditor extends StatelessWidget {
   /// Ждёт ли мир плана. Нет — план уже подтверждён, видно только итог.
   final bool planning;
 
-  /// Смысл НУЖНО, ХОЧУ, ЦЕЛЬ — из `onboarding.json → envelopes`.
-  final ({String need, String want, String goal}) meanings;
+  /// Подписи, смысл конвертов коротко и шаг «−» / «+» — из
+  /// `onboarding.json`.
+  final OnboardingScript ui;
   final int needs;
   final int wants;
   final int goal;
   final void Function(int needs, int wants, int goal) onChange;
-
-  /// На сколько меняют сумму «−» и «+» (подстановка `{step}` в подсказке).
-  static const int step = 50;
 
   @override
   Widget build(BuildContext context) {
@@ -515,7 +514,7 @@ class PlanEditor extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('План недели готов.', style: _text),
+          Text(ui.t('plan_ready'), style: _text),
           const SizedBox(height: Gap.xs),
           Wrap(
             spacing: Gap.md,
@@ -529,49 +528,81 @@ class PlanEditor extends StatelessWidget {
         ],
       );
     }
+    final int step = ui.planStep;
     final int pool = snapshot.unallocated;
     final int left = pool - needs - wants - goal;
+    // Альбомная: три конверта в ряд — все видны без прокрутки (ревью
+    // 29.09). Портрет: три компактные строки.
+    final bool row = WorldLayout.isLandscape(context);
+    final List<Widget> steppers = <Widget>[
+      _Stepper(
+        id: 'need',
+        title: 'НУЖНО',
+        // Счета — в реплике Финни; в альбомном ряду место только на смысл.
+        hint: row
+            ? ui.envelopesShort.need
+            : '${ui.envelopesShort.need}, ${ui.t('bills', <String, String>{
+                    'bill': '${snapshot.weeklyBill}'
+                  })}',
+        color: WorldColors.needs,
+        value: needs,
+        step: step,
+        column: row,
+        canAdd: left >= step,
+        onSet: (int v) => onChange(v, wants, goal),
+      ),
+      _Stepper(
+        id: 'want',
+        title: 'ХОЧУ',
+        hint: ui.envelopesShort.want,
+        color: WorldColors.wants,
+        value: wants,
+        step: step,
+        column: row,
+        canAdd: left >= step,
+        onSet: (int v) => onChange(needs, v, goal),
+      ),
+      _Stepper(
+        id: 'goal',
+        title: 'ЦЕЛЬ',
+        hint: ui.envelopesShort.goal,
+        color: WorldColors.goal,
+        value: goal,
+        step: step,
+        column: row,
+        canAdd: left >= step,
+        onSet: (int v) => onChange(needs, wants, v),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            const Flexible(child: Text('Пришло:', style: _text)),
-            const SizedBox(width: Gap.sm),
-            Coins(pool, size: 22),
-          ],
-        ),
-        const SizedBox(height: Gap.xs),
-        _Stepper(
-          id: 'need',
-          title: 'НУЖНО',
-          hint: '${meanings.need}. Счета: ${snapshot.weeklyBill}',
-          color: WorldColors.needs,
-          value: needs,
-          canAdd: left >= step,
-          onSet: (int v) => onChange(v, wants, goal),
-        ),
-        _Stepper(
-          id: 'want',
-          title: 'ХОЧУ',
-          hint: meanings.want,
-          color: WorldColors.wants,
-          value: wants,
-          canAdd: left >= step,
-          onSet: (int v) => onChange(needs, v, goal),
-        ),
-        _Stepper(
-          id: 'goal',
-          title: 'ЦЕЛЬ',
-          hint: '${meanings.goal}. Уже есть: ${snapshot.goal}',
-          color: WorldColors.goal,
-          value: goal,
-          canAdd: left >= step,
-          onSet: (int v) => onChange(needs, wants, v),
-        ),
+        // Сколько пришло — и в реплике; в альбомной высоты на строку нет.
+        if (!row) ...<Widget>[
+          Row(
+            children: <Widget>[
+              Flexible(child: Text(ui.t('pool'), style: _text)),
+              const SizedBox(width: Gap.sm),
+              Coins(pool, size: 22),
+            ],
+          ),
+          const SizedBox(height: Gap.xs),
+        ],
+        if (row)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (int i = 0; i < steppers.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: Gap.xs),
+                Expanded(child: steppers[i]),
+              ],
+            ],
+          )
+        else
+          ...steppers,
         Text(
           left > 0
-              ? 'Не разложено: $left — останется в кошельке.'
+              ? ui.t('unallocated', <String, String>{'left': '$left'})
               : planAllSpentLine,
           style: _soft,
         ),
@@ -598,80 +629,102 @@ class _Sum extends StatelessWidget {
       );
 }
 
+/// Конверт плана: название и смысл коротко, «−», сумма, «+».
+///
+/// [column] — альбомная: конверты в ряд, название над кнопками. Иначе —
+/// одна строка: название слева, кнопки справа. Смысл — 14 sp под названием.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.id,
     required this.title,
+    required this.hint,
     required this.color,
     required this.value,
+    required this.step,
+    required this.column,
     required this.canAdd,
     required this.onSet,
-    this.hint,
   });
 
   final String id;
   final String title;
-  final String? hint;
+  final String hint;
   final Color color;
   final int value;
+  final int step;
+  final bool column;
   final bool canAdd;
   final ValueChanged<int> onSet;
 
+  static const TextStyle _hintStyle =
+      TextStyle(fontSize: 14, height: 1.2, color: WorldColors.textSoft);
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: Gap.sm),
-        child: Panel(
-          padding:
-              const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
-          edge: color,
-          // Смысл конверта — под рядом во всю ширину: рядом с кнопками в
-          // узкой панели он ломался по слову на строку.
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                      child:
-                          Text(title, style: AppType.title(16, color: color))),
-                  _RoundButton(
-                    key: ValueKey<String>('minus:$id'),
-                    icon: Icons.remove,
-                    label: '$title: меньше',
-                    onTap: value >= PlanEditor.step
-                        ? () => onSet(value - PlanEditor.step)
-                        : null,
-                  ),
-                  SizedBox(
-                    width: 64,
-                    // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('$value',
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          style: AppType.number(18, color: WorldColors.text)),
-                    ),
-                  ),
-                  _RoundButton(
-                    key: ValueKey<String>('plus:$id'),
-                    icon: Icons.add,
-                    label: '$title: больше',
-                    onTap: canAdd
-                        ? () => onSet(value + PlanEditor.step)
-                        : () => ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(const SnackBar(
-                              key: ValueKey<String>('plan:full'),
-                              content: Text(planAllSpentHint))),
-                  ),
-                ],
-              ),
-              if (hint != null) Text(hint!, style: _soft),
-            ],
+  Widget build(BuildContext context) {
+    final Widget label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(title, style: AppType.title(16, color: color)),
+        Text(hint, style: _hintStyle),
+      ],
+    );
+    final Widget buttons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _RoundButton(
+          key: ValueKey<String>('minus:$id'),
+          icon: Icons.remove,
+          label: '$title: меньше',
+          onTap: value >= step ? () => onSet(value - step) : null,
+        ),
+        SizedBox(
+          width: column ? 34 : 56,
+          // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('$value',
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: AppType.number(18, color: WorldColors.text)),
           ),
         ),
-      );
+        _RoundButton(
+          key: ValueKey<String>('plus:$id'),
+          icon: Icons.add,
+          label: '$title: больше',
+          onTap: canAdd
+              ? () => onSet(value + step)
+              : () => ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(const SnackBar(
+                    key: ValueKey<String>('plan:full'),
+                    content: Text(planAllSpentHint))),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Gap.xs),
+      child: Panel(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: 2),
+        edge: color,
+        child: column
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  label,
+                  FittedBox(fit: BoxFit.scaleDown, child: buttons),
+                ],
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(child: label),
+                  buttons,
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 class _RoundButton extends StatelessWidget {
@@ -698,6 +751,7 @@ class _RoundButton extends StatelessWidget {
 class GoalPicker extends StatelessWidget {
   const GoalPicker({
     super.key,
+    required this.ui,
     required this.saved,
     required this.goals,
     required this.chosen,
@@ -705,6 +759,8 @@ class GoalPicker extends StatelessWidget {
     required this.onChoose,
   });
 
+  /// Подписи — из `onboarding.json → ui`.
+  final OnboardingScript ui;
   final int saved;
 
   /// Цели с названием и ценой — из каталога мира ([onboardingGoals]).
@@ -719,7 +775,7 @@ class GoalPicker extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Flexible(child: Text('В копилке:', style: _text)),
+              Flexible(child: Text(ui.t('in_piggy'), style: _text)),
               const SizedBox(width: Gap.sm),
               Coins(saved, size: 22),
             ],
