@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// причина настроения не называет застой или рост.
 ///
 /// Стадии отключены порогами 100 и 200: переезд — тоже рост, и он бы
-/// смешался с проверкой заработка.
+/// смешался с проверкой заработка. Домашнее меню — котлета с картошкой
+/// (😊 +1 за приём, три приёма дома — +3 в итогах): с простой кашей
+/// (😊 0) неделя роста остывала бы в ноль и причина «рост» не называлась бы.
 void weekGrowthScenario(World Function(WorldConfig config) newWorld) {
   const WorldConfig noStages = WorldConfig(stageMinPoints: <int>[0, 100, 200]);
 
@@ -20,19 +22,19 @@ void weekGrowthScenario(World Function(WorldConfig config) newWorld) {
       'неделей подряд', () {
     final World w = newWorld(noStages);
     _week(w);
-    expect(w.snapshot.happiness, 46,
-        reason: '50 − 2 дня + 3 сон + 1 еда − 6 остывание; неделя 1 — без '
-            'проверки роста');
+    expect(w.snapshot.happiness, 48,
+        reason: '50 − 2 дня + 3 сон + 3 еда дома − 6 остывание; неделя 1 — '
+            'без проверки роста');
 
     _week(w);
     expect(w.snapshot.moodReason.code, 'mood.stagnation');
-    expect(w.snapshot.happiness, 42,
+    expect(w.snapshot.happiness, 44,
         reason:
-            '46 − 2 + 3 + 1 − 3 застой − 3 остывание (6 + 0,7 × (46 − 50))');
+            '48 − 2 + 3 + 3 − 3 застой − 5 остывание (6 + 0,7 × (48 − 50))');
 
     _week(w);
-    expect(w.snapshot.happiness, 38,
-        reason: 'вторая неделя застоя подряд: −6; остывание при 😊 42 — 0');
+    expect(w.snapshot.happiness, 40,
+        reason: 'вторая неделя застоя подряд: −6; остывание при 😊 44 — 2');
   });
 
   test('P7: неделя роста — заработал больше или отложил на цель — радует', () {
@@ -44,8 +46,8 @@ void weekGrowthScenario(World Function(WorldConfig config) newWorld) {
     _week(earned);
     _week(earned, jobs: const <String>['consultant', 'consultant', 'gardener']);
     expect(earned.snapshot.moodReason.code, 'mood.growth');
-    expect(earned.snapshot.happiness, 46,
-        reason: '46 − 3 дня + 3 сон + 1 еда + 2 рост − 3 остывание');
+    expect(earned.snapshot.happiness, 48,
+        reason: '48 − 3 дня + 3 сон + 3 еда + 2 рост − 5 остывание');
 
     final World saved = newWorld(noStages);
     _week(saved);
@@ -63,6 +65,7 @@ void _week(World w,
     int goal = 0}) {
   final WorldResult start = w.startWeek();
   expect(start.ok, isTrue, reason: start.reason);
+  expect(w.chooseFood('food_regular').ok, isTrue);
   expect(w.plan(needs: 400 - goal, wants: 0, goal: goal).ok, isTrue);
   for (final String job in jobs) {
     final WorldResult r = w.completeJob(job, score: 0);

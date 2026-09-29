@@ -52,14 +52,20 @@ class FoodOption {
     required this.name,
     required this.price,
     required this.happiness,
-    required this.energyNextWeek,
+    required this.energyNow,
   });
 
   final String id;
   final String name;
+
+  /// Монет за один приём пищи.
   final int price;
+
+  /// Вкус: 😊 сразу, когда Финни поел.
   final int happiness;
-  final double energyNextWeek;
+
+  /// Польза: ⚡ сразу, когда Финни поел (`energy_now`).
+  final double energyNow;
 }
 
 class HomeOption {
@@ -357,6 +363,7 @@ class EconomyContent {
     required this.leisureWeeklyCap,
     required this.goalReachedBonus,
     required this.food,
+    required this.mealsPerWeek,
     required this.homeStart,
     required this.homes,
     required this.petsHappinessTotalCap,
@@ -428,6 +435,9 @@ class EconomyContent {
   final int goalReachedBonus;
 
   final List<FoodOption> food;
+
+  /// `food.meals_per_week`: сколько раз за неделю Финни ест.
+  final int mealsPerWeek;
   final String homeStart;
   final List<HomeOption> homes;
   final int petsHappinessTotalCap;
@@ -586,7 +596,7 @@ EconomyContent _parseEconomy(_Node r) {
           name: o['name'].string,
           price: o['price'].integer,
           happiness: o['happiness'].integer,
-          energyNextWeek: o['energy_next_week'].number,
+          energyNow: o['energy_now'].number,
         ),
       )
       .toList();
@@ -807,6 +817,7 @@ EconomyContent _parseEconomy(_Node r) {
     leisureWeeklyCap: hap['leisure_weekly_cap'].integer,
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,
+    mealsPerWeek: r['food']['meals_per_week'].integer,
     homeStart: homeStartNode.string,
     homes: homes,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,

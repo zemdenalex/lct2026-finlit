@@ -144,6 +144,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     // простой еды, на которую понижает правило нехватки.
     startFoodId: simpleFoodId,
     startHomeId: e.homeStart,
+    mealsPerWeek: e.mealsPerWeek,
     maxShiftsPerWeek: e.maxShiftsPerWeek,
     maxShiftsPerJobPerWeek: e.maxShiftsPerJobPerWeek,
     experienceGrowth: e.experienceMultPerShift,
@@ -173,7 +174,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           title: f.name,
           price: f.price,
           happiness: f.happiness,
-          energyNextWeek: f.energyNextWeek,
+          energyNow: f.energyNow,
         ),
     ],
     homes: <WorldHome>[

@@ -59,6 +59,7 @@ Map<String, Object?> _numbers(WorldConfig c) => <String, Object?>{
       ],
       'ids': <Object>[c.simpleFoodId, c.startFoodId, c.startHomeId, c.snackId],
       'shifts': <int>[c.maxShiftsPerWeek, c.maxShiftsPerJobPerWeek],
+      'meals': c.mealsPerWeek,
       'p1': <Object>[
         c.experienceGrowth,
         c.goodScoreMin,
@@ -81,7 +82,7 @@ Map<String, Object?> _numbers(WorldConfig c) => <String, Object?>{
       ],
       'foods': <String>[
         for (final WorldFood f in c.foods)
-          '${f.id} ${f.price} ${f.happiness} ${f.energyNextWeek}',
+          '${f.id} ${f.price} ${f.happiness} ${f.energyNow}',
       ],
       'homes': <String>[
         for (final WorldHome h in c.homes)

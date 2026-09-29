@@ -66,6 +66,38 @@ String _text(WidgetTester tester, String key) => tester
 
 void main() {
   forEachWorld((WorldKind kind) {
+    // Ловит: карточка еды без шкал пользы и вкуса, «Съесть» ест без
+    // подтверждения или диалог не называет цену, ⚡ и 😊 до еды (ТЗ 2.5.6,
+    // 2.5.6.2; Денис 29.09, 938).
+    testWidgets('еда: шкалы на карточке, «Съесть» — с ценой, ⚡ и 😊 до еды',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+      ok(w.leisure('park'));
+      final WorldCatalogItem fish = w.catalogItem('food_fish')!;
+      await _pump(tester, const WorldShopScreen(), w);
+
+      expect(find.byKey(const ValueKey<String>('scale:energy:food_fish')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('scale:taste:food_fish')),
+          findsOneWidget);
+      expect(_text(tester, 'card:food_fish'), contains('${fish.price}'));
+
+      await _tap(tester, 'eat:food_fish');
+      expect(w.snapshot.mealsThisWeek, 0, reason: 'до подтверждения не едим');
+      final String dialog = tester
+          .widgetList<Text>(find.descendant(
+              of: find.byType(AlertDialog), matching: find.byType(Text)))
+          .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .join(' ');
+      expect(dialog, contains('${fish.price}'));
+      expect(dialog, contains('НУЖНО'));
+      await _tap(tester, 'confirm:yes');
+      expect(w.snapshot.mealsThisWeek, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     // Ловит: превью счёта врёт — ребёнок покупает питомца, а со следующей
     // недели счёт другой, чем ему показали до покупки.
     testWidgets('превью счёта недели = счёт мира через неделю после питомца',

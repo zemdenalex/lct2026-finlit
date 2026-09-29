@@ -12,25 +12,31 @@ library;
 
 import 'world_events.dart';
 
-/// Уровень еды недели (`food.options[]`).
+/// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
+/// и польза (⚡ сразу). Финни ест [WorldConfig.mealsPerWeek] раз в неделю;
+/// что ребёнок не выбрал сам, Финни ест дома в конце недели — это
+/// домашнее меню (`WorldState.foodId`, по умолчанию самое простое блюдо).
 class WorldFood {
   const WorldFood({
     required this.id,
     required this.title,
     required this.price,
     required this.happiness,
-    required this.energyNextWeek,
+    required this.energyNow,
   });
 
   final String id;
   final String title;
+
+  /// Монет за один приём.
   final int price;
 
-  /// 😊 за неделю, когда эта еда съедена.
+  /// Вкус: 😊 за один приём.
   final int happiness;
 
-  /// ⚡ на следующую неделю.
-  final double energyNextWeek;
+  /// Польза: ⚡ за один приём — сразу, если съедено посреди недели, и на
+  /// следующую неделю, если съедено дома в итогах.
+  final double energyNow;
 }
 
 /// Жильё (`homes.options[]`). Цена 0 — стартовое, не цель.
@@ -180,6 +186,7 @@ class WorldConfig {
     this.simpleFoodId = 'food_simple',
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
+    this.mealsPerWeek = 3,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.02,
@@ -285,6 +292,10 @@ class WorldConfig {
   final String startFoodId;
   final String startHomeId;
 
+  /// `food.meals_per_week`: сколько раз за неделю Финни ест. Приёмы, которые
+  /// ребёнок не выбрал сам, входят в счёт недели по цене домашнего меню.
+  final int mealsPerWeek;
+
   // ── работа ──
   /// Не больше стольких смен за неделю всего (P8: 4).
   final int maxShiftsPerWeek;
@@ -385,25 +396,50 @@ class WorldConfig {
 
   // ─────────────────────── значения по умолчанию: v13 ───────────────────────
 
+  /// Блюда v0.5 (Денис 29.09, сообщение 938): цена · 😊 · ⚡ за один приём.
   static const List<WorldFood> _foods = <WorldFood>[
     WorldFood(
         id: 'food_simple',
-        title: 'Простая еда',
-        price: 200,
-        happiness: 1,
-        energyNextWeek: 0),
+        title: 'Каша с хлебом',
+        price: 70,
+        happiness: 0,
+        energyNow: 0.5),
+    WorldFood(
+        id: 'food_soup',
+        title: 'Суп с хлебом',
+        price: 90,
+        happiness: 0,
+        energyNow: 1),
     WorldFood(
         id: 'food_regular',
-        title: 'Обычная еда',
-        price: 300,
+        title: 'Котлета с картошкой',
+        price: 120,
+        happiness: 1,
+        energyNow: 1),
+    WorldFood(
+        id: 'food_syrniki',
+        title: 'Сырники с ягодами',
+        price: 150,
+        happiness: 2,
+        energyNow: 1),
+    WorldFood(
+        id: 'food_burger',
+        title: 'Бургер с картошкой',
+        price: 160,
         happiness: 3,
-        energyNextWeek: 1),
+        energyNow: 0),
     WorldFood(
         id: 'food_tasty',
-        title: 'Вкусная еда',
-        price: 450,
-        happiness: 7,
-        energyNextWeek: 2),
+        title: 'Пицца',
+        price: 200,
+        happiness: 4,
+        energyNow: 0.5),
+    WorldFood(
+        id: 'food_fish',
+        title: 'Рыба с овощами',
+        price: 230,
+        happiness: 3,
+        energyNow: 1.5),
   ];
 
   static const List<WorldHome> _homes = <WorldHome>[

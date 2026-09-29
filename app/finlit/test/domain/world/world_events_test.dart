@@ -295,9 +295,16 @@ void main() {
     expect(w.pendingEvent?.id, 'piggy_challenge');
     expect(w.resolveEvent('join_small').ok, isTrue);
     _nextWeek(w, wants: 100); // неделя 4: первый повтор челленджа
-    for (final String job in <String>['cashier', 'gardener', 'gardener']) {
+    // Три смены и парк: с ⚡ домашних обедов прошлой недели (+1,5) неделя
+    // начинается выше, и в окно 3–5 ⚡ события попадаем после парка.
+    for (final WorldResult Function() act in <WorldResult Function()>[
+      () => w.completeJob('cashier', score: 0),
+      () => w.completeJob('gardener', score: 0),
+      () => w.completeJob('gardener', score: 0),
+      () => w.leisure('park'),
+    ]) {
       if (w.pendingEvent != null) break;
-      expect(w.completeJob(job, score: 0).ok, isTrue);
+      expect(act().ok, isTrue);
     }
     expect(w.pendingEvent?.id, 'tired_but_good_shift');
 

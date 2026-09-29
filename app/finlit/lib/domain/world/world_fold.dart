@@ -53,6 +53,7 @@ class WorldState {
   int experience = 0;
 
   // ── выборы и владение ──
+  /// Домашнее меню: что Финни ест в итогах недели за невыбранные приёмы.
   String foodId;
 
   /// Где Финни живёт сейчас (последний купленный дом).
@@ -82,6 +83,9 @@ class WorldState {
   bool parentBonusThisWeek = false;
   int leisureHappinessThisWeek = 0;
   int snacksThisWeek = 0;
+
+  /// Сколько раз Финни поел на этой неделе ([WorldLedgerKind.mealEaten]).
+  int mealsThisWeek = 0;
   int incomeThisWeek = 0;
 
   /// Заработок недели для проверки роста (P7): оплата смен и деньги событий,
@@ -177,7 +181,14 @@ class WorldState {
   int get petFoodBill =>
       feedingPets.fold<int>(0, (int a, WorldPet p) => a + p.foodPerWeek);
 
-  int get foodBill => config.food(foodId)?.price ?? 0;
+  /// Приёмов пищи до конца недели: их Финни съест дома в итогах.
+  int get mealsLeft => config.mealsPerWeek > mealsThisWeek
+      ? config.mealsPerWeek - mealsThisWeek
+      : 0;
+
+  /// Еда в счёте недели: оставшиеся приёмы по цене домашнего меню. Блюда,
+  /// съеденные посреди недели, уже оплачены.
+  int get foodBill => (config.food(foodId)?.price ?? 0) * mealsLeft;
 
   int get rentBill => config.home(rentHomeId)?.weeklyCost ?? 0;
 
@@ -210,6 +221,8 @@ class WorldState {
         foodId: foodId,
         daysThisWeek: day - dayAtWeekStart,
         snacksThisWeek: snacksThisWeek,
+        mealsThisWeek: mealsThisWeek,
+        mealsPerWeek: config.mealsPerWeek,
       );
 
   /// Свернуть журнал с нуля.
@@ -264,6 +277,7 @@ class WorldState {
       parentBonusThisWeek = false;
       leisureHappinessThisWeek = 0;
       snacksThisWeek = 0;
+      mealsThisWeek = 0;
       depositsThisWeek = 0;
       incomeThisWeek = 0;
       carryNextWeek = 0;
@@ -330,6 +344,9 @@ class WorldState {
       lastTapDay = day;
     } else if (k == LedgerKind.purchase) {
       if (a['itemId'] == config.snackId) snacksThisWeek++;
+    } else if (k == WorldLedgerKind.mealEaten) {
+      // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
+      mealsThisWeek++;
     } else if (k == WorldLedgerKind.petBought ||
         k == WorldLedgerKind.transportBought ||
         k == WorldLedgerKind.homeBought ||

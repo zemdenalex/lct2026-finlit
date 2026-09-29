@@ -100,6 +100,9 @@ List<WeekPlanFact> foldWeekHistory(
       t.saved += e.goal;
     } else if (k == WorldLedgerKind.billPaid) {
       t.bills += a['amount'] as int? ?? 0;
+    } else if (k == WorldLedgerKind.mealEaten) {
+      // Еда посреди недели — обязательная трата: факт НУЖНО, как счёт.
+      t.bills += a['price'] as int? ?? 0;
     } else if (k == LedgerKind.periodClosed) {
       t.billsPaid = true;
     } else if (k == LedgerKind.purchase || k == WorldLedgerKind.itemOwned) {

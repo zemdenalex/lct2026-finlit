@@ -90,6 +90,31 @@ void main() {
     expect(c.events.length, greaterThanOrEqualTo(8));
   });
 
+  // Защищает: выбор еды — компромисс, а не «правильная кнопка» (ТЗ §8.4,
+  // Денис 29.09, 938): ни одно блюдо не лучше другого сразу по цене, вкусу и
+  // пользе. Уронит: правка economy.json, после которой одно блюдо не хуже
+  // другого по всем трём шкалам и лучше хотя бы по одной; блюд меньше шести.
+  test('еда: ни одно блюдо не лучше другого по всем трём шкалам', () async {
+    final WorldContent c = parse(await realTexts());
+    final List<FoodOption> food = c.economy.food;
+    expect(food.length, greaterThanOrEqualTo(6));
+    expect(c.economy.mealsPerWeek, greaterThan(0));
+    final List<String> dominated = <String>[];
+    for (final FoodOption a in food) {
+      for (final FoodOption b in food) {
+        if (identical(a, b)) continue;
+        final bool noWorse = a.price <= b.price &&
+            a.happiness >= b.happiness &&
+            a.energyNow >= b.energyNow;
+        final bool better = a.price < b.price ||
+            a.happiness > b.happiness ||
+            a.energyNow > b.energyNow;
+        if (noWorse && better) dominated.add('${a.id} лучше ${b.id}');
+      }
+    }
+    expect(dominated, isEmpty);
+  });
+
   test('копия в assets совпадает с content/ в корне репозитория', () async {
     // Правят content/, а в сборку едет assets/: забытая копия — это игра
     // на старых числах при зелёном симуляторе.

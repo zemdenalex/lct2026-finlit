@@ -5,7 +5,7 @@ status: "🟡"
 depends_on: ["state-model", "content-contract"]
 related: ["week-loop", "actions-living", "jobs-board", "bills-shortfall", "open-questions"]
 tz: ["2.5.10.3", "3.4.7"]
-content: ["economy.json → energy.base_per_week", "economy.json → energy.living_drain_per_action", "economy.json → energy.sleep", "economy.json → energy.exhausted", "economy.json → energy.snack", "economy.json → happiness.start", "economy.json → happiness.neutral", "economy.json → happiness.pay_mult", "economy.json → happiness.energy_cost_mult", "economy.json → happiness.weekly_decay", "economy.json → happiness.leisure_weekly_cap", "economy.json → happiness.goal_reached_bonus", "economy.json → food.options[].energy_next_week", "economy.json → homes.options[].energy_per_week", "economy.json → pets.happiness_total_cap"]
+content: ["economy.json → energy.base_per_week", "economy.json → energy.living_drain_per_action", "economy.json → energy.sleep", "economy.json → energy.exhausted", "economy.json → energy.snack", "economy.json → happiness.start", "economy.json → happiness.neutral", "economy.json → happiness.pay_mult", "economy.json → happiness.energy_cost_mult", "economy.json → happiness.weekly_decay", "economy.json → happiness.leisure_weekly_cap", "economy.json → happiness.goal_reached_bonus", "economy.json → food.options[].energy_now", "economy.json → homes.options[].energy_per_week", "economy.json → pets.happiness_total_cap"]
 code: ["extend: app/finlit/lib/domain/ledger/ledger_fold.dart", "replace: app/finlit/lib/domain/models/pet.dart (PetMeters)"]
 ---
 
@@ -34,7 +34,7 @@ code: ["extend: app/finlit/lib/domain/ledger/ledger_fold.dart", "replace: app/fi
 
 | Величина | Формула |
 |---|---|
-| ⚡ на неделю | `energy.base_per_week + homes.options[homeId].energy_per_week + food.options[прошлой недели].energy_next_week + (прошлая неделя закрыта «Спать» с бонусом ? energy.sleep.carry_next_week : 0)` + перки питомцев (`sleep_carry_delta`) |
+| ⚡ на неделю | `energy.base_per_week + homes.options[homeId].energy_per_week + food.options[домашнее меню].energy_now × невыбранные приёмы прошлой недели + (прошлая неделя закрыта «Спать» с бонусом ? energy.sleep.carry_next_week : 0)` + перки питомцев (`sleep_carry_delta`) |
 | «На жизнь» | каждое действие = игровой день, −`energy.living_drain_per_action` сверх цены |
 | Множитель ⚡-цены от 😊 | `clamp(1 − happiness.energy_cost_mult.per_point × (h − happiness.neutral), .min, .max)`; «на жизнь» не меняется |
 | Множитель оплаты от 😊 | `clamp(1 + happiness.pay_mult.per_point × (h − happiness.neutral), .min, .max)` |

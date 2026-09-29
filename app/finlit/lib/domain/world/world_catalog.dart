@@ -80,9 +80,10 @@ List<WorldCatalogItem> catalogFromConfig(
         title: f.title,
         category: WorldCatalogCategory.food,
         price: f.price,
-        weeklyCost: f.price,
+        weeklyCost: f.price * c.mealsPerWeek,
         happiness: f.happiness,
-        energy: f.energyNextWeek,
+        energy: f.energyNow,
+        weeklyLimit: c.mealsPerWeek,
       ),
     for (final WorldLeisure l in c.leisure)
       WorldCatalogItem(

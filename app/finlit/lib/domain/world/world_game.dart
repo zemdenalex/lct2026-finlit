@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
+import '../phrases.dart';
 import 'contract.dart';
 import 'onboarding_keeper.dart';
 import 'week_bills.dart';
@@ -392,6 +393,7 @@ class WorldGame implements World {
         goal: _state.goal,
         petFood: _state.petFoodBill,
         foodId: _state.foodId,
+        meals: _state.mealsLeft,
         rent: _state.rentBill,
         extra: _state.extraBill,
         takeFromGoal: takeFromGoal,
@@ -1071,6 +1073,8 @@ class WorldGame implements World {
           return _phaseBlock('chooseFood');
         }
         return null;
+      case WorldAction.eat:
+        return _eatBlock(key);
       case WorldAction.job:
         if (p != WeekPhase.living) return _phaseBlock('job');
         final WorldJob? job = config.job(key, variant);
@@ -1144,6 +1148,38 @@ class WorldGame implements World {
       return BlockReason(
           'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
           nextStep: 'Смена на работе или подождать неделю');
+    }
+    return null;
+  }
+
+  /// Почему сейчас нельзя поесть [foodId]: фаза → блюдо → приёмы недели →
+  /// деньги. Не хватает — называем, что можно подешевле (ТЗ 2.5.6.4).
+  BlockReason? _eatBlock(String foodId) {
+    final WorldFood? f = config.food(foodId);
+    if (f == null) {
+      return BlockReason('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    if (_state.phase != WeekPhase.living) return _phaseBlock('eat');
+    if (_state.mealsLeft == 0) {
+      return BlockReason(
+          'eat.limit',
+          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          nextStep: 'Новая неделя — новые обеды');
+    }
+    final int pockets = _state.pockets;
+    if (pockets < f.price) {
+      WorldFood? cheaper;
+      for (final WorldFood o in config.foods) {
+        if (o.price <= pockets &&
+            (cheaper == null || o.price > cheaper.price)) {
+          cheaper = o;
+        }
+      }
+      return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
+          nextStep: cheaper == null
+              ? 'Смена на работе — или Финни поест дома в конце недели'
+              : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
   }
@@ -1299,7 +1335,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'food.chosen',
-      reason: '${food.title} на неделю — ${food.price}. '
+      reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: ${_state.weeklyBill}.',
     );
   }
@@ -1367,6 +1403,54 @@ class WorldGame implements World {
       coins: pay,
       energy: -spent,
       happiness: _state.happiness - happinessBefore,
+    );
+  }
+
+  @override
+  WorldResult eat(String foodId) {
+    final BlockReason? block = canDo(WorldAction.eat, id: foodId);
+    if (block != null) return block.refusal;
+    final WorldFood f = config.food(foodId)!;
+    // Еда — обязательная трата: сначала НУЖНО, потом заработок, потом ХОЧУ
+    // (тот же порядок, что у счетов недели).
+    int left = f.price;
+    final int fromNeed = math.min(_state.need, left);
+    left -= fromNeed;
+    final int fromFree = math.min(_state.free, left);
+    left -= fromFree;
+    final int fromWant = left;
+    final double gain = roundEnergy(math.max(
+        0.0,
+        math.min(config.energyMax, _state.energy + f.energyNow) -
+            _state.energy));
+    final int dh = _happinessDelta(f.happiness);
+    _write(WorldLedgerKind.mealEaten, 'meal.eaten',
+        need: -fromNeed,
+        free: -fromFree,
+        want: -fromWant,
+        energy: gain,
+        happiness: dh,
+        args: <String, Object?>{
+          'foodId': f.id,
+          'price': f.price,
+          'energyNow': f.energyNow,
+        });
+    _maybeShowEvent(weekOpening: false);
+    final int mealsLeft = _state.mealsLeft;
+    final String full =
+        gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
+    return WorldResult(
+      ok: true,
+      reasonCode: 'meal.eaten',
+      reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
+          '😊 ${dh < 0 ? dh : '+$dh'}.',
+      nextStep: mealsLeft > 0
+          ? 'Поесть на этой неделе можно ещё $mealsLeft '
+              '${Phrases.timesWord(mealsLeft)}'
+          : 'На этой неделе Финни наелся',
+      coins: -f.price,
+      energy: gain,
+      happiness: dh,
     );
   }
 
@@ -1607,6 +1691,7 @@ class WorldGame implements World {
             'fromGoal': p.fromGoal,
             'fromFamily': p.fromFamily,
             if (p.kind == BillKind.food) 'foodId': bills.eatenFood?.id,
+            if (p.kind == BillKind.food) 'meals': bills.homeMeals,
             if (p.kind == BillKind.rent) 'homeId': _state.rentHomeId,
           });
     }
@@ -1638,7 +1723,8 @@ class WorldGame implements World {
       savedRegularly: savedRegularly,
       stageUp: _state.stageAt(_state.growthPoints + points) != stageBefore,
     );
-    final int weekly = _weeklyHappiness(bills.eatenFood) + g.delta;
+    final int weekly =
+        _weeklyHappiness(bills.eatenFood, bills.homeMeals) + g.delta;
     _write(LedgerKind.periodClosed, 'week.closed',
         happiness: _happinessDelta(weekly),
         args: <String, Object?>{
@@ -1655,7 +1741,8 @@ class WorldGame implements World {
           'fromGoal': withdrawn,
           'fromFamily': family,
           'downgraded': bills.downgraded,
-          'foodEnergyNext': bills.eatenFood?.energyNextWeek ?? 0,
+          'foodEnergyNext':
+              roundEnergy((bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
         });
     final bool grew = _state.stage != stageBefore;
     if (grew) {
@@ -1735,8 +1822,8 @@ class WorldGame implements World {
   /// Недельное изменение 😊 в итогах. Остывание — от 😊 на **начало** недели:
   /// так сходится пример Насти «неделя 1 → 😊 64» (v13, слайд 17; с P7 — 61:
   /// три игровых дня по −1).
-  int _weeklyHappiness(WorldFood? eaten) {
-    int weekly = eaten?.happiness ?? 0;
+  int _weeklyHappiness(WorldFood? eaten, int homeMeals) {
+    int weekly = (eaten?.happiness ?? 0) * homeMeals;
     final List<WorldPet> feeding = _state.feedingPets.toList();
     weekly += math.min(config.petsHappinessCap,
         feeding.fold<int>(0, (int a, WorldPet p) => a + p.happinessPerWeek));

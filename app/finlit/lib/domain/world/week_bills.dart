@@ -37,7 +37,9 @@ class BillPayment {
 /// (`economy.json → shortfall_rule.order[]`, `docs/game/bills-shortfall.md`):
 ///
 /// 1. `pet_food_first` — корм оплачивается первым;
-/// 2. `downgrade_food` — карманов не хватает на выбранную еду → простая еда;
+/// 2. `downgrade_food` — карманов не хватает на домашнее меню → простое
+///    блюдо (еда в счёте — только приёмы, которые Финни не съел посреди
+///    недели: [meals] × цена блюда);
 /// 3. `offer_savings_withdrawal` — из ЦЕЛИ, только с согласия ([takeFromGoal]);
 /// 4. `family_help` — остаток покрывает семья, −😊, без очка роста.
 ///
@@ -54,6 +56,7 @@ class WeekBills {
     required int goal,
     required int petFood,
     required String foodId,
+    required int meals,
     required int rent,
     required bool takeFromGoal,
     int extra = 0,
@@ -66,7 +69,8 @@ class WeekBills {
     if (chosen != null &&
         simple != null &&
         chosen.id != simple.id &&
-        pockets < petFood + chosen.price + rent + extra) {
+        meals > 0 &&
+        pockets < petFood + chosen.price * meals + rent + extra) {
       eaten = simple;
       downgraded = true;
     }
@@ -81,7 +85,7 @@ class WeekBills {
     for (final BillKind kind in BillKind.values) {
       final int amount = switch (kind) {
         BillKind.petFood => petFood,
-        BillKind.food => eaten?.price ?? 0,
+        BillKind.food => (eaten?.price ?? 0) * meals,
         BillKind.rent => rent,
         BillKind.extra => extra,
       };
@@ -114,6 +118,7 @@ class WeekBills {
       payments: List<BillPayment>.unmodifiable(payments),
       chosenFoodId: foodId,
       eatenFood: eaten,
+      homeMeals: meals,
       downgraded: downgraded,
     );
   }
@@ -122,6 +127,7 @@ class WeekBills {
     required this.payments,
     required this.chosenFoodId,
     required this.eatenFood,
+    required this.homeMeals,
     required this.downgraded,
   });
 
@@ -129,8 +135,11 @@ class WeekBills {
   final List<BillPayment> payments;
   final String chosenFoodId;
 
-  /// Что Финни ел на самом деле (после понижения).
+  /// Что Финни ел дома на самом деле (после понижения).
   final WorldFood? eatenFood;
+
+  /// Сколько приёмов Финни съел дома в итогах: не выбранные посреди недели.
+  final int homeMeals;
 
   /// Шаг `downgrade_food` сработал.
   final bool downgraded;
