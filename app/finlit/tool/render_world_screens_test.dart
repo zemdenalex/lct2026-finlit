@@ -142,6 +142,9 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's01-room-decor': (const RoomScreen(), _decorated),
   's02-city': (const CityScreen(), _living),
+  // Кадр «палец ведёт»: плавающий джойстик под пальцем (Денис, 29.09).
+  's01-room-drag': (const RoomScreen(), _living),
+  's02-city-drag': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
   // Clash of Clans; по стадии на каждый.
@@ -179,6 +182,12 @@ final Map<String, (Widget, World Function())> _screens =
 
 /// Сценки знакомства: сколько раз нажать «Дальше» (или «Пропустить») до
 /// снимка.
+/// Экраны, снятые посреди хода пальцем: где палец ложится (ключ места).
+const Map<String, String> _drags = <String, String>{
+  's01-room-drag': 'room:joystick',
+  's02-city-drag': 'city:joystick',
+};
+
 final Map<String, List<String>> _taps = <String, List<String>>{
   's00-scene-envelopes': <String>['onboarding-next'],
   's00-scene-piggy': <String>['onboarding-next', 'onboarding-next'],
@@ -248,6 +257,19 @@ void main() {
               await tester.pump(const Duration(milliseconds: 400));
             }
           }
+          TestGesture? drag;
+          if (_drags[s.key] case final String spot) {
+            drag = await tester.startGesture(
+                tester.getCenter(find.byKey(ValueKey<String>(spot))));
+            // Город: «нажал и держишь» — реальное время (runAsync).
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+            await tester.pump();
+            for (int i = 0; i < 4; i++) {
+              await drag.moveBy(const Offset(10, -6));
+              await Future<void>.delayed(const Duration(milliseconds: 40));
+              await tester.pump(const Duration(milliseconds: 40));
+            }
+          }
           final RenderRepaintBoundary b =
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           final ui.Image img = await b.toImage(pixelRatio: 2);
@@ -256,6 +278,7 @@ void main() {
           final File out = File('build/world/${s.key}-$tag.png');
           await out.create(recursive: true);
           await out.writeAsBytes(png!.buffer.asUint8List());
+          await drag?.up();
         });
       });
     }
