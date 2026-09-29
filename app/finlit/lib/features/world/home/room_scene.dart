@@ -942,15 +942,19 @@ class RoomScene extends StatelessWidget {
       // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
       // комнаты (при камере — в углу экрана, а не мира). TalkBack его не
       // читает второй раз: имя уже в подписи самого Финни.
+      // Общая раскладка: под показателями ([topInset]), у потолка — не на
+      // предметах. Касания не ловит.
       final Widget namePlate = Positioned(
         left: Gap.sm,
-        top: Gap.sm,
+        top: (slots.interest != null ? topInset : 0) + Gap.sm,
         right: Gap.sm,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: ExcludeSemantics(
-            child: _NamePlate(
-                key: const ValueKey<String>('room:name'), name: finniName),
+        child: IgnorePointer(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ExcludeSemantics(
+              child: _NamePlate(
+                  key: const ValueKey<String>('room:name'), name: finniName),
+            ),
           ),
         ),
       );

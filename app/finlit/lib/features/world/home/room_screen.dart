@@ -544,9 +544,9 @@ class _RoomScreenState extends State<RoomScreen>
             species: profile.species,
             idleTag: profile.idleTag,
             finniName: profile.finniName,
-            // Имя — табличкой в ряду показателей: в углу сцены его накрыли бы
-            // фишки поверх комнаты.
-            showName: false,
+            // Имя — табличкой в сцене под показателями (строка цели — только
+            // цель, 29.09: «Финни копит: Кв…» не давало прочитать цель).
+            showName: true,
             happiness: snap.happiness,
             petId: snap.activePetId,
             petAwake: _petAwake,
@@ -612,8 +612,9 @@ class _RoomScreenState extends State<RoomScreen>
       progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
       onTap: () => _go(WorldRoutes.piggy),
     );
-    // Цель тонкой строкой под показателями (ревью В2): «Финни копит:
-    // Рыбка» · полоса · «200/400». Имя — здесь: так понятно, чьё оно.
+    // Цель тонкой строкой под показателями (ревью В2): ⚑ «Рыбка» · полоса ·
+    // «200/400». Без «Финни копит:» — на 360 dp цель не влезала (29.09);
+    // имя — табличкой в сцене.
     // [stacked] — в два ряда (узкий боковой столбец альбомной).
     Widget goalLineOf({bool stacked = false}) => _GoalLine(
           key: const ValueKey<String>('room:goal'),
@@ -1312,23 +1313,12 @@ class _GoalLine extends StatelessWidget {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (name.isNotEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FittedBox(
-                            key: const ValueKey<String>('room:name'),
-                            fit: BoxFit.scaleDown,
-                            child: Text(name,
-                                maxLines: 1,
-                                softWrap: false,
-                                style:
-                                    main.copyWith(fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      Text(name.isEmpty ? title : 'копит: $title',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: main),
+                      Row(children: <Widget>[
+                        const Pictogram(Pic.flag,
+                            size: 16, color: WorldColors.goal),
+                        const SizedBox(width: Gap.xs),
+                        Expanded(child: GoalTitle(title, style: main)),
+                      ]),
                       const SizedBox(height: Gap.xs),
                       Row(children: <Widget>[
                         if (progress case final double p) ...<Widget>[
@@ -1368,25 +1358,9 @@ class _GoalLine extends StatelessWidget {
                       const Pictogram(Pic.flag,
                           size: 16, color: WorldColors.goal),
                       const SizedBox(width: Gap.xs),
-                      if (name.isNotEmpty)
-                        Flexible(
-                          flex: 2,
-                          child: FittedBox(
-                            key: const ValueKey<String>('room:name'),
-                            fit: BoxFit.scaleDown,
-                            child: Text(name,
-                                maxLines: 1,
-                                softWrap: false,
-                                style:
-                                    main.copyWith(fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      Flexible(
-                        flex: 3,
-                        child: Text(name.isEmpty ? title : ' копит: $title',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: main),
+                      Expanded(
+                        child: GoalTitle(title,
+                            style: main.copyWith(fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(width: Gap.sm),
                       if (progress case final double p)
@@ -1458,4 +1432,47 @@ class _PadView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Название цели в строке: целиком, если влезает; не влезает — сначала
+/// ужимается шрифт (не мельче 12), чтобы первое слово было видно целиком, а
+/// многоточие — только после него (29.09: «Кв…» не давало прочитать цель).
+class GoalTitle extends StatelessWidget {
+  const GoalTitle(this.title, {super.key, required this.style});
+
+  final String title;
+  final TextStyle style;
+
+  static const double minSize = 12;
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
+        final TextScaler scaler = MediaQuery.textScalerOf(context);
+        double width(String t, double size) => (TextPainter(
+              text: TextSpan(text: t, style: style.copyWith(fontSize: size)),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout())
+                .width;
+        final double base = style.fontSize ?? 16;
+        // Не влезает целиком — должно влезть первое слово с многоточием.
+        final List<String> words = title.split(' ');
+        final String head = words.length > 1 ? '${words.first}…' : title;
+        double size = base;
+        if (width(title, base) > box.maxWidth &&
+            width(head, base) > box.maxWidth) {
+          // С запасом на округление ширины глифов при другом кегле.
+          size = (base * box.maxWidth / width(head, base) * 0.98)
+              .clamp(minSize, base)
+              .toDouble();
+        }
+        return Text(title,
+            key: const ValueKey<String>('room:goal:title'),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: style.copyWith(fontSize: size));
+      });
 }
