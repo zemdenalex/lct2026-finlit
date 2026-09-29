@@ -341,13 +341,19 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     setState(() => _last = r);
   }
 
-  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {
+  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro,
+      {PayFrom from = PayFrom.want}) {
     final ResourceSnapshot s = w.snapshot;
     final Widget? phase = items.isEmpty
         ? null
         : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
     return _list(<Widget>[
-      _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+      _intro(
+          from,
+          intro,
+          from == PayFrom.goal
+              ? 'В копилке ${s.goal}.'
+              : 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final List<WorldCatalogItem> f in _families(items))
@@ -474,7 +480,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   ...catalogOf(w, WorldCatalogCategory.tech),
                   ...catalogOf(w, WorldCatalogCategory.transport),
                 ],
-                'вложение: открывает новую работу'),
+                'цель накопления: открывает новую работу',
+                from: PayFrom.goal),
             _petsTab(),
           ],
         ),
