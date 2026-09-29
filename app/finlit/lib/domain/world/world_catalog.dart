@@ -17,7 +17,7 @@ List<WorldCatalogItem> catalogFromConfig(
   final String transportPerk = transportJobs.isEmpty
       ? 'Смены на ⚡ легче'
       : 'Открывает работу «${_baseTitle(transportJobs.first.title)}», '
-          'смены на ⚡ легче. ${_payback(c.transportPrice, transportJobs)}';
+          'смены на ⚡ легче. ${_payback(c, c.transportPrice, transportJobs)}';
 
   return <WorldCatalogItem>[
     for (final WorldPet p in c.pets)
@@ -134,22 +134,33 @@ String? _techPerk(WorldConfig c, WorldTech t) {
       if (j.needs != null && t.unlocks.contains(j.needs)) j,
   ];
   return '${byJob.entries.map((MapEntry<String, List<String>> e) => e.value.isEmpty ? 'Открывает работу «${e.key}»' : 'Открывает работу «${e.key}»: ${e.value.join(', ')}').join('. ')}. '
-      '${_payback(t.price, opened)}';
+      '${_payback(c, t.price, opened)}';
 }
 
-/// Инструмент — вложение (критерии ночи 29.09, §3 п. 4): через сколько смен
-/// лучшей из открытых работ он окупится, по ставке с карточки без опыта.
-/// Округление вверх — не обещать раньше, чем получится.
-String _payback(int price, List<WorldJob> opened) {
-  int best = 0;
+/// Инструмент — вложение (критерии ночи 29.09, §3 п. 4; ревью 28d9a1f).
+/// Честно: окупает вещь только **прибавка** к тому, что Финни и так
+/// зарабатывает, — лучшая открытая ею ставка минус лучшая ставка работы,
+/// открытой с первого дня. Ставки базовые (без опыта и 😊), округление
+/// вверх — не обещать раньше, чем получится. Прибавки нет — так и сказать.
+String _payback(WorldConfig c, int price, List<WorldJob> opened) {
+  WorldJob? best;
   for (final WorldJob j in opened) {
-    if (j.pay > best) best = j.pay;
+    if (best == null || j.pay > best.pay) best = j;
   }
-  if (best <= 0) return '';
-  final int shifts = (price + best - 1) ~/ best;
-  return 'Окупится примерно за $shifts ${_shiftWord(shifts)} '
-      '«${_baseTitle(opened.firstWhere((WorldJob j) => j.pay == best).title)}» '
-      'по $best';
+  WorldJob? base;
+  for (final WorldJob j in c.jobs) {
+    if (j.needs != null) continue;
+    if (base == null || j.pay > base.pay) base = j;
+  }
+  if (best == null || base == null) return '';
+  final int gain = best.pay - base.pay;
+  if (gain <= 0) {
+    return 'Только оплатой не окупится: «${_baseTitle(best.title)}» платит не '
+        'больше, чем «${base.title}», — зато работа новая';
+  }
+  final int shifts = (price + gain - 1) ~/ gain;
+  return 'Окупится примерно за $shifts ${_shiftWord(shifts)}: '
+      '«${best.title}» платит на $gain больше, чем «${base.title}»';
 }
 
 /// «смену / смены / смен» после «за N».

@@ -22,6 +22,10 @@ void main() {
 
       final Finder finni = find.byKey(const ValueKey<String>('jobs:finni'));
       expect(finni, findsOneWidget);
+      // Первая работа видна без прокрутки и при шрифте 1,3 (ревью 28d9a1f).
+      final Rect first = tester
+          .getRect(find.byKey(const ValueKey<String>('jobs:card:consultant')));
+      expect(first.top, lessThan(640));
       expect(
           find.descendant(
               of: finni, matching: find.textContaining('экономист')),

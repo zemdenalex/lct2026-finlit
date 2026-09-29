@@ -1460,7 +1460,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: 'meal.eaten',
       reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
-          '😊 ${dh < 0 ? dh : '+$dh'}.',
+          '😊 ${dh < 0 ? dh : '+$dh'}${f.why.isEmpty ? '' : ' — ${f.why}'}.',
       nextStep: mealsLeft > 0
           ? 'Поесть на этой неделе можно ещё $mealsLeft '
               '${Phrases.timesWord(mealsLeft)}'

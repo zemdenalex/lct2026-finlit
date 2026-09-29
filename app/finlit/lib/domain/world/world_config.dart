@@ -24,10 +24,14 @@ class WorldFood {
     required this.happiness,
     required this.energyNow,
     this.treat = false,
+    this.why = '',
   });
 
   final String id;
   final String title;
+
+  /// Почему так вышло — фраза после «Съесть» (`food.options[].why`).
+  final String why;
 
   /// «Вкусное без пользы» (`food.options[].treat`): итоги недели называют,
   /// какую долю еды оно съело (критерии ночи 29.09, §2 п. 8).
@@ -443,45 +447,52 @@ class WorldConfig {
         title: 'Каша с хлебом',
         price: 70,
         happiness: 0,
-        energyNow: 0.5),
+        energyNow: 0.5,
+        why: 'дёшево, но сил немного'),
     WorldFood(
         id: 'food_soup',
         title: 'Суп с хлебом',
         price: 90,
         happiness: 0,
-        energyNow: 1),
+        energyNow: 1,
+        why: 'суп полезный, хоть и не праздник'),
     WorldFood(
         id: 'food_regular',
         title: 'Котлета с картошкой',
         price: 120,
         happiness: 1,
-        energyNow: 1),
+        energyNow: 1,
+        why: 'обычный обед: сытно'),
     WorldFood(
         id: 'food_syrniki',
         title: 'Сырники с ягодами',
         price: 150,
         happiness: 2,
-        energyNow: 1),
+        energyNow: 1,
+        why: 'вкусно и полезно'),
     WorldFood(
         id: 'food_burger',
         title: 'Бургер с картошкой',
         price: 160,
         happiness: 3,
         energyNow: 0,
-        treat: true),
+        treat: true,
+        why: 'вкусно, но сил от фастфуда нет'),
     WorldFood(
         id: 'food_tasty',
         title: 'Пицца',
         price: 200,
         happiness: 4,
         energyNow: 0.5,
-        treat: true),
+        treat: true,
+        why: 'пицца вкусная, но сил от неё мало'),
     WorldFood(
         id: 'food_fish',
         title: 'Рыба с овощами',
         price: 230,
         happiness: 3,
-        energyNow: 1.5),
+        energyNow: 1.5,
+        why: 'рыба полезная и вкусная'),
   ];
 
   static const List<WorldHome> _homes = <WorldHome>[

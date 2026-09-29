@@ -54,6 +54,7 @@ class FoodOption {
     required this.happiness,
     required this.energyNow,
     this.treat = false,
+    this.why = '',
   });
 
   final String id;
@@ -61,6 +62,9 @@ class FoodOption {
 
   /// «Вкусное без пользы» (`treat`): итоги недели считают его долю в еде.
   final bool treat;
+
+  /// Почему так вышло — фраза после «Съесть» (`why`).
+  final String why;
 
   /// Монет за один приём пищи.
   final int price;
@@ -558,6 +562,7 @@ class UniversityContent {
     required this.title,
     required this.intro,
     required this.cards,
+    this.short = '',
     this.adultNote = '',
   });
 
@@ -565,6 +570,9 @@ class UniversityContent {
       UniversityContent(title: '', intro: '', cards: <UniversityCard>[]);
 
   final String title;
+
+  /// Одна строка вверху доски: почему открыты финансовые работы.
+  final String short;
   final String intro;
 
   /// Для раздела взрослого S14: откуда советы и адреса источников — только
@@ -678,6 +686,7 @@ EconomyContent _parseEconomy(_Node r) {
           happiness: o['happiness'].integer,
           energyNow: o['energy_now'].number,
           treat: o.opt('treat')?.boolean ?? false,
+          why: o.opt('why')?.string ?? '',
         ),
       )
       .toList();
@@ -1017,6 +1026,7 @@ UniversityContent _parseUniversity(_Node r) {
   if (cards.isEmpty) u['cards'].fail('нужна хотя бы одна карточка');
   return UniversityContent(
     title: u['title'].string,
+    short: u['short'].string,
     intro: u['intro'].string,
     cards: cards,
     adultNote: u['adult_note'].string,

@@ -184,17 +184,19 @@ class JobBoardScreen extends StatelessWidget {
                         style:
                             TextStyle(fontSize: 16, color: WorldColors.text)),
                     const SizedBox(height: Gap.sm),
-                    if (uni.intro.isNotEmpty) ...<Widget>[
-                      _FinniNote(text: uni.intro),
+                    if (uni.short.isNotEmpty) ...<Widget>[
+                      _FinniNote(text: uni.short),
                       const SizedBox(height: Gap.sm),
                     ],
                     if (banner != null) ...<Widget>[
                       _Banner(text: banner),
                       const SizedBox(height: Gap.md),
                     ],
-                    ...sections,
+                    // Вуз — сразу после открытых работ, а не в самом низу
+                    // (ревью 28d9a1f): ниже — работы с замками.
+                    if (sections.isNotEmpty) sections.first,
                     if (uni.cards.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: Gap.md),
+                      const SizedBox(height: Gap.sm),
                       Semantics(
                         header: true,
                         child: Text(uni.title,
@@ -204,6 +206,10 @@ class JobBoardScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 color: WorldColors.text)),
                       ),
+                      const SizedBox(height: Gap.xs),
+                      Text(uni.intro,
+                          style: const TextStyle(
+                              fontSize: 16, color: WorldColors.textSoft)),
                       const SizedBox(height: Gap.sm),
                       CardGrid(
                           minCard: _minCard,
@@ -212,7 +218,9 @@ class JobBoardScreen extends StatelessWidget {
                             for (final UniversityCard c in uni.cards)
                               _UniversityTile(card: c),
                           ]),
+                      const SizedBox(height: Gap.sm),
                     ],
+                    ...sections.skip(1),
                   ],
                 ),
               ),
@@ -233,7 +241,10 @@ class _FinniNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey<String>('jobs:finni'),
-        padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+        // Одна строка без лишних полей: первая работа видна без прокрутки
+        // на 360 × 640 при шрифте 1,3 (ревью 28d9a1f).
+        padding: const EdgeInsets.symmetric(
+            horizontal: Gap.sm, vertical: Gap.xs),
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
           borderRadius: BorderRadius.circular(Radii.chip),

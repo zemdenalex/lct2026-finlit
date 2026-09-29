@@ -82,7 +82,7 @@ Map<String, Object?> _numbers(WorldConfig c) => <String, Object?>{
       ],
       'foods': <String>[
         for (final WorldFood f in c.foods)
-          '${f.id} ${f.price} ${f.happiness} ${f.energyNow}',
+          '${f.id} ${f.price} ${f.happiness} ${f.energyNow} ${f.treat} ${f.why}',
       ],
       'homes': <String>[
         for (final WorldHome h in c.homes)

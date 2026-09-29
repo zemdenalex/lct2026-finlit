@@ -1373,7 +1373,7 @@ class FakeWorld implements World {
       ok: true,
       reasonCode: 'meal.eaten',
       reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
-          '😊 ${dh < 0 ? dh : '+$dh'}.',
+          '😊 ${dh < 0 ? dh : '+$dh'}${f.why.isEmpty ? '' : ' — ${f.why}'}.',
       nextStep: _mealsLeft > 0
           ? 'Поесть на этой неделе можно ещё $_mealsLeft '
               '${Phrases.timesWord(_mealsLeft)}'

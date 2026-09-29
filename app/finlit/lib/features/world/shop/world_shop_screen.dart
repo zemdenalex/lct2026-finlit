@@ -64,6 +64,10 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       lines: <String>[
         'Цена: ${food.price} — обязательная трата, из конверта НУЖНО '
             '(не хватит — из заработка).',
+        s.need >= food.price
+            ? 'В НУЖНО сейчас ${s.need}, останется ${s.need - food.price}.'
+            : 'В НУЖНО сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+                'заработка.',
         if (effectText(food) case final String fx) fx,
         if (full) '⚡ почти полная — лишняя польза не сохранится.',
         leftAfter > 0

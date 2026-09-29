@@ -179,6 +179,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           happiness: f.happiness,
           energyNow: f.energyNow,
           treat: f.treat,
+          why: f.why,
         ),
     ],
     homes: <WorldHome>[

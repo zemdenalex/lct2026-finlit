@@ -132,9 +132,45 @@ void main() {
     final WorldCatalogItem laptop = contentWorld().catalogItem('tech_laptop')!;
     expect(laptop.category, WorldCatalogCategory.tech);
     expect(laptop.isGoal, isTrue);
+    // Окупает только прибавка к лучшей работе, открытой с первого дня
+    // (ревью 28d9a1f): не 4 500 / 360, а 4 500 / (360 − 300).
     final int best = contentConfig.job('programmer', 'medium')!.pay;
-    final int shifts = (laptop.price + best - 1) ~/ best;
+    int base = 0;
+    for (final WorldJob j in contentConfig.jobs) {
+      if (j.needs == null && j.pay > base) base = j.pay;
+    }
+    final int gain = best - base;
+    expect(gain, greaterThan(0));
+    final int shifts = (laptop.price + gain - 1) ~/ gain;
+    expect(shifts, isNot((laptop.price + best - 1) ~/ best));
     expect(laptop.perk, contains('Программист'));
     expect(laptop.perk, contains('Окупится примерно за $shifts'));
+    expect(laptop.perk, contains('на $gain больше'));
+  });
+
+  // Защищает: если вещь не даёт прибавки, игра не обещает окупаемость.
+  // Уронит: «окупится за N» при оплате не выше уже открытой работы.
+  test('нет прибавки — «только оплатой не окупится»', () {
+    const WorldConfig c = WorldConfig(techs: <WorldTech>[
+      WorldTech(
+          id: 'tech_laptop',
+          title: 'Ноутбук',
+          price: 4500,
+          unlocks: <String>['computer']),
+    ], jobs: <WorldJob>[
+      WorldJob(
+          id: 'consultant', title: 'Продавец-консультант', pay: 300, energy: 2),
+      WorldJob(
+          id: 'programmer',
+          variant: 'easy',
+          title: 'Программист · лёгкая',
+          pay: 260,
+          energy: 2,
+          needs: 'computer'),
+    ]);
+    final WorldCatalogItem laptop =
+        WorldGame(config: c).catalogItem('tech_laptop')!;
+    expect(laptop.perk, contains('Только оплатой не окупится'));
+    expect(laptop.perk, isNot(contains('Окупится примерно')));
   });
 }
