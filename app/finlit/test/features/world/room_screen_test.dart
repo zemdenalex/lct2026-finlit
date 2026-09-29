@@ -123,7 +123,9 @@ void main() {
       void expectHud() {
         final ResourceSnapshot s = state.snapshot;
         expect(_textIn(tester, 'hud:coins'), contains('${s.available}'));
-        expect(_textIn(tester, 'hud:saved'), contains('${s.saved}'));
+        // Копилка — не в HUD, а над копилкой в комнате (Денис 29.09).
+        expect(find.byKey(const ValueKey<String>('hud:saved')), findsNothing);
+        expect(_textIn(tester, 'room:piggy:amount'), contains('${s.saved}'));
         expect(_textIn(tester, 'hud:energy'),
             contains(WorldHud.energyText(s.energy)));
         expect(_textIn(tester, 'hud:happiness'), contains('${s.happiness}'));
@@ -154,7 +156,6 @@ void main() {
           final Rect view = Offset.zero & o.value;
           for (final String key in <String>[
             'hud:coins',
-            'hud:saved',
             'hud:energy',
             'hud:happiness',
             'room:finni',
