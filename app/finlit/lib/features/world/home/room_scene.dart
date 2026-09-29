@@ -308,7 +308,8 @@ RoomFrame roomFrame(RoomSlots slots,
     required bool hires,
     bool hasPet = false,
     bool petAwake = false,
-    bool cover = false}) {
+    bool cover = false,
+    double topInset = 0}) {
   final double w = box.width, h = box.height;
   final double sw = slots.size.width, sh = slots.size.height;
   // Общая раскладка: квадрат cover-fit, но не крупнее, чем нужно, чтобы
@@ -316,13 +317,16 @@ RoomFrame roomFrame(RoomSlots slots,
   // Денис 29.09 (Paper Mario): масштаб постоянный — комната по высоте
   // сцены; шире экрана — по горизонтали её ведёт камера за Финни
   // ([_FollowCamera]), уже экрана — стоит по центру, камера не двигается.
+  // [topInset] — полоса сверху под HUD поверх сцены: комната встаёт под
+  // неё, предметы у задней стены не прячутся под плашками.
   if (slots.interest != null) {
-    final double k = h / sh;
+    final double inset = topInset.clamp(0.0, h * 0.5).toDouble();
+    final double k = (h - inset) / sh;
     final double rw = sw * k;
     final double left = rw <= w
         ? (w - rw) / 2
         : (w / 2 - slots.slot('finni').dx * k).clamp(w - rw, 0.0).toDouble();
-    return (k: k, left: left, top: 0);
+    return (k: k, left: left, top: inset);
   }
   // [cover] — фон закрывает сцену целиком, без полей по бокам (сценки
   // знакомства: узкая полоса комнаты над планом не должна быть в швах).
@@ -605,7 +609,12 @@ class RoomScene extends StatelessWidget {
     this.finniFree,
     this.finniMoving = false,
     this.onGeometry,
+    this.topInset = 0,
   });
+
+  /// Высота HUD поверх сцены сверху (общая раскладка): комната по высоте
+  /// встаёт под него, над ней — цвет стены.
+  final double topInset;
 
   final RoomArt? art;
   final WorldStage stage;
@@ -727,7 +736,8 @@ class RoomScene extends StatelessWidget {
           hires: hires,
           hasPet: petId != null,
           petAwake: petAwake,
-          cover: cover);
+          cover: cover,
+          topInset: topInset);
       final double k = frame.k, top = frame.top;
       final double rw = slots.size.width * k;
       final double rh = slots.size.height * k;

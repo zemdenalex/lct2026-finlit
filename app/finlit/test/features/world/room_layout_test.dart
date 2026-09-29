@@ -111,6 +111,16 @@ void main() {
     expect(480 + x, lessThanOrEqualTo(360));
   });
 
+  test('HUD сверху: комната встаёт под полосу, масштаб по оставшейся высоте',
+      () {
+    final RoomSlots s = RoomSlots.fromLayout(
+        layout, layout.stages['town']!, const Size(368, 368));
+    final RoomFrame f = roomFrame(s,
+        box: const Size(360, 560), hires: true, topInset: 120);
+    expect(f.top, 120);
+    expect(f.k * 368, closeTo(440, 1e-6));
+  });
+
   Future<void> pumpRoom(WidgetTester tester, Widget room,
       {bool noMotion = false}) async {
     await tester.pumpWidget(MediaQuery(
