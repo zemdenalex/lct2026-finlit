@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +10,7 @@ import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../finni_walker.dart';
+import '../joystick.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -93,6 +95,55 @@ class CityScreen extends StatefulWidget {
 class _CityScreenState extends State<CityScreen> {
   AssetRegistry? _reg;
 
+  /// Куда отведена ручка джойстика — карта ведёт по нему Финни.
+  final ValueNotifier<Offset> _stick = ValueNotifier<Offset>(Offset.zero);
+
+  /// Здание, у которого Финни остановился джойстиком: кнопка «войти».
+  CityBuilding? _near;
+
+  @override
+  void dispose() {
+    _stick.dispose();
+    super.dispose();
+  }
+
+  void _setNear(CityBuilding? b) {
+    if (!identical(b, _near) && mounted) setState(() => _near = b);
+  }
+
+  /// Джойстик и кнопка «войти» поверх экрана (Денис, 1001). С выключенными
+  /// «Анимациями» джойстика нет — ходьбы нет (ТЗ 3.6.7); здания, значки и
+  /// список мест работают как раньше.
+  List<Widget> _stickLayer({required bool left}) {
+    final bool on = context.motionOnListening;
+    final CityBuilding? near = _near;
+    const double size = 96;
+    return <Widget>[
+      if (on)
+        Positioned(
+          left: left ? Gap.sm : null,
+          right: left ? null : Gap.sm,
+          bottom: Gap.sm,
+          child: Joystick(
+            key: const ValueKey<String>('city:joystick'),
+            size: size,
+            onChanged: (Offset d) => _stick.value = d,
+          ),
+        ),
+      if (near != null)
+        Positioned(
+          left: left ? Gap.sm : null,
+          right: left ? null : Gap.sm,
+          bottom: on ? size + 2 * Gap.sm : Gap.sm,
+          child: _EnterButton(
+            key: const ValueKey<String>('city:near'),
+            building: near,
+            onTap: () => _open(near),
+          ),
+        ),
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -175,6 +226,8 @@ class _CityScreenState extends State<CityScreen> {
         eventBuildingId: ev?.id,
         stage: _stage,
         profile: maybeWorldState(context)?.profile ?? const WorldProfile(),
+        stick: _stick,
+        onNear: _setNear,
         onOpen: _open,
         onEvent: _openEvent,
       );
@@ -216,49 +269,57 @@ class _CityScreenState extends State<CityScreen> {
             ),
             const VerticalDivider(
                 width: 1, thickness: 1, color: WorldColors.line),
+            // Джойстик — справа внизу, над пустой правой частью кнопок
+            // списка: на карте внизу везде здания.
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                  Gap.md, Gap.sm, 0, Gap.xs),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text('Город',
+                                      style: AppType.title(20,
+                                          color: WorldColors.text)),
+                                  const SizedBox(height: Gap.xs),
+                                  Text(_hint(ev), style: text.bodyLarge),
+                                ],
+                              ),
+                            ),
+                          ),
+                          _helpButton(),
+                        ],
+                      ),
                       Expanded(
-                        child: Padding(
+                        child: SingleChildScrollView(
+                          key: const ValueKey<String>('city:list'),
                           padding: const EdgeInsets.fromLTRB(
-                              Gap.md, Gap.sm, 0, Gap.xs),
+                              Gap.md, Gap.xs, Gap.md, Gap.md),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              Text('Город',
-                                  style: AppType.title(20,
-                                      color: WorldColors.text)),
-                              const SizedBox(height: Gap.xs),
-                              Text(_hint(ev), style: text.bodyLarge),
+                              for (final CityBuilding b in cityBuildings)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.only(bottom: Gap.sm),
+                                  child: _button(b, ev),
+                                ),
                             ],
                           ),
                         ),
                       ),
-                      _helpButton(),
                     ],
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      key: const ValueKey<String>('city:list'),
-                      padding: const EdgeInsets.fromLTRB(
-                          Gap.md, Gap.xs, Gap.md, Gap.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          for (final CityBuilding b in cityBuildings)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: Gap.sm),
-                              child: _button(b, ev),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  ..._stickLayer(left: false),
                 ],
               ),
             ),
@@ -280,24 +341,31 @@ class _CityScreenState extends State<CityScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(_hint(ev), style: text.bodyLarge),
-              const SizedBox(height: Gap.sm),
-              Center(child: _map(ev)),
-              const SizedBox(height: Gap.md),
-              Text('Все места', style: text.titleMedium),
-              const SizedBox(height: Gap.sm),
-              for (final CityBuilding b in cityBuildings)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Gap.sm),
-                  child: _button(b, ev),
-                ),
-            ],
-          ),
+        // Джойстик — справа внизу: слева у кнопок списка подписи.
+        child: Stack(
+          children: <Widget>[
+            SingleChildScrollView(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(_hint(ev), style: text.bodyLarge),
+                  const SizedBox(height: Gap.sm),
+                  Center(child: _map(ev)),
+                  const SizedBox(height: Gap.md),
+                  Text('Все места', style: text.titleMedium),
+                  const SizedBox(height: Gap.sm),
+                  for (final CityBuilding b in cityBuildings)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Gap.sm),
+                      child: _button(b, ev),
+                    ),
+                ],
+              ),
+            ),
+            ..._stickLayer(left: false),
+          ],
         ),
       ),
     );
@@ -311,6 +379,8 @@ class _CityMap extends StatefulWidget {
     required this.eventBuildingId,
     required this.stage,
     required this.profile,
+    required this.stick,
+    required this.onNear,
     required this.onOpen,
     required this.onEvent,
   });
@@ -321,6 +391,12 @@ class _CityMap extends StatefulWidget {
 
   /// Облик Финни, который ходит по карте.
   final WorldProfile profile;
+
+  /// Ручка джойстика: пока отведена, Финни идёт по земле города.
+  final ValueListenable<Offset> stick;
+
+  /// Финни встал у здания (или отошёл — null).
+  final ValueChanged<CityBuilding?> onNear;
   final ValueChanged<CityBuilding> onOpen;
   final ValueChanged<CityBuilding> onEvent;
 
@@ -352,7 +428,8 @@ class _CityMap extends StatefulWidget {
   State<_CityMap> createState() => _CityMapState();
 }
 
-class _CityMapState extends State<_CityMap> {
+class _CityMapState extends State<_CityMap>
+    with SingleTickerProviderStateMixin {
   /// Реальные размеры спрайтов и их альфа — для попадания в силуэт.
   final Map<String, _Alpha> _alpha = <String, _Alpha>{};
   AssetRegistry? _loadedFor;
@@ -365,6 +442,89 @@ class _CityMapState extends State<_CityMap> {
 
   /// Сколько длится текущий путь (для [FinniWalker]).
   Duration _walk = Duration.zero;
+
+  /// Где Финни, если его водят джойстиком (ноги, px карты при 1×).
+  Offset? _free;
+
+  /// Ручка отведена — кадры ходьбы.
+  bool _moving = false;
+
+  late final JoystickDriver _drive = JoystickDriver(this, onStep: _step);
+
+  /// Скорость хода джойстиком, px карты в секунду: через весь город за ~3 с.
+  static const double _speed = 150;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.stick.addListener(_onStick);
+  }
+
+  @override
+  void didUpdateWidget(_CityMap old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.stick, widget.stick)) {
+      old.stick.removeListener(_onStick);
+      widget.stick.addListener(_onStick);
+    }
+    _loadAlpha();
+  }
+
+  @override
+  void dispose() {
+    widget.stick.removeListener(_onStick);
+    _drive.dispose();
+    super.dispose();
+  }
+
+  void _onStick() {
+    _drive.set(widget.stick.value);
+    if (!_drive.moving && _moving) setState(() => _moving = false);
+  }
+
+  /// Точка на земле города: внутри одного из ромбов клеток.
+  static bool _onGround(Offset p) {
+    for (final CityBuilding b in cityBuildings) {
+      final Offset c = _anchorOf(b) - const Offset(0, _CityMap.tileH / 2);
+      if ((p.dx - c.dx).abs() / (_CityMap.tileW / 2) +
+              (p.dy - c.dy).abs() / (_CityMap.tileH / 2) <=
+          1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Шаг от джойстика: по земле; упёрся — скользит вдоль края.
+  void _step(double seconds, Offset dir) {
+    if (!mounted || _walking) return;
+    final Offset from = _free ?? _stand(_at);
+    final Offset d = dir * (_speed * seconds);
+    Offset to = from + d;
+    // Стоит у края земли (у крайнего здания) — ходить можно, лишь бы шаг
+    // вёл на землю или вдоль неё; вне земли шаг не делается.
+    if (_onGround(from)) {
+      if (!_onGround(to)) to = from + Offset(d.dx, 0);
+      if (!_onGround(to)) to = from + Offset(0, d.dy);
+      if (!_onGround(to)) to = from;
+    }
+    CityBuilding? near;
+    double best = _CityMap.tileW * 0.3;
+    for (final CityBuilding b in cityBuildings) {
+      final double dist = (_stand(b) - to).distance;
+      if (dist <= best) {
+        best = dist;
+        near = b;
+      }
+    }
+    setState(() {
+      _free = to;
+      _moving = true;
+      _walk = Duration.zero;
+      if (near != null) _at = near;
+    });
+    widget.onNear(near);
+  }
 
   /// Путь по карте: в пределах секунды (ТЗ §3.4 — отклик ≤ 1 с).
   static const int _walkMinMs = 350;
@@ -379,15 +539,20 @@ class _CityMapState extends State<_CityMap> {
   }
 
   /// Где Финни стоит у здания (ноги, px карты при 1×): на улице справа от
-  /// его переднего угла.
+  /// его переднего угла, чуть ближе к зрителю — перед зданием, не за ним.
   Offset _stand(CityBuilding b) =>
-      _anchor(b) + const Offset(_CityMap.tileW * 0.26, -_CityMap.tileH * 0.1);
+      _anchor(b) + const Offset(_CityMap.tileW * 0.26, 2);
 
   /// Тап по зданию на карте: Финни идёт туда, потом экран здания.
   /// «Анимации» выкл. или Финни уже там — сразу.
   Future<void> _walkTo(CityBuilding b) async {
     if (_walking) return;
     final Duration walk = context.motion(_walkTime(_at, b));
+    if (_free != null) {
+      // Водили джойстиком — от этой точки Финни идёт к зданию.
+      setState(() => _free = null);
+      widget.onNear(null);
+    }
     if (identical(b, _at) || walk == Duration.zero) {
       setState(() {
         _at = b;
@@ -452,12 +617,6 @@ class _CityMapState extends State<_CityMap> {
     _loadAlpha();
   }
 
-  @override
-  void didUpdateWidget(_CityMap old) {
-    super.didUpdateWidget(old);
-    _loadAlpha();
-  }
-
   void _loadAlpha() {
     final AssetRegistry? reg = widget.registry;
     if (reg == null || identical(reg, _loadedFor)) return;
@@ -492,7 +651,9 @@ class _CityMapState extends State<_CityMap> {
   ///
   /// Сетка 3 × 3 ромбов шириной [_CityMap.tileW] занимает по ширине ровно
   /// две клетки — вся земля внутри карты, края ромбов не вылезают.
-  Offset _anchor(CityBuilding b) => Offset(
+  Offset _anchor(CityBuilding b) => _anchorOf(b);
+
+  static Offset _anchorOf(CityBuilding b) => Offset(
         _CityMap.tileW + (b.col - b.row) * _CityMap.tileW / 2,
         _CityMap.topPad + _CityMap.tileH + (b.col + b.row) * _CityMap.tileH / 2,
       );
@@ -572,9 +733,33 @@ class _CityMapState extends State<_CityMap> {
               ));
             }
           }
+          // Финни: у здания, где он сейчас, или там, куда довёл джойстик.
+          // Простое 2.5D: здание, чей низ ниже ног Финни, стоит перед ним.
+          // Сменился масштаб (поворот) — Финни встаёт на место сразу.
+          final Offset feet = _free ?? _stand(_at);
+          final Widget finniLayer = KeyedSubtree(
+            key: ValueKey<String>('city:finni:frame:$k'),
+            child: FinniWalker(
+              key: const ValueKey<String>('city:finni'),
+              at: feet * k,
+              duration: _free != null ? Duration.zero : _walk,
+              bob: 2.0 * k,
+              builder: (bool walking) => IgnorePointer(
+                child: ExcludeSemantics(
+                  child: _finni(reg, walking || _moving, k),
+                ),
+              ),
+            ),
+          );
+          bool finniPlaced = false;
           for (final CityBuilding b in _backToFront) {
+            if (!finniPlaced && _anchor(b).dy > feet.dy) {
+              layers.add(finniLayer);
+              finniPlaced = true;
+            }
             final Rect r = _rect(b);
             layers.add(Positioned(
+              key: ValueKey<String>('city:layer:${b.id}'),
               left: r.left * k,
               top: r.top * k,
               width: r.width * k,
@@ -598,6 +783,7 @@ class _CityMapState extends State<_CityMap> {
               ),
             ));
           }
+          if (!finniPlaced) layers.add(finniLayer);
           // Значок роли над каждым зданием: что там делают (разведка 29.09,
           // §3). Касание — то же, что по зданию; для TalkBack здание уже
           // кнопка со словом.
@@ -619,23 +805,6 @@ class _CityMapState extends State<_CityMap> {
               ),
             ));
           }
-          // Финни на улице у здания, где он сейчас; поверх зданий — его
-          // видно всегда. Для TalkBack он картинка: ходят кнопки зданий.
-          // Сменился масштаб (поворот) — Финни встаёт на место сразу.
-          layers.add(KeyedSubtree(
-            key: ValueKey<String>('city:finni:frame:$k'),
-            child: FinniWalker(
-              key: const ValueKey<String>('city:finni'),
-              at: _stand(_at) * k,
-              duration: _walk,
-              bob: 2.0 * k,
-              builder: (bool walking) => IgnorePointer(
-                child: ExcludeSemantics(
-                  child: _finni(reg, walking, k),
-                ),
-              ),
-            ),
-          ));
           final String? evId = widget.eventBuildingId;
           for (final CityBuilding b in cityBuildings) {
             if (b.id != evId) continue;
@@ -772,6 +941,48 @@ class _RoleBadge extends StatelessWidget {
         ),
         child: Center(
           child: Icon(building.icon, size: 18, color: WorldColors.text),
+        ),
+      );
+}
+
+/// Кнопка «войти» у здания, где Финни остановился джойстиком: значок и
+/// название здания, не ниже 48 dp.
+class _EnterButton extends StatelessWidget {
+  const _EnterButton({super.key, required this.building, required this.onTap});
+
+  final CityBuilding building;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: WorldColors.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.chip),
+          side: const BorderSide(color: WorldColors.gold, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+                minHeight: TapSize.min, minWidth: TapSize.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(building.icon, size: 20, color: WorldColors.text),
+                  const SizedBox(width: Gap.xs),
+                  Text(building.name,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: WorldColors.text)),
+                ],
+              ),
+            ),
+          ),
         ),
       );
 }

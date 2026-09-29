@@ -1,6 +1,7 @@
 import 'package:finlit/app_state.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/models/profile.dart';
+import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
@@ -151,5 +152,119 @@ void main() {
       (WidgetTester tester) async {
     await pump(tester, animations: false);
     expect(stick, findsNothing);
+  });
+
+  // ───────────────────────────── город ─────────────────────────────
+
+  Future<void> pumpCity(WidgetTester tester,
+      {Size size = portrait, bool animations = true}) async {
+    await tester.runAsync(() async {
+      AppState? app;
+      if (!animations) {
+        app = AppState(MemoryStorage());
+        await app.boot();
+        await app.updateProfile(app.game.profile
+            .copyWith(settings: const GameSettings(animationsOn: false)));
+      }
+      await pumpWorldScreen(tester, const CityScreen(),
+          world: livingWorld(worldKinds.last), size: size, app: app);
+      for (int i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pump();
+  }
+
+  final Finder cityStick = find.byKey(const ValueKey<String>('city:joystick'));
+  Offset cityFeet(WidgetTester tester) =>
+      tester.getRect(find.byKey(const ValueKey<String>('city:finni'))).topLeft;
+
+  Future<void> holdCity(WidgetTester tester, Offset dir, int ms) async {
+    final TestGesture g =
+        await tester.startGesture(tester.getCenter(cityStick));
+    await g.moveBy(dir * 20);
+    await g.moveBy(dir * 28);
+    for (int t = 0; t < ms; t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await g.up();
+    await tester.pump();
+  }
+
+  /// Порядок слоёв карты: Финни раньше здания [id] — оно стоит перед ним.
+  bool cityBehind(WidgetTester tester, String id) {
+    final Stack stack = tester.widget<Stack>(find
+        .descendant(
+            of: find.byKey(const ValueKey<String>('city:map')),
+            matching: find.byType(Stack))
+        .first);
+    int finni = -1, house = -1;
+    for (int i = 0; i < stack.children.length; i++) {
+      final Key? k = stack.children[i].key;
+      if (k == ValueKey<String>('city:layer:$id')) house = i;
+      if (k is ValueKey<String> && k.value.startsWith('city:finni:frame:')) {
+        finni = i;
+      }
+    }
+    expect(house, isNot(-1));
+    expect(finni, isNot(-1));
+    return finni < house;
+  }
+
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets('город · ${o.key}: джойстик ведёт Финни по земле, не за край',
+        (WidgetTester tester) async {
+      await pumpCity(tester, size: o.value);
+      expect(cityStick, findsOneWidget);
+      final Offset start = cityFeet(tester);
+      await holdCity(tester, const Offset(-1, 0), 400);
+      expect((cityFeet(tester) - start).distance, greaterThan(10),
+          reason: 'Финни пошёл');
+      await holdCity(tester, const Offset(-1, 0), 5000);
+      final Rect map =
+          tester.getRect(find.byKey(const ValueKey<String>('city:map')));
+      final Offset at = cityFeet(tester);
+      expect(at.dx, greaterThanOrEqualTo(map.left - 1),
+          reason: 'не ушёл за край земли');
+      expect(at.dx, lessThanOrEqualTo(map.right + 1));
+    });
+  }
+
+  // 2.5D в городе: выше по карте (дальше от зрителя) — Финни за Домом,
+  // ниже — перед ним.
+  testWidgets('город: глубина — выше Дома Финни за ним, ниже — перед ним',
+      (WidgetTester tester) async {
+    await pumpCity(tester, size: landscape);
+    expect(cityBehind(tester, 'home'), isFalse, reason: 'стоит перед Домом');
+    await holdCity(tester, const Offset(0, -1), 1500);
+    expect(cityBehind(tester, 'home'), isTrue, reason: 'ушёл за Дом');
+  });
+
+  testWidgets('город: у Магазина — кнопка «войти», она открывает магазин',
+      (WidgetTester tester) async {
+    await pumpCity(tester, size: landscape);
+    final Finder near = find.byKey(const ValueKey<String>('city:near'));
+    final Finder label =
+        find.descendant(of: near, matching: find.text('Магазин'));
+    final Rect shop = tester
+        .getRect(find.byKey(const ValueKey<String>('city:building:grocery')));
+    for (int i = 0; i < 60 && label.evaluate().isEmpty; i++) {
+      final Offset d = shop.bottomCenter - cityFeet(tester);
+      if (d.distance < 1) break;
+      await holdCity(tester, d / d.distance, 100);
+    }
+    expect(label, findsOneWidget);
+    expect(tester.getSize(near).height, greaterThanOrEqualTo(48));
+    await tester.tap(near);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(WorldShopScreen), findsOneWidget);
+  });
+
+  testWidgets('город: «Анимации» выкл. — джойстика нет',
+      (WidgetTester tester) async {
+    await pumpCity(tester, animations: false);
+    expect(cityStick, findsNothing);
   });
 }
