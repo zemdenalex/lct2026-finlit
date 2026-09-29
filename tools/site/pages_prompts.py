@@ -66,7 +66,8 @@ def build_prompts(repo: Path, out: Path, page) -> None:
     for name, _ in ROUNDS:
         shutil.copy2(repo / f"docs/prompts/{name}.txt", out / "prompts" / f"{name}.txt")
 
-    body = ('<h1>Промпты: пробные раунды стилей</h1><p class="lead">5 категорий × одни и те же 5 стилей (S1–S5). '
+    body = ('<p class="lead"><b>Все промпты для генерации одной страницей — <a href="prompts-all.html">'
+            'здесь</a>.</b></p><h1>Промпты: пробные раунды стилей</h1><p class="lead">5 категорий × одни и те же 5 стилей (S1–S5). '
             'Для каждого промпта: приложить указанные картинки, вставить текст целиком в ChatGPT. Выбираем по стилю на категорию, '
             'дальше все варианты — в нём. Результат — в <a href="upload.html">Загрузки</a> с кодом промпта.</p>'
             '<p><a class="dl" href="prompts/refs.zip" download>Все референсы одним zip</a> '
@@ -127,6 +128,9 @@ $('#go').onclick=async()=>{{
   }}
   $('#status').textContent='Загружено: '+ok+' из '+fs.length; $('#files').value=''; list();
 }};
+{{const q=new URLSearchParams(location.search);const qc=q.get('cat'),qk=q.get('code');
+  if(qc&&CAT[qc])$('#cat').value=qc;
+  if(qk&&[...$('#code').options].some(o=>o.value===qk))$('#code').value=qk;}}
 $('#cat').onchange=list; $('#code').onchange=()=>{{const v=$('#code').value;const m={json.dumps(CAT_OF_CODE)};if(v)$('#cat').value=m[v[0]]||'other';list()}};
 list();
 </script>"""
