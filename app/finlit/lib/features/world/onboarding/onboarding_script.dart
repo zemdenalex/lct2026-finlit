@@ -74,6 +74,41 @@ class OnboardingScript {
   /// Подпись кнопки «Пропустить».
   final String skip;
 
+  /// Запасной сценарий, если `onboarding.json` не прочитался (битая сборка):
+  /// без разговора — сразу план и цель, чтобы игра всё равно запустилась.
+  /// Это авария, а не контент: в сборке файл есть и проверен тестом.
+  static const OnboardingScript fallback = OnboardingScript(
+    scenes: <OnboardingScene>[
+      OnboardingScene(
+          id: 'plan',
+          kind: SceneKind.plan,
+          lines: <String>['Разложи монеты недели по конвертам.'],
+          help: 'НУЖНО — еда и жильё. ХОЧУ — приятное. ЦЕЛЬ — копилка.'),
+      OnboardingScene(
+          id: 'goal',
+          kind: SceneKind.goal,
+          lines: <String>['На что копим?'],
+          help: 'Цель — то, на что копим.'),
+    ],
+    envelopes: (
+      need: 'Потратить на нужное',
+      want: 'Потратить на желаемое',
+      goal: 'Отложить на мечту',
+    ),
+    skip: 'Пропустить',
+  );
+
+  /// Сценарий из [read]; файла нет или он битый — [fallback]. Ошибка не
+  /// должна остановить запуск: знакомство без реплик лучше пустого экрана.
+  static Future<OnboardingScript> load(
+      Future<String> Function(String path) read) async {
+    try {
+      return OnboardingScript.parse(await read(path));
+    } on Object {
+      return fallback;
+    }
+  }
+
   /// Номер сцены плана: с неё продолжают после «Пропустить» и после
   /// перезапуска в фазе плана.
   int get planIndex => scenes.indexWhere((OnboardingScene s) => s.isPlan);

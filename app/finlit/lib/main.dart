@@ -33,8 +33,9 @@ Future<void> main() async {
   final JobGames jobGames = JobGames.fromData(saved.content.jobData);
   // Реплики сценок знакомства (`onboarding.json`) — тоже до первого кадра:
   // первый запуск идёт прямо в знакомство.
-  final OnboardingScript script = OnboardingScript.parse(
-      await rootBundle.loadString(OnboardingScript.path));
+  // Битый файл не останавливает запуск — будет знакомство без реплик.
+  final OnboardingScript script =
+      await OnboardingScript.load(rootBundle.loadString);
   runApp(
     Provider<JobGames>.value(
       value: jobGames,

@@ -148,21 +148,13 @@ final Map<String, (Widget, World Function())> _screens =
 /// Сценки знакомства: сколько раз нажать «Дальше» (или «Пропустить») до
 /// снимка.
 final Map<String, List<String>> _taps = <String, List<String>>{
-  's00-scene-envelopes': <String>[
-    'onboarding-next',
-    'onboarding-next',
-    'onboarding-next',
-    'onboarding-next',
-    'onboarding-next',
-  ],
-  's00-scene-piggy': <String>[
-    for (int i = 0; i < 9; i++) 'onboarding-next',
-  ],
+  's00-scene-envelopes': <String>['onboarding-next'],
+  's00-scene-piggy': <String>['onboarding-next', 'onboarding-next'],
   's00-scene-fridge': <String>[
-    for (int i = 0; i < 10; i++) 'onboarding-next',
+    for (int i = 0; i < 3; i++) 'onboarding-next',
   ],
   's00-scene-door': <String>[
-    for (int i = 0; i < 12; i++) 'onboarding-next',
+    for (int i = 0; i < 4; i++) 'onboarding-next',
   ],
   's00-scene-plan': <String>['onboarding:skip'],
 };

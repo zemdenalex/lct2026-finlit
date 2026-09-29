@@ -363,12 +363,16 @@ void main() {
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: kind.make());
       await _register(tester); // «Девочка», имя «Бублик»
-      await _tapNext(tester); // вторая реплика знакомства
       final OnboardingScene hello = contentScript.scenes.first;
       expect(hello.linesGirl, isNotNull);
-      expect(_say(hello.linesFor(FinniGender.girl)[1]), findsOneWidget);
-      expect(_say(hello.lines[1]), findsNothing);
-      expect(hello.linesFor(FinniGender.girl)[1], isNot(hello.lines[1]));
+      final Map<String, String> v = <String, String>{
+        'nick': 'Звёздочка',
+        'name': 'Бублик'
+      };
+      expect(_say(fillLine(hello.linesFor(FinniGender.girl)[0], v)),
+          findsOneWidget);
+      expect(_say(fillLine(hello.lines[0], v)), findsNothing);
+      expect(hello.linesFor(FinniGender.girl)[0], isNot(hello.lines[0]));
       expect(find.byKey(const ValueKey<String>('room:name')), findsNothing,
           reason: 'имя — над репликой, табличка в углу не ложится на дверь');
     });
@@ -395,6 +399,62 @@ void main() {
           findsOneWidget);
       expect(ws.snapshot.weekNo, 1);
       expect(ws.snapshot.unallocated, pool);
+    });
+
+    // Ловит: поле имени уехало под плитки обликов — жюри на шаге 3
+    // Приложения А его не видит (ТЗ 2.5.2.2).
+    testWidgets('облик и имя: поле имени видно без прокрутки на 360 × 640',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make(
+              onboarding: const OnboardingProgress(
+                  step: OnboardingProgress.stepFinni, nickname: 'Кот')));
+      await _settle(tester);
+      final Rect field = tester
+          .getRect(find.byKey(const ValueKey<String>('onboarding-finni-name')));
+      expect(field.bottom, lessThanOrEqualTo(tester.getRect(_next).top),
+          reason: 'поле имени над кнопкой, без прокрутки');
+      expect(field.top, greaterThanOrEqualTo(0));
+    });
+
+    // Ловит: после цели ребёнку снова надо листать реплики — «Пропустить»
+    // есть в каждой сценке-разговоре и ведёт дальше, к решению или в комнату.
+    testWidgets('«Пропустить» после цели — сразу в комнату',
+        (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      await tester.tap(_skip);
+      await _settle(tester);
+      await _tapNext(tester); // план
+      final Finder goal = find.byKey(const ValueKey<String>('goal:pet_fish'));
+      await tester.ensureVisible(goal);
+      await tester.tap(goal);
+      await _settle(tester);
+      await _tapNext(tester); // к прощанию
+      expect(_skip, findsOneWidget);
+      await tester.tap(_skip);
+      await _settle(tester);
+      expect(find.byType(WorldOnboardingScreen), findsNothing);
+      expect(ws.world.onboarding.done, isTrue);
+    });
+
+    // Ловит: TalkBack молчит после «Дальше» — новая реплика должна
+    // прозвучать сама.
+    testWidgets('реплика — живая область для TalkBack',
+        (WidgetTester tester) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, nick: 'Кот', customise: false);
+      final Finder line = find.byWidgetPredicate((Widget w) =>
+          w is Semantics &&
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('onboarding:line:'));
+      expect(line, findsOneWidget);
+      expect(tester.getSemantics(line), isSemantics(isLiveRegion: true));
+      h.dispose();
     });
 
     // Ловит: в альбомной шаг снова стал узким портретным столбцом — Финни
@@ -506,14 +566,17 @@ void main() {
     });
   }
 
-  // ТЗ 3.6.7. Ловит: с выключенными «Анимациями» Финни всё равно едет по
-  // комнате — должен сразу стоять у копилки.
-  testWidgets('«Анимации» выкл.: Финни у копилки сразу, без хода',
+  // ТЗ 3.6.7. Ловит: с выключенными «Анимациями» Финни всё равно идёт по
+  // комнате — должен сразу стоять у двери (дверь далеко от его места).
+  testWidgets('«Анимации» выкл.: Финни у двери сразу, без хода',
       (WidgetTester tester) async {
     final (:Finder spot, :double homeX) =
-        await toScene(tester, 'piggy', animations: false);
-    expect(tester.getRect(spot).center.dx, isNot(closeTo(homeX, 8)),
-        reason: 'в том же кадре, без хода часов');
+        await toScene(tester, 'door', animations: false);
+    final double x = tester.getRect(spot).center.dx;
+    expect(x, isNot(closeTo(homeX, 8)), reason: 'в том же кадре, без хода');
+    final Rect door =
+        tester.getRect(find.byKey(const ValueKey<String>('room:door')));
+    expect((x - x.clamp(door.left, door.right)).abs(), lessThanOrEqualTo(64));
   });
 
   // Ловит: реплика растянулась в монолог (Денис, 938: «не одним текстом,
@@ -592,5 +655,28 @@ void main() {
             '"kind": "talk", "focus": "sofa", "lines": ["a"], "help": "h"}]}'),
         throwsA(isA<FormatException>().having((FormatException e) => e.message,
             'message', contains('scenes[0].focus'))));
+  });
+
+  // Ловит: знакомство снова растянулось — на живом показе (Приложение А)
+  // до комнаты не больше восьми касаний «Дальше».
+  test('до комнаты не больше восьми касаний «Дальше»', () {
+    final int taps = contentScript.scenes.fold(
+        0,
+        (int n, OnboardingScene s) =>
+            n + (s.kind == SceneKind.talk ? s.lines.length : 1));
+    expect(taps, lessThanOrEqualTo(8));
+  });
+
+  // Ловит: битый onboarding.json роняет запуск — вместо этого знакомство
+  // без реплик: сразу план и цель.
+  test('битый onboarding.json — запасной сценарий с планом и целью', () async {
+    final OnboardingScript s =
+        await OnboardingScript.load((String _) async => '{битый');
+    expect(identical(s, OnboardingScript.fallback), isTrue);
+    expect(s.planIndex, greaterThanOrEqualTo(0));
+    expect(s.goalIndex, greaterThan(s.planIndex));
+    final OnboardingScript real = await OnboardingScript.load(
+        (String p) async => File(p).readAsStringSync());
+    expect(identical(real, OnboardingScript.fallback), isFalse);
   });
 }

@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../home/room_scene.dart';
+import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -98,9 +99,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     final OnboardingScript? given = context.read<OnboardingScript?>();
     _script = given != null
         ? Future<OnboardingScript>.value(given)
-        : rootBundle
-            .loadString(OnboardingScript.path)
-            .then(OnboardingScript.parse);
+        : OnboardingScript.load(rootBundle.loadString);
     _loaded = given;
     if (given != null) {
       _enterScenes(given);
@@ -286,18 +285,20 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         Navigator.pushReplacementNamed<void, void>(context, WorldRoutes.room));
   }
 
-  /// «Пропустить»: разговор — да, решения — нет. Сразу к плану недели.
-  void _skip() {
+  /// «Пропустить»: разговор — да, решения — нет. До плана — сразу к плану,
+  /// после цели — сразу в комнату (живой показ: не листать реплики).
+  Future<void> _skip() async {
     final OnboardingScript? s = _loaded;
     if (s == null || _busy) return;
-    setState(() {
-      _scene = s.planIndex;
-      _line = 0;
-    });
+    int i = _scene + 1;
+    while (i < s.scenes.length && s.scenes[i].kind == SceneKind.talk) {
+      i++;
+    }
+    await _toScene(i);
   }
 
   bool get _canSkip =>
-      _loaded != null && _inScenes && _scene < _loaded!.planIndex;
+      _loaded != null && _inScenes && _current?.kind == SceneKind.talk;
 
   Future<void> _back() async {
     if (_busy) return;
@@ -634,11 +635,16 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
             alignment: Alignment.topLeft,
             children: <Widget>[...previous, if (current != null) current],
           ),
-          child: Text(
-            line,
+          // TalkBack читает новую реплику сам после «Дальше».
+          child: Semantics(
             key: ValueKey<String>('onboarding:line:${sc.id}:$_line'),
-            style: const TextStyle(
-                fontSize: 18, height: 1.35, color: WorldColors.text),
+            liveRegion: true,
+            // ⚡ и 😊 — векторные значки, как на остальных экранах мира.
+            child: PicText(
+              line,
+              style: const TextStyle(
+                  fontSize: 18, height: 1.35, color: WorldColors.text),
+            ),
           ),
         ),
         if (sc.showEnvelopes) ...<Widget>[

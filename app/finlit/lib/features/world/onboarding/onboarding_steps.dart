@@ -282,10 +282,29 @@ class LookStep extends StatelessWidget {
     return _Page(
       title: 'Какой он, Финни?',
       children: <Widget>[
-        if (showArt) ...<Widget>[
-          Center(child: _Finni(registry: registry, profile: profile)),
-          const SizedBox(height: Gap.sm),
-        ],
+        // Имя — рядом с превью, над плитками: на 360 × 640 его видно без
+        // прокрутки (ТЗ 2.5.2.2, Приложение А шаг 3).
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            if (showArt) ...<Widget>[
+              _Finni(registry: registry, profile: profile),
+              const SizedBox(width: Gap.sm),
+            ],
+            Expanded(
+              child: TextField(
+                key: const ValueKey<String>('onboarding-finni-name'),
+                controller: name,
+                maxLength: 16,
+                maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                textCapitalization: TextCapitalization.sentences,
+                style: _text,
+                decoration: const InputDecoration(labelText: 'Имя героя'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Gap.sm),
         Row(
           children: <Widget>[
             for (final (FinniGender g, String title) in <(FinniGender, String)>[
@@ -326,16 +345,6 @@ class LookStep extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
         ],
-        const SizedBox(height: Gap.sm),
-        TextField(
-          key: const ValueKey<String>('onboarding-finni-name'),
-          controller: name,
-          maxLength: 16,
-          maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          textCapitalization: TextCapitalization.sentences,
-          style: _text,
-          decoration: const InputDecoration(labelText: 'Имя героя'),
-        ),
       ],
     );
   }
