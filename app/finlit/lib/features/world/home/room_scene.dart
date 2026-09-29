@@ -1108,7 +1108,11 @@ class RoomScene extends StatelessWidget {
                 ])
                   if (sprite(id) case final String path)
                     _furniture(id, path, onScreen(slots.furniture[id]!)),
-              if (lay != null && slots.furniture['fridge'] != null)
+              // Готовый фон: холодильник уже нарисован — второй поверх не
+              // рисуется; касание и еда — по зоне холодильника, как прежде.
+              if (lay != null &&
+                  !lay.backgroundHasFurniture &&
+                  slots.furniture['fridge'] != null)
                 if (reg?.roomObject(lay.furniture['fridge'] ?? 'fridge')
                     case final RoomObjectArt f)
                   _layoutFridge(onScreen(slots.furniture['fridge']!), f,
