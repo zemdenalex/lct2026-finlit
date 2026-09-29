@@ -37,7 +37,13 @@ void main() {
       expect(x.cost, lessThanOrEqualTo(content.economy.pocketMoney ~/ 2),
           reason: '${x.id}: событие не должно съедать полнедели');
       for (final String t in <String>[
-        x.title, x.chip, x.need, x.deferLabel, x.paidTitle, x.paid, x.deferred
+        x.title,
+        x.chip,
+        x.need,
+        x.deferLabel,
+        x.paidTitle,
+        x.paid,
+        x.deferred
       ]) {
         expect(t.trim(), isNotEmpty, reason: x.id);
         expect(t.toLowerCase(), isNot(contains('болеет')), reason: x.id);

@@ -164,6 +164,7 @@ void main() {
             await pumpCity(tester, size: size, variant: v);
             final Finder btn =
                 find.byKey(ValueKey<String>('city:button:${b.id}'));
+            await openCityPlaces(tester);
             await tester.ensureVisible(btn);
             await tester.pumpAndSettle();
             expect(tester.getSize(btn).height, greaterThanOrEqualTo(48));
@@ -304,6 +305,7 @@ void main() {
           for (final CityBuilding b in <CityBuilding>[byX.first, byX.last]) {
             final Finder btn =
                 find.byKey(ValueKey<String>('city:button:${b.id}'));
+            await openCityPlaces(tester);
             await tester.ensureVisible(btn);
             await tester.pumpAndSettle();
             await tester.tap(btn);
@@ -337,6 +339,40 @@ void main() {
                 skipOffstage: false));
             expect(view.overlaps(house), isTrue,
                 reason: 'камера доехала до ${b.id}');
+          }
+        });
+      }
+    }
+
+    // Ловит: здание, которое камерой не показать целиком (с значком над
+    // ним), и старт, на котором «!» события за кадром (ревью 29.09: «зоо-
+    // магазин справа и „!“ парка сверху обрезаны»).
+    for (final CityVariant v in CityVariant.values) {
+      for (final Size size in <Size>[
+        const Size(360, 640),
+        const Size(640, 360)
+      ]) {
+        testWidgets(
+            'каждое здание камерой видно целиком, «!» — с первого кадра · '
+            '${v.name} · $size', (WidgetTester tester) async {
+          final WorldState ws = WorldState(eventWorld());
+          final String ev = ws.world.eventBuildingId!;
+          await pumpCity(tester, state: ws, size: size, variant: v);
+          final Rect view =
+              tester.getRect(find.byKey(const ValueKey<String>('city:cam-y')));
+          final Rect marker =
+              tester.getRect(find.byKey(ValueKey<String>('city:event:$ev')));
+          expect(view.intersect(marker), marker,
+              reason: '«!» над $ev виден сразу: $marker в окне $view');
+          for (final CityBuilding b in cityBuildings) {
+            final Finder house =
+                find.byKey(ValueKey<String>('city:building:${b.id}'));
+            await Scrollable.ensureVisible(tester.element(house),
+                alignment: 0.5);
+            await tester.pumpAndSettle();
+            final Rect r = tester.getRect(house).expandToInclude(tester
+                .getRect(find.byKey(ValueKey<String>('city:icon:${b.id}'))));
+            expect(view.intersect(r), r, reason: '${b.id} $r в окне $view');
           }
         });
       }

@@ -33,7 +33,8 @@ void main() {
       final TrustLevel t = content.economy.trustFor(st);
       final double share = t.earnCap / t.weeklyMax;
       expect(share, greaterThan(previous),
-          reason: 'на стадии «${st.title}» ребёнок зарабатывает не большую долю');
+          reason:
+              'на стадии «${st.title}» ребёнок зарабатывает не большую долю');
       previous = share;
     }
   });
@@ -57,8 +58,8 @@ void main() {
       return best;
     }
 
-    final int weeklyNeeds =
-        cheapest(Meter.fullness, fullnessLoss) + cheapest(Meter.cleanliness, cleanLoss);
+    final int weeklyNeeds = cheapest(Meter.fullness, fullnessLoss) +
+        cheapest(Meter.cleanliness, cleanLoss);
     for (final PetStage st in PetStage.values) {
       expect(content.economy.trustFor(st).fromParents,
           greaterThanOrEqualTo(weeklyNeeds),
@@ -107,7 +108,8 @@ void main() {
     final int coins = g.snapshot.wallet.unallocated;
     final int cap = g.earnCap;
     g.parentUnlockTask();
-    expect(g.snapshot.wallet.unallocated, coins, reason: '§2.1: ресурсы ограничены');
+    expect(g.snapshot.wallet.unallocated, coins,
+        reason: '§2.1: ресурсы ограничены');
     expect(g.earnCap, cap + content.economy.parentBonusCap);
   });
 
@@ -128,8 +130,8 @@ void main() {
     for (final GameTask t in content.tasks) {
       g.completeTask(t, best: true);
     }
-    for (final LedgerEntry e in g.ledger
-        .where((LedgerEntry e) => e.kind == LedgerKind.taskReward)) {
+    for (final LedgerEntry e
+        in g.ledger.where((LedgerEntry e) => e.kind == LedgerKind.taskReward)) {
       final String text = content.say(e.reasonCode, e.args);
       expect(text.contains('{'), isFalse, reason: text);
     }

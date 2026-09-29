@@ -36,8 +36,8 @@ void main() {
     final AppState app = AppState(MemoryStorage());
     await app.boot();
     await app.act((Game g) => g.startPeriod());
-    await app.act((Game g) => g.confirmPlan(
-        Allocation(needs: 0, wants: g.snapshot.wallet.unallocated, savings: 0)));
+    await app.act((Game g) => g.confirmPlan(Allocation(
+        needs: 0, wants: g.snapshot.wallet.unallocated, savings: 0)));
     return app;
   }
 
@@ -45,8 +45,7 @@ void main() {
       (WidgetTester tester) async {
     final AppState app = await boot();
     await show(tester, app);
-    await tester.scrollUntilVisible(
-        find.text('Решения про «хочу»'), 200,
+    await tester.scrollUntilVisible(find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
     expect(find.textContaining('можно не покупать сразу'), findsOneWidget);
@@ -68,11 +67,11 @@ void main() {
     await app.act((Game g) => g.dropWish(waitable[1]));
 
     await show(tester, app);
-    await tester.scrollUntilVisible(
-        find.text('Решения про «хочу»'), 200,
+    await tester.scrollUntilVisible(find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
-    expect(find.textContaining('Подождать с покупкой получилось 2 раза'), findsOneWidget);
+    expect(find.textContaining('Подождать с покупкой получилось 2 раза'),
+        findsOneWidget);
     expect(find.textContaining('1 — через неделю всё ещё хотелось'),
         findsOneWidget);
     expect(find.textContaining('1 — через неделю уже не хотелось'),
@@ -92,8 +91,7 @@ void main() {
     await app.act((Game g) => g.dropWish(item));
 
     await show(tester, app);
-    await tester.scrollUntilVisible(
-        find.text('Решения про «хочу»'), 200,
+    await tester.scrollUntilVisible(find.text('Решения про «хочу»'), 200,
         scrollable: find.byType(Scrollable).first);
 
     // Смотрю только на свой блок: на экране есть соседние карточки со

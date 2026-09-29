@@ -8,7 +8,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-Widget wrap(AppState app, Widget child) => ChangeNotifierProvider<AppState>.value(
+Widget wrap(AppState app, Widget child) =>
+    ChangeNotifierProvider<AppState>.value(
       value: app,
       child: MaterialApp(theme: buildAppTheme(), home: child),
     );
@@ -73,7 +74,8 @@ void main() {
       // (§2.5.3.1, сумма накоплений видна сразу) и как плитка раздела
       // (§2.5.3.2, накопления доступны с главного).
       expect(find.text(section), findsAtLeastNWidgets(1),
-          reason: '§2.5.3.2: раздел «$section» должен быть доступен с главного');
+          reason:
+              '§2.5.3.2: раздел «$section» должен быть доступен с главного');
     }
   });
 

@@ -45,7 +45,8 @@ Game _fuzz(GameContent content, int seed) {
       case 2:
         g.allocate(to, amount);
       case 3:
-        final CatalogItem item = content.catalog[rnd.nextInt(content.catalog.length)];
+        final CatalogItem item =
+            content.catalog[rnd.nextInt(content.catalog.length)];
         if (rnd.nextBool()) {
           g.buy(item);
         } else {

@@ -135,8 +135,8 @@ void main() {
     // 🔴 И экран, и движок — иначе проверяется ровно та половина, которая
     // работала: контент умножался, а игра продолжала считать по старому.
     // Весь режим целиком — test/features/big_numbers_test.dart.
-    expect(app.game.content.economy.pocketMoney,
-        app.content.economy.pocketMoney);
+    expect(
+        app.game.content.economy.pocketMoney, app.content.economy.pocketMoney);
   });
 
   testWidgets('§3.5 возрастная маркировка и данные только на устройстве', (

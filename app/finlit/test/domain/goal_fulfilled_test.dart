@@ -17,13 +17,15 @@ void main() {
 
   /// Копилка с заданной суммой: переводом через журнал, как в игре.
   Game withSavings(String goalId, int amount) {
-    final Game g = Game(content: content, profile: GameProfile.fresh(isDemo: true))
-      ..chooseGoal(goalId);
+    final Game g =
+        Game(content: content, profile: GameProfile.fresh(isDemo: true))
+          ..chooseGoal(goalId);
     while (g.snapshot.wallet.savings < amount) {
       g.startPeriod();
       final int free = g.snapshot.wallet.unallocated;
       final int need = amount - g.snapshot.wallet.savings;
-      g.confirmPlan(Allocation(needs: 0, wants: 0, savings: free < need ? free : need));
+      g.confirmPlan(
+          Allocation(needs: 0, wants: 0, savings: free < need ? free : need));
       g.allocate(Envelope.savings, g.snapshot.wallet.unallocated);
       g.closePeriod();
     }
@@ -60,7 +62,8 @@ void main() {
   test('исполнение мечты — не отклонение от плана недели', () {
     final Game g = withSavings('zoo', content.goal('zoo')!.price);
     g.startPeriod();
-    g.confirmPlan(Allocation(needs: 0, wants: 0, savings: g.snapshot.wallet.unallocated));
+    g.confirmPlan(
+        Allocation(needs: 0, wants: 0, savings: g.snapshot.wallet.unallocated));
     g.fulfillGoal();
     final Allocation fact = LedgerFold.factOfPeriod(g.ledger, g.periodNo);
     expect(fact.savings, greaterThanOrEqualTo(0),
@@ -70,8 +73,8 @@ void main() {
   test('запись об исполнении объясняется словами и переживает перезапуск', () {
     final Game g = withSavings('zoo', content.goal('zoo')!.price);
     g.fulfillGoal();
-    final LedgerEntry e =
-        g.ledger.lastWhere((LedgerEntry e) => e.kind == LedgerKind.goalFulfilled);
+    final LedgerEntry e = g.ledger
+        .lastWhere((LedgerEntry e) => e.kind == LedgerKind.goalFulfilled);
     final String text = content.say(e.reasonCode, e.args);
     expect(text.contains('{'), isFalse, reason: text);
     expect(text, contains(content.goal('zoo')!.title));

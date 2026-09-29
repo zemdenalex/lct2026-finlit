@@ -257,10 +257,12 @@ class _CityScreenState extends State<CityScreen> {
 
   /// Кнопка списка: камера едет к зданию (Денис, 29.09: экран следует за
   /// Финни), и сразу — экран здания; вернёшься — город стоит у него.
-  Widget _button(CityBuilding b, CityBuilding? ev) => _BuildingButton(
+  Widget _button(CityBuilding b, CityBuilding? ev, {VoidCallback? before}) =>
+      _BuildingButton(
         building: b,
         hasEvent: b.id == ev?.id,
         onTap: () {
+          before?.call();
           _focus.value = (b, (_focus.value?.$2 ?? 0) + 1);
           _open(b);
         },
@@ -366,9 +368,13 @@ class _CityScreenState extends State<CityScreen> {
   /// переносится, а не режется.
   static const double _landListWidth = 220;
 
-  /// Портрет: карта, под ней «Все места» столбиком — всё прокручивается.
+  /// Портрет: подсказка, окно камеры на всё место, джойстик поверх карты
+  /// справа внизу (полупрозрачный), внизу — тонкая полоса с кнопкой «Все
+  /// места» (список — листом) и «войти» у здания. Полоса ≤ 12 % высоты.
   Widget _portrait(BuildContext context, CityBuilding? ev) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool on = context.motionOnListening;
+    final CityBuilding? near = _near;
     return Scaffold(
       appBar: AppBar(
         leading: _backButton(),
@@ -378,53 +384,118 @@ class _CityScreenState extends State<CityScreen> {
       ),
       body: SafeArea(
         top: false,
-        // Джойстик — в своей полосе внизу, под прокруткой.
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Expanded(
-              child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints box) {
-                // Окно прокрутки минус подсказка и поля.
-                final double fitHeight = box.maxHeight - 96;
-                // Окно камеры — от края до края; поля — у текста и списка.
-                const EdgeInsets side =
-                    EdgeInsets.symmetric(horizontal: Gap.md);
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(0, Gap.sm, 0, Gap.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Padding(
-                        padding: side,
-                        child: Text(_hint(ev), style: text.bodyLarge),
-                      ),
-                      const SizedBox(height: Gap.sm),
-                      // Окно камеры во всю высоту экрана под подсказкой;
-                      // ниже, докруткой, — список мест.
-                      SizedBox(
-                        height: math.max(200, fitHeight),
-                        child: _map(ev),
-                      ),
-                      const SizedBox(height: Gap.md),
-                      Padding(
-                        padding: side,
-                        child: Text('Все места', style: text.titleMedium),
-                      ),
-                      const SizedBox(height: Gap.sm),
-                      for (final CityBuilding b in cityBuildings)
-                        Padding(
-                          padding: side.copyWith(bottom: Gap.sm),
-                          child: _button(b, ev),
-                        ),
-                    ],
-                  ),
-                );
-              }),
+            Padding(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.sm),
+              child: Text(_hint(ev), style: text.bodyLarge),
             ),
-            if (_stickBar() case final Widget bar) bar,
+            Expanded(
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(child: _map(ev)),
+                  if (on)
+                    Positioned(
+                      right: Gap.sm,
+                      bottom: Gap.sm,
+                      child: Opacity(
+                        opacity: _stickOpacity,
+                        child: Joystick(
+                          key: const ValueKey<String>('city:joystick'),
+                          size: 96,
+                          onChanged: (Offset d) => _stick.value = d,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding:
+                  const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.xs),
+              child: Row(
+                children: <Widget>[
+                  _placesButton(ev),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: near == null
+                          ? const SizedBox.shrink()
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _EnterButton(
+                                key: const ValueKey<String>('city:near'),
+                                building: near,
+                                onTap: () => _open(near),
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  /// Джойстик поверх карты — полупрозрачный: город под ним виден.
+  static const double _stickOpacity = 0.75;
+
+  /// «Все места»: запасной вход ко всем зданиям — лист со списком. «!» на
+  /// кнопке — где-то ждёт событие.
+  Widget _placesButton(CityBuilding? ev) => OutlinedButton(
+        key: const ValueKey<String>('city:places'),
+        onPressed: () => _showPlaces(ev),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(TapSize.min, TapSize.min),
+          padding: const EdgeInsets.symmetric(horizontal: Gap.md),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.list_rounded),
+            const SizedBox(width: Gap.sm),
+            const Text('Все места'),
+            if (ev != null) ...<Widget>[
+              const SizedBox(width: Gap.sm),
+              _EventDot(key: ValueKey<String>('city:button-event:${ev.id}')),
+            ],
+          ],
+        ),
+      );
+
+  void _showPlaces(CityBuilding? ev) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext sheet) {
+        final TextTheme text = Theme.of(sheet).textTheme;
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: const ValueKey<String>('city:list'),
+            padding: const EdgeInsets.all(Gap.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text('Все места', style: text.titleMedium),
+                const SizedBox(height: Gap.sm),
+                for (final CityBuilding b in cityBuildings)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Gap.sm),
+                    child:
+                        _button(b, ev, before: () => Navigator.of(sheet).pop()),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -612,6 +683,49 @@ class _CityMapState extends State<_CityMap>
         cam.jumpTo(to);
       } else {
         cam.animateTo(to, duration: ease, curve: Curves.easeOut);
+      }
+    }
+  }
+
+  /// Куда камера смотрит на входе: между Финни и зданием с «!» (с самим
+  /// «!» над ним), без события — между Финни и центром города. Так видно и
+  /// героя, и то, куда идти.
+  Offset _startFocus() {
+    final Offset f = _free ?? _stand(_at);
+    Offset other = _geo.base.center(Offset.zero);
+    for (final CityBuilding b in cityBuildings) {
+      if (b.id == widget.eventBuildingId) {
+        other = _rect(b).topCenter - const Offset(0, 40);
+      }
+    }
+    return Offset((f.dx + other.dx) / 2, (f.dy + other.dy) / 2);
+  }
+
+  /// Камера на входе: на [_startFocus]; если Финни и «!» вместе в окно не
+  /// влезают — окно сдвигается так, чтобы «!» был виден целиком.
+  void _startCamera() {
+    _follow(_startFocus(), centre: true);
+    for (final CityBuilding b in cityBuildings) {
+      if (b.id != widget.eventBuildingId) continue;
+      final Rect r = _rect(b);
+      // Как рисуется «!»: над значком роли, 48 × 48 (не масштабируется).
+      const double side = 48, pad = 8;
+      final double top = r.top * _k - _CityMap.badge / 2 - side + 4 + _inset.dy;
+      final double left = r.center.dx * _k - side / 2 + _inset.dx;
+      for (final (ScrollController cam, double lo, double hi)
+          in <(ScrollController, double, double)>[
+        (_camY, top, top + side),
+        (_camX, left, left + side),
+      ]) {
+        if (!cam.hasClients) continue;
+        final ScrollPosition p = cam.position;
+        double to = p.pixels;
+        if (lo - pad < to) to = lo - pad;
+        if (hi + pad > to + p.viewportDimension) {
+          to = hi + pad - p.viewportDimension;
+        }
+        to = to.clamp(p.minScrollExtent, p.maxScrollExtent);
+        if (to != p.pixels) cam.jumpTo(to);
       }
     }
   }
@@ -849,7 +963,7 @@ class _CityMapState extends State<_CityMap>
           if (_centeredFor != view) {
             _centeredFor = view;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _follow(_free ?? _stand(_at), centre: true);
+              if (mounted) _startCamera();
             });
           }
           final Widget finniLayer = KeyedSubtree(
@@ -1001,10 +1115,14 @@ class _CityMapState extends State<_CityMap>
               controller: _camX,
               scrollDirection: Axis.horizontal,
               physics: const ClampingScrollPhysics(),
-              child: SizedBox(
-                width: math.max(view.width, base.width * k),
-                height: math.max(view.height, base.height * k),
-                child: Center(child: map),
+              // Окно больше карты — поля той же травой, что опушка.
+              child: ColoredBox(
+                color: CityGround.of(widget.stage).outside,
+                child: SizedBox(
+                  width: math.max(view.width, base.width * k),
+                  height: math.max(view.height, base.height * k),
+                  child: Center(child: map),
+                ),
               ),
             ),
           );
@@ -1188,6 +1306,35 @@ class _BuildingButton extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      );
+}
+
+/// Жёлтый «!» на кнопке — там ждёт событие.
+class _EventDot extends StatelessWidget {
+  const _EventDot({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'есть событие',
+        child: Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: WorldColors.gold,
+            shape: BoxShape.circle,
+          ),
+          child: const ExcludeSemantics(
+            child: Text(
+              '!',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: WorldColors.onGold,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ),
       );
 }

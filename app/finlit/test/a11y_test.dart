@@ -81,7 +81,8 @@ void main() {
       (WidgetTester tester) async {
     final AppState app = await _state();
     await app.act(
-      (Game g) => g.confirmPlan(const Allocation(needs: 4, wants: 3, savings: 3)),
+      (Game g) =>
+          g.confirmPlan(const Allocation(needs: 4, wants: 3, savings: 3)),
     );
     final SemanticsHandle handle = tester.ensureSemantics();
     await tester.pumpWidget(_wrap(app, const ShopScreen()));
@@ -110,8 +111,8 @@ void main() {
           theme: buildAppTheme(),
           home: const HomeScreen(),
           builder: (BuildContext context, Widget? child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(FinniApp.maxTextScale)),
+            data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(FinniApp.maxTextScale)),
             child: child!,
           ),
         ),

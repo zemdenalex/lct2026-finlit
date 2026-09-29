@@ -43,8 +43,7 @@ void main() {
         for (final Object? v in t.params.values)
           if (v is int) v,
         for (final Object? v in t.params.values)
-          if (v is Map<Object?, Object?>)
-            ...v.values.whereType<int>(),
+          if (v is Map<Object?, Object?>) ...v.values.whereType<int>(),
       };
 
   List<String> textsOf(GameTask t) => <String>[
@@ -76,8 +75,8 @@ void main() {
             final int cheapest = items
                 .map((CatalogItem i) => i.price)
                 .reduce((int a, int b) => a < b ? a : b);
-            final int all = items.fold<int>(
-                0, (int a, CatalogItem i) => a + i.price);
+            final int all =
+                items.fold<int>(0, (int a, CatalogItem i) => a + i.price);
             expect(budget, greaterThanOrEqualTo(cheapest),
                 reason: '${t.id}: бюджет $budget меньше самой дешёвой покупки '
                     '($cheapest) — «Купить не получилось ничего»');
@@ -113,7 +112,8 @@ void main() {
 
             // Подсказанные покупки должны стоить ровно столько, сколько
             // требует минимум по «Нужному»: иначе подсказка врёт.
-            final List<Object?>? hints = t.params['hintItems'] as List<Object?>?;
+            final List<Object?>? hints =
+                t.params['hintItems'] as List<Object?>?;
             if (hints != null && must != null) {
               final int hinted = hints
                   .cast<String>()
@@ -176,8 +176,8 @@ void main() {
         expect(money(cheaper, 'bigPrice') % money(cheaper, 'weeks'), 0);
         expect(money(cheaper, 'bigPrice') ~/ money(cheaper, 'weeks'),
             money(cheaper, 'answer'));
-        expect(money(cheaper, 'smallPrice'),
-            greaterThan(money(cheaper, 'answer')),
+        expect(
+            money(cheaper, 'smallPrice'), greaterThan(money(cheaper, 'answer')),
             reason: 'иначе вывод «большая выгоднее» перестаёт быть верным');
       }
     });

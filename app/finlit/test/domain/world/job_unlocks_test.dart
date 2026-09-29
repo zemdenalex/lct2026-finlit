@@ -147,7 +147,8 @@ void main() {
     expect(laptop.perk, contains('Окупится примерно за $shifts'));
     // Недели — смены по потолку одной работы в неделю (ревью 2b58bdb §3.4).
     final int cap = contentConfig.maxShiftsPerJobPerWeek;
-    expect(laptop.perk, contains('то есть за ${(shifts + cap - 1) ~/ cap} недел'));
+    expect(
+        laptop.perk, contains('то есть за ${(shifts + cap - 1) ~/ cap} недел'));
     expect(laptop.perk, contains('на $gain больше'));
   });
 
