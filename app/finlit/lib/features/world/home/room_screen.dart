@@ -35,6 +35,12 @@ class RoomScreen extends StatefulWidget {
   /// (В1) — см. [_RoomScreenState.goalOverScene].
   static const bool goalOverScene = _RoomScreenState.goalOverScene;
 
+  /// Разделы внизу. true — вариант Б (Денис 29.09, 1134: «Да, я имел в
+  /// виду Б»): «Неделя» (план и копилка) · «Город» (работа, магазин,
+  /// прогулки — здания города) · «Прогресс». false — вариант В: пять
+  /// разделов (план · работа · магазин · копилка · прогресс).
+  static const bool threeTabs = true;
+
   @override
   State<RoomScreen> createState() => _RoomScreenState();
 }
@@ -65,6 +71,35 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Где лежит джойстик поверх сцены (координаты сцены); null — его нет.
   Rect? _stickRect;
+
+  /// Плавающий джойстик (Денис 29.09: «снизу слишком много кнопок»): его не
+  /// видно, пока палец не лёг на пол и не повёл. Центр — где коснулись;
+  /// null — не показан.
+  Offset? _padCenter;
+  Offset _padKnob = Offset.zero;
+
+  /// Ход ручки — как у [Joystick]: ручка целиком внутри круга.
+  static const double _padTravel = stickSize / 2 - stickSize * 0.21;
+
+  void _padStart(Offset at) => setState(() {
+        _padCenter = at;
+        _padKnob = Offset.zero;
+      });
+
+  void _padMove(Offset at) {
+    final Offset? c = _padCenter;
+    if (c == null) return;
+    Offset d = at - c;
+    if (d.distance > _padTravel) d = d / d.distance * _padTravel;
+    setState(() => _padKnob = d);
+    _stick(d / _padTravel);
+  }
+
+  void _padEnd() {
+    if (_padCenter == null) return;
+    _stick(Offset.zero);
+    setState(() => _padCenter = null);
+  }
 
   /// Ручка джойстика отведена — Финни идёт.
   bool _moving = false;
@@ -348,6 +383,52 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
+  /// «Неделя» (вариант Б): план недели и копилка — одним листом, по кнопке
+  /// на каждое; всё, что было двумя разделами, в одно касание дальше.
+  Future<void> _week() async {
+    final String? to = await showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Неделя', style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: Gap.sm),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('room:week:plan'),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min)),
+                onPressed: () => Navigator.of(c).pop('plan'),
+                icon: const Pictogram(Pic.envelope,
+                    size: 24, color: WorldColors.text),
+                label: const Text('План недели'),
+              ),
+              const SizedBox(height: Gap.sm),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('room:week:piggy'),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min)),
+                onPressed: () => Navigator.of(c).pop('piggy'),
+                icon:
+                    const Pictogram(Pic.jar, size: 24, color: WorldColors.text),
+                label: const Text('Копилка'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || to == null) return;
+    if (to == 'plan') {
+      await _plan();
+    } else {
+      await _go(WorldRoutes.piggy);
+    }
+  }
+
   /// Тап по Финни — причина настроения одной фразой от мира (ТЗ 2.5.10.3).
   void _tapFinni() => _say(_state.snapshot.moodReason.text);
 
@@ -505,12 +586,8 @@ class _RoomScreenState extends State<RoomScreen>
     // Джойстик — вне сцены (ревью 29.09: в углу сцены он закрывал Финни и
     // дверь): в портрете слева от «Сейчас», в альбомной — в правом
     // столбце. У предмета — кнопка его действия, не на Финни.
-    final Widget? joystick = stick
-        ? Joystick(
-            key: const ValueKey<String>('room:joystick'),
-            size: stickSize,
-            onChanged: _stick)
-        : null;
+    // Джойстик — плавающий: касание пола и ход пальцем (см. [_padStart]).
+    final bool joystick = stick;
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
     final WorldCatalogItem? goal =
@@ -586,6 +663,8 @@ class _RoomScreenState extends State<RoomScreen>
     Widget bottomBar({required bool compact}) => _BottomBar(
           compact: compact,
           onPlan: _plan,
+          onWeek: _week,
+          onCity: () => _go(WorldRoutes.city),
           onJobs: () => _go(WorldRoutes.jobs),
           onShop: () => _go(WorldRoutes.shop),
           onPiggy: () => _go(WorldRoutes.piggy),
@@ -601,9 +680,9 @@ class _RoomScreenState extends State<RoomScreen>
           final double h = math.min(area.maxHeight, area.maxWidth * 1.5);
           final BoxConstraints box =
               BoxConstraints.tight(Size(area.maxWidth, h));
-          _stickRect = withStick && joystick != null
-              ? _stickSpot(Size(area.maxWidth, h))
-              : null;
+          _stickRect =
+              withStick && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
+          final Offset? pad = _padCenter;
           return Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -615,10 +694,39 @@ class _RoomScreenState extends State<RoomScreen>
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    scene,
+                    // Касание предмета — его действие; ход пальцем по полу
+                    // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
+                    if (withStick && joystick)
+                      GestureDetector(
+                        onPanStart: (DragStartDetails d) =>
+                            _padStart(d.localPosition),
+                        onPanUpdate: (DragUpdateDetails d) =>
+                            _padMove(d.localPosition),
+                        onPanEnd: (_) => _padEnd(),
+                        onPanCancel: _padEnd,
+                        child: scene,
+                      )
+                    else
+                      scene,
                     if (nearFree != null) _nearAt(box, nearFree),
+                    // Невидимое место на пустом полу: сюда можно положить
+                    // палец наверняка (и Финни под него не заходит).
                     if (_stickRect case final Rect r when withStick)
-                      Positioned.fromRect(rect: r, child: joystick!),
+                      Positioned.fromRect(
+                        rect: r,
+                        child: const IgnorePointer(
+                          child: SizedBox.expand(
+                              key: ValueKey<String>('room:joystick')),
+                        ),
+                      ),
+                    if (pad != null)
+                      Positioned(
+                        left: pad.dx - stickSize / 2,
+                        top: pad.dy - stickSize / 2,
+                        child: IgnorePointer(
+                          child: _PadView(knob: _padKnob),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -659,7 +767,7 @@ class _RoomScreenState extends State<RoomScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Expanded(
-                            child: sceneArea(withStick: false, withGoal: true)),
+                            child: sceneArea(withStick: true, withGoal: true)),
                         bottomBar(compact: true),
                       ],
                     ),
@@ -675,10 +783,7 @@ class _RoomScreenState extends State<RoomScreen>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
                             nowButton,
-                            if (joystick != null)
-                              Expanded(child: Center(child: joystick))
-                            else
-                              const Spacer(),
+                            const Spacer(),
                           ],
                         ),
                       ),
@@ -906,6 +1011,8 @@ class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.compact,
     required this.onPlan,
+    required this.onWeek,
+    required this.onCity,
     required this.onJobs,
     required this.onShop,
     required this.onPiggy,
@@ -914,6 +1021,8 @@ class _BottomBar extends StatelessWidget {
 
   final bool compact;
   final VoidCallback onPlan;
+  final VoidCallback onWeek;
+  final VoidCallback onCity;
   final VoidCallback onJobs;
   final VoidCallback onShop;
   final VoidCallback onPiggy;
@@ -978,19 +1087,55 @@ class _BottomBar extends StatelessWidget {
     Widget icon(IconData i) =>
         Icon(i, size: compact ? 26 : 30, color: WorldColors.text);
     final List<(String, Widget, String, String, VoidCallback)> items =
-        <(String, Widget, String, String, VoidCallback)>[
-      ('plan', pic(Pic.envelope), 'План', 'План', onPlan),
-      (
-        'jobs',
-        icon(Icons.sports_esports_rounded),
-        'Работа',
-        'Работа — мини-игры',
-        onJobs
-      ),
-      ('shop', icon(Icons.storefront_rounded), 'Магазин', 'Магазин', onShop),
-      ('piggy', pic(Pic.jar), 'Копилка', 'Копилка', onPiggy),
-      ('progress', pic(Pic.chart), 'Прогресс', 'Прогресс', onProgress),
-    ];
+        RoomScreen.threeTabs
+            ? <(String, Widget, String, String, VoidCallback)>[
+                (
+                  'week',
+                  pic(Pic.week),
+                  'Неделя',
+                  'Неделя: план и копилка',
+                  onWeek
+                ),
+                (
+                  'city',
+                  pic(Pic.city),
+                  'Город',
+                  'Город: работа — мини-игры, магазин, прогулки',
+                  onCity
+                ),
+                (
+                  'progress',
+                  pic(Pic.chart),
+                  'Прогресс',
+                  'Прогресс',
+                  onProgress
+                ),
+              ]
+            : <(String, Widget, String, String, VoidCallback)>[
+                ('plan', pic(Pic.envelope), 'План', 'План', onPlan),
+                (
+                  'jobs',
+                  icon(Icons.sports_esports_rounded),
+                  'Работа',
+                  'Работа — мини-игры',
+                  onJobs
+                ),
+                (
+                  'shop',
+                  icon(Icons.storefront_rounded),
+                  'Магазин',
+                  'Магазин',
+                  onShop
+                ),
+                ('piggy', pic(Pic.jar), 'Копилка', 'Копилка', onPiggy),
+                (
+                  'progress',
+                  pic(Pic.chart),
+                  'Прогресс',
+                  'Прогресс',
+                  onProgress
+                ),
+              ];
     final List<double> widths = <double>[
       for (final (String, Widget, String, String, VoidCallback) i in items)
         _width(context, i.$3),
@@ -1192,6 +1337,50 @@ class _GoalLine extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Вид плавающего джойстика: круг и ручка, как у [Joystick]; касания не
+/// ловит — их ведёт сцена.
+class _PadView extends StatelessWidget {
+  const _PadView({required this.knob});
+
+  final Offset knob;
+
+  @override
+  Widget build(BuildContext context) {
+    const double size = _RoomScreenState.stickSize;
+    const double k = size * 0.42;
+    return SizedBox.square(
+      key: const ValueKey<String>('room:pad'),
+      dimension: size,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: WorldColors.panel.withValues(alpha: 0.55),
+                shape: BoxShape.circle,
+                border: Border.all(color: WorldColors.line, width: 2),
+              ),
+            ),
+          ),
+          Positioned(
+            left: size / 2 + knob.dx - k / 2,
+            top: size / 2 + knob.dy - k / 2,
+            width: k,
+            height: k,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: WorldColors.raised,
+                shape: BoxShape.circle,
+                border: Border.all(color: WorldColors.gold, width: 2),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

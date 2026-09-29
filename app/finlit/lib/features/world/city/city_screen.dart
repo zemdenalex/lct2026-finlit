@@ -370,31 +370,25 @@ class _CityScreenState extends State<CityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // «Назад», подсказка и «?» — одной полосой сверху (вариант В):
-            // «Назад» и «?» всегда под пальцем (ТЗ 2.5.1.3).
+            // Одна полоса сверху (≤ ~21 % на обе полосы, 29.09): «Назад»,
+            // показатели, «?» — как в комнате. «Назад» и «?» всегда под
+            // пальцем (ТЗ 2.5.1.3). Не на карте: там «!» и здания.
             Padding(
+              key: const ValueKey<String>('city:top'),
               padding:
                   const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
-              child: Row(children: <Widget>[
-                HudBacking(child: _backButton()),
-                const SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text(_hint(ev),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyLarge),
-                ),
-                const SizedBox(width: Gap.sm),
-                HudBacking(child: _helpButton()),
-              ]),
+              child: switch (maybeWorldState(context)) {
+                final WorldState ws => HudChips(
+                    snapshot: ws.snapshot,
+                    leading: _backButton(),
+                    trailing: <Widget>[_helpButton()]),
+                null => Row(children: <Widget>[
+                    HudBacking(child: _backButton()),
+                    const Spacer(),
+                    HudBacking(child: _helpButton()),
+                  ]),
+              },
             ),
-            // Показатели — одним рядом под подсказкой, не на карте: там «!»
-            // и здания, которые нажимают.
-            if (maybeWorldState(context) case final WorldState ws)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.sm, 0, Gap.sm, Gap.xs),
-                child: HudChips(snapshot: ws.snapshot, dense: true),
-              ),
             Expanded(
               child: Stack(
                 children: <Widget>[
@@ -416,6 +410,7 @@ class _CityScreenState extends State<CityScreen> {
               ),
             ),
             Padding(
+              key: const ValueKey<String>('city:bar'),
               padding:
                   const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.xs),
               child: Row(
@@ -425,8 +420,15 @@ class _CityScreenState extends State<CityScreen> {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
+                      // Подсказка — в нижней полосе рядом с «Все места»;
+                      // у здания её место занимает «войти».
                       child: near == null
-                          ? const SizedBox.shrink()
+                          ? Text(_hint(ev),
+                              key: const ValueKey<String>('city:hint'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: text.bodyMedium)
                           : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _EnterButton(

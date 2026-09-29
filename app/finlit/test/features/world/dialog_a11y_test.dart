@@ -48,7 +48,8 @@ World _short(WorldKind kind) {
 
 /// Главные диалоги и листы мира — то, что ребёнок открывает чаще всего.
 final Map<String, _Opened> _dialogs = <String, _Opened>{
-  'лист «План недели»': (const RoomScreen(), _planning, 'room:nav:plan'),
+  // До плана «Сейчас: план недели» открывает лист плана.
+  'лист «План недели»': (const RoomScreen(), _planning, 'room:now'),
   'подсказка HUD «Монеты»': (const RoomScreen(), _living, 'hud:coins'),
   'подсказка «?» комнаты': (const RoomScreen(), _living, 'room:help'),
   '«Лечь спать?»': (const RoomScreen(), _living, 'room:bed'),

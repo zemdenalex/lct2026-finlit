@@ -96,8 +96,10 @@ class HudChips extends StatelessWidget {
         ],
       );
     } else {
-      // Один ряд: [Назад] 💰 🐷 ⚡ 😊 … [?] [⋮]. Фишки переносятся, только
-      // если не влезают.
+      // Один ряд: [Назад] 💰 🐷 ⚡ 😊 … [?] [⋮]. Ряд не переносится
+      // никогда: фишки делят место по длине числа, а число, которому тесно
+      // (4 знака денег на 360 dp), чуть ужимается внутри фишки — высота
+      // фишки остаётся 48 dp.
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -105,7 +107,16 @@ class HudChips extends StatelessWidget {
             HudBacking(child: l),
             const SizedBox(width: gap),
           ],
-          Expanded(child: Wrap(spacing: gap, runSpacing: gap, children: chips)),
+          Expanded(
+            child: Row(children: <Widget>[
+              for (int i = 0; i < chips.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: gap),
+                Flexible(
+                    flex: 3 + (chips[i] as HudChip).value.length,
+                    child: chips[i]),
+              ],
+            ]),
+          ),
           for (final Widget t in after) ...<Widget>[
             const SizedBox(width: gap),
             t,
@@ -174,22 +185,25 @@ class HudChip extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Pictogram(icon, size: 18, color: iconColor),
-                  const SizedBox(width: 3),
-                  Text(value,
-                      maxLines: 1,
-                      softWrap: false,
-                      // Шрифт игры, не широкий цифровой: четыре фишки и
-                      // «?», ⋮ встают в один ряд на 360 dp.
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: WorldColors.text)),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Pictogram(icon, size: 18, color: iconColor),
+                    const SizedBox(width: 3),
+                    Text(value,
+                        maxLines: 1,
+                        softWrap: false,
+                        // Шрифт игры, не широкий цифровой: четыре фишки и
+                        // «?», ⋮ встают в один ряд на 360 dp.
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: WorldColors.text)),
+                  ],
+                ),
               ),
             ),
           ),

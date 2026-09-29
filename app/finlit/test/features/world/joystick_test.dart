@@ -175,6 +175,22 @@ void main() {
     expect(find.byType(WorldShopScreen), findsOneWidget);
   });
 
+  // Ловит (Денис 29.09: «снизу слишком много кнопок»): джойстик снова
+  // виден всегда — он показывается, только пока палец ведёт по полу.
+  testWidgets('джойстик не виден, пока палец не ведёт по полу',
+      (WidgetTester tester) async {
+    await pump(tester);
+    final Finder pad = find.byKey(const ValueKey<String>('room:pad'));
+    expect(pad, findsNothing, reason: 'без касания джойстика не видно');
+    final Offset start = feet(tester);
+    final TestGesture g = await hold(tester, const Offset(1, 0), 300);
+    expect(pad, findsOneWidget, reason: 'палец ведёт — джойстик под ним');
+    expect(feet(tester).dx, greaterThan(start.dx), reason: 'Финни идёт');
+    await g.up();
+    await tester.pump();
+    expect(pad, findsNothing, reason: 'палец поднят — джойстик пропал');
+  });
+
   testWidgets('«Анимации» выкл. — джойстика нет, ходьбы нет',
       (WidgetTester tester) async {
     await pump(tester, animations: false);

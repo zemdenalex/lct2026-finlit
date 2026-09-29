@@ -7,6 +7,7 @@ import 'package:finlit/domain/world/fake_world.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
+import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
@@ -70,6 +71,11 @@ const Map<String, Size> _roomSizes = <String, Size>{
   'альбомная 800×360': Size(800, 360),
   'портрет 360×800': Size(360, 800),
 };
+
+/// Разделы нижней панели в текущем варианте ([RoomScreen.threeTabs]).
+const List<String> _navIds = RoomScreen.threeTabs
+    ? <String>['week', 'city', 'progress']
+    : <String>['plan', 'jobs', 'shop', 'piggy', 'progress'];
 
 void main() {
   // AppState.boot() читает контент через rootBundle, а он кеширует Future
@@ -161,11 +167,7 @@ void main() {
             'room:finni',
             'room:goal',
             'room:now',
-            'room:nav:plan',
-            'room:nav:jobs',
-            'room:nav:shop',
-            'room:nav:piggy',
-            'room:nav:progress',
+            for (final String id in _navIds) 'room:nav:$id',
             'room:menu',
             'room:help',
           ]) {
@@ -205,13 +207,7 @@ void main() {
           });
           await _settle(tester);
           final List<double> sizes = <double>[
-            for (final String id in <String>[
-              'plan',
-              'jobs',
-              'shop',
-              'piggy',
-              'progress'
-            ])
+            for (final String id in _navIds)
               // Подпись — `Text`; значок Material тоже рисуется RichText.
               shownTextSize(tester.renderObject<RenderParagraph>(
                   find.descendant(
@@ -381,28 +377,62 @@ void main() {
       });
     }
 
-    // Ловит: раздел пропал с панели, открывает не тот экран, или игры
-    // снова спрятаны за «Заданиями» (дизайнер 28.09 их не нашла): шесть
-    // кнопок, у каждой свой экран, «Работа» — это мини-игры.
+    // Ловит: раздел пропал с панели или открывает не тот экран; экран,
+    // до которого раньше был раздел, стал недостижим (вариант Б: план и
+    // копилка — через «Неделю», работа, магазин и прогулки — через город).
     for (final MapEntry<String, Size> o in bothOrientations.entries) {
-      for (final (String id, String label, Finder Function() opened)
-          in <(String, String, Finder Function())>[
-        (
-          'plan',
-          'План',
-          () => find.byKey(const ValueKey<String>('plan:confirm'))
-        ),
-        ('jobs', 'Работа', () => find.byType(JobBoardScreen)),
-        ('shop', 'Магазин', () => find.byType(WorldShopScreen)),
-        ('piggy', 'Копилка', () => find.byType(PiggyScreen)),
-        ('progress', 'Прогресс', () => find.byType(HistoryScreen)),
-      ]) {
-        testWidgets('панель: «$label» открывает свой экран · ${o.key}',
-            (WidgetTester tester) async {
-          // «План» открывает лист только до плана недели.
+      for (final (
+            String id,
+            String label,
+            String? then,
+            Finder Function() opened
+          ) in RoomScreen.threeTabs
+              ? <(String, String, String?, Finder Function())>[
+                  (
+                    'week',
+                    'Неделя',
+                    'room:week:plan',
+                    () => find.byKey(const ValueKey<String>('plan:confirm'))
+                  ),
+                  (
+                    'week',
+                    'Неделя',
+                    'room:week:piggy',
+                    () => find.byType(PiggyScreen)
+                  ),
+                  ('city', 'Город', null, () => find.byType(CityScreen)),
+                  (
+                    'progress',
+                    'Прогресс',
+                    null,
+                    () => find.byType(HistoryScreen)
+                  ),
+                ]
+              : <(String, String, String?, Finder Function())>[
+                  (
+                    'plan',
+                    'План',
+                    null,
+                    () => find.byKey(const ValueKey<String>('plan:confirm'))
+                  ),
+                  ('jobs', 'Работа', null, () => find.byType(JobBoardScreen)),
+                  ('shop', 'Магазин', null, () => find.byType(WorldShopScreen)),
+                  ('piggy', 'Копилка', null, () => find.byType(PiggyScreen)),
+                  (
+                    'progress',
+                    'Прогресс',
+                    null,
+                    () => find.byType(HistoryScreen)
+                  ),
+                ]) {
+        testWidgets(
+            'панель: «$label»${then == null ? '' : ' → $then'} открывает '
+            'свой экран · ${o.key}', (WidgetTester tester) async {
+          // План открывает лист только до плана недели.
+          final bool toPlan = id == 'plan' || then == 'room:week:plan';
           final World world = kind.make();
           ok(world.startWeek());
-          if (id != 'plan') ok(world.plan(needs: 250, wants: 100, goal: 50));
+          if (!toPlan) ok(world.plan(needs: 250, wants: 100, goal: 50));
           await tester.runAsync(() async {
             await pumpWorldScreen(tester, const RoomScreen(),
                 world: world, size: o.value);
@@ -412,13 +442,15 @@ void main() {
             final Key? k = w.key;
             return k is ValueKey<String> && k.value.startsWith('room:nav:');
           });
-          // Пять разделов: «Прогулки» — в городе (парк) и в «Сейчас»
-          // (ревью В2: «меньше кнопок»).
-          expect(navItems, findsNWidgets(5));
+          expect(navItems, findsNWidgets(_navIds.length));
           final Finder item = find.byKey(ValueKey<String>('room:nav:$id'));
           expect(_textIn(tester, 'room:nav:$id'), label);
           await tester.tap(item);
           await _step(tester);
+          if (then != null) {
+            await tester.tap(find.byKey(ValueKey<String>(then)));
+            await _step(tester);
+          }
           expect(opened(), findsOneWidget);
         });
       }
@@ -434,7 +466,11 @@ void main() {
             world: _livingWorld(kind));
       });
       await _settle(tester);
-      expect(find.bySemanticsLabel('Работа — мини-игры'), findsOneWidget);
+      // Вариант Б: работа — в городе, подпись «Города» называет мини-игры.
+      expect(
+          find.bySemanticsLabel(
+              RegExp('Работа — мини-игры|работа — мини-игры')),
+          findsOneWidget);
       sem.dispose();
     });
 
@@ -458,7 +494,8 @@ void main() {
         await pumpWorldScreen(tester, const RoomScreen(), state: state);
       });
       await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey<String>('room:nav:plan')));
+      // План недели: «Сейчас» до плана (в обоих вариантах панели).
+      await tester.tap(find.byKey(const ValueKey<String>('room:now')));
       await _step(tester);
       expect(find.textContaining(food), findsOneWidget,
           reason: 'план недели: $food');

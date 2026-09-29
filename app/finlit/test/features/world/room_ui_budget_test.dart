@@ -1,6 +1,10 @@
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/home/hud_chips.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/world_help.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +35,65 @@ Future<void> _settle(WidgetTester tester) async {
 // Настоящий шрифт: подстановочный вдвое шире и раздул бы панель.
 void main() {
   setUpAll(loadAppFonts);
+
+  // Ловит: самые широкие числа (4 знака денег, «10,5» сил, «100»
+  // настроения) переносят ряд фишек во второй на 360 dp — рендер 29.09 с
+  // «760 · 200 · 6,5 · 48» уже переносил, а комната в тесте выше этого не
+  // видела (у неё числа уже).
+  for (final double scale in <double>[1.0, 1.3]) {
+    testWidgets('фишки: самые широкие числа — один ряд на 360 dp ×$scale',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = portrait;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const ResourceSnapshot wide = ResourceSnapshot(
+        weekNo: 9,
+        need: 9999,
+        want: 0,
+        goal: 9999,
+        free: 0,
+        unallocated: 0,
+        energy: 10.5,
+        happiness: 100,
+        growthPoints: 0,
+        stage: WorldStage.moscow,
+        experience: 0,
+        shiftsThisWeek: 0,
+        weeklyBill: 0,
+        owned: <String>{},
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: MediaQuery(
+          data: MediaQueryData(
+              size: portrait, textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+              child: HudChips(snapshot: wide, trailing: <Widget>[
+                HelpButton(onPressed: () {}),
+                IconButton(
+                    onPressed: () {},
+                    icon: const Icon(Icons.more_vert_rounded, size: 28)),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      final double top =
+          tester.getRect(find.byKey(const ValueKey<String>('hud:coins'))).top;
+      for (final String k in <String>[
+        'hud:saved',
+        'hud:energy',
+        'hud:happiness'
+      ]) {
+        expect(tester.getRect(find.byKey(ValueKey<String>(k))).top,
+            closeTo(top, 0.5),
+            reason: '$k в одном ряду с монетами');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final double scale in <double>[1.0, 1.3]) {
     testWidgets('портрет 360×640 ×$scale: панель ≤ 30 %, сцена под HUD',
@@ -65,6 +128,50 @@ void main() {
         final Rect r = tester.getRect(find.byKey(ValueKey<String>(k)));
         expect(scene.contains(r.center), isTrue, reason: '$k поверх сцены');
         expect(r.height, greaterThanOrEqualTo(48), reason: k);
+        // Один ряд (ревью В2): фишки и «?», ⋮ на одной высоте — ряд не
+        // переносится во второй.
+        expect(
+            r.top,
+            closeTo(
+                tester
+                    .getRect(find.byKey(const ValueKey<String>('hud:coins')))
+                    .top,
+                0.5),
+            reason: '$k в одном ряду с монетами');
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    // Ловит: полосы города (сверху «Назад», показатели, «?»; снизу «Все
+    // места») снова выше ~21 % экрана — показатели ушли во второй ряд или
+    // подсказка — в отдельную полосу (координатор, 29.09).
+    testWidgets('город 360×640 ×$scale: полосы ≤ 21 %, один ряд сверху',
+        (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const CityScreen(),
+            world: _living(worldKinds.last), textScale: scale);
+      });
+      await _settle(tester);
+      final Rect top =
+          tester.getRect(find.byKey(const ValueKey<String>('city:top')));
+      final Rect bar =
+          tester.getRect(find.byKey(const ValueKey<String>('city:bar')));
+      expect(
+          (top.height + bar.height) / portrait.height, lessThanOrEqualTo(0.21),
+          reason: 'сверху ${top.height}, снизу ${bar.height}');
+      final double row = tester
+          .getRect(find.byKey(const ValueKey<String>('city:back')))
+          .center
+          .dy;
+      for (final String k in <String>[
+        'hud:coins',
+        'hud:saved',
+        'hud:energy',
+        'hud:happiness',
+        'city:help',
+      ]) {
+        final Rect r = tester.getRect(find.byKey(ValueKey<String>(k)));
+        expect(r.center.dy, closeTo(row, 1), reason: '$k в ряду с «Назад»');
       }
       expect(tester.takeException(), isNull);
     });
