@@ -166,6 +166,7 @@ class _RoomScreenState extends State<RoomScreen>
         'bed' => _tapBed(),
         'fridge' => _go(WorldRoutes.shop),
         'piggy' => _go(WorldRoutes.piggy),
+        'desk' => _go(WorldRoutes.jobs),
         _ => _go(WorldRoutes.city),
       };
 
@@ -216,6 +217,7 @@ class _RoomScreenState extends State<RoomScreen>
         'bed' => 'Кровать — спать',
         'fridge' => 'Холодильник — еда',
         'piggy' => 'Копилка',
+        'desk' => 'Стол — работа',
         _ => 'Дверь — в город',
       };
 
@@ -560,6 +562,8 @@ class _RoomScreenState extends State<RoomScreen>
         onBedTap: () => _walkThen('bed', _tapBed),
         onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
         onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+        // Стол (общая раскладка комнаты) — работа: доска смен.
+        onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
         fridge: fridgeOf(snap),
         // Магазин открывается на вкладке «Еда» (initialTab 0).
         onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),

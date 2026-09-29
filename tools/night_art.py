@@ -110,6 +110,8 @@ for _id, _head in {
 }.items():
     DISHES[_id] = (_head, 83 if _id in ('event_receipt_check', 'event_compare_prices') else 81, ", no frame", {})
     META[_id] = ("events", "side", 80)
+
+
 def _reseed() -> None:
     for i, seed in RESEED.items():
         h, _s, e, f = DISHES[i]
@@ -173,6 +175,44 @@ ANGLE_IDS = {"decor_rug", "decor_books", "room_desk", "room_bookshelf", "room_ar
 RESEED = {i: 91 for i in ANGLE_IDS | {"city_lamp"}}
 RESEED.update({"room_armchair": 93, "room_bookshelf": 93, "room_desk": 93, "light_lava": 92, "light_star": 92, "city_lamp": 92})  # regenerated in the QA pass (30.09): new seed, new wording
 QUANT = 24
+
+
+# Art track 2 (29.09 day): furniture for the one-layout room (content/room_layout.json) and work items for jobs/shop.
+# Same pipeline, tail, LoRA and grid snap as the night set. ids: room_<thing>_<stage> for per-stage furniture.
+ART2_ROOM = {  # id: (prompt head, WORLD dimension, cells)
+    "room_bed_village": ("a thin old mattress lying on the floor with a green plaid blanket and a white pillow", "w", 92),
+    "room_bed_town": ("a wooden single bed with an orange checkered blanket and a white pillow, long side facing the viewer", "w", 92),
+    "room_bed_moscow": ("a modern single bed with a soft grey headboard, a green checkered blanket and two pillows, long side facing the viewer", "w", 92),
+    "room_desk_village": ("a simple desk made of a wooden board on two wooden crates with a small wooden stool", "h", 58),
+    "room_desk_town": ("a wooden writing desk with drawers, a wooden chair and a small desk lamp", "h", 62),
+    "room_desk_moscow": ("a modern white desk with a black office chair and a small desk lamp", "h", 64),
+    "room_cabinet": ("a small wooden bedside cabinet with one drawer and a small door, empty top", "h", 50),
+    "room_piggy": ("a large pink ceramic piggy bank with a coin slot on its back", "h", 22),
+    "room_pet_corner": ("a round soft pet bed cushion with a small food bowl beside it on a small round rug", "w", 60),
+}
+for _id, (_head, _dim, _n) in ART2_ROOM.items():
+    DISHES[_id] = (_head, 91, "", {})
+    META[_id] = ("room", "height", _n)
+    WORLD[_id] = (_dim, _n)
+    ANGLE_IDS.add(_id)
+NO_DIGITS = ", no numbers, no digits, no letters, blank screen"
+ART2_WORK = {  # work items: jobs board and shop cards (items side 64 like the other goods)
+    "tech_laptop": "a simple grey laptop, open, with a plain blue screen",
+    "tech_laptop_pro": "a sleek dark silver laptop, open, with a glowing plain purple screen and a small mouse",
+    "transport_bike": "a red city bicycle with a basket, side view",
+    "transport_scooter": "a blue kick scooter, side view",
+    "transport_skateboard": "a green skateboard with yellow wheels, three-quarter view",
+    "work_cash_register": "a shop cash register with a small drawer open with coins inside",
+    "work_garden_tools": "a watering can, a small shovel and a rake leaning together",
+    "work_courier_bag": "a big yellow courier delivery backpack box",
+    "work_ledger": "an open ledger notebook with lines and a calculator and a pencil beside it",
+    "work_price_tags": "a shop shelf label holder with two blank price tags and a shopping basket",
+    "work_dog_leash": "a red dog leash coiled with a dog treat bag",
+}
+for _id, _head in ART2_WORK.items():
+    DISHES[_id] = (_head, 51, NO_DIGITS, {})
+    META[_id] = ("work", "side", 64)
+
 
 
 def eat_cream(im: Image.Image, ref: tuple[int, int, int], tol: int) -> Image.Image:
@@ -459,6 +499,33 @@ def prompts() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, n)
+
+# Critique round 1 (29.09 day): off-layout or off-brief sources regenerated with new wording and seed.
+ART2_REDO = {
+    "room_bed_village": ("a thin old mattress lying directly on the floor with a green plaid blanket and a pillow, no bed frame, seen from the foot end", 95),
+    "room_bed_town": ("a single bed with a wooden headboard, an orange checkered blanket and two pillows, long side facing the viewer", 91),
+    "room_desk_town": ("a wooden desk with a wooden chair and a small desk lamp", 91),
+    "room_pet_corner": ("an empty round soft pet bed cushion and a small food bowl beside it, nothing inside the bed", 95),
+    "tech_laptop_pro": ("an open dark silver laptop seen from the front at a slight angle, keyboard visible, glowing plain purple screen", 57),
+    "transport_skateboard": ("one single green skateboard with yellow wheels lying flat, three-quarter view", 55),
+    "work_cash_register": ("a shop cash register with an open drawer with coins, blank display", 55),
+    "work_price_tags": ("two blank paper price tags hanging on strings, and a small shopping basket", 55),
+}
+for _id, (_head, _seed) in ART2_REDO.items():
+    DISHES[_id] = (_head, _seed) + DISHES[_id][2:]
+    if _id in RESEED:
+        RESEED[_id] = _seed
+
+RU.update({
+    "room_bed_village": "Кровать — деревня", "room_bed_town": "Кровать — город", "room_bed_moscow": "Кровать — Москва",
+    "room_desk_village": "Стол со стулом — деревня", "room_desk_town": "Стол со стулом — город",
+    "room_desk_moscow": "Стол со стулом — Москва", "room_piggy": "Копилка на тумбе", "room_cabinet": "Тумба",
+    "room_pet_corner": "Место питомца", "tech_laptop": "Ноутбук", "tech_laptop_pro": "Мощный ноутбук",
+    "transport_bike": "Велосипед", "transport_scooter": "Самокат", "transport_skateboard": "Скейт",
+    "work_cash_register": "Работа: касса", "work_garden_tools": "Работа: садовые инструменты",
+    "work_courier_bag": "Работа: сумка курьера", "work_ledger": "Работа: тетрадь учёта и калькулятор",
+    "work_price_tags": "Работа: ценники", "work_dog_leash": "Работа: поводок",
+})
 
 _reseed()
 

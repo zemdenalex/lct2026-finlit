@@ -328,6 +328,45 @@
       "source": "ChatGPT upload #31 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
       "status": "ready",
       "front": "hires/room/front-moscow@3x.png"
+    },
+    "village_room": {
+      "screen": "S1",
+      "stage": "village",
+      "default": "hires/room/shell-village@3x.png",
+      "size_px": [
+        368,
+        368
+      ],
+      "layout": "content/room_layout.json — раскладка (копия в сборке: assets/content/world/room_layout.json)",
+      "source": "PLACEHOLDER (29.09 day): empty square room for the one-layout room, cut without rescaling from the 27.09 ChatGPT village room (room-village@3x.png: wallpaper, skirting, ceiling, floor strips tiled) with the village window from room-village@3x.png scaled into the layout window slot (tools/room_shell.py). Denis replaces it with a GPT background (docs/prompty-komnaty-gpt.txt), then background_has_furniture in room_layout.json turns true.",
+      "licence": "derived from the ChatGPT upload of 27.09 (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "town_room": {
+      "screen": "S1",
+      "stage": "town",
+      "default": "hires/room/shell-town@3x.png",
+      "size_px": [
+        368,
+        368
+      ],
+      "layout": "content/room_layout.json — раскладка (копия в сборке: assets/content/world/room_layout.json)",
+      "source": "PLACEHOLDER (29.09 day): empty square room for the one-layout room, cut without rescaling from the 27.09 ChatGPT village room (room-village@3x.png: wallpaper, skirting, ceiling, floor strips tiled) with the town window from room-town@3x.png scaled into the layout window slot (tools/room_shell.py). Denis replaces it with a GPT background (docs/prompty-komnaty-gpt.txt), then background_has_furniture in room_layout.json turns true.",
+      "licence": "derived from the ChatGPT upload of 27.09 (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "moscow_room": {
+      "screen": "S1",
+      "stage": "moscow",
+      "default": "hires/room/shell-moscow@3x.png",
+      "size_px": [
+        368,
+        368
+      ],
+      "layout": "content/room_layout.json — раскладка (копия в сборке: assets/content/world/room_layout.json)",
+      "source": "PLACEHOLDER (29.09 day): empty square room for the one-layout room, cut without rescaling from the 27.09 ChatGPT village room (room-village@3x.png: wallpaper, skirting, ceiling, floor strips tiled) with the moscow window from room-moscow@3x.png scaled into the layout window slot (tools/room_shell.py). Denis replaces it with a GPT background (docs/prompty-komnaty-gpt.txt), then background_has_furniture in room_layout.json turns true.",
+      "licence": "derived from the ChatGPT upload of 27.09 (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
     }
   },
   "finni_code_draft": {
@@ -1079,6 +1118,206 @@
       "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «three packs of colourful stickers tied with a sale ribbon, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_three_for_two.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "placeholder"
+    },
+    "room_bed_village": {
+      "image": "hires/night/room/room_bed_village@4x.png",
+      "size_px": [
+        92,
+        98
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 95, 768x768, prompt «a thin old mattress lying directly on the floor with a green plaid blanket and a pillow, no bed frame, seen from the foot end, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_bed_village.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_bed_moscow": {
+      "image": "hires/night/room/room_bed_moscow@4x.png",
+      "size_px": [
+        92,
+        92
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a modern single bed with a soft grey headboard, a green checkered blanket and two pillows, long side facing the viewer, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_bed_moscow.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_desk_village": {
+      "image": "hires/night/room/room_desk_village@4x.png",
+      "size_px": [
+        63,
+        58
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a simple desk made of a wooden board on two wooden crates with a small wooden stool, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_desk_village.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_desk_moscow": {
+      "image": "hires/night/room/room_desk_moscow@4x.png",
+      "size_px": [
+        74,
+        64
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a modern white desk with a black office chair and a small desk lamp, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_desk_moscow.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis. Second object (lamp on a stool) removed: biggest opaque part kept (tools/art2_fix.py).",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_piggy": {
+      "image": "hires/night/room/room_piggy@4x.png",
+      "size_px": [
+        19,
+        22
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a large pink ceramic piggy bank with a coin slot on its back, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_piggy.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_pet_corner": {
+      "image": "hires/night/room/room_pet_corner@4x.png",
+      "size_px": [
+        60,
+        60
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 95, 768x768, prompt «an empty round soft pet bed cushion and a small food bowl beside it, nothing inside the bed, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_pet_corner.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_cabinet": {
+      "image": "hires/night/room/room_cabinet@4x.png",
+      "size_px": [
+        41,
+        50
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a small wooden bedside cabinet with one drawer and a small door, empty top, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_cabinet.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "tech_laptop": {
+      "image": "hires/night/work/tech_laptop@4x.png",
+      "size_px": [
+        64,
+        54
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a simple grey laptop, open, with a plain blue screen, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/tech_laptop.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "tech_laptop_pro": {
+      "image": "hires/night/work/tech_laptop_pro@4x.png",
+      "size_px": [
+        64,
+        63
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 57, 768x768, prompt «an open dark silver laptop seen from the front at a slight angle, keyboard visible, glowing plain purple screen, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/tech_laptop_pro.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "transport_bike": {
+      "image": "hires/night/work/transport_bike@4x.png",
+      "size_px": [
+        64,
+        57
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a red city bicycle with a basket, side view, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/transport_bike.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "transport_scooter": {
+      "image": "hires/night/work/transport_scooter@4x.png",
+      "size_px": [
+        64,
+        60
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a blue kick scooter, side view, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/transport_scooter.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "transport_skateboard": {
+      "image": "hires/night/work/transport_skateboard@4x.png",
+      "size_px": [
+        64,
+        55
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 55, 768x768, prompt «one single green skateboard with yellow wheels lying flat, three-quarter view, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/transport_skateboard.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_cash_register": {
+      "image": "hires/night/work/work_cash_register@4x.png",
+      "size_px": [
+        64,
+        60
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 55, 768x768, prompt «a shop cash register with an open drawer with coins, blank display, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_cash_register.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_garden_tools": {
+      "image": "hires/night/work/work_garden_tools@4x.png",
+      "size_px": [
+        64,
+        56
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a watering can, a small shovel and a rake leaning together, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_garden_tools.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_courier_bag": {
+      "image": "hires/night/work/work_courier_bag@4x.png",
+      "size_px": [
+        64,
+        61
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a big yellow courier delivery backpack box, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_courier_bag.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_ledger": {
+      "image": "hires/night/work/work_ledger@4x.png",
+      "size_px": [
+        64,
+        63
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «an open ledger notebook with lines and a calculator and a pencil beside it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_ledger.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_price_tags": {
+      "image": "hires/night/work/work_price_tags@4x.png",
+      "size_px": [
+        62,
+        64
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 55, 768x768, prompt «two blank paper price tags hanging on strings, and a small shopping basket, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_price_tags.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "work_dog_leash": {
+      "image": "hires/night/work/work_dog_leash@4x.png",
+      "size_px": [
+        46,
+        64
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a red dog leash coiled with a dog treat bag, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, no numbers, no digits, no letters, blank screen» (tools/night_art.py, source assets/gen-sdxl/night/work_dog_leash.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_bed_town": {
+      "image": "hires/night/room/room_bed_town@4x.png",
+      "size_px": [
+        92,
+        92
+      ],
+      "source": "PLACEHOLDER (29.09 day): room_bed_moscow with the green blanket recoloured orange (tools/art2_fix.py); three SDXL tries for a town bed drew it top-down on a floor tile. Moscow source: PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a modern single bed with a soft grey headboard, a green checkered blanket and two pillows, long side facing the viewer, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_bed_moscow.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_desk_town": {
+      "image": "hires/night/room/room_desk_town@4x.png",
+      "size_px": [
+        35,
+        62
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 91, 768x768, prompt «a wooden desk with a wooden chair and a small desk lamp, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body, three-quarter view from slightly above, only one single object, isolated, no wall, no floor, no window» (tools/night_art.py, source assets/gen-sdxl/night/room_desk_town.png), grid-snapped to 1 cell = 1 logical px, 24 colours, transparent background. Final asset comes from Denis. Second object (lamp on a stool) removed: biggest opaque part kept (tools/art2_fix.py).",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
     }
   },
   "finni_walk": {
@@ -1131,5 +1370,15 @@
       "source": "PLACEHOLDER (night 29.09): other looks derived in code from the standing picture (tools/finni_walk_night.py); final walk frames come from Denis",
       "status": "placeholder"
     }
+  },
+  "job_pictures": {
+    "_note": "Картинка работы на доске смен (S6): id работы из economy.json → id предмета в items / night_items. Placeholder SDXL 29.09 (tools/night_art.py, ART2_WORK), финал — от Дениса.",
+    "cashier": "work_cash_register",
+    "consultant": "work_price_tags",
+    "accountant": "work_ledger",
+    "gardener": "work_garden_tools",
+    "programmer": "tech_laptop",
+    "courier": "work_courier_bag",
+    "dog_walker": "work_dog_leash"
   }
 }

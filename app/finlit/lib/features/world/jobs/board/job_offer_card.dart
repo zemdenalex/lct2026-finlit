@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/art/asset_registry.dart';
 import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
@@ -88,9 +89,7 @@ class JobOfferCard extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(locked ? Icons.lock_rounded : Icons.work_rounded,
-                      size: 22,
-                      color: locked ? WorldColors.textSoft : WorldColors.text),
+                  _JobPicture(jobId: o.jobId, locked: locked),
                   const SizedBox(width: Gap.sm),
                   Expanded(
                     child: Text(o.title,
@@ -268,4 +267,81 @@ class _Fact extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Картинка работы (реестр `job_pictures`: касса, лейка, сумка курьера…);
+/// нет арта — прежний значок. Закрытая работа — картинка бледнее, с замком.
+class _JobPicture extends StatefulWidget {
+  const _JobPicture({required this.jobId, required this.locked});
+
+  final String jobId;
+  final bool locked;
+
+  @override
+  State<_JobPicture> createState() => _JobPictureState();
+}
+
+class _JobPictureState extends State<_JobPicture> {
+  String? _path;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  // Карточки доски без ключей: состояние переходит к другой работе —
+  // картинку ищем заново.
+  @override
+  void didUpdateWidget(_JobPicture old) {
+    super.didUpdateWidget(old);
+    if (old.jobId != widget.jobId) {
+      _path = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    final String id = widget.jobId;
+    AssetRegistry.load().then((AssetRegistry r) {
+      if (mounted && widget.jobId == id) {
+        setState(() => _path = r.jobPicture(id));
+      }
+    }, onError: (Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget icon = Icon(
+        widget.locked ? Icons.lock_rounded : Icons.work_rounded,
+        size: 22,
+        color: widget.locked ? WorldColors.textSoft : WorldColors.text);
+    final String? p = _path;
+    if (p == null) return icon;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        key: ValueKey<String>('jobs:picture:${widget.jobId}'),
+        dimension: 40,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: Opacity(
+                opacity: widget.locked ? 0.45 : 1,
+                child: Image.asset(p,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => icon),
+              ),
+            ),
+            if (widget.locked)
+              const Align(
+                alignment: Alignment.bottomRight,
+                child: Icon(Icons.lock_rounded,
+                    size: 16, color: WorldColors.textSoft),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -13,6 +13,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../finni_walker.dart';
+import 'room_layout.dart';
 
 /// Слоты комнаты из `room/slots.json`: точки в пикселях фона.
 ///
@@ -23,7 +24,67 @@ class RoomSlots {
       this.edgeWall,
       this.edgeFloor,
       this.taps = const <String, Rect>{},
-      this.objects = const <String, RoomObjectSlot>{}});
+      this.objects = const <String, RoomObjectSlot>{},
+      this.walk,
+      this.interest,
+      this.boxes = const <String, Rect>{},
+      this.furniture = const <String, Rect>{},
+      this.actions = const <String, String>{},
+      this.depth});
+
+  /// Слоты из общей раскладки ([RoomLayout], `content/room_layout.json`):
+  /// доли картинки → px фона размером [size] (size_px фона в реестре). Все предметы с
+  /// действием — зоны касания по id предмета ([RoomLayout.objectOf]);
+  /// мебель — места спрайтов ([furniture]); декор — коробки ([boxes]).
+  factory RoomSlots.fromLayout(RoomLayout l, LayoutStage stage, Size size) {
+    final double sw = size.width, s = size.height;
+    Rect px(Rect r) =>
+        Rect.fromLTWH(r.left * sw, r.top * s, r.width * sw, r.height * s);
+    Offset pt(Offset o) => Offset(o.dx * sw, o.dy * s);
+    final Rect? pet = l.slots['pet_corner']?.rect;
+    Rect? interest;
+    for (final LayoutSlot slot in l.slots.values) {
+      if (slot.action == null && !identical(slot.rect, pet)) continue;
+      interest = interest == null
+          ? px(slot.rect)
+          : interest.expandToInclude(px(slot.rect));
+    }
+    final Offset petAt =
+        pet == null ? pt(l.finni) : px(pet).bottomCenter.translate(0, -2);
+    return RoomSlots(
+      size,
+      <String, Offset>{
+        'finni': pt(l.finni),
+        'pet_floor': petAt,
+        'pet_bed': petAt,
+        for (final MapEntry<String, Rect> e in l.decor.entries)
+          e.key: px(e.value).bottomCenter,
+      },
+      floorY: l.floorY * s,
+      edgeWall: stage.edgeWall,
+      edgeFloor: stage.edgeFloor,
+      taps: <String, Rect>{
+        // Сначала младшие: в стеке сцены старший слот (копилка) ляжет сверху.
+        for (final MapEntry<String, LayoutSlot> e in l.tappable.reversed)
+          RoomLayout.objectOf(e.key): px(e.value.rect),
+      },
+      walk: px(l.walk),
+      interest: interest,
+      boxes: <String, Rect>{
+        for (final MapEntry<String, Rect> e in l.decor.entries)
+          e.key: px(e.value),
+      },
+      furniture: <String, Rect>{
+        for (final MapEntry<String, LayoutSlot> e in l.slots.entries)
+          e.key: px(e.value.rect),
+      },
+      actions: <String, String>{
+        for (final MapEntry<String, LayoutSlot> e in l.tappable)
+          RoomLayout.objectOf(e.key): e.value.action!,
+      },
+      depth: l.depth,
+    );
+  }
 
   factory RoomSlots.parse(String json) {
     final Object? root = jsonDecode(json);
@@ -102,6 +163,29 @@ class RoomSlots {
 
   /// Где стоят предметы-спрайты (`door`, `dresser`, `fridge`).
   final Map<String, RoomObjectSlot> objects;
+
+  /// Общая раскладка ([RoomSlots.fromLayout]): где могут стоять ноги Финни.
+  final Rect? walk;
+
+  /// Общая раскладка: всё, что должно остаться в кадре (предметы с
+  /// действием и место питомца) — по нему считается кадр ([roomFrame]).
+  final Rect? interest;
+
+  /// Общая раскладка: коробки декора по слоту (`decor_wall`, `decor_rug`…).
+  final Map<String, Rect> boxes;
+
+  /// Общая раскладка: места мебели по слоту раскладки (`bed`, `desk_chair`…).
+  final Map<String, Rect> furniture;
+
+  /// Общая раскладка: действие касания по id предмета (`city`, `sleep`,
+  /// `jobs`, `piggy`, `food`) — из файла, сцена зовёт по нему обработчик.
+  final Map<String, String> actions;
+
+  /// Общая раскладка: перспектива по y ног. Нет — масштаб 1.
+  final DepthScale? depth;
+
+  /// Масштаб Финни и питомца с ногами на [y] (px фона).
+  double depthAt(double y) => depth?.at(y / size.height) ?? 1;
 
   /// Список `{x, y, w, h}` → прямоугольники; кривые элементы пропускаются.
   static List<Rect> _rects(Object? v) => <Rect>[
@@ -224,9 +308,26 @@ RoomFrame roomFrame(RoomSlots slots,
     required bool hires,
     bool hasPet = false,
     bool petAwake = false,
-    bool cover = false}) {
+    bool cover = false,
+    double topInset = 0}) {
   final double w = box.width, h = box.height;
   final double sw = slots.size.width, sh = slots.size.height;
+  // Общая раскладка: квадрат cover-fit, но не крупнее, чем нужно, чтобы
+  // все предметы с действием ([RoomSlots.interest]) остались в кадре.
+  // Денис 29.09 (Paper Mario): масштаб постоянный — комната по высоте
+  // сцены; шире экрана — по горизонтали её ведёт камера за Финни
+  // ([_FollowCamera]), уже экрана — стоит по центру, камера не двигается.
+  // [topInset] — полоса сверху под HUD поверх сцены: комната встаёт под
+  // неё, предметы у задней стены не прячутся под плашками.
+  if (slots.interest != null) {
+    final double inset = topInset.clamp(0.0, h * 0.5).toDouble();
+    final double k = (h - inset) / sh;
+    final double rw = sw * k;
+    final double left = rw <= w
+        ? (w - rw) / 2
+        : (w / 2 - slots.slot('finni').dx * k).clamp(w - rw, 0.0).toDouble();
+    return (k: k, left: left, top: inset);
+  }
   // [cover] — фон закрывает сцену целиком, без полей по бокам (сценки
   // знакомства: узкая полоса комнаты над планом не должна быть в швах).
   final double k = hires && cover
@@ -286,7 +387,8 @@ Rect? focusRectOf(String? id, RoomSlots slots, Map<String, Rect> placed) =>
     switch (id) {
       'piggy' => slots.taps['piggy'] ?? placed['dresser'],
       'bed' => slots.taps['bed'],
-      'fridge' || 'door' => placed[id],
+      'desk' => slots.taps['desk'],
+      'fridge' || 'door' => placed[id] ?? slots.taps[id],
       _ => null,
     };
 
@@ -370,7 +472,11 @@ class RoomGeometry {
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
 class RoomArt {
   const RoomArt(this.registry, this.slots,
-      {this.byRoom = const <String, RoomSlots>{}});
+      {this.byRoom = const <String, RoomSlots>{}, this.layout});
+
+  /// Общая раскладка комнаты на все стадии (`content/room_layout.json`).
+  /// Нет файла — комнаты стадий по прежним слотам.
+  final RoomLayout? layout;
 
   final AssetRegistry registry;
 
@@ -401,8 +507,15 @@ class RoomArt {
           final RoomSlots? s = await read(id);
           if (s != null) byRoom[id] = s;
         }
+        RoomLayout? layout;
+        try {
+          layout =
+              RoomLayout.parse(await rootBundle.loadString(RoomLayout.asset));
+        } on Object {
+          layout = null;
+        }
         return RoomArt(reg, await read('home') ?? RoomSlots.fallback,
-            byRoom: byRoom);
+            byRoom: byRoom, layout: layout);
       }();
 }
 
@@ -420,7 +533,8 @@ const Map<WorldStage, String> roomIdByStage = <WorldStage, String>{
 bool isDecorId(String id) =>
     id.startsWith('poster_') ||
     id.startsWith('plant_') ||
-    id.startsWith('light_');
+    id.startsWith('light_') ||
+    id.startsWith('decor_');
 
 /// Где в комнате стоит декор и какого он размера.
 ///
@@ -437,6 +551,11 @@ DecorPlace decorPlace(String id) {
   }
   if (id == 'plant_floor') {
     return (slot: 'decor_floor', width: 0.1, height: 0.15);
+  }
+  // Вещи (глобус, книги, мишка, ковёр): у каждой своё место в общей
+  // раскладке, слот назван её id; в прежней комнате — подоконник.
+  if (id.startsWith('decor_')) {
+    return (slot: id, width: 0.08, height: 0.08);
   }
   if (id.startsWith('light_')) {
     return id == 'light_bulb'
@@ -479,6 +598,7 @@ class RoomScene extends StatelessWidget {
     this.onBedTap,
     this.onDoorTap,
     this.onPiggyTap,
+    this.onDeskTap,
     this.fridge = FridgeStock.empty,
     this.onFridgeTap,
     this.focus,
@@ -489,7 +609,12 @@ class RoomScene extends StatelessWidget {
     this.finniFree,
     this.finniMoving = false,
     this.onGeometry,
+    this.topInset = 0,
   });
+
+  /// Высота HUD поверх сцены сверху (общая раскладка): комната по высоте
+  /// встаёт под него, над ней — цвет стены.
+  final double topInset;
 
   final RoomArt? art;
   final WorldStage stage;
@@ -511,6 +636,9 @@ class RoomScene extends StatelessWidget {
   final VoidCallback? onBedTap;
   final VoidCallback? onDoorTap;
   final VoidCallback? onPiggyTap;
+
+  /// Стол (общая раскладка): работа — доска смен.
+  final VoidCallback? onDeskTap;
 
   /// Холодильник (этап 4, п. 7 фидбека): еда недели на полках, пустеет по
   /// ходу недели ([fridgeOf]). Касание — магазин на вкладке «Еда».
@@ -567,33 +695,59 @@ class RoomScene extends StatelessWidget {
   Widget build(BuildContext context) {
     final AssetRegistry? reg = art?.registry;
     final String roomId = roomIdByStage[stage]!;
-    final String? stagePath = reg?.room(id: roomId);
+    // Общая раскладка (content/room_layout.json): её фон есть в реестре —
+    // комната стадии строится по ней, иначе прежние слоты стадии.
+    final LayoutStage? ls = art?.layout?.stages[roomId];
+    final String? layoutBg = ls == null ? null : reg?.room(id: ls.background);
+    final LayoutStage? lay = layoutBg == null ? null : ls;
+    final String? stagePath = layoutBg ?? reg?.room(id: roomId);
     final String? bg = stagePath ?? reg?.room();
-    final RoomSlots slots = stagePath == null
-        ? art?.slots ?? RoomSlots.fallback
-        : art!.slotsFor(roomId);
+    final RoomSlots slots = lay != null
+        ? RoomSlots.fromLayout(art!.layout!, lay,
+            reg!.roomSize(lay.background) ?? RoomLayout.defaultWorld)
+        : stagePath == null
+            ? art?.slots ?? RoomSlots.fallback
+            : art!.slotsFor(roomId);
     final bool hires = bg != null && artDensity(bg) > 1;
-    final String? front = stagePath == null ? null : reg?.roomFront(roomId);
+    final String? front =
+        stagePath == null || lay != null ? null : reg?.roomFront(roomId);
     final Map<String, RoomObjectArt> things = <String, RoomObjectArt>{
       for (final String id in slots.objects.keys)
         if (reg?.roomObject(id) case final RoomObjectArt o) id: o,
     };
+    // Мебель раскладки: картинка по слоту (пустой фон) — предметы
+    // (night_items) или предметы комнаты (room_objects).
+    String? sprite(String slot) {
+      final String? id = lay?.furniture[slot];
+      if (id == null) return null;
+      return reg?.item(id) ?? reg?.roomObject(id)?.path;
+    }
+
+    final bool drawFurniture = lay != null && !lay.backgroundHasFurniture;
     return LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
-      final double w = box.maxWidth;
+      final double vw = box.maxWidth;
       final double h = box.maxHeight;
       // Прежний фон: целый масштаб; потолок можно срезать до четверти высоты —
       // иначе на телефоне комната 1× висит маленькой полоской посреди стены.
       // Hi-res: под ногами Финни остаётся полоса пола, остальное срезается
       // сверху. По горизонтали — центр между Финни и питомцем.
       final RoomFrame frame = roomFrame(slots,
-          box: Size(w, h),
+          box: Size(vw, h),
           hires: hires,
           hasPet: petId != null,
           petAwake: petAwake,
-          cover: cover);
-      final double k = frame.k, left = frame.left, top = frame.top;
+          cover: cover,
+          topInset: topInset);
+      final double k = frame.k, top = frame.top;
       final double rw = slots.size.width * k;
       final double rh = slots.size.height * k;
+      // Общая раскладка шире экрана — камера за Финни (Денис 29.09, как в
+      // Paper Mario): сцена раскладывается во всю ширину комнаты, экран
+      // смотрит на её часть ([_FollowCamera]). Зоны касания, ходьба и
+      // глубина — в координатах мира.
+      final bool camera = slots.interest != null && rw > vw + 0.5;
+      final double w = camera ? rw : vw;
+      final double left = camera ? 0 : frame.left;
 
       // Всё — в одном стеке размером со сцену: касание доходит только до
       // детей внутри границ стека, а дверь и комод стоят в полях сбоку.
@@ -631,13 +785,14 @@ class RoomScene extends StatelessWidget {
       final Rect? focusRect = focusRectOf(focus, slots, placed);
       final Rect? nearRect = focusRectOf(finniNear ?? focus, slots, placed);
       final Offset home = slots.slot('finni');
+      final Rect? layoutWalk = slots.walk;
       final double finniX = nearRect == null
           ? home.dx
           : finniXNear(nearRect,
               home: home.dx,
               gap: slots.size.height * 0.07,
-              sceneLeft: -left / k,
-              sceneRight: (w - left) / k);
+              sceneLeft: layoutWalk?.left ?? -left / k,
+              sceneRight: layoutWalk?.right ?? (w - left) / k);
       final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
       final SpriteRef? walkSheet = reg?.finniWalk(species);
 
@@ -654,15 +809,24 @@ class RoomScene extends StatelessWidget {
       // Сверху: голова (рост Финни) не выше края кадра — у копилки на
       // полке уши срезались (ревью 29.09).
       final double headRoom = -top / k + sh * (RoomGeometry.height + 0.01);
-      final Rect walkArea = Rect.fromLTRB(
-          -left / k + margin,
-          math.min(math.max(yMin, headRoom), home.dy),
-          (w - left) / k - margin,
-          math.max(yMax, home.dy));
+      // Общая раскладка: зона ходьбы из файла, в пределах видимого кадра.
+      final Rect visible =
+          Rect.fromLTRB(-left / k, -top / k, (w - left) / k, (h - top) / k);
+      final Rect walkArea = layoutWalk != null
+          ? (layoutWalk.overlaps(visible)
+              ? layoutWalk.intersect(visible)
+              : layoutWalk)
+          : Rect.fromLTRB(
+              -left / k + margin,
+              math.min(math.max(yMin, headRoom), home.dy),
+              (w - left) / k - margin,
+              math.max(yMax, home.dy));
       // У двери — её порог в глубине комнаты. Дверь стоит на линии пола за
       // кроватью; Финни у неё тоже за кроватью, а не поверх (смоук 29.09:
       // в портрете у двери он был нарисован на кровати).
-      final double standY = (finniNear ?? focus) == 'door' && nearRect != null
+      // Раскладка: у любого предмета — на уровне его низа, в зоне ходьбы.
+      final double standY = nearRect != null &&
+              (layoutWalk != null || (finniNear ?? focus) == 'door')
           ? nearRect.bottom.clamp(walkArea.top, walkArea.bottom).toDouble()
           : home.dy;
       final Offset stand = Offset(finniX, standY);
@@ -675,7 +839,13 @@ class RoomScene extends StatelessWidget {
       final RoomGeometry geometry = RoomGeometry(
         walk: walkArea,
         objects: <String, Rect>{
-          for (final String id in <String>['bed', 'piggy', 'fridge', 'door'])
+          for (final String id in <String>[
+            'bed',
+            'piggy',
+            'fridge',
+            'door',
+            'desk'
+          ])
             if (focusRectOf(id, slots, placed) case final Rect r) id: r,
         },
         feet: stand,
@@ -695,7 +865,25 @@ class RoomScene extends StatelessWidget {
           bedZone == null ? null : bedZone.top + bedZone.height * 0.75;
       final double? fridgeLine = placed['fridge']?.bottom;
       // По ногам — и у джойстика, и у места у предмета (порог двери).
-      final bool behindFront = frontLine != null && feet.dy < frontLine;
+      // Раскладка: кровать и стол — передний план у краёв кадра; Финни за
+      // ними, пока его ноги выше их низа (сортировка по y ног).
+      // По ширине Финни ([RoomGeometry.halfWidth]) — только если он с ней
+      // перекрывается: посреди комнаты он перед мебелью у краёв.
+      final double half = sh * RoomGeometry.halfWidth;
+      final bool behindLayout = lay != null &&
+          <String>['bed', 'desk_chair'].any((String id) {
+            final Rect? r = slots.furniture[id];
+            return r != null &&
+                feet.dy < r.bottom &&
+                feet.dx + half > r.left &&
+                feet.dx - half < r.right;
+          });
+      final bool behindFront =
+          lay != null ? behindLayout : frontLine != null && feet.dy < frontLine;
+      // Перспектива: в глубине Финни и питомец чуть меньше.
+      final double fk = k * slots.depthAt(feet.dy);
+      final double pk =
+          k * slots.depthAt(slots.slot(petAwake ? 'pet_floor' : 'pet_bed').dy);
       final bool behindFridge = fridgeLine != null && feet.dy < fridgeLine;
 
       Widget thing(String id, String key, String label, VoidCallback? onTap) =>
@@ -723,6 +911,21 @@ class RoomScene extends StatelessWidget {
           );
 
       final double? floorY2 = floorY;
+      // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
+      // комнаты (при камере — в углу экрана, а не мира). TalkBack его не
+      // читает второй раз: имя уже в подписи самого Финни.
+      final Widget namePlate = Positioned(
+        left: Gap.sm,
+        top: Gap.sm,
+        right: Gap.sm,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ExcludeSemantics(
+            child: _NamePlate(
+                key: const ValueKey<String>('room:name'), name: finniName),
+          ),
+        ),
+      );
       final Widget
           finniLayer = // Финни идёт только от предмета к предмету. Пришёл арт или
           // сменился размер сцены — встаёт на место сразу, а не едет
@@ -733,7 +936,7 @@ class RoomScene extends StatelessWidget {
           key: const ValueKey<String>('room:finni:spot'),
           duration: finniFree != null ? Duration.zero : walk,
           at: Offset(left + feet.dx * k, top + feet.dy * k),
-          bob: 3 * k,
+          bob: 3 * fk,
           builder: (bool walking) => Semantics(
             button: true,
             label: '$finniName. Настроение $happiness',
@@ -745,13 +948,13 @@ class RoomScene extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onFinniTap,
               child: finni == null
-                  ? _SpriteStub(label: '🙂', size: 60.0 * k)
+                  ? _SpriteStub(label: '🙂', size: 60.0 * fk)
                   : (walking || finniMoving) && walkSheet != null
                       // Кадры ходьбы своего облика (`finni_walk`, ветка арта).
                       ? SpriteAnim(
                           sprite: walkSheet,
                           tag: 'walk-${idleTag.replaceFirst('idle-', '')}',
-                          scale: k)
+                          scale: fk)
                       : SpriteAnim(
                           sprite: finni,
                           // Кадры ходьбы нарисованы для первого облика —
@@ -761,12 +964,12 @@ class RoomScene extends StatelessWidget {
                                   idleTag == 'idle-1'
                               ? 'walk'
                               : idleTag,
-                          scale: k),
+                          scale: fk),
             ),
           ),
         ),
       );
-      return ClipRect(
+      final Widget world = ClipRect(
         child: ColoredBox(
           // Hi-res комната продолжается полосами своей стены и пола; у старой
           // низкой комнаты поля — ночь мира, а не бежевая стена.
@@ -795,6 +998,30 @@ class RoomScene extends StatelessWidget {
                   fallback: const _RoomStub(),
                 ),
               ),
+              // Раскладка: мебель в глубине (дверь, тумба с копилкой, место
+              // питомца) и холодильник с едой недели — за Финни.
+              if (drawFurniture)
+                for (final String id in <String>[
+                  'door',
+                  'bedside_cabinet',
+                  'piggy',
+                  'pet_corner'
+                ])
+                  if (sprite(id) case final String path)
+                    _furniture(id, path, onScreen(slots.furniture[id]!)),
+              if (lay != null && slots.furniture['fridge'] != null)
+                if (reg?.roomObject(lay.furniture['fridge'] ?? 'fridge')
+                    case final RoomObjectArt f)
+                  _layoutFridge(onScreen(slots.furniture['fridge']!), f,
+                      shelves: <Rect>[
+                        for (final RoomSlots r in art!.byRoom.values)
+                          ...?r.objects['fridge']?.shelves,
+                      ].take(4).toList(),
+                      stock: fridge,
+                      food: fridge.foodId == null
+                          ? null
+                          : reg?.item(fridge.foodId!),
+                      snack: reg?.item('snack')),
               if (placed.containsKey('door'))
                 thing('door', 'room:door', 'Дверь — в город', onDoorTap),
               if (placed.containsKey('dresser'))
@@ -803,6 +1030,11 @@ class RoomScene extends StatelessWidget {
               // Передний план: кровать, коробки, картина — поверх двери и
               // комода, когда узкий экран вдвинул их в комнату.
               if (behindFront) finniLayer,
+              // Раскладка: передний план у краёв кадра — поверх Финни за ним.
+              if (drawFurniture)
+                for (final String id in <String>['bed', 'desk_chair'])
+                  if (sprite(id) case final String path)
+                    _furniture(id, path, onScreen(slots.furniture[id]!)),
               if (front != null && placed.isNotEmpty)
                 Positioned(
                   key: const ValueKey<String>('room:front'),
@@ -835,11 +1067,30 @@ class RoomScene extends StatelessWidget {
                   ),
                 ),
               for (final String id in decorIds)
-                _decor(id, slots, k, at, reg?.item(id)),
-              if (slots.taps.containsKey('bed'))
-                zone('bed', 'room:bed', 'Кровать — лечь спать', onBedTap),
-              if (slots.taps.containsKey('piggy'))
-                zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
+                _decor(id, slots, k, at, reg?.item(id), onScreen),
+              // Раскладка: каждый предмет с действием — зона касания; порядок
+              // слотов — от младшего к старшему (копилка поверх тумбы).
+              if (lay != null) ...<Widget>[
+                for (final String id in slots.taps.keys)
+                  if (layoutTap(id) case (final String label, final String key))
+                    zone(
+                        id,
+                        key,
+                        id == 'fridge' ? fridgeLabel(fridge) : label,
+                        switch (slots.actions[id]) {
+                          'city' => onDoorTap,
+                          'sleep' => onBedTap,
+                          'jobs' => onDeskTap,
+                          'food' => onFridgeTap,
+                          'piggy' => onPiggyTap,
+                          _ => null,
+                        }),
+              ] else ...<Widget>[
+                if (slots.taps.containsKey('bed'))
+                  zone('bed', 'room:bed', 'Кровать — лечь спать', onBedTap),
+                if (slots.taps.containsKey('piggy'))
+                  zone('piggy', 'room:piggy', 'Копилка', onPiggyTap),
+              ],
               if (petId != null)
                 at(
                   petAwake ? 'pet_floor' : 'pet_bed',
@@ -852,7 +1103,7 @@ class RoomScene extends StatelessWidget {
                         : SpriteAnim(
                             sprite: pet,
                             tag: petAwake ? 'wake' : 'sleep',
-                            scale: k,
+                            scale: pk,
                             semanticLabel: 'Питомец',
                           ),
                   ),
@@ -877,22 +1128,41 @@ class RoomScene extends StatelessWidget {
               // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
               // комнаты. TalkBack его не читает второй раз: имя уже в
               // подписи самого Финни.
-              if (showName)
-                Positioned(
-                  left: Gap.sm,
-                  top: Gap.sm,
-                  right: Gap.sm,
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: ExcludeSemantics(
-                      child: _NamePlate(
-                          key: const ValueKey<String>('room:name'),
-                          name: finniName),
-                    ),
-                  ),
-                ),
+              if (showName && !camera) namePlate,
             ],
           ),
+        ),
+      );
+      if (!camera) return world;
+      final CameraSpec cam = art?.layout?.camera ?? CameraSpec.standard;
+      return ClipRect(
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: _FollowCamera(
+                viewport: vw,
+                world: rw,
+                target: feet.dx * k,
+                focus: nearRect == null ? null : onScreen(nearRect),
+                deadZone: cam.deadZone,
+                ease: context.motion(cam.ease),
+                // Геометрия для кнопки у предмета — в px экрана: со
+                // сдвигом камеры.
+                onMoved: onGeometry == null
+                    ? null
+                    : (double x) => onGeometry!(RoomGeometry(
+                          walk: geometry.walk,
+                          objects: geometry.objects,
+                          feet: geometry.feet,
+                          unit: geometry.unit,
+                          k: geometry.k,
+                          origin: geometry.origin.translate(x, 0),
+                        )),
+                child: SizedBox(width: rw, height: h, child: world),
+              ),
+            ),
+            if (showName) namePlate,
+          ],
         ),
       );
     });
@@ -957,11 +1227,13 @@ class _RoomTapState extends State<_RoomTap> {
     final Duration d = MediaQuery.maybeDisableAnimationsOf(context) ?? false
         ? Duration.zero
         : const Duration(milliseconds: 90);
+    // Пустая подпись — зона только для пальца (тумба под копилкой):
+    // TalkBack слышит одну «Копилку», а не две.
     return Semantics(
-      button: true,
-      label: widget.label,
+      button: widget.label.isNotEmpty,
+      label: widget.label.isEmpty ? null : widget.label,
       excludeSemantics: true,
-      onTap: widget.onTap, // иначе excludeSemantics отсекает касание
+      onTap: widget.label.isEmpty ? null : widget.onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _set(true),
@@ -1070,8 +1342,26 @@ class _NamePlate extends StatelessWidget {
 
 /// Вещь на своём месте: картинка в коробке по долям высоты фона.
 Widget _decor(String id, RoomSlots slots, double k,
-    Widget Function(String slot, Widget child) at, String? path) {
+    Widget Function(String slot, Widget child) at, String? path,
+    [Rect Function(Rect)? onScreen]) {
   final DecorPlace place = decorPlace(id);
+  // Общая раскладка: у места своя коробка — картинка вписана в неё.
+  final Rect? box = slots.boxes[place.slot];
+  if (box != null && path != null && onScreen != null) {
+    return Positioned.fromRect(
+      key: ValueKey<String>('room:decor:$id'),
+      rect: onScreen(box),
+      child: ExcludeSemantics(
+        child: Image.asset(
+          path,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
   final String slot =
       slots.points.containsKey(place.slot) ? place.slot : 'item_sill';
   final Key key = ValueKey<String>('room:decor:$id');
@@ -1136,4 +1426,166 @@ class _DecorStub extends StatelessWidget {
               child: Text('🪴', style: TextStyle(fontSize: 12.0 * k))),
         ),
       );
+}
+
+/// Подпись TalkBack и ключ зоны предмета общей раскладки; у предмета без
+/// действия в сцене — null.
+(String, String)? layoutTap(String id) => switch (id) {
+      'door' => ('Дверь — в город', 'room:door'),
+      'bed' => ('Кровать — лечь спать', 'room:bed'),
+      'desk' => ('Стол — работа', 'room:desk'),
+      'fridge' => ('Холодильник', 'room:fridge'),
+      'piggy' => ('Копилка', 'room:piggy'),
+      'cabinet' => ('', 'room:cabinet'),
+      _ => null,
+    };
+
+/// Мебель общей раскладки: картинка вписана в место, низом по центру.
+/// Касание — у зоны предмета поверх, картинка его не ловит.
+Widget _furniture(String id, String path, Rect rect) => Positioned.fromRect(
+      key: ValueKey<String>('room:furniture:$id'),
+      rect: rect,
+      child: IgnorePointer(
+        child: Image.asset(
+          path,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+
+/// Холодильник общей раскладки: спрайт вписан в место низом по центру, еда
+/// недели на его полках (полки — в px спрайта, как у прежней комнаты).
+Widget _layoutFridge(Rect slot, RoomObjectArt f,
+    {required List<Rect> shelves,
+    required FridgeStock stock,
+    String? food,
+    String? snack}) {
+  final double s = math.min(slot.width / f.width, slot.height / f.height);
+  final Rect r = Rect.fromLTWH(slot.center.dx - f.width * s / 2,
+      slot.bottom - f.height * s, f.width * s, f.height * s);
+  return Positioned.fromRect(
+    key: const ValueKey<String>('room:furniture:fridge'),
+    rect: r,
+    child: IgnorePointer(
+      child: _Fridge(
+          sprite: f.path,
+          k: s,
+          shelves: shelves,
+          stock: stock,
+          food: food,
+          snack: snack),
+    ),
+  );
+}
+
+/// Камера комнаты за Финни, как в Paper Mario (Денис 29.09): мир шириной
+/// [world] за окном шириной [viewport]; пока Финни в средней полосе
+/// [deadZone] экрана — камера стоит, вышел — догоняет за [ease] (выключены
+/// «Анимации» — сразу). Только по горизонтали, в пределах комнаты. [focus] —
+/// предмет действия (px мира): камера доводит его до экрана.
+class _FollowCamera extends StatefulWidget {
+  const _FollowCamera({
+    required this.viewport,
+    required this.world,
+    required this.target,
+    required this.deadZone,
+    required this.ease,
+    required this.child,
+    this.focus,
+    this.onMoved,
+  });
+
+  /// Куда встала камера (сдвиг, px экрана) — после кадра.
+  final ValueChanged<double>? onMoved;
+
+  final double viewport;
+  final double world;
+  final double target;
+  final Rect? focus;
+  final double deadZone;
+  final Duration ease;
+  final Widget child;
+
+  @override
+  State<_FollowCamera> createState() => _FollowCameraState();
+}
+
+class _FollowCameraState extends State<_FollowCamera> {
+  late double _x = _next(null);
+
+  void _report() {
+    final ValueChanged<double>? f = widget.onMoved;
+    if (f == null) return;
+    final double x = _x;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) f(x);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _report();
+  }
+
+  double _next(double? prev) => followCameraX(
+      prev: prev,
+      viewport: widget.viewport,
+      world: widget.world,
+      target: widget.target,
+      deadZone: widget.deadZone,
+      focus: widget.focus);
+
+  @override
+  void didUpdateWidget(_FollowCamera old) {
+    super.didUpdateWidget(old);
+    _x = _next(_x);
+    _report();
+  }
+
+  @override
+  Widget build(BuildContext context) => OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: widget.world,
+        maxWidth: widget.world,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: _x),
+          duration: widget.ease,
+          curve: Curves.easeOut,
+          child: widget.child,
+          builder: (BuildContext context, double x, Widget? child) =>
+              Transform.translate(
+                  key: const ValueKey<String>('room:camera'),
+                  offset: Offset(x, 0),
+                  child: child),
+        ),
+      );
+}
+
+/// Сдвиг камеры (px экрана, ≤ 0): от прежнего [prev] (null — первый кадр:
+/// Финни по центру). Финни ([target], px мира) в мёртвой зоне — камера
+/// стоит, вышел — сдвиг ровно до края зоны; предмет действия [focus]
+/// доводится до экрана; мир не уходит с экрана.
+double followCameraX({
+  required double? prev,
+  required double viewport,
+  required double world,
+  required double target,
+  required double deadZone,
+  Rect? focus,
+}) {
+  double x = prev ?? viewport / 2 - target;
+  final double lo = viewport * (0.5 - deadZone / 2);
+  final double hi = viewport * (0.5 + deadZone / 2);
+  final double at = target + x;
+  if (at < lo) x += lo - at;
+  if (at > hi) x -= at - hi;
+  if (focus != null) {
+    if (focus.left + x < 0) x = -focus.left;
+    if (focus.right + x > viewport) x = viewport - focus.right;
+  }
+  return x.clamp(math.min(0.0, viewport - world), 0.0).toDouble();
 }
