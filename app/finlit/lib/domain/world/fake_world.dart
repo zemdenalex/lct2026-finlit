@@ -120,13 +120,13 @@ class FakeWorld implements World {
   };
 
   static const String _snackId = 'snack';
-  static const int _snackPrice = 120;
+  static const int _snackPrice = 60;
   static const double _snackEnergy = 1;
 
   static const Map<String, _Leisure> _leisure = <String, _Leisure>{
     'park': _Leisure('Парк', 0, 1, 6),
     'cafe': _Leisure('Кафе с друзьями', 200, 1, 9),
-    'cinema': _Leisure('Кино с друзьями', 300, 2, 12),
+    'cinema': _Leisure('Кино с друзьями', 150, 2, 10),
     'pet_play': _Leisure('Игра с питомцем', 0, 1, 4),
   };
 
@@ -137,11 +137,11 @@ class FakeWorld implements World {
     _Job('cashier', null, 'Кассир', 260, 2),
     _Job('accountant', null, 'Помощник бухгалтера', 280, 2),
     _Job('gardener', null, 'Садовник', 180, 1),
-    _Job('programmer', 'easy', 'Программист · лёгкая', 260, 2,
+    _Job('programmer', 'easy', 'Программист · лёгкая', 280, 2,
         needs: 'computer'),
-    _Job('programmer', 'medium', 'Программист · средняя', 360, 3,
+    _Job('programmer', 'medium', 'Программист · средняя', 400, 3,
         needs: 'computer'),
-    _Job('programmer', 'hard', 'Программист · сложная', 460, 4,
+    _Job('programmer', 'hard', 'Программист · сложная', 480, 4,
         needs: 'computer_pro'),
     _Job('courier', 'near', 'Курьер · близко', 300, 2, needs: 'transport'),
     _Job('courier', 'district', 'Курьер · район', 400, 3, needs: 'transport'),

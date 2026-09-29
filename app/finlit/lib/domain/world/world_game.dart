@@ -1323,6 +1323,34 @@ class WorldGame implements World {
       config.tech(id) != null ||
       (config.home(id)?.isGoal ?? false);
 
+  /// Какой инструмент «работает» на этой смене и сколько он принёс сверх
+  /// лучшей работы, открытой с первого дня (её ставка сейчас, с теми же
+  /// опытом, стадией и 😊). null — работа без инструмента или открыта демо.
+  ({String tool, int premium})? _toolCredit(WorldJob job, int pay) {
+    final String? needs = job.needs;
+    if (needs == null) return null;
+    String? tool;
+    if (needs == 'transport') {
+      for (final String id in config.transports.keys) {
+        if (_state.owned.containsKey(id)) tool ??= id;
+      }
+    } else {
+      for (final WorldTech t in config.techs) {
+        if (t.unlocks.contains(needs) && _state.owned.containsKey(t.id)) {
+          tool ??= t.id;
+        }
+      }
+    }
+    if (tool == null) return null;
+    int base = 0;
+    for (final WorldJob j in config.jobs) {
+      if (j.needs != null) continue;
+      final int p = _offerFor(j).pay;
+      if (p > base) base = p;
+    }
+    return (tool: tool, premium: math.max(0, pay - base));
+  }
+
   /// Переезд = аренда (Денис 941 п. 3): жильё стадии выше нынешней
   /// открывается очками роста (решения за несколько недель, ТЗ 2.5.10.2).
   BlockReason? _moveBlock(String homeId) {
@@ -1420,6 +1448,10 @@ class WorldGame implements World {
       if (variant != null) 'variant': variant,
       'pay': o.pay,
     };
+    final ({String tool, int premium})? credit =
+        _toolCredit(config.job(jobId, variant)!, o.pay);
+    final int paidBefore =
+        credit == null ? 0 : _state.toolPayback[credit.tool] ?? 0;
     _write(WorldLedgerKind.jobStarted, 'job.started', args: args);
     _write(WorldLedgerKind.jobPayout, 'job.payout',
         free: pay,
@@ -1430,8 +1462,19 @@ class WorldGame implements World {
           'bonus': bonus,
           'score': score,
           'good': good,
+          if (credit != null) 'tool': credit.tool,
+          if (credit != null) 'premium': credit.premium,
         });
-    final String tail = _afterEnergySpent();
+    String paidBack = '';
+    if (credit != null) {
+      final int price = _priceOf(credit.tool);
+      final int now = _state.toolPayback[credit.tool] ?? 0;
+      if (paidBefore < price && now >= price) {
+        paidBack = ' ${_titleOf(credit.tool)} окупился! Смены на нём принесли '
+            '$now сверх работы без него — больше, чем он стоил ($price).';
+      }
+    }
+    final String tail = paidBack + _afterEnergySpent();
     _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,

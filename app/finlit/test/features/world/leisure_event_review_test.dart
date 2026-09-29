@@ -71,7 +71,10 @@ void main() {
 
       testWidgets('кино без денег: кнопка погашена, причина мира на карточке',
           (WidgetTester tester) async {
-        final World w = livingWorld();
+        // Все карманные — в НУЖНО: на кино (ХОЧУ и заработок) денег нет.
+        final World w = kind.make();
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
         final ResourceSnapshot before = w.snapshot;
         await pumpWorldScreen(tester, const LeisureScreen(place: 'cinema'),
             world: w, textScale: 1.3);

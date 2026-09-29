@@ -127,15 +127,16 @@ void main() {
     expect(good.energy, closeTo(-3.5, 1e-9));
     expect(good.happiness, -2);
     final JobOffer grown = w.offer('consultant')!;
-    expect(grown.experiencePercent, 2);
-    expect(grown.pay, 306,
-        reason: '300 × 1,02 (P8); настроение — по 😊 на начало недели (50)');
+    expect(grown.experiencePercent, 1);
+    expect(grown.pay, 303,
+        reason: '300 × 1,01 (перепроверка 29.09); настроение — по 😊 на '
+            'начало недели (50)');
 
-    // Ровно 0,75 — ещё хорошая. Кассир: 260 × 1,02 = 265, бонус
+    // Ровно 0,75 — ещё хорошая. Кассир: 260 × 1,01 = 263, бонус
     // 53 × 0,75 = 40; ⚡ 3 + 0,5 — ровно всё, что осталось.
     final WorldResult edge = w.completeJob('cashier', score: 0.75);
     expect(edge.ok, isTrue, reason: edge.reason);
-    expect(w.snapshot.free, 660 + 265 + 40);
+    expect(w.snapshot.free, 660 + 263 + 40);
     expect(w.snapshot.experience, 2);
     expect(w.snapshot.energy, closeTo(0, 1e-9));
     expect(w.snapshot.happiness, 45);

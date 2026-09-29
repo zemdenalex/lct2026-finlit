@@ -87,6 +87,10 @@ class WorldState {
   /// Сколько раз Финни поел на этой неделе ([WorldLedgerKind.mealEaten]).
   int mealsThisWeek = 0;
 
+  /// Окупаемость инструментов: id вещи → прибавка, заработанная сменами
+  /// (`jobPayout.args.premium` с `args.tool`).
+  final Map<String, int> toolPayback = <String, int>{};
+
   /// Урок после последней смены ждёт выбора: работа и оплата смены.
   String? lessonJobId;
   int lessonPay = 0;
@@ -240,6 +244,7 @@ class WorldState {
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        toolPayback: Map<String, int>.unmodifiable(toolPayback),
       );
 
   /// Свернуть журнал с нуля.
@@ -318,6 +323,11 @@ class WorldState {
       incomeThisWeek += e.free;
       earnedThisWeek += e.free;
       day++;
+      final Object? tool = a['tool'];
+      if (tool is String) {
+        toolPayback[tool] =
+            (toolPayback[tool] ?? 0) + (a['premium'] as int? ?? 0);
+      }
       // Урок — только после смены с мини-игрой, не после смены из события.
       if (e.reasonCode == 'job.payout') {
         lessonJobId = job;

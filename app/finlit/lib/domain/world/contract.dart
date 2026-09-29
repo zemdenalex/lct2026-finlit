@@ -177,6 +177,7 @@ class ResourceSnapshot {
     this.snacksThisWeek = 0,
     this.mealsThisWeek = 0,
     this.mealsPerWeek = 0,
+    this.toolPayback = const <String, int>{},
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -253,6 +254,11 @@ class ResourceSnapshot {
   /// Сколько раз за неделю Финни ест (`food.meals_per_week`); 0 — мир не
   /// знает.
   final int mealsPerWeek;
+
+  /// Окупаемость инструментов (ноутбук, транспорт): id вещи → сколько уже
+  /// принесли смены сверх лучшей работы, открытой с первого дня. Дошло до
+  /// цены — вещь окупилась (перепроверка экономики 29.09, Денис 1001).
+  final Map<String, int> toolPayback;
 
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
