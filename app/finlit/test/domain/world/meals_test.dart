@@ -101,7 +101,13 @@ void main() {
       final WorldResult r = w.eat('food_fish');
       expect((r.ok, r.reasonCode), (false, 'eat.short'));
       expect(r.reason, contains('${dish(w, 'food_fish').price - 100}'));
-      expect(r.nextStep, contains(dish(w, 'food_soup').title),
+      // Самое дорогое блюдо меню, на которое хватает 100 (по каталогу).
+      final WorldCatalogItem best = w.catalog
+          .where((WorldCatalogItem i) =>
+              i.category == WorldCatalogCategory.food && i.price <= 100)
+          .reduce((WorldCatalogItem a, WorldCatalogItem b) =>
+              b.price > a.price ? b : a);
+      expect(r.nextStep, contains('${best.title}, ${best.price}'),
           reason: 'самое дорогое блюдо, на которое хватает 100');
       expect(w.snapshot.available, before.available);
       expect(w.snapshot.mealsThisWeek, 0);

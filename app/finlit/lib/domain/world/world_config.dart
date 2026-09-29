@@ -581,6 +581,49 @@ class WorldConfig {
         happiness: 3,
         energyNow: 1.5,
         why: 'рыба полезная и вкусная'),
+    WorldFood(
+        id: 'food_bread_tea',
+        title: 'Бутерброд с чаем',
+        price: 60,
+        happiness: 0,
+        energyNow: 0,
+        why: 'самое дешёвое, но сил не даёт'),
+    WorldFood(
+        id: 'food_oatmeal',
+        title: 'Овсянка с бананом',
+        price: 80,
+        happiness: 1,
+        energyNow: 0.5,
+        why: 'недорого и чуть приятнее каши'),
+    WorldFood(
+        id: 'food_pasta',
+        title: 'Макароны с сосиской',
+        price: 100,
+        happiness: 2,
+        energyNow: 0.5,
+        why: 'вкусно и недорого, но сил немного'),
+    WorldFood(
+        id: 'food_omelet',
+        title: 'Омлет с овощами',
+        price: 130,
+        happiness: 1,
+        energyNow: 1.5,
+        why: 'сил много, а на вкус — обычный завтрак'),
+    WorldFood(
+        id: 'food_icecream',
+        title: 'Мороженое',
+        price: 70,
+        happiness: 2,
+        energyNow: 0,
+        treat: true,
+        why: 'дёшево и радует, но сил ноль'),
+    WorldFood(
+        id: 'food_sushi',
+        title: 'Роллы',
+        price: 260,
+        happiness: 4,
+        energyNow: 1,
+        why: 'самое вкусное и самое дорогое'),
   ];
 
   static const List<WorldHome> _homes = <WorldHome>[
@@ -732,6 +775,41 @@ class WorldConfig {
         id: 'light_garland_long',
         title: 'Длинная гирлянда',
         price: 750,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'poster_space',
+        title: 'Плакат «Космос»',
+        price: 350,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'poster_sea',
+        title: 'Плакат «Море»',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'poster_dino',
+        title: 'Плакат «Динозавр»',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'plant_lemon',
+        title: 'Лимонное деревце',
+        price: 550,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'plant_fern',
+        title: 'Папоротник',
+        price: 350,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'light_lava',
+        title: 'Лава-лампа',
+        price: 600,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'light_star',
+        title: 'Ночник-звезда',
+        price: 400,
         happinessByWeek: <int>[3]),
   ];
 
