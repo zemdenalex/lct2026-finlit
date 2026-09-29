@@ -1289,8 +1289,7 @@ class _GoalLine extends StatelessWidget {
       child: HudBacking(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.0,
+          child: NoLargerText(
             child: Row(
               children: <Widget>[
                 const Pictogram(Pic.flag, size: 16, color: WorldColors.goal),

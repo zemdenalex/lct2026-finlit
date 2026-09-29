@@ -127,8 +127,25 @@ class HudChips extends StatelessWidget {
     // Числа фишек не растут с системным шрифтом выше ×1: иначе ряд
     // переносится во второй и съедает сцену (бюджет 20–30 %, Денис 29.09).
     // Кегль ≥ 16 sp, TalkBack читает подпись целиком.
-    return MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.0, child: content);
+    return NoLargerText(child: content);
+  }
+}
+
+/// Текст внутри не крупнее ×1 при системном увеличении шрифта (фишки и
+/// строка цели над сценой). Не `MediaQuery.withClampedTextScaling`: приложение
+/// уже зажимает масштаб снизу единицей (`app.dart`), и повторный зажим до
+/// [1, 1] падает на проверке `maxScale > minScale`.
+class NoLargerText extends StatelessWidget {
+  const NoLargerText({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData mq = MediaQuery.of(context);
+    if (mq.textScaler.scale(16) <= 16) return child;
+    return MediaQuery(
+        data: mq.copyWith(textScaler: TextScaler.noScaling), child: child);
   }
 }
 

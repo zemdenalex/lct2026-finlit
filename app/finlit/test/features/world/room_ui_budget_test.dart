@@ -65,8 +65,12 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: buildAppTheme(),
         home: MediaQuery(
+          // Масштаб — как его отдаёт app.dart: зажат снизу единицей (CI
+          // 36551226483: повторный зажим до [1, 1] падал на проверке).
           data: MediaQueryData(
-              size: portrait, textScaler: TextScaler.linear(scale)),
+              size: portrait,
+              textScaler: TextScaler.linear(scale)
+                  .clamp(minScaleFactor: 1.0, maxScaleFactor: 2.0)),
           child: Scaffold(
             body: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
