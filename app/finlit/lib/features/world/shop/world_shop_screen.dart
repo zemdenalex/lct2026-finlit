@@ -13,6 +13,8 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import '../pic_text.dart';
 import 'shop_kit.dart';
+import '../home/room_skins.dart';
+import '../world_routes.dart';
 import '../../../core/world_theme.dart';
 
 /// S4 — магазин: еда (НУЖНО), «Хочу» (перекус, вещи для комнаты), одежда
@@ -27,7 +29,8 @@ import '../../../core/world_theme.dart';
 class WorldShopScreen extends StatefulWidget {
   const WorldShopScreen({super.key, this.initialTab = 0});
 
-  /// Открытая вкладка: 0 — еда, 1 — «Хочу», 2 — одежда.
+  /// Открытая вкладка: 0 — продукты, 1 — уют и декор, 2 — одежда,
+  /// 3 — мебель, 4 — техника и транспорт, 5 — зоомагазин.
   final int initialTab;
 
   @override
@@ -87,8 +90,126 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final WorldState st = _state;
     if (!await confirmBuy(context, st.world, e) || !mounted) return;
     final WorldResult r = st.act((World w) => w.buy(e.id));
+    // Купленный вариант предмета сразу становится его видом в комнате.
+    if (r.ok) st.chooseSkin(e.id);
     setState(() => _last = r);
   }
+
+  /// Какой цвет открыт на карточке варианта: код → id плитки.
+  final Map<String, String> _pick = <String, String>{};
+
+  /// Позиции каталога одной карточкой на код: цвета одного кода — точки.
+  List<List<WorldCatalogItem>> _families(List<WorldCatalogItem> items) {
+    final Map<String, List<WorldCatalogItem>> by =
+        <String, List<WorldCatalogItem>>{};
+    for (final WorldCatalogItem i in items) {
+      (by[skinFamily(i.id)] ??= <WorldCatalogItem>[]).add(i);
+    }
+    return by.values.toList();
+  }
+
+  /// Карточка варианта: открытый цвет, точки цветов, «Купить» / «Выбрать».
+  Widget _familyCard(World w, List<WorldCatalogItem> fam) {
+    if (fam.length == 1 && skinObject(fam.first.id) == null) {
+      return _itemCard(w, fam.first);
+    }
+    final WorldState st = _state;
+    final String key = skinFamily(fam.first.id);
+    final Set<String> owned = w.snapshot.owned;
+    // Открыт выбранный ребёнком цвет, иначе купленный, иначе первый.
+    final WorldCatalogItem e = fam.firstWhere(
+        (WorldCatalogItem i) => i.id == _pick[key],
+        orElse: () => fam.firstWhere(
+            (WorldCatalogItem i) => owned.contains(i.id),
+            orElse: () => fam.first));
+    final bool have = owned.contains(e.id);
+    final String? object = skinObject(e.id);
+    final bool worn =
+        object != null && equippedSkins(owned, st.chosenSkins)[object] == e.id;
+    final BlockReason? block = have ? null : w.canDo(WorldAction.buy, id: e.id);
+    final Widget dots = Wrap(
+      spacing: Gap.xs,
+      runSpacing: Gap.xs,
+      children: <Widget>[
+        for (final WorldCatalogItem v in fam)
+          Semantics(
+            button: true,
+            selected: v.id == e.id,
+            label: 'Цвет ${fam.indexOf(v) + 1}',
+            child: InkWell(
+              key: ValueKey<String>('color:${v.id}'),
+              customBorder: const CircleBorder(),
+              onTap: () => setState(() => _pick[key] = v.id),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: Color(_reg?.swatch(v.id) ?? 0xFF9E9E9E),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: v.id == e.id
+                              ? WorldColors.text
+                              : WorldColors.textSoft,
+                          width: v.id == e.id ? 3 : 1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    return _Card(
+      key: ValueKey<String>('card:$key'),
+      entry: e,
+      picture: _reg?.item(e.id),
+      scales: fam.length > 1 ? dots : null,
+      block: isPhaseBlock(block) ? null : block,
+      mark: worn
+          ? const MarkLine(Icons.home_rounded, 'Сейчас в комнате')
+          : have
+              ? const MarkLine(Icons.check_rounded, 'Куплено')
+              : null,
+      action: worn
+          ? null
+          : have
+              ? OutlinedButton(
+                  key: ValueKey<String>('choose:${e.id}'),
+                  style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                  onPressed: () => setState(() => st.chooseSkin(e.id)),
+                  child: const Text('Выбрать'),
+                )
+              : OutlinedButton(
+                  key: ValueKey<String>('buy:${e.id}'),
+                  style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                  onPressed: block == null ? () => _buy(e) : null,
+                  child: const Text('Купить'),
+                ),
+    );
+  }
+
+  /// Зоомагазин — свой экран с питомцами; вкладка ведёт туда.
+  Widget _petsTab() => _list(<Widget>[
+        const Text(
+            'Питомцы живут в зоомагазине: там видно, сколько стоит корм и '
+            'что питомец даёт.',
+            style: kitText),
+        const SizedBox(height: Gap.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            key: const ValueKey<String>('shop:pets'),
+            style: FilledButton.styleFrom(minimumSize: kitButton),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(WorldRoutes.petShop),
+            child: const Text('В зоомагазин'),
+          ),
+        ),
+      ]);
 
   Widget _list(List<Widget> children) => ListView(
         padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
@@ -220,16 +341,23 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     setState(() => _last = r);
   }
 
-  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {
+  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro,
+      {PayFrom from = PayFrom.want}) {
     final ResourceSnapshot s = w.snapshot;
     final Widget? phase = items.isEmpty
         ? null
         : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
     return _list(<Widget>[
-      _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+      _intro(
+          from,
+          intro,
+          from == PayFrom.goal
+              ? 'В копилке ${s.goal}.'
+              : 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
-        for (final WorldCatalogItem e in items) _itemCard(w, e),
+        for (final List<WorldCatalogItem> f in _families(items))
+          _familyCard(w, f),
       ]),
     ]);
   }
@@ -265,8 +393,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     // Каталог и запреты читаются заново при каждой перерисовке: мир живой.
     final World w = st.world;
     final ResourceSnapshot s = st.snapshot;
+    final List<WorldCatalogItem> decor =
+        catalogOf(w, WorldCatalogCategory.decor);
+    bool furniture(WorldCatalogItem i) =>
+        skinObject(i.id)?.startsWith('skin_') ?? false;
     return DefaultTabController(
-      length: 3,
+      length: 6,
       initialIndex: widget.initialTab,
       child: WorldPage(
         id: 'shop',
@@ -291,6 +423,9 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               ? Colors.transparent
               : WorldColors.panel,
           child: TabBar(
+            // Шесть отделов не встают в 360 dp — лента прокручивается.
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             labelPadding: WorldLayout.isLandscape(context)
                 ? const EdgeInsets.symmetric(horizontal: Gap.xs)
                 : null,
@@ -300,15 +435,27 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               kitTab(context,
                   key: const ValueKey<String>('tab:food'),
                   icon: Icons.restaurant_rounded,
-                  text: 'Еда'),
+                  text: 'Продукты'),
               kitTab(context,
                   key: const ValueKey<String>('tab:want'),
                   icon: Icons.favorite_rounded,
-                  text: 'Хочу'),
+                  text: 'Уют и декор'),
               kitTab(context,
                   key: const ValueKey<String>('tab:clothes'),
                   icon: Icons.checkroom_rounded,
                   text: 'Одежда'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:furniture'),
+                  icon: Icons.bed_rounded,
+                  text: 'Мебель'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:tech'),
+                  icon: Icons.pedal_bike_rounded,
+                  text: 'Техника и транспорт'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:pets'),
+                  icon: Icons.pets_rounded,
+                  text: 'Зоомагазин'),
             ],
           ),
         ),
@@ -319,12 +466,23 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               w,
               <WorldCatalogItem>[
                 ...catalogOf(w, WorldCatalogCategory.snack),
-                ...catalogOf(w, WorldCatalogCategory.decor),
+                ...decor.where((WorldCatalogItem i) => !furniture(i)),
               ],
               'необязательно: перекус и вещи для комнаты',
             ),
             _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
                 'необязательно: радость от обновки со временем угасает'),
+            _itemsTab(w, decor.where(furniture).toList(),
+                'необязательно: купленный вид сразу встаёт в комнату'),
+            _itemsTab(
+                w,
+                <WorldCatalogItem>[
+                  ...catalogOf(w, WorldCatalogCategory.tech),
+                  ...catalogOf(w, WorldCatalogCategory.transport),
+                ],
+                'цель накопления: открывает новую работу',
+                from: PayFrom.goal),
+            _petsTab(),
           ],
         ),
       ),

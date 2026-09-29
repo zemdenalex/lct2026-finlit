@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/world/contract.dart';
+import 'home/room_skins.dart';
 
 /// Состояние нового мира для экранов потока B.
 ///
@@ -58,6 +59,22 @@ class WorldState extends ChangeNotifier {
   /// Здание с событием недели («!» в городе, S2) — из мира (A10).
   String? get eventBuildingId => _world.eventBuildingId;
 
+  final Map<String, String> _chosenSkins = <String, String>{};
+
+  /// Вид предмета комнаты, выбранный ребёнком из купленных («выбрать» в
+  /// магазине): предмет (`skin_bed`, `decor_globe`) → id варианта. Не
+  /// выбран — в комнате последний купленный ([equippedSkins]).
+  Map<String, String> get chosenSkins =>
+      Map<String, String>.unmodifiable(_chosenSkins);
+
+  /// Выбрать купленный вариант [id] как вид предмета — бесплатно.
+  void chooseSkin(String id) {
+    final String? object = skinObject(id);
+    if (object == null || !_world.snapshot.owned.contains(id)) return;
+    _chosenSkins[object] = id;
+    notifyListeners();
+  }
+
   /// Выполнить действие мира и перерисовать всех слушателей.
   WorldResult act(WorldResult Function(World w) action) {
     final WorldResult r = action(_world);
@@ -104,6 +121,7 @@ class WorldState extends ChangeNotifier {
     }
     _world = next;
     lastResult = null;
+    _chosenSkins.clear();
     notifyListeners();
     final Future<void> Function()? hook = _onReset;
     if (hook != null) await hook();
