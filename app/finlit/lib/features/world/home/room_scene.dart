@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -296,6 +297,58 @@ double finniXNear(Rect r,
   return lo > hi ? home : x.clamp(lo, hi).toDouble();
 }
 
+/// Комната для хода джойстиком — всё в px фона: где можно стоять ногами
+/// ([walk]), где предметы ([objects]: `bed`, `piggy`, `fridge`, `door`),
+/// где Финни стоит без джойстика ([feet]) и мера длины ([unit] — высота
+/// фона).
+@immutable
+class RoomGeometry {
+  const RoomGeometry({
+    required this.walk,
+    required this.objects,
+    required this.feet,
+    required this.unit,
+  });
+
+  final Rect walk;
+  final Map<String, Rect> objects;
+  final Offset feet;
+  final double unit;
+
+  /// Предмет, у которого стоит Финни в [at]: ближайший не дальше 0,12
+  /// высоты фона от ног. Нет такого — null.
+  String? nearest(Offset at) {
+    String? best;
+    double bestD = unit * 0.12;
+    for (final MapEntry<String, Rect> e in objects.entries) {
+      final Rect r = e.value;
+      final double dx = at.dx < r.left
+          ? r.left - at.dx
+          : (at.dx > r.right ? at.dx - r.right : 0);
+      final double dy = at.dy < r.top
+          ? r.top - at.dy
+          : (at.dy > r.bottom ? at.dy - r.bottom : 0);
+      final double d = math.sqrt(dx * dx + dy * dy);
+      if (d <= bestD) {
+        bestD = d;
+        best = e.key;
+      }
+    }
+    return best;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoomGeometry &&
+      other.walk == walk &&
+      other.feet == feet &&
+      other.unit == unit &&
+      mapEquals(other.objects, objects);
+
+  @override
+  int get hashCode => Object.hash(walk, feet, unit, objects.length);
+}
+
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
 class RoomArt {
   const RoomArt(this.registry, this.slots,
@@ -415,6 +468,9 @@ class RoomScene extends StatelessWidget {
     this.cover = false,
     this.finniNear,
     this.walkTime,
+    this.finniFree,
+    this.finniMoving = false,
+    this.onGeometry,
   });
 
   final RoomArt? art;
@@ -464,6 +520,19 @@ class RoomScene extends StatelessWidget {
   /// Сколько идёт Финни. null — по расстоянию (сценки знакомства). Выключены
   /// «Анимации» — ноль в любом случае.
   final Duration? walkTime;
+
+  /// Где Финни стоит, если его водят джойстиком (ноги, px фона). Задано —
+  /// сильнее [finniNear] и [focus]. Глубина (y) решает, кто кого закрывает:
+  /// за линией кровати Финни уходит за неё, за линией холодильника — за
+  /// холодильник (простое 2.5D, Денис 1001).
+  final Offset? finniFree;
+
+  /// Финни идёт от джойстика: кадры ходьбы, лицом по ходу.
+  final bool finniMoving;
+
+  /// Сцена разложена: где можно ходить, где предметы, где Финни сейчас —
+  /// всё в px фона. Зовётся после кадра.
+  final ValueChanged<RoomGeometry>? onGeometry;
 
   /// Ходьба в комнате S1: короче секунды (ТЗ §3.4 — отклик), и действие
   /// после неё не ждёт дольше.
@@ -558,6 +627,44 @@ class RoomScene extends StatelessWidget {
                       .round()));
       final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
 
+      // Где можно ходить (ноги, px фона): пол от стены до низа кадра, по
+      // ширине — видимая часть сцены с полями.
+      final double sh = slots.size.height;
+      final double margin = sh * 0.06;
+      final double? floorY = slots.floorY;
+      final double yMin =
+          floorY != null ? floorY + (sh - floorY) * 0.05 : home.dy - sh * 0.08;
+      final double yMax =
+          math.max(yMin, math.min(sh, (h - top) / k) - sh * 0.02);
+      final Rect walkArea = Rect.fromLTRB(
+          -left / k + margin,
+          math.min(yMin, home.dy),
+          (w - left) / k - margin,
+          math.max(yMax, home.dy));
+      final Offset feet = finniFree ?? Offset(finniX, home.dy);
+      final RoomGeometry geometry = RoomGeometry(
+        walk: walkArea,
+        objects: <String, Rect>{
+          for (final String id in <String>['bed', 'piggy', 'fridge', 'door'])
+            if (focusRectOf(id, slots, placed) case final Rect r) id: r,
+        },
+        feet: Offset(finniX, home.dy),
+        unit: sh,
+      );
+      if (onGeometry != null) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => onGeometry!(geometry));
+      }
+      // Глубина: середина кровати (передний план — кровать и коробки
+      // упираются в низ кадра, её нижний край недостижим) и низ
+      // холодильника.
+      final double? frontLine = slots.taps['bed']?.center.dy;
+      final double? fridgeLine = placed['fridge']?.bottom;
+      final bool behindFront =
+          finniFree != null && frontLine != null && feet.dy < frontLine;
+      final bool behindFridge =
+          finniFree != null && fridgeLine != null && feet.dy < fridgeLine;
+
       Widget thing(String id, String key, String label, VoidCallback? onTap) =>
           Positioned.fromRect(
             rect: onScreen(placed[id]!),
@@ -582,7 +689,44 @@ class RoomScene extends StatelessWidget {
             ),
           );
 
-      final double? floorY = slots.floorY;
+      final double? floorY2 = floorY;
+      final Widget
+          finniLayer = // Финни идёт только от предмета к предмету. Пришёл арт или
+          // сменился размер сцены — встаёт на место сразу, а не едет
+          // через экран из прежних координат.
+          KeyedSubtree(
+        key: ValueKey<String>('finni:frame:$bg:$w:$h'),
+        child: FinniWalker(
+          key: const ValueKey<String>('room:finni:spot'),
+          duration: finniFree != null ? Duration.zero : walk,
+          at: Offset(left + feet.dx * k, top + feet.dy * k),
+          bob: 3 * k,
+          builder: (bool walking) => Semantics(
+            button: true,
+            label: '$finniName. Настроение $happiness',
+            excludeSemantics: true,
+            onTap:
+                onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
+            child: GestureDetector(
+              key: const ValueKey<String>('room:finni'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onFinniTap,
+              child: finni == null
+                  ? _SpriteStub(label: '🙂', size: 60.0 * k)
+                  : SpriteAnim(
+                      sprite: finni,
+                      // Кадры ходьбы нарисованы для первого облика —
+                      // остальные идут своим обликом, покачиваясь.
+                      tag: (walking || finniMoving) &&
+                              canWalk &&
+                              idleTag == 'idle-1'
+                          ? 'walk'
+                          : idleTag,
+                      scale: k),
+            ),
+          ),
+        ),
+      );
       return ClipRect(
         child: ColoredBox(
           // Hi-res комната продолжается полосами своей стены и пола; у старой
@@ -592,11 +736,11 @@ class RoomScene extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.hardEdge,
             children: <Widget>[
-              if (hires && floorY != null)
+              if (hires && floorY2 != null)
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: top + floorY * k,
+                  top: top + floorY2 * k,
                   bottom: 0,
                   child: ColoredBox(
                       color: slots.edgeFloor ?? SceneColors.floorLine),
@@ -619,8 +763,10 @@ class RoomScene extends StatelessWidget {
                     'Копилка', onPiggyTap),
               // Передний план: кровать, коробки, картина — поверх двери и
               // комода, когда узкий экран вдвинул их в комнату.
+              if (behindFront) finniLayer,
               if (front != null && placed.isNotEmpty)
                 Positioned(
+                  key: const ValueKey<String>('room:front'),
                   left: left,
                   top: top,
                   width: rw,
@@ -629,6 +775,7 @@ class RoomScene extends StatelessWidget {
                 ),
               // Холодильник — поверх переднего плана: коробки деревни не
               // закрывают полки; под декором, питомцем и Финни.
+              if (behindFridge && !behindFront) finniLayer,
               if (placed.containsKey('fridge'))
                 Positioned.fromRect(
                   rect: onScreen(placed['fridge']!),
@@ -687,40 +834,7 @@ class RoomScene extends StatelessWidget {
                     ),
                   ),
                 ),
-              // Финни идёт только от предмета к предмету. Пришёл арт или
-              // сменился размер сцены — встаёт на место сразу, а не едет
-              // через экран из прежних координат.
-              KeyedSubtree(
-                key: ValueKey<String>('finni:frame:$bg:$w:$h'),
-                child: FinniWalker(
-                  key: const ValueKey<String>('room:finni:spot'),
-                  duration: walk,
-                  at: Offset(left + finniX * k, top + home.dy * k),
-                  bob: 3 * k,
-                  builder: (bool walking) => Semantics(
-                    button: true,
-                    label: '$finniName. Настроение $happiness',
-                    excludeSemantics: true,
-                    onTap:
-                        onFinniTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
-                    child: GestureDetector(
-                      key: const ValueKey<String>('room:finni'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onFinniTap,
-                      child: finni == null
-                          ? _SpriteStub(label: '🙂', size: 60.0 * k)
-                          : SpriteAnim(
-                              sprite: finni,
-                              // Кадры ходьбы нарисованы для первого облика —
-                              // остальные идут своим обликом, покачиваясь.
-                              tag: walking && canWalk && idleTag == 'idle-1'
-                                  ? 'walk'
-                                  : idleTag,
-                              scale: k),
-                    ),
-                  ),
-                ),
-              ),
+              if (!behindFront && !behindFridge) finniLayer,
               // Имя, которое выбрал ребёнок (ТЗ 2.5.2.2), — табличка в углу
               // комнаты. TalkBack его не читает второй раз: имя уже в
               // подписи самого Финни.

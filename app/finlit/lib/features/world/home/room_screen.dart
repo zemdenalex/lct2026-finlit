@@ -8,6 +8,7 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
+import '../joystick.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
@@ -42,9 +43,75 @@ class _NextStep {
   final VoidCallback onTap;
 }
 
-class _RoomScreenState extends State<RoomScreen> {
+class _RoomScreenState extends State<RoomScreen>
+    with SingleTickerProviderStateMixin {
   late final Future<RoomArt> _art = RoomArt.load();
   bool _petAwake = false;
+
+  /// Раскладка сцены для хода джойстиком (px фона) — от [RoomScene].
+  RoomGeometry? _geo;
+
+  /// Где Финни, если его водят джойстиком (ноги, px фона); null — стоит
+  /// на своём месте или у предмета, к которому подошёл по касанию.
+  Offset? _free;
+
+  /// Ручка джойстика отведена — Финни идёт.
+  bool _moving = false;
+
+  /// Предмет, у которого Финни остановился джойстиком: над ним кнопка
+  /// действия.
+  String? _nearFree;
+
+  late final JoystickDriver _drive = JoystickDriver(this, onStep: _step);
+
+  /// Скорость хода джойстиком: полвысоты комнаты в секунду — через всю
+  /// комнату меньше чем за 2 с.
+  static const double _speed = 0.55;
+
+  @override
+  void dispose() {
+    _drive.dispose();
+    super.dispose();
+  }
+
+  /// Шаг от джойстика: Финни идёт в пределах пола ([RoomGeometry.walk]).
+  void _step(double seconds, Offset dir) {
+    final RoomGeometry? g = _geo;
+    if (g == null || !mounted) return;
+    final Offset from = _free ?? g.feet;
+    final Offset to = from + dir * (g.unit * _speed * seconds);
+    final Offset kept = Offset(
+      to.dx.clamp(g.walk.left, g.walk.right).toDouble(),
+      to.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
+    );
+    setState(() {
+      _free = kept;
+      _moving = true;
+      _near = null;
+      _nearFree = g.nearest(kept);
+    });
+  }
+
+  void _stick(Offset dir) {
+    _drive.set(dir);
+    if (!_drive.moving && _moving) setState(() => _moving = false);
+  }
+
+  /// Действие предмета, у которого Финни стоит (кнопка над джойстиком).
+  void _actNear(String object) => switch (object) {
+        'bed' => _tapBed(),
+        'fridge' => _go(WorldRoutes.shop),
+        'piggy' => _go(WorldRoutes.piggy),
+        _ => _go(WorldRoutes.city),
+      };
+
+  /// Подпись кнопки действия у предмета.
+  static String _nearLabel(String object) => switch (object) {
+        'bed' => 'Кровать — спать',
+        'fridge' => 'Холодильник — еда',
+        'piggy' => 'Копилка',
+        _ => 'Дверь — в город',
+      };
 
   /// Предмет, к которому Финни подошёл по касанию ребёнка.
   String? _near;
@@ -72,12 +139,19 @@ class _RoomScreenState extends State<RoomScreen> {
   Future<void> _walkThen(String object, VoidCallback act) async {
     if (_walking) return;
     final Duration walk = context.motion(RoomScene.roomWalk);
-    if (walk == Duration.zero || _near == object) {
-      setState(() => _near = object);
+    if (walk == Duration.zero || (_near == object && _free == null)) {
+      setState(() {
+        _near = object;
+        _free = null;
+        _nearFree = null;
+      });
       return act();
     }
+    // Водили джойстиком — от той же точки Финни идёт к предмету.
     setState(() {
       _near = object;
+      _free = null;
+      _nearFree = null;
       _walking = true;
     });
     await Future<void>.delayed(walk);
@@ -303,7 +377,45 @@ class _RoomScreenState extends State<RoomScreen> {
         onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
         finniNear: _near,
         walkTime: RoomScene.roomWalk,
+        finniFree: _free,
+        finniMoving: _moving,
+        onGeometry: (RoomGeometry g) => _geo = g,
       ),
+    );
+    // Джойстик (Денис, 1001) — поверх сцены в левом нижнем углу; с
+    // выключенными «Анимациями» его нет: ходьбы нет (ТЗ 3.6.7). Предметы и
+    // кнопки внизу работают как раньше. У предмета — кнопка его действия.
+    final bool stick = context.motionOnListening;
+    final String? nearFree = _nearFree;
+    final Widget sceneWithStick = Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        scene,
+        if (stick)
+          Positioned(
+            left: Gap.xs,
+            bottom: Gap.xs,
+            child: Joystick(
+                key: const ValueKey<String>('room:joystick'),
+                size: 96,
+                onChanged: _stick),
+          ),
+        if (nearFree != null)
+          Positioned(
+            right: Gap.xs,
+            bottom: Gap.xs,
+            // Не заходит на джойстик: слева от кнопки — его место.
+            left: stick ? 96 + 2 * Gap.xs : Gap.xs,
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: _NearButton(
+                key: const ValueKey<String>('room:near'),
+                label: _nearLabel(nearFree),
+                onTap: () => _actNear(nearFree),
+              ),
+            ),
+          ),
+      ],
     );
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
@@ -420,7 +532,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              Expanded(child: scene),
+                              Expanded(child: sceneWithStick),
                               bottomBar(compact: true),
                             ],
                           ),
@@ -461,7 +573,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 padding: const EdgeInsets.fromLTRB(Gap.sm, 0, Gap.sm, Gap.sm),
                 child: goalStrip,
               ),
-              Expanded(child: scene),
+              Expanded(child: sceneWithStick),
               Padding(
                 padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.sm, 0),
                 child: Column(
@@ -904,4 +1016,47 @@ class _BottomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Кнопка действия предмета, у которого Финни стоит после джойстика: по
+/// ширине подписи (тема растягивает кнопки во всю ширину), не ниже 48 dp.
+class _NearButton extends StatelessWidget {
+  const _NearButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: WorldColors.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.chip),
+          side: const BorderSide(color: WorldColors.gold, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+                minHeight: TapSize.min, minWidth: TapSize.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+              child: Center(
+                widthFactor: 1,
+                // Крупный шрифт на узком экране: подпись ужимается, а не
+                // наезжает на джойстик.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: WorldColors.text)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }

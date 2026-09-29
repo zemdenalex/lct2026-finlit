@@ -1,0 +1,155 @@
+import 'package:finlit/app_state.dart';
+import 'package:finlit/data/storage.dart';
+import 'package:finlit/domain/models/profile.dart';
+import 'package:finlit/features/world/home/room_scene.dart';
+import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/world_harness.dart';
+import '../../support/world_screens.dart';
+
+/// Джойстик и простое 2.5D в комнате (Денис, 1001: «разработка хождения и
+/// джойстика, простого 2.5d»).
+///
+/// Ловит: джойстик не двигает Финни или выводит его за пол, Финни не уходит
+/// за кровать, когда стоит глубже её, у предмета нет кнопки действия, а
+/// при выключенных «Анимациях» джойстик остаётся (ТЗ 3.6.7: без хода).
+void main() {
+  setUp(rootBundle.clear);
+
+  Future<void> pump(WidgetTester tester,
+      {Size size = portrait, bool animations = true}) async {
+    await tester.runAsync(() async {
+      AppState? app;
+      if (!animations) {
+        app = AppState(MemoryStorage());
+        await app.boot();
+        await app.updateProfile(app.game.profile
+            .copyWith(settings: const GameSettings(animationsOn: false)));
+      }
+      await pumpWorldScreen(tester, const RoomScreen(),
+          world: livingWorld(worldKinds.last), size: size, app: app);
+      for (int i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pump();
+  }
+
+  final Finder stick = find.byKey(const ValueKey<String>('room:joystick'));
+  Offset feet(WidgetTester tester) => tester
+      .getRect(find.byKey(const ValueKey<String>('room:finni:spot')))
+      .topLeft;
+
+  /// Держит ручку отведённой в [dir] (доля радиуса) [ms] миллисекунд.
+  Future<TestGesture> hold(WidgetTester tester, Offset dir, int ms) async {
+    final Offset c = tester.getCenter(stick);
+    final TestGesture g = await tester.startGesture(c);
+    await g.moveBy(dir * 20);
+    await g.moveBy(dir * 28);
+    for (int t = 0; t < ms; t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return g;
+  }
+
+  /// Порядок слоёв сцены: Финни раньше переднего плана — он за кроватью.
+  bool behindFront(WidgetTester tester) {
+    final Stack stack = tester.widget<Stack>(find
+        .descendant(of: find.byType(RoomScene), matching: find.byType(Stack))
+        .first);
+    int finni = -1, front = -1;
+    for (int i = 0; i < stack.children.length; i++) {
+      final Key? k = stack.children[i].key;
+      if (k == const ValueKey<String>('room:front')) front = i;
+      if (k is ValueKey<String> && k.value.startsWith('finni:frame:')) {
+        finni = i;
+      }
+    }
+    expect(front, isNot(-1), reason: 'передний план в сцене');
+    expect(finni, isNot(-1), reason: 'Финни в сцене');
+    return finni < front;
+  }
+
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets('${o.key}: джойстик вправо — Финни идёт, отпустил — стоит',
+        (WidgetTester tester) async {
+      await pump(tester, size: o.value);
+      expect(stick, findsOneWidget);
+      final Offset start = feet(tester);
+      final TestGesture g = await hold(tester, const Offset(1, 0), 500);
+      final Offset moved = feet(tester);
+      expect(moved.dx, greaterThan(start.dx + 10),
+          reason: 'Финни пошёл вправо');
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      final Offset stopped = feet(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(feet(tester), stopped, reason: 'ручку отпустили — стоит');
+    });
+
+    testWidgets('${o.key}: джойстик долго влево — Финни не уходит за пол',
+        (WidgetTester tester) async {
+      await pump(tester, size: o.value);
+      final Rect scene = tester.getRect(find.byType(RoomScene));
+      final TestGesture g = await hold(tester, const Offset(-1, 1), 4000);
+      final Offset at = feet(tester);
+      expect(at.dx, greaterThanOrEqualTo(scene.left));
+      expect(at.dy, lessThanOrEqualTo(scene.bottom));
+      await g.up();
+      await tester.pump();
+    });
+  }
+
+  // 2.5D: глубже линии кровати — Финни за передним планом, ближе — перед.
+  testWidgets('глубина: у стены Финни за кроватью, у края — перед ней',
+      (WidgetTester tester) async {
+    await pump(tester, size: landscape);
+    TestGesture g = await hold(tester, const Offset(0, -1), 3000);
+    await g.up();
+    await tester.pump();
+    expect(behindFront(tester), isTrue, reason: 'у стены — за кроватью');
+    g = await hold(tester, const Offset(0, 1), 3000);
+    await g.up();
+    await tester.pump();
+    expect(behindFront(tester), isFalse, reason: 'у края — перед кроватью');
+  });
+
+  testWidgets('у холодильника — кнопка его действия, она открывает еду',
+      (WidgetTester tester) async {
+    await pump(tester);
+    final Finder near = find.byKey(const ValueKey<String>('room:near'));
+    expect(near, findsNothing, reason: 'Финни ни у чего не стоит');
+    final Rect fridge =
+        tester.getRect(find.byKey(const ValueKey<String>('room:fridge')));
+    // Ведём Финни к холодильнику, пока кнопка не назовёт его.
+    final Finder label =
+        find.descendant(of: near, matching: find.textContaining('Холодильник'));
+    for (int i = 0; i < 40 && label.evaluate().isEmpty; i++) {
+      final Offset d = fridge.centerLeft - feet(tester);
+      if (d.distance < 1) break;
+      final TestGesture g = await hold(tester, d / d.distance, 100);
+      await g.up();
+      await tester.pump();
+    }
+    expect(near, findsOneWidget);
+    expect(
+        find.descendant(of: near, matching: find.textContaining('Холодильник')),
+        findsOneWidget);
+    expect(tester.getSize(near).height, greaterThanOrEqualTo(48));
+    await tester.tap(near);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(WorldShopScreen), findsOneWidget);
+  });
+
+  testWidgets('«Анимации» выкл. — джойстика нет, ходьбы нет',
+      (WidgetTester tester) async {
+    await pump(tester, animations: false);
+    expect(stick, findsNothing);
+  });
+}
