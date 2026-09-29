@@ -1,0 +1,62 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Финни — что делать 29.09</title><meta name="robots" content="noindex">
+<style>
+:root{--bg:#15162b;--panel:#1f2140;--ink:#f1f0f7;--muted:#b2b4d0;--line:#383b63;--y:#f2c84b;--g:#5fd3a0;--r:#ff7a8a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px;overflow-wrap:anywhere}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:21px;margin:28px 0 8px;border-top:1px solid var(--line);padding-top:18px}
+.lead{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 8px;font-size:19px}.card ol{margin:0;padding-left:20px}.card li{margin:6px 0}
+a{color:var(--y)}.t{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 7px;background:#2e2a52;margin-right:4px}
+.red{color:var(--r)}.grn{color:var(--g)}img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}td{border-top:1px solid var(--line);padding:6px}
+</style></head><body><main>
+<h1>Финни — что делать до сдачи</h1>
+<p class="lead">29.09, 13:25. У агентов около часа нет лимитов — это время ваше. Сроки: <b>правки игры — до 16:00</b>, <b>все ссылки в форме — до 18:00</b>, обновлять файлы по ссылкам — до 23:59, после 23:59 ничего не трогать.</p>
+
+<h2>Что сейчас в игре</h2>
+<div class="grid">
+<div class="card"><h3>Сборка 7a518ab</h3><ol>
+<li><a href="https://finni.archifex.space/demo/">Демо в браузере</a> (без ключа)</li>
+<li><a href="uploads/files/finni-2026-09-29-7a518ab-arm64.apk">APK для телефона (arm64, 39 МБ)</a> · <a href="uploads/files/finni-2026-09-29-7a518ab.apk">универсальный (76 МБ)</a> — ставить один вид</li>
+<li>Уже есть: город B с дорогами и камерой, новая расстановка комнаты, мебель, картинки работ, полные названия блюд.</li>
+<li class="red">Ещё не влито: новый интерфейс Б (картинка справа) — вольём, как вернутся лимиты, до 16:00.</li></ol></div>
+<div class="card"><h3>Интерфейс Б (на подходе)</h3><img src="uploads/files/ui-b-2909.png" alt="Интерфейс Б: один ряд плашек сверху, кнопка «Сейчас» и 3 вкладки"></div>
+</div>
+
+<h2>Кто что делает сейчас</h2>
+<div class="grid">
+<div class="card"><h3>Денис</h3><ol>
+<li><span class="t red">главное</span> Сгенерировать в GPT комнаты: <a href="prompts.html#R4-1">R4-1 деревня</a> → R4-2 город → R4-3 Москва. Приложить 2 картинки со страницы промптов.</li>
+<li>Потом здания для города: <a href="prompts.html#B5-1">B5-1…B5-9</a> (дом ×3, продукты, зоомагазин, копилка, центр работ, кино, парк).</li>
+<li>Всё — в <a href="upload.html">Загрузки</a> (категория «Комнаты» / «Здания», код промпта). Что придёт до ~15:00, успеет в игру.</li>
+<li>Решить: публичный репозиторий для экспертов — создаём? (одним чистым коммитом, без истории)</li>
+<li>После 16:00: записать видео до 3 мин на финальной сборке.</li></ol></div>
+<div class="card"><h3>Настя</h3><ol>
+<li><span class="t red">до 13:30</span> Мнение в чат: карманные 400 или ~120 · энергия половинками (6,5) понятна ли 7–11 · доли «половина/треть/десятая» по силам ли · 13 блюд не много ли.</li>
+<li><span class="t red">до 15:00</span> Вычитка текстов: <a href="uploads/files/teksty-dlya-vychitki-nastya.xlsx">таблица 385 строк</a>, правки в жёлтую колонку. Порядок: уроки после смен → знакомство → события → названия. Урок кассира (строки 21–27) переписать: нужен выбор с ценой, не тест.</li>
+<li>После 15:00: абзац «Как игра учит» (5–7 предложений) для <a href="https://finni.archifex.space/eksperty/">страницы экспертов</a>.</li>
+<li>Сценарий видео до 3 минут.</li></ol></div>
+<div class="card"><h3>Алина</h3><ol>
+<li>Сгенерировать здания или комнаты вместе с Денисом — договоритесь, кто что (промпты на <a href="prompts.html">странице промптов</a>).</li>
+<li>Посмотреть интерфейс Б (картинка выше). Если нужно иначе — написать в чат до 15:00.</li>
+<li>Презентация: <a href="https://finni.archifex.space/eksperty/files/finni-slaydy.pdf">PDF слайдов 7–11 уже собран</a> по шаблону. Если сдаём твою выгрузку из колоды — прислать PDF, заменим по той же ссылке.</li>
+<li>После 16:00: скриншоты для карточки RuStore с новым интерфейсом.</li></ol></div>
+<div class="card"><h3>Саша</h3><ol>
+<li>Поставить <a href="uploads/files/finni-2026-09-29-7a518ab-arm64.apk">APK</a> на телефон и пройти 5 минут: регистрация → облик → план недели → работа → покупка → итоги. Что ломается или тормозит — в чат со скриншотом и моделью телефона.</li>
+<li>Своё фото для слайда, если хочешь заменить.</li></ol></div>
+</div>
+
+<h2>Ссылки для формы (проверено без ключа, как в инкогнито)</h2>
+<table>
+<tr><td class="grn">готово</td><td>Прототип</td><td><a href="https://finni.archifex.space/demo/">finni.archifex.space/demo/</a></td></tr>
+<tr><td class="grn">готово</td><td>Страница экспертов (всё + опрос)</td><td><a href="https://finni.archifex.space/eksperty/">finni.archifex.space/eksperty/</a></td></tr>
+<tr><td class="grn">готово</td><td>APK</td><td><a href="https://finni.archifex.space/eksperty/files/finni.apk">…/eksperty/files/finni.apk</a> (обновим на финальную сборку)</td></tr>
+<tr><td class="grn">готово</td><td>Документация DOCX</td><td><a href="https://finni.archifex.space/eksperty/files/finni-dokumentaciya.docx">…/finni-dokumentaciya.docx</a></td></tr>
+<tr><td class="grn">готово</td><td>Презентация PDF</td><td><a href="https://finni.archifex.space/eksperty/files/finni-slaydy.pdf">…/finni-slaydy.pdf</a></td></tr>
+<tr><td class="red">нет</td><td>Репозиторий</td><td>ждёт «да» Дениса</td></tr>
+<tr><td class="red">нет</td><td>Видео</td><td>после 16:00</td></tr>
+</table>
+<p class="lead">Когда лимиты вернутся, агенты: вливают интерфейс Б и правку кровати, вставляют ваши картинки и правки текстов, обновляют APK по постоянной ссылке, повторяют проверку ссылок к 16:00 и перед 23:59.</p>
+</main></body></html>
