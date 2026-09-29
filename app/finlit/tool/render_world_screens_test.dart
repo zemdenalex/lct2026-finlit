@@ -129,6 +129,22 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
+  // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
+  // Clash of Clans; по стадии на каждый.
+  for (final (String v, CityVariant cv) in <(String, CityVariant)>[
+    ('a', CityVariant.vertical),
+    ('b', CityVariant.iso),
+  ]) ...<String, (Widget, World Function())>{
+    's02-city-$v-village': (CityScreen(variant: cv), _living),
+    's02-city-$v-town': (
+      CityScreen(variant: cv),
+      () => _livingAt(WorldStage.town)
+    ),
+    's02-city-$v-moscow': (
+      CityScreen(variant: cv),
+      () => _livingAt(WorldStage.moscow)
+    ),
+  },
   's04-shop': (const WorldShopScreen(), _living),
   's04-shop-want': (const WorldShopScreen(initialTab: 1), _living),
   's04-shop-clothes': (const WorldShopScreen(initialTab: 2), _living),

@@ -22,7 +22,12 @@ class HudChips extends StatelessWidget {
       required this.snapshot,
       this.trailing,
       this.name,
-      this.leading});
+      this.leading,
+      this.dense = false});
+
+  /// Узкий столбец (город в альбомной): без полосок у ⚡ и 😊, кнопки
+  /// справа — во втором ряду, чтобы фишки вставали в два ряда.
+  final bool dense;
 
   /// Кнопка слева в первом ряду («Назад» в городе) — на той же подложке.
   final Widget? leading;
@@ -46,6 +51,7 @@ class HudChips extends StatelessWidget {
         value: '${s.available}',
         semantic: 'Монет доступно: ${s.available}',
         onTap: () => WorldHud.hintCoins(context),
+        dense: dense,
       ),
       HudChip(
         key: const ValueKey<String>('hud:saved'),
@@ -54,24 +60,27 @@ class HudChips extends StatelessWidget {
         value: '${s.saved}',
         semantic: 'Накоплено на цель: ${s.saved}',
         onTap: () => WorldHud.hintSaved(context),
+        dense: dense,
       ),
       HudChip(
         key: const ValueKey<String>('hud:energy'),
         icon: Pic.spark,
         iconColor: WorldColors.energy,
         value: energy,
-        fill: (s.energy / WorldHud.energyMax).clamp(0.0, 1.0),
+        fill: dense ? null : (s.energy / WorldHud.energyMax).clamp(0.0, 1.0),
         semantic: 'Энергия: $energy из 14',
         onTap: () => WorldHud.hintEnergy(context),
+        dense: dense,
       ),
       HudChip(
         key: const ValueKey<String>('hud:happiness'),
         icon: Pic.smile,
         iconColor: WorldColors.mood,
         value: '${s.happiness}',
-        fill: (s.happiness / 100).clamp(0.0, 1.0),
+        fill: dense ? null : (s.happiness / 100).clamp(0.0, 1.0),
         semantic: 'Настроение: ${s.happiness} из 100',
         onTap: () => WorldHud.hintMood(context),
+        dense: dense,
       ),
     ];
     // Два ряда: деньги и кнопки справа, под ними силы и настроение. Ряд
@@ -92,7 +101,7 @@ class HudChips extends StatelessWidget {
               child: Wrap(
                   spacing: gap, runSpacing: gap, children: chips.sublist(0, 2)),
             ),
-            if (trailing != null)
+            if (trailing != null && !dense)
               for (final Widget t in trailing!) ...<Widget>[
                 const SizedBox(width: gap),
                 HudBacking(child: t),
@@ -102,6 +111,8 @@ class HudChips extends StatelessWidget {
         const SizedBox(height: gap),
         Wrap(spacing: gap, runSpacing: gap, children: <Widget>[
           ...chips.sublist(2),
+          if (dense && trailing != null)
+            for (final Widget t in trailing!) HudBacking(child: t),
           if (name case final String n when n.isNotEmpty) HudNamePlate(name: n),
         ]),
       ],
@@ -178,7 +189,11 @@ class HudChip extends StatelessWidget {
     required this.semantic,
     required this.onTap,
     this.fill,
+    this.dense = false,
   });
+
+  /// Узкий столбец: значок и число мельче, поля уже (не ниже 48 dp).
+  final bool dense;
 
   final Pic icon;
   final Color iconColor;
@@ -200,16 +215,18 @@ class HudChip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+              padding:
+                  EdgeInsets.symmetric(horizontal: dense ? Gap.xs + 2 : Gap.sm),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Pictogram(icon, size: 24, color: iconColor),
-                  const SizedBox(width: Gap.xs + 2),
+                  Pictogram(icon, size: dense ? 20 : 24, color: iconColor),
+                  SizedBox(width: dense ? Gap.xs : Gap.xs + 2),
                   Text(value,
                       maxLines: 1,
                       softWrap: false,
-                      style: AppType.number(20, color: WorldColors.text)),
+                      style: AppType.number(dense ? 18 : 20,
+                          color: WorldColors.text)),
                   if (fill case final double f) ...<Widget>[
                     const SizedBox(width: Gap.xs + 2),
                     SizedBox(
