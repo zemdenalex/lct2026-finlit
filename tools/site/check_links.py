@@ -11,7 +11,7 @@ from pathlib import Path
 
 EXPECT = {  # key -> substring the Content-Type must contain
     "demo": "text/html", "eksperty": "text/html", "apk": "android.package-archive",
-    "docs": "wordprocessingml", "slides": "pdf", "repo": "text/html", "video": "",
+    "docs": "wordprocessingml", "slides": "pdf", "repo": "text/html", "video": "video/mp4",
 }
 
 
