@@ -2,6 +2,7 @@
 
     python tools/night_art.py gen [id ...]     # one image at a time, 768 px, stops if free VRAM < 3 GB
     python tools/night_art.py build [id ...]   # background off, trim, @4x, registry entries
+    python tools/night_art.py prompts          # docs/night-2909/prompty-eda-i-komnata.txt
     python tools/night_art.py sheet            # contact sheet of all night pictures (for looking at them)
     python tools/sync_app_art.py               # then copy into the app
 
@@ -76,26 +77,32 @@ for _id, (_head, _kind, _size) in {
     "city_busstop": ("a bus stop shelter with a blue sign and a bench", "side", 56),
     "city_kiosk": ("a small ice cream kiosk with a red and white striped awning", "side", 48),
     "city_flowerbed": ("a square wooden flower bed full of red and yellow tulips", "side", 44),
-    "city_cafe": ("a small cozy cafe with outdoor tables, umbrellas and a coffee cup sign", "box", (120, 84)),
-    "city_school": ("a small brick school building with a flag and a big clock", "box", (120, 84)),
+    "city_cafe": ("the outside of a small cozy cafe building seen from the street, with a striped awning, a coffee cup sign and two small outdoor tables", "box", (120, 84)),
+    "city_school": ("one small red brick school building with a plain blue flag and a big clock", "box", (120, 84)),
 }.items():
-    DISHES[_id] = (_head, 71, CITY_NT, {})
+    DISHES[_id] = (_head, 75 if _id in ('city_cafe', 'city_school') else 74, CITY_NT, {})
     META[_id] = ("city", _kind, _size)
 for _id, (_head, _h) in {
-    "room_desk": ("a small wooden desk with a laptop and a desk lamp, side view", 62),
+    "room_desk": ("a small wooden desk with a laptop and a desk lamp, side view, no wall behind", 62),
     "room_bookshelf": ("a tall wooden bookshelf full of colourful books and a small plant, front view", 92),
     "room_armchair": ("a cozy red armchair with a striped blanket, front view", 56),
     "room_clock": ("a round wall clock with a wooden frame, front view", 26),
     "room_toybox": ("an open wooden toy box with a ball, blocks and a toy car, front view", 34),
 }.items():
-    DISHES[_id] = (_head, 31, "", {})
+    DISHES[_id] = (_head, 33 if _id == "room_desk" else 31, "", {})
     META[_id] = ("room", "height", _h)
+# Generated but off-style on review (cafe: cropped tall facade; school: five buildings) — prompts only, no placeholder.
+REJECTED = {"city_cafe", "city_school"}
 EXISTING = {"food_soup", "food_syrniki", "food_burger", "food_fish"}
 
 
 def tail_for(iid: str) -> str:
     kind = META.get(iid, ("items",))[0]
-    return {"city": hg.CITY_TAIL, "room": hg.TAIL}.get(kind, hg.ITEM_TAIL)
+    if kind == "city":
+        if META[iid][1] == "box":
+            return hg.CITY_TAIL + ", only one building, one single subject"
+        return hg.ITEM_TAIL + ", isometric three-quarter view, only one single object, nothing else in the picture"
+    return {"room": hg.TAIL}.get(kind, hg.ITEM_TAIL)
 
 
 def free_mb() -> int:
@@ -133,7 +140,7 @@ def build(ids: list[str]) -> None:
     hg.ITEM_SRC = SRC
     with tempfile.TemporaryDirectory() as work:
         for iid in ids:
-            if not (SRC / f"{iid}.png").exists():
+            if iid in REJECTED or not (SRC / f"{iid}.png").exists():
                 print("skip (no source):", iid)
                 continue
             head, seed, extra, fixes = DISHES[iid]
@@ -190,8 +197,76 @@ def main() -> None:
         build(ids)
     elif cmd == "sheet":
         sheet()
+    elif cmd == "prompts":
+        prompts()
     else:
         sys.exit(__doc__)
+
+
+
+RU = {
+    "food_soup": "Суп с хлебом", "food_syrniki": "Сырники с ягодами", "food_burger": "Бургер с картошкой",
+    "food_fish": "Рыба с овощами", "food_bread_tea": "Бутерброд с чаем (предложено)",
+    "food_oatmeal": "Овсянка с бананом (предложено)", "food_pasta": "Макароны с сосиской (предложено)",
+    "food_omelet": "Омлет с овощами (предложено)", "food_icecream": "Мороженое (предложено)",
+    "food_sushi": "Роллы (предложено)", "poster_space": "Плакат «Космос»", "poster_sea": "Плакат «Море»",
+    "poster_dino": "Плакат «Динозавр»", "plant_lemon": "Лимонное деревце", "plant_fern": "Папоротник",
+    "light_lava": "Лава-лампа", "light_star": "Ночник-звезда", "decor_globe": "Глобус",
+    "decor_books": "Стопка книг с кружкой", "decor_rug": "Круглый ковёр", "decor_bear": "Мягкий мишка",
+    "city_tree": "Дерево", "city_lamp": "Уличный фонарь", "city_bench": "Скамейка с урной",
+    "city_fountain": "Фонтан", "city_busstop": "Автобусная остановка", "city_kiosk": "Киоск с мороженым",
+    "city_flowerbed": "Клумба с тюльпанами", "city_cafe": "Кафе (здание)", "city_school": "Школа (здание)",
+    "room_desk": "Стол с ноутбуком и лампой", "room_bookshelf": "Книжный шкаф", "room_armchair": "Кресло с пледом",
+    "room_clock": "Настенные часы", "room_toybox": "Ящик с игрушками",
+}
+CTX = ("for the kids' money game 'Finni', where kids aged 7-11 learn to plan pocket money and a friendly creature "
+       "chooses what to eat, wear and buy")
+STYLE = ("Detailed cozy lo-fi pixel art, clean square pixel grid, 3-5 shades per colour, outlines in a darker shade "
+         "of each object's own colour, soft dark oval shadow under the object")
+AVOID = ("Avoid: anime style, pure black outlines, anti-aliasing, blur, gradients, 3D render, glossy plastic, text, "
+         "letters, logos, watermark, background scenery")
+
+
+def prompts() -> None:
+    lines = ["ПРОМПТЫ ДЛЯ ФИНАЛЬНЫХ КАРТИНОК: еда, декор, город, комната. Ночь 29.09. Каждая строка «Generate image: …» — готовый "
+             "промпт целиком, копировать одну строку. Каждый запрос даёт 4 варианта сеткой 2×2 на общем светлом фоне #EFE9DF; "
+             "лучший вариант сохранить в assets/gen-test/<id>.png и прогнать python tools/pixel_clean.py --hires, "
+             "потом положить в assets/hires/... и поправить запись в assets/registry.json (status: ready). "
+             "Стиль, палитра и Avoid взяты из docs/prompty-generacii.txt, новых запретов не добавлено. "
+             "Placeholder-версии этих же картинок лежат в assets/hires/night/ — по ним видно масштаб и ракурс.", ""]
+    n = 0
+    for iid, (head, _seed, _extra, _f) in DISHES.items():
+        n += 1
+        folder = META.get(iid, ("items",))[0]
+        if folder == "city":
+            ctx = (f"City object {CTX}; it must read as {head} at first glance, part of a small cosy town seen from "
+                   "above at an angle")
+            pic = (f"Four variations of {head}, isometric view, standing on its own small square ground tile, in one image "
+                   "as a 2x2 grid, one per tile, same size and viewing angle")
+            avoid = AVOID + ", real brands, cars, people"
+        elif folder == "room":
+            ctx = f"Room furniture {CTX}; it must read as {head} at first glance, seen in a cosy child's room"
+            pic = (f"Four variations of {head}, straight side or front view, in one image as a 2x2 grid, one per tile, "
+                   "same size")
+            avoid = AVOID + ", wall and floor around it"
+        elif iid.startswith("food_"):
+            ctx = (f"Food icon {CTX}; it must read as {head} at first glance and look tasty, "
+                   "not like a photo")
+            pic = (f"Four variations of {head}, seen from a slight angle above, in one image as a 2x2 grid, one dish per "
+                   "tile, same size, filling the tile")
+            avoid = AVOID + ", frame, card or tray around the dish, cutlery cut by the edge"
+        else:
+            ctx = f"Room decor item {CTX}; it must read as {head} at first glance, cosy and child-friendly"
+            pic = (f"Four variations of {head}, front view, in one image as a 2x2 grid, one per tile, same size, "
+                   "nothing else beside it")
+            avoid = AVOID + ", table, shelf or floor under it"
+        lines += [f"{n}. {RU[iid]} ({iid})",
+                  f"Generate image: {ctx}. {pic}, each on its own square tile with flat light background #EFE9DF. "
+                  f"{STYLE}. {avoid}.", ""]
+    out = ROOT / "docs" / "night-2909" / "prompty-eda-i-komnata.txt"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print(out, n)
 
 
 if __name__ == "__main__":

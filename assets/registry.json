@@ -869,6 +869,126 @@
       "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 51, 768x768, prompt «a soft brown teddy bear sitting, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object» (tools/night_art.py, source assets/gen-sdxl/night/decor_bear.png). Final asset comes from Denis.",
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "placeholder"
+    },
+    "city_tree": {
+      "image": "hires/night/city/city_tree@4x.png",
+      "size_px": [
+        35,
+        40
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a round leafy green tree with a brown trunk, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_tree.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_lamp": {
+      "image": "hires/night/city/city_lamp@4x.png",
+      "size_px": [
+        36,
+        44
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a vintage black street lamp with a warm glowing light, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_lamp.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_bench": {
+      "image": "hires/night/city/city_bench@4x.png",
+      "size_px": [
+        40,
+        32
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a wooden park bench with a small green bin beside it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_bench.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_fountain": {
+      "image": "hires/night/city/city_fountain@4x.png",
+      "size_px": [
+        56,
+        56
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a small round stone fountain with sparkling water, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_fountain.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_busstop": {
+      "image": "hires/night/city/city_busstop@4x.png",
+      "size_px": [
+        56,
+        51
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a bus stop shelter with a blue sign and a bench, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_busstop.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_kiosk": {
+      "image": "hires/night/city/city_kiosk@4x.png",
+      "size_px": [
+        47,
+        48
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a small ice cream kiosk with a red and white striped awning, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_kiosk.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "city_flowerbed": {
+      "image": "hires/night/city/city_flowerbed@4x.png",
+      "size_px": [
+        44,
+        36
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 74, 768x768, prompt «a square wooden flower bed full of red and yellow tulips, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, isometric three-quarter view, only one single object, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/city_flowerbed.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_desk": {
+      "image": "hires/night/room/room_desk@4x.png",
+      "size_px": [
+        56,
+        62
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 33, 768x768, prompt «a small wooden desk with a laptop and a desk lamp, side view, no wall behind, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_desk.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_bookshelf": {
+      "image": "hires/night/room/room_bookshelf@4x.png",
+      "size_px": [
+        94,
+        92
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, 768x768, prompt «a tall wooden bookshelf full of colourful books and a small plant, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_bookshelf.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_armchair": {
+      "image": "hires/night/room/room_armchair@4x.png",
+      "size_px": [
+        65,
+        56
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, 768x768, prompt «a cozy red armchair with a striped blanket, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_armchair.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_clock": {
+      "image": "hires/night/room/room_clock@4x.png",
+      "size_px": [
+        26,
+        26
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, 768x768, prompt «a round wall clock with a wooden frame, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_clock.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "room_toybox": {
+      "image": "hires/night/room/room_toybox@4x.png",
+      "size_px": [
+        35,
+        34
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, 768x768, prompt «an open wooden toy box with a ball, blocks and a toy car, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_toybox.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
     }
   }
 }
