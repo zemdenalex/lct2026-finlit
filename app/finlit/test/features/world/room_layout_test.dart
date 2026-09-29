@@ -60,10 +60,7 @@ void main() {
     }
   });
 
-  test('копилка на тумбе получает касание раньше тумбы', () {
-    final Rect piggy = layout.slots['piggy']!.rect;
-    // Точка у стыка: низ копилки на верхнем крае тумбы.
-    expect(layout.hit(Offset(piggy.center.dx, piggy.bottom - 1e-6)), 'piggy');
+  test('копилка на тумбе ложится в сцене поверх тумбы', () {
     final List<String> order = RoomSlots.fromLayout(
             layout, layout.stages['town']!, const Size(368, 368))
         .taps
@@ -164,6 +161,38 @@ void main() {
     final double rw =
         tester.getSize(find.byKey(const ValueKey<String>('room:camera'))).width;
     expect(x, greaterThanOrEqualTo(360 - rw - 1e-6), reason: 'не дальше края');
+  });
+
+  testWidgets('касание каждого предмета зовёт действие из файла',
+      (WidgetTester tester) async {
+    final List<String> fired = <String>[];
+    await pumpRoom(
+        tester,
+        RoomScene(
+          art: art,
+          stage: WorldStage.village,
+          species: 'finni-a2',
+          idleTag: 'idle-1',
+          finniName: 'Финни',
+          happiness: 60,
+          onDoorTap: () => fired.add('city'),
+          onBedTap: () => fired.add('sleep'),
+          onDeskTap: () => fired.add('jobs'),
+          onPiggyTap: () => fired.add('piggy'),
+          onFridgeTap: () => fired.add('food'),
+        ),
+        noMotion: true);
+    for (final MapEntry<String, LayoutSlot> e in layout.tappable) {
+      final String id = RoomLayout.objectOf(e.key);
+      final Finder f = find.byKey(ValueKey<String>('room:$id'));
+      // Касание — в видимую часть зоны (у краёв кадра предмет срезан).
+      final Rect r =
+          tester.getRect(f).intersect(const Rect.fromLTWH(0, 0, 360, 560));
+      fired.clear();
+      await tester.tapAt(r.center);
+      await tester.pump();
+      expect(fired, <String>[e.value.action!], reason: e.key);
+    }
   });
 
   testWidgets('купленный глобус стоит на своём месте раскладки',

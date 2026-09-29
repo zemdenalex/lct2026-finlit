@@ -68,14 +68,6 @@ class RoomLayout {
           (MapEntry<String, LayoutSlot> a, MapEntry<String, LayoutSlot> b) =>
               b.value.priority.compareTo(a.value.priority));
 
-  /// Слот, который получает касание в точке [p] (доли); нет — null.
-  String? hit(Offset p) {
-    for (final MapEntry<String, LayoutSlot> e in tappable) {
-      if (e.value.rect.contains(p)) return e.key;
-    }
-    return null;
-  }
-
   static RoomLayout? parse(String json) {
     final Object? root = jsonDecode(json);
     if (root is! Map<String, Object?>) return null;

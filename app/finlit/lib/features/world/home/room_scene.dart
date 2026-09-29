@@ -29,6 +29,7 @@ class RoomSlots {
       this.interest,
       this.boxes = const <String, Rect>{},
       this.furniture = const <String, Rect>{},
+      this.actions = const <String, String>{},
       this.depth});
 
   /// Слоты из общей раскладки ([RoomLayout], `content/room_layout.json`):
@@ -76,6 +77,10 @@ class RoomSlots {
       furniture: <String, Rect>{
         for (final MapEntry<String, LayoutSlot> e in l.slots.entries)
           e.key: px(e.value.rect),
+      },
+      actions: <String, String>{
+        for (final MapEntry<String, LayoutSlot> e in l.tappable)
+          RoomLayout.objectOf(e.key): e.value.action!,
       },
       depth: l.depth,
     );
@@ -171,6 +176,10 @@ class RoomSlots {
 
   /// Общая раскладка: места мебели по слоту раскладки (`bed`, `desk_chair`…).
   final Map<String, Rect> furniture;
+
+  /// Общая раскладка: действие касания по id предмета (`city`, `sleep`,
+  /// `jobs`, `piggy`, `food`) — из файла, сцена зовёт по нему обработчик.
+  final Map<String, String> actions;
 
   /// Общая раскладка: перспектива по y ног. Нет — масштаб 1.
   final DepthScale? depth;
@@ -1058,12 +1067,13 @@ class RoomScene extends StatelessWidget {
                         id,
                         key,
                         id == 'fridge' ? fridgeLabel(fridge) : label,
-                        switch (id) {
-                          'door' => onDoorTap,
-                          'bed' => onBedTap,
-                          'desk' => onDeskTap,
-                          'fridge' => onFridgeTap,
-                          _ => onPiggyTap,
+                        switch (slots.actions[id]) {
+                          'city' => onDoorTap,
+                          'sleep' => onBedTap,
+                          'jobs' => onDeskTap,
+                          'food' => onFridgeTap,
+                          'piggy' => onPiggyTap,
+                          _ => null,
                         })
                   else ...<Widget>[
                     if (slots.taps.containsKey('bed'))
