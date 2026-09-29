@@ -363,17 +363,28 @@ void main() {
             tester.getRect(find.byKey(const ValueKey<String>('hud:coins')));
         final Rect finni =
             tester.getRect(find.byKey(const ValueKey<String>('room:finni')));
-        // Вариант В2 (ревью 29.09): тонкая строка под показателями в обеих
-        // ориентациях — поверх сцены, не на Финни, не кнопка (копилка —
-        // разделом «Копилка»).
-        expect(goal.top, greaterThanOrEqualTo(coins.bottom),
-            reason: 'цель $goal выше показателей $coins');
+        // Вариант В2 (ревью 29.09): в портрете — тонкая строка под
+        // показателями поверх сцены; в альбомной — в боковом столбце под
+        // «Сейчас» (над комнатой только ряд фишек, иначе она мельчает).
+        // Не на Финни, не на «Сейчас», не кнопка.
         expect(goal.overlaps(now), isFalse);
         expect(goal.overlaps(finni), isFalse,
             reason: 'цель $goal закрывает Финни $finni');
-        expect(goal.height, lessThanOrEqualTo(40),
-            reason: 'строка, не карточка');
-        expect(goal.left, greaterThanOrEqualTo(scene.left));
+        if (o.value.width > o.value.height) {
+          final Rect side =
+              tester.getRect(find.byKey(const ValueKey<String>('room:side')));
+          expect(side.contains(goal.center), isTrue,
+              reason: 'цель $goal в столбце $side');
+          expect(goal.top, greaterThanOrEqualTo(now.bottom));
+          expect(goal.height, lessThanOrEqualTo(80),
+              reason: 'три строки, не карточка');
+        } else {
+          expect(goal.top, greaterThanOrEqualTo(coins.bottom),
+              reason: 'цель $goal выше показателей $coins');
+          expect(goal.height, lessThanOrEqualTo(40),
+              reason: 'строка, не карточка');
+          expect(goal.left, greaterThanOrEqualTo(scene.left));
+        }
       });
     }
 

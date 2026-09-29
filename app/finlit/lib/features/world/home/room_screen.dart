@@ -613,22 +613,25 @@ class _RoomScreenState extends State<RoomScreen>
     );
     // Цель тонкой строкой под показателями (ревью В2): «Финни копит:
     // Рыбка» · полоса · «200/400». Имя — здесь: так понятно, чьё оно.
-    final Widget goalLine = _GoalLine(
-      key: const ValueKey<String>('room:goal'),
-      name: profile.finniName,
-      title: goalId == null ? 'цель не выбрана' : (goal?.title ?? goalId),
-      count: goalId == null
-          ? 'в копилке ${snap.saved}'
-          : priced
-              ? '${snap.saved}/$price'
-              : '${snap.saved}',
-      progress: priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
-      said: <String>[
-        'Цель: ${goalId == null ? 'не выбрана' : (goal?.title ?? goalId)}',
-        if (priced) 'накоплено ${snap.saved} из $price',
-        if (priced && snap.saved < price) 'осталось ${price - snap.saved}',
-      ].join(', '),
-    );
+    // [stacked] — в два ряда (узкий боковой столбец альбомной).
+    Widget goalLineOf({bool stacked = false}) => _GoalLine(
+          key: const ValueKey<String>('room:goal'),
+          stacked: stacked,
+          name: profile.finniName,
+          title: goalId == null ? 'цель не выбрана' : (goal?.title ?? goalId),
+          count: goalId == null
+              ? 'в копилке ${snap.saved}'
+              : priced
+                  ? '${snap.saved}/$price'
+                  : '${snap.saved}',
+          progress:
+              priced ? (snap.saved / price).clamp(0.0, 1.0).toDouble() : null,
+          said: <String>[
+            'Цель: ${goalId == null ? 'не выбрана' : (goal?.title ?? goalId)}',
+            if (priced) 'накоплено ${snap.saved} из $price',
+            if (priced && snap.saved < price) 'осталось ${price - snap.saved}',
+          ].join(', '),
+        );
     // Одна главная кнопка «Сейчас: …» (Денис 29.09, вариант В): текст —
     // ближайший шаг, касание — этот шаг. «В город» и «Спать» — в ней,
     // когда это следующий шаг; дверь и кровать в комнате тоже работают.
@@ -746,7 +749,7 @@ class _RoomScreenState extends State<RoomScreen>
                     HudChips(snapshot: snap, trailing: tools),
                     if (withGoal) ...<Widget>[
                       const SizedBox(height: Gap.xs),
-                      goalLine,
+                      goalLineOf(),
                     ],
                   ],
                 ),
@@ -773,7 +776,10 @@ class _RoomScreenState extends State<RoomScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Expanded(
-                            child: sceneArea(withStick: true, withGoal: true)),
+                            // Цель — в боковом столбце: над комнатой только
+                            // ряд фишек, иначе на 360 dp высоты комната
+                            // мельчает (Финни уже 48 dp касания).
+                            child: sceneArea(withStick: true, withGoal: false)),
                         bottomBar(compact: true),
                       ],
                     ),
@@ -789,6 +795,8 @@ class _RoomScreenState extends State<RoomScreen>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
                             nowButton,
+                            const SizedBox(height: Gap.sm),
+                            goalLineOf(stacked: true),
                             const Spacer(),
                           ],
                         ),
@@ -1285,8 +1293,10 @@ class _GoalLine extends StatelessWidget {
     required this.count,
     required this.progress,
     required this.said,
+    this.stacked = false,
   });
 
+  final bool stacked;
   final String name;
   final String title;
   final String count;
@@ -1304,50 +1314,107 @@ class _GoalLine extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Gap.sm, 3, Gap.sm, 3),
           child: NoLargerText(
-            child: Row(
-              children: <Widget>[
-                const Pictogram(Pic.flag, size: 16, color: WorldColors.goal),
-                const SizedBox(width: Gap.xs),
-                if (name.isNotEmpty)
-                  Flexible(
-                    flex: 2,
-                    child: FittedBox(
-                      key: const ValueKey<String>('room:name'),
-                      fit: BoxFit.scaleDown,
-                      child: Text(name,
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (name.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            key: const ValueKey<String>('room:name'),
+                            fit: BoxFit.scaleDown,
+                            child: Text(name,
+                                maxLines: 1,
+                                softWrap: false,
+                                style:
+                                    main.copyWith(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      Text(name.isEmpty ? title : 'копит: $title',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: main),
+                      const SizedBox(height: Gap.xs),
+                      Row(children: <Widget>[
+                        if (progress case final double p) ...<Widget>[
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(WorldRadii.tag),
+                              child: LinearProgressIndicator(
+                                value: p,
+                                minHeight: 6,
+                                color: WorldColors.goal,
+                                backgroundColor: WorldColors.raised,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: Gap.xs),
+                        ],
+                        // «в копилке 1220» без цели: ужимается, не режется.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: progress == null
+                                ? Alignment.centerLeft
+                                : Alignment.centerRight,
+                            child: Text(count,
+                                maxLines: 1,
+                                softWrap: false,
+                                style:
+                                    main.copyWith(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      ]),
+                    ],
+                  )
+                : Row(
+                    children: <Widget>[
+                      const Pictogram(Pic.flag,
+                          size: 16, color: WorldColors.goal),
+                      const SizedBox(width: Gap.xs),
+                      if (name.isNotEmpty)
+                        Flexible(
+                          flex: 2,
+                          child: FittedBox(
+                            key: const ValueKey<String>('room:name'),
+                            fit: BoxFit.scaleDown,
+                            child: Text(name,
+                                maxLines: 1,
+                                softWrap: false,
+                                style:
+                                    main.copyWith(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      Flexible(
+                        flex: 3,
+                        child: Text(name.isEmpty ? title : ' копит: $title',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: main),
+                      ),
+                      const SizedBox(width: Gap.sm),
+                      if (progress case final double p)
+                        SizedBox(
+                          width: 48,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(WorldRadii.tag),
+                            child: LinearProgressIndicator(
+                              value: p,
+                              minHeight: 6,
+                              color: WorldColors.goal,
+                              backgroundColor: WorldColors.raised,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: Gap.xs),
+                      Text(count,
                           maxLines: 1,
                           softWrap: false,
                           style: main.copyWith(fontWeight: FontWeight.w800)),
-                    ),
+                    ],
                   ),
-                Flexible(
-                  flex: 3,
-                  child: Text(name.isEmpty ? title : ' копит: $title',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: main),
-                ),
-                const SizedBox(width: Gap.sm),
-                if (progress case final double p)
-                  SizedBox(
-                    width: 48,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(WorldRadii.tag),
-                      child: LinearProgressIndicator(
-                        value: p,
-                        minHeight: 6,
-                        color: WorldColors.goal,
-                        backgroundColor: WorldColors.raised,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: Gap.xs),
-                Text(count,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: main.copyWith(fontWeight: FontWeight.w800)),
-              ],
-            ),
           ),
         ),
       ),
