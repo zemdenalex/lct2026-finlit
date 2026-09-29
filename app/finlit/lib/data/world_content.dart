@@ -86,10 +86,14 @@ class HomeOption {
     required this.energyPerWeek,
     required this.happinessPerWeek,
     required this.isGoal,
+    this.stage,
   });
 
   final String id;
   final String name;
+
+  /// Где это жильё (`stage`): переезд сюда меняет стадию.
+  final WorldStage? stage;
 
   /// Цена переезда (цель накопления). У стартового жилья 0.
   final int price;
@@ -396,6 +400,7 @@ class EconomyContent {
     required this.goalReachedBonus,
     required this.food,
     required this.mealsPerWeek,
+    this.stageByRent = false,
     required this.homeStart,
     required this.homes,
     required this.petsHappinessTotalCap,
@@ -471,6 +476,9 @@ class EconomyContent {
 
   /// `food.meals_per_week`: сколько раз за неделю Финни ест.
   final int mealsPerWeek;
+
+  /// `growth.stage_by_rent`: стадия — это жильё, которое Финни снимает.
+  final bool stageByRent;
   final String homeStart;
   final List<HomeOption> homes;
   final int petsHappinessTotalCap;
@@ -709,6 +717,10 @@ EconomyContent _parseEconomy(_Node r) {
           energyPerWeek: o['energy_per_week'].number,
           happinessPerWeek: o['happiness_per_week'].integer,
           isGoal: o['is_goal'].boolean,
+          stage: o.opt('stage') == null
+              ? null
+              : WorldStage.values.byName(o['stage'].oneOf(
+                  WorldStage.values.map((WorldStage w) => w.name).toList())),
         ),
       )
       .toList();
@@ -935,6 +947,7 @@ EconomyContent _parseEconomy(_Node r) {
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,
     mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
+    stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
     homeStart: homeStartNode.string,
     homes: homes,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,

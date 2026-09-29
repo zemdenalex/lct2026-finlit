@@ -56,6 +56,7 @@ List<WorldCatalogItem> catalogFromConfig(
           weeklyCost: h.weeklyCost,
           happiness: h.happinessPerWeek,
           energy: h.energyPerWeek,
+          perk: _movePerk(c, h),
         ),
     for (final WorldItem i in c.clothes)
       WorldCatalogItem(
@@ -117,6 +118,25 @@ WorldCatalogItem? findCatalogItem(List<WorldCatalogItem> catalog, String id) {
 
 /// «Курьер · близко» → «Курьер».
 String _baseTitle(String title) => title.split(' · ').first;
+
+/// Что даст переезд (критерии ночи §7 п. 5): стадия, ступень оплаты и
+/// сколько очков роста нужно.
+String? _movePerk(WorldConfig c, WorldHome h) {
+  final WorldStage? s = h.stage;
+  if (s == null) return null;
+  const Map<WorldStage, String> place = <WorldStage, String>{
+    WorldStage.village: 'в деревню',
+    WorldStage.town: 'в город',
+    WorldStage.moscow: 'в Москву',
+  };
+  final double step = s.index < c.stageSteps.length ? c.stageSteps[s.index] : 1;
+  final int points =
+      s.index < c.stageMinPoints.length ? c.stageMinPoints[s.index] : 0;
+  final String pay =
+      step == 1 ? '' : ', оплата смен ×${step.toString().replaceAll('.', ',')}';
+  return 'Переезд ${place[s]}: аренда, залог и первая неделя — ${h.price}$pay. '
+      'Откроется при $points очках роста';
+}
 
 /// Что открывает техника — из замков работ конфига, которые исполняет мир:
 /// «Открывает работу «Программист»: лёгкая, средняя».

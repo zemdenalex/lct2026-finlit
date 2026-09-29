@@ -154,7 +154,16 @@ class WorldState {
   /// Сколько монет в карманах, из которых платятся счета (без ЦЕЛИ).
   int get pockets => need + want + free;
 
-  WorldStage get stage => stageAt(growthPoints);
+  WorldStage get stage => stageFor(growthPoints);
+
+  /// Стадия при [points] очках: по очкам, а если стадия — аренда
+  /// ([WorldConfig.stageByRent]), не выше стадии снятого жилья.
+  WorldStage stageFor(int points) {
+    final WorldStage byPoints = stageAt(points);
+    if (!config.stageByRent) return byPoints;
+    final WorldStage home = config.home(homeId)?.stage ?? WorldStage.village;
+    return home.index < byPoints.index ? home : byPoints;
+  }
 
   /// Стадия при [points] очках роста — и для «станет ли переезд» в итогах.
   WorldStage stageAt(int points) {

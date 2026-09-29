@@ -134,6 +134,12 @@ class WorldAutopilot {
         id: _pickChoice(event),
       );
     }
+    // Копим на переезд (стадия = аренда, Денис 941 п. 3): накопленное
+    // остаётся в копилке, если цель сменилась.
+    final String? move = _openMove();
+    if (move != null && s.activeGoalId != move) {
+      return AutopilotMove(AutopilotAction.chooseGoal, id: move);
+    }
     if (s.activeGoalId == null) {
       final String? goal = _nextGoal();
       if (goal != null) {
@@ -251,6 +257,20 @@ class WorldAutopilot {
     final int overBill = s.need + s.want + s.free - s.weeklyBill;
     final int spare = s.free < overBill ? s.free : overBill;
     return spare > 0 ? spare : 0;
+  }
+
+  /// Следующее жильё (переезд — главная цель демо: стадия = аренда): самое
+  /// дешёвое из тех, что ещё впереди. Копим на него сразу, даже пока очков
+  /// роста не хватает, — к нужным очкам залог уже накоплен. null — дальше
+  /// переезжать некуда.
+  String? _openMove() {
+    WorldCatalogItem? best;
+    for (final WorldCatalogItem i in world.catalog) {
+      if (i.category != WorldCatalogCategory.home) continue;
+      if (world.canDo(WorldAction.chooseGoal, id: i.id) != null) continue;
+      if (best == null || i.price < best.price) best = i;
+    }
+    return best?.id;
   }
 
   /// Самая дешёвая цель, которой у Финни ещё нет (при равной цене — первая
