@@ -328,6 +328,7 @@ void main() {
       final double start = camX().pixels;
       final Finder btn =
           find.byKey(const ValueKey<String>('city:button:piggy-bank'));
+      await openCityPlaces(tester);
       await tester.ensureVisible(btn);
       await tester.pump();
       await tester.tap(btn);

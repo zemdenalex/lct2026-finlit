@@ -86,6 +86,11 @@ class HudChips extends StatelessWidget {
     // Два ряда: деньги и кнопки справа, под ними силы и настроение. Ряд
     // переносит фишки, только если не влезают (крупный шрифт, узкий экран).
     const double gap = Gap.xs + 2;
+    // Без кнопок и имени (поверх карты города) — одним рядом, переносится
+    // только при нехватке места.
+    if (leading == null && trailing == null && name == null) {
+      return Wrap(spacing: gap, runSpacing: gap, children: chips);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
