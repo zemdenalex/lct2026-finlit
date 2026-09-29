@@ -14,6 +14,7 @@ import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -159,4 +160,25 @@ Future<WorldState> pumpWorldScreen(
       : ChangeNotifierProvider<AppState>.value(value: app, child: root));
   await tester.pump();
   return ws;
+}
+
+/// Точка на экране, где палец попадает в предмет [key], а не в Финни или
+/// питомца над ним.
+Offset pointOn(WidgetTester tester, String key) {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  final RenderObject target = tester.renderObject(f);
+  final Rect r = tester.getRect(f).intersect(
+      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio);
+  const List<double> steps = <double>[0.5, 0.3, 0.7, 0.15, 0.85];
+  for (final double fy in steps) {
+    for (final double fx in steps) {
+      final Offset p = Offset(r.left + r.width * fx, r.top + r.height * fy);
+      final HitTestResult hit = HitTestResult();
+      tester.binding.hitTestInView(hit, p, tester.view.viewId);
+      if (hit.path.any((HitTestEntry e) => identical(e.target, target))) {
+        return p;
+      }
+    }
+  }
+  fail('$key: не попасть пальцем');
 }

@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:finlit/app_state.dart';
+import 'package:finlit/core/art/sprite_anim.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/models/profile.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
@@ -10,7 +14,6 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,7 +72,7 @@ void main() {
                 find.byKey(const ValueKey<String>('room:finni:spot')))
             .at;
         final Offset before = target();
-        await tester.tapAt(_pointOn(tester, key));
+        await tester.tapAt(pointOn(tester, key));
         await tester.pump(); // кадр, с которого идёт ход
         await tester.pump(const Duration(milliseconds: 150));
         expect(done(), findsNothing, reason: 'сначала Финни идёт, потом $key');
@@ -221,6 +224,48 @@ void main() {
     expect((img.image as AssetImage).assetName, contains('finni-a2-3'));
   });
 
+  // Ловит: в пути у выбранного облика нет своих кадров ходьбы — он скользит
+  // статичной картинкой или идёт чужим обликом (арт 29.09: `finni_walk`,
+  // тег `walk-<облик>` на каждый облик каждого вида).
+  for (final (String where, Widget screen, String tap, String finni)
+      in <(String, Widget, String, String)>[
+    ('комната', const RoomScreen(), 'room:piggy', 'room:finni'),
+    ('город', const CityScreen(), 'city:building:piggy-bank', 'city:finni'),
+  ]) {
+    testWidgets('$where: в пути — кадры ходьбы выбранного облика',
+        (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        final WorldState ws = WorldState(livingWorld(worldKinds.last));
+        await ws.setFinniLook(species: 'finni-a2', look: 3);
+        await pumpWorldScreen(tester, screen, state: ws, size: portrait);
+        for (int i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.ensureVisible(find.byKey(ValueKey<String>(tap)));
+      await tester.pump();
+      await tester.tapAt(pointOn(tester, tap));
+      await tester.pump(); // кадр, с которого идёт ход
+      await tester.pump(const Duration(milliseconds: 150));
+      final SpriteAnim anim = tester.widget<SpriteAnim>(find.descendant(
+          of: find.byKey(ValueKey<String>(finni)),
+          matching: find.byType(SpriteAnim)));
+      expect(anim.sprite.sheet, contains('finni-a2_walk'));
+      expect(anim.tag, 'walk-3');
+      // Тег есть в самом листе — иначе кадров нет, а тест зелёный.
+      final Map<String, Object?> data =
+          jsonDecode(File(anim.sprite.data).readAsStringSync())
+              as Map<String, Object?>;
+      final List<Object?> tags = (data['meta']!
+          as Map<String, Object?>)['frameTags']! as List<Object?>;
+      expect(tags.map((Object? t) => (t! as Map<String, Object?>)['name']),
+          contains('walk-3'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+    });
+  }
+
   // Ловит: здания и значки снова налезают друг на друга (ревью 29.09:
   // «Дом касается Магазина, значок Копилки на крыше Дома»).
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
@@ -249,25 +294,4 @@ void main() {
       }
     });
   }
-}
-
-/// Точка на экране, где палец попадает в предмет [key], а не в Финни или
-/// питомца над ним.
-Offset _pointOn(WidgetTester tester, String key) {
-  final Finder f = find.byKey(ValueKey<String>(key));
-  final RenderObject target = tester.renderObject(f);
-  final Rect r = tester.getRect(f).intersect(
-      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio);
-  const List<double> steps = <double>[0.5, 0.3, 0.7, 0.15, 0.85];
-  for (final double fy in steps) {
-    for (final double fx in steps) {
-      final Offset p = Offset(r.left + r.width * fx, r.top + r.height * fy);
-      final HitTestResult hit = HitTestResult();
-      tester.binding.hitTestInView(hit, p, tester.view.viewId);
-      if (hit.path.any((HitTestEntry e) => identical(e.target, target))) {
-        return p;
-      }
-    }
-  }
-  fail('$key: не попасть пальцем');
 }

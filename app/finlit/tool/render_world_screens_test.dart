@@ -156,7 +156,7 @@ final Map<String, List<String>> _taps = <String, List<String>>{
     for (int i = 0; i < 3; i++) 'onboarding-next',
   ],
   's00-scene-door': <String>[
-    for (int i = 0; i < 4; i++) 'onboarding-next',
+    for (int i = 0; i < 5; i++) 'onboarding-next',
   ],
   's00-scene-plan': <String>['onboarding:skip'],
 };

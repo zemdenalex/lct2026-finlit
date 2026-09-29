@@ -4,6 +4,9 @@ import 'package:finlit/app_state.dart';
 import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/models/profile.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_autopilot.dart';
+import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
@@ -25,7 +28,7 @@ void main() {
   setUp(rootBundle.clear);
 
   Future<void> pump(WidgetTester tester,
-      {Size size = portrait, bool animations = true}) async {
+      {Size size = portrait, bool animations = true, World? world}) async {
     await tester.runAsync(() async {
       AppState? app;
       if (!animations) {
@@ -35,7 +38,7 @@ void main() {
             .copyWith(settings: const GameSettings(animationsOn: false)));
       }
       await pumpWorldScreen(tester, const RoomScreen(),
-          world: livingWorld(worldKinds.last), size: size, app: app);
+          world: world ?? livingWorld(worldKinds.last), size: size, app: app);
       for (int i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();
@@ -122,6 +125,27 @@ void main() {
     await tester.pump();
     expect(behindFront(tester), isFalse, reason: 'у края — перед кроватью');
   });
+
+  // Ловит: у двери Финни нарисован поверх кровати (смоук 29.09, портрет):
+  // дверь стоит на линии пола за кроватью, а место Финни у неё было на
+  // переднем ряду, и глубина считалась только для джойстика.
+  for (final WorldStage stage in WorldStage.values) {
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      testWidgets('${o.key} · ${stage.name}: у двери Финни за кроватью',
+          (WidgetTester tester) async {
+        await pump(tester, size: o.value, world: _livingAt(stage));
+        expect(behindFront(tester), isFalse, reason: 'дома — перед кроватью');
+        await tester.tapAt(pointOn(tester, 'room:door'));
+        await tester.pump(); // кадр, с которого идёт ход
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(CityScreen), findsNothing, reason: 'ещё идёт');
+        expect(behindFront(tester), isTrue,
+            reason: 'у двери — в глубине, за кроватью');
+        await tester.pump(RoomScene.roomWalk);
+        await tester.pump();
+      });
+    }
+  }
 
   testWidgets('у холодильника — кнопка его действия, она открывает еду',
       (WidgetTester tester) async {
@@ -378,4 +402,16 @@ void main() {
       }
     });
   }
+}
+
+/// Комната стадии [stage] посреди недели — как стенд `tool/render_world_screens_test.dart`.
+World _livingAt(WorldStage stage) {
+  final WorldGame w = contentWorld();
+  WorldAutopilot(w).playToStage(stage);
+  if (w.phase == WeekPhase.review) w.payBills();
+  if (w.phase == WeekPhase.weekStart) w.startWeek();
+  if (w.phase == WeekPhase.planning) {
+    w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+  }
+  return w;
 }
