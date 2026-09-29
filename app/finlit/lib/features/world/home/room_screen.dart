@@ -35,8 +35,7 @@ class RoomScreen extends StatefulWidget {
   /// (В1) — см. [_RoomScreenState.goalOverScene].
   static const bool goalOverScene = _RoomScreenState.goalOverScene;
 
-  /// Разделы внизу. true — вариант Б (Денис 29.09, 1134: «Да, я имел в
-  /// виду Б»): «Неделя» (план и копилка) · «Город» (работа, магазин,
+  /// Разделы внизу. true — вариант Б (выбран командой 29.09): «Неделя» (план и копилка) · «Город» (работа, магазин,
   /// прогулки — здания города) · «Прогресс». false — вариант В: пять
   /// разделов (план · работа · магазин · копилка · прогресс).
   static const bool threeTabs = true;
