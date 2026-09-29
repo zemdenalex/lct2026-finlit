@@ -919,7 +919,7 @@ EconomyContent _parseEconomy(_Node r) {
     leisureWeeklyCap: hap['leisure_weekly_cap'].integer,
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,
-    mealsPerWeek: r['food']['meals_per_week'].integer,
+    mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
     homeStart: homeStartNode.string,
     homes: homes,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,
@@ -985,6 +985,14 @@ void _checkMap(_Node m, List<int> maze, Set<String> walls) {
 
 NamedOption _named(_Node o) =>
     NamedOption(id: o['id'].string, name: o['name'].string);
+
+/// `food.meals_per_week`: хотя бы один приём — иначе еда не выбирается, а
+/// счёт недели без еды.
+int _mealsPerWeek(_Node n) {
+  final int v = n.integer;
+  if (v < 1) n.fail('нужен хотя бы один приём пищи в неделю');
+  return v;
+}
 
 /// `jobs.json → university`. Ссылка в тексте карточки — ошибка: из игры
 /// ребёнок никуда не уходит (ТЗ §3.1.5, §3.5).

@@ -222,6 +222,22 @@ void main() {
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
   });
 
+  // Ловит: источники советов вуза (с адресами) не видны взрослому — ссылки
+  // разрешены только в S14 (ТЗ §3.1.5); или адреса пропали из JSON.
+  testWidgets('взрослым: источники советов вуза с адресами',
+      (WidgetTester tester) async {
+    await pumpWorldScreen(tester, WorldAdultScreen(random: Random(5)));
+    await _unlockAdult(tester);
+    final Finder f = find.byKey(const ValueKey<String>('adult:sources'));
+    final Finder list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(f, 200, scrollable: list);
+    final String text = tester.widget<Text>(f).data!;
+    expect(
+        text,
+        allOf(contains('Финансовая культура'), contains('fincult'),
+            contains('budget.mos.ru')));
+  });
+
   // Ловит: из нового мира не добраться до лицензий шрифтов (OFL 1.1 —
   // текст лицензии идёт вместе со шрифтом, §3.3); раньше экран был только
   // в настройках старой игры.

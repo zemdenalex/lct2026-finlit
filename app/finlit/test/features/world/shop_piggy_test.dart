@@ -66,6 +66,19 @@ String _text(WidgetTester tester, String key) => tester
 
 void main() {
   forEachWorld((WorldKind kind) {
+    // Ловит: окупаемость инструмента есть только в данных, а в копилке, где
+    // выбирают цель, её не видно (критерии ночи §3 п. 4).
+    testWidgets('копилка: у ноутбука видно, что открывает и когда окупится',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PiggyScreen(), w);
+      final Finder f = find.byKey(const ValueKey<String>('perk:tech_laptop'));
+      await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
+      expect(tester.widget<Text>(f).data,
+          allOf(contains('Программист'), contains('Окупится примерно за')));
+      expect(tester.takeException(), isNull);
+    });
+
     // Ловит: карточка еды без шкал пользы и вкуса, «Съесть» ест без
     // подтверждения или диалог не называет цену, ⚡ и 😊 до еды (ТЗ 2.5.6,
     // 2.5.6.2; Денис 29.09, 938).

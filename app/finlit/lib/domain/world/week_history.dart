@@ -113,7 +113,11 @@ List<WeekPlanFact> foldWeekHistory(
       final Object? foodId = a['foodId'];
       if (a['bill'] == 'food') {
         t.food += amount;
-        if (foodId is String && names.treat(foodId)) t.treats += amount;
+        // Сохранения до приёмов пищи (без `meals`): «вкусная еда на неделю»
+        // была уровнем, а не выбором вкусного без пользы — долю не считаем.
+        if (foodId is String && a['meals'] != null && names.treat(foodId)) {
+          t.treats += amount;
+        }
       }
     } else if (k == WorldLedgerKind.mealEaten) {
       // Еда посреди недели — обязательная трата: факт НУЖНО, как счёт.
