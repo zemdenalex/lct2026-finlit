@@ -171,10 +171,12 @@ STYLES = {
         "pet_play": True,
         "sleep_early": True,
         "reserve_required": False,
-        "save_share": 0.0,
+        # Lessons after shifts offer "put part of the pay to the goal" (jobs.json -> lessons); the spender takes it
+        # now and then — a fifth of what is left. Without it the style never reaches any goal (criteria §1 p. 4).
+        "save_share": 0.3,
         "keep_buffer": 0,
-        "goals": ["pet_hamster"],
-        "clothes_every": 3,
+        "goals": ["pet_fish", "pet_hamster"],
+        "clothes_every": 5,
         "snacks": 0,
         "scores": [0.5, 1.0],
     },
@@ -220,6 +222,7 @@ STYLES = {
         "sleep_early": True,
         "reserve_required": True,
         "save_share": 0.9,
+        "save_first": True,
         "keep_buffer": 5,
         "goals": ["pet_hamster", "home_flat", "transport", "home_house"],
         "clothes_every": 4,
@@ -480,7 +483,9 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         # --- clothes (optional, not indexed)
         if style["clothes_every"] and week % style["clothes_every"] == 0:
             for cid, c in sorted(eco.clothing.items(), key=lambda kv: -kv[1]["price"]):
-                if st.cash - c["price"] >= reserve() and c["price"] <= st.cash:
+                # "save_first": the style keeps 10 % of the week's income for the goal before a treat (the plan).
+                keep = 0.1 * (pocket + earned) if style.get("save_first") else 0
+                if st.cash - c["price"] - keep >= reserve() and c["price"] <= st.cash:
                     st.cash -= c["price"]
                     st.clothes.append((week, c["fade"]))
                     bought.append(cid)
@@ -681,6 +686,16 @@ def result_checks(results: dict, eco: Economy, demo_weeks: int = 5) -> list[str]
             problems.append(f"{sid}: 😊 застряло у нуля")
         if len(logs) >= 3 and logs[-1].savings + logs[-1].cash > 3 * sum(l.pocket for l in logs):
             problems.append(f"{sid}: денег к концу больше трёх сумм карманных — рост без предела")
+    # Criteria §1 p. 8: pay grows, but weekly earnings do not double over the run (stage steps and experience included).
+    for sid, r in results.items():
+        logs = r["logs"]
+        if len(logs) >= 5 and logs[0].earned > 0 and logs[-1].earned >= 2 * logs[0].earned:
+            problems.append(f"{sid}: заработок недели вырос ×{logs[-1].earned / logs[0].earned:.2f} (≥ ×2)")
+    # Criteria §1 p. 4: every style that saves at all reaches its first goal within the run.
+    for sid, r in results.items():
+        st_goals = STYLES[sid]["goals"]
+        if st_goals and len(r["logs"]) >= 10 and not any(any(b.startswith("GOAL:") for b in l.bought) for l in r["logs"]):
+            problems.append(f"{sid}: ни одной цели за {len(r['logs'])} недель")
     # P7: standing still makes Finni sadder slowly; growing keeps him up.
     stay = results.get("stagnant")
     if stay:

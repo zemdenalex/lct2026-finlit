@@ -315,7 +315,7 @@ class WorldConfig {
       'saved_regularly': 1,
     },
     this.stageMinPoints = const <int>[0, 4, 9],
-    this.stageSteps = const <double>[1, 1.25, 1.5],
+    this.stageSteps = const <double>[1, 1.2, 1.35],
     this.snackId = 'snack',
     this.snackPrice = 60,
     this.snackEnergyNow = 1,
