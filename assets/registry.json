@@ -989,6 +989,106 @@
       "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 31, 768x768, prompt «an open wooden toy box with a ball, blocks and a toy car, front view, detailed pixel art, cozy modern indie game sprite, soft shading, warm light, clean outline, plain light beige background, centered, single subject, full body» (tools/night_art.py, source assets/gen-sdxl/night/room_toybox.png). Final asset comes from Denis.",
       "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
       "status": "placeholder"
+    },
+    "event_receipt_check": {
+      "image": "hires/night/events/event_receipt_check@4x.png",
+      "size_px": [
+        59,
+        80
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 83, 768x768, prompt «a long white shop receipt with printed lines curling down, and a magnifying glass on top of it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_receipt_check.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_lemonade_stand": {
+      "image": "hires/night/events/event_lemonade_stand@4x.png",
+      "size_px": [
+        63,
+        80
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a small wooden lemonade stand with a striped awning, a jug of lemonade, cups and lemons, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_lemonade_stand.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_pizza_split": {
+      "image": "hires/night/events/event_pizza_split@4x.png",
+      "size_px": [
+        80,
+        75
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a whole pizza in an open box with four coins next to it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_pizza_split.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_compare_prices": {
+      "image": "hires/night/events/event_compare_prices@4x.png",
+      "size_px": [
+        67,
+        80
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 83, 768x768, prompt «two paper price tags hanging side by side, one showing a big number and one a smaller number, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_compare_prices.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_free_trial": {
+      "image": "hires/night/events/event_free_trial@4x.png",
+      "size_px": [
+        80,
+        79
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a smartphone showing a gift box and a small calendar with a circled date, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_free_trial.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_spare_change": {
+      "image": "hires/night/events/event_spare_change@4x.png",
+      "size_px": [
+        80,
+        78
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a pink piggy bank with a few coins falling into it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_spare_change.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_rain_umbrella": {
+      "image": "hires/night/events/event_rain_umbrella@4x.png",
+      "size_px": [
+        80,
+        78
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a bright yellow umbrella with rain drops falling on it, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_rain_umbrella.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_pet_toy": {
+      "image": "hires/night/events/event_pet_toy@4x.png",
+      "size_px": [
+        79,
+        80
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «a red rubber ball and a rope toy on a small pet bed, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_pet_toy.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_lend_coins": {
+      "image": "hires/night/events/event_lend_coins@4x.png",
+      "size_px": [
+        80,
+        78
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «two hands passing one gold coin to each other, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_lend_coins.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
+    },
+    "event_three_for_two": {
+      "image": "hires/night/events/event_three_for_two@4x.png",
+      "size_px": [
+        80,
+        59
+      ],
+      "source": "PLACEHOLDER (night 29.09): SDXL base 1.0 + pixel-art-xl LoRA 0.6, seed 81, 768x768, prompt «three packs of colourful stickers tied with a sale ribbon, detailed pixel art icon, cozy modern indie game item sprite, soft shading, warm light, clean outline, plain light beige background, centered, single object, only one single object group, nothing else in the picture, no frame» (tools/night_art.py, source assets/gen-sdxl/night/event_three_for_two.png). Final asset comes from Denis.",
+      "licence": "SDXL base 1.0: CreativeML Open RAIL++-M; Pixel Art XL LoRA: CreativeML Open RAIL-M (docs/sdacha/12-storonnie-komponenty.md)",
+      "status": "placeholder"
     }
   },
   "finni_walk": {

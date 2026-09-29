@@ -93,6 +93,22 @@ for _id, (_head, _h) in {
     META[_id] = ("room", "height", _h)
 # Generated but off-style on review (cafe: cropped tall facade; school: five buildings) — prompts only, no placeholder.
 REJECTED = {"city_cafe", "city_school"}
+
+# Event pictures (docs/night-2909/kontent-predlozheniya.md §3): one small still-life per event, ITEM_TAIL style.
+for _id, _head in {
+    "event_receipt_check": "a long white shop receipt with printed lines curling down, and a magnifying glass on top of it",
+    "event_lemonade_stand": "a small wooden lemonade stand with a striped awning, a jug of lemonade, cups and lemons",
+    "event_pizza_split": "a whole pizza in an open box with four coins next to it",
+    "event_compare_prices": "two paper price tags hanging side by side, one showing a big number and one a smaller number",
+    "event_free_trial": "a smartphone showing a gift box and a small calendar with a circled date",
+    "event_spare_change": "a pink piggy bank with a few coins falling into it",
+    "event_rain_umbrella": "a bright yellow umbrella with rain drops falling on it",
+    "event_pet_toy": "a red rubber ball and a rope toy on a small pet bed",
+    "event_lend_coins": "two hands passing one gold coin to each other",
+    "event_three_for_two": "three packs of colourful stickers tied with a sale ribbon",
+}.items():
+    DISHES[_id] = (_head, 83 if _id in ('event_receipt_check', 'event_compare_prices') else 81, ", no frame", {})
+    META[_id] = ("events", "side", 80)
 EXISTING = {"food_soup", "food_syrniki", "food_burger", "food_fish"}
 
 
@@ -102,6 +118,8 @@ def tail_for(iid: str) -> str:
         if META[iid][1] == "box":
             return hg.CITY_TAIL + ", only one building, one single subject"
         return hg.ITEM_TAIL + ", isometric three-quarter view, only one single object, nothing else in the picture"
+    if kind == "events":
+        return hg.ITEM_TAIL + ", only one single object group, nothing else in the picture"
     return {"room": hg.TAIL}.get(kind, hg.ITEM_TAIL)
 
 
@@ -216,6 +234,11 @@ RU = {
     "city_tree": "Дерево", "city_lamp": "Уличный фонарь", "city_bench": "Скамейка с урной",
     "city_fountain": "Фонтан", "city_busstop": "Автобусная остановка", "city_kiosk": "Киоск с мороженым",
     "city_flowerbed": "Клумба с тюльпанами", "city_cafe": "Кафе (здание)", "city_school": "Школа (здание)",
+    "event_receipt_check": "Событие: чек не сходится", "event_lemonade_stand": "Событие: лимонад в парке",
+    "event_pizza_split": "Событие: пицца на всех", "event_compare_prices": "Событие: цены в двух магазинах",
+    "event_free_trial": "Событие: неделя бесплатно", "event_spare_change": "Событие: сдача в копилку",
+    "event_rain_umbrella": "Событие: дождь, а зонта нет", "event_pet_toy": "Событие: игрушка для питомца",
+    "event_lend_coins": "Событие: друг просит одолжить", "event_three_for_two": "Событие: три по цене двух",
     "room_desk": "Стол с ноутбуком и лампой", "room_bookshelf": "Книжный шкаф", "room_armchair": "Кресло с пледом",
     "room_clock": "Настенные часы", "room_toybox": "Ящик с игрушками",
 }
@@ -244,6 +267,12 @@ def prompts() -> None:
             pic = (f"Four variations of {head}, isometric view, standing on its own small square ground tile, in one image "
                    "as a 2x2 grid, one per tile, same size and viewing angle")
             avoid = AVOID + ", real brands, cars, people"
+        elif folder == "events":
+            ctx = (f"Small event picture {CTX}; it is the card picture of a money situation and must read as {head} "
+                   "at first glance")
+            pic = (f"Four variations of {head}, one single object group, front three-quarter view, in one image as a "
+                   "2x2 grid, one per tile, same size")
+            avoid = AVOID + ", people, real brands, currency symbols"
         elif folder == "room":
             ctx = f"Room furniture {CTX}; it must read as {head} at first glance, seen in a cosy child's room"
             pic = (f"Four variations of {head}, straight side or front view, in one image as a 2x2 grid, one per tile, "
