@@ -18,3 +18,8 @@
 | `ref-sushchestvo-kristall.png` | свой: `assets/finni/gpt/finni-a1-2.png` ×6 | команда | свой |
 | `ref-sushchestvo-koral.png` | свой: `assets/finni/gpt/finni-a1-3.png` ×6 | команда | свой |
 | `ref-sushchestvo-pushok.png` | свой: `assets/finni/gpt/finni-a1-4.png` ×6 | команда | свой |
+
+## Раунд 4 (29.09) — свои материалы команды
+- `ref-komnata-seychas.png` — кадр комнаты из нашей сборки 5157e15 (наш арт), образец стиля и цвета.
+- `raskladka-komnaty-sverhu-denis.jpg` — схема Дениса (вид сверху, Paint), расстановка предметов.
+- `raskladka-komnaty-vid-speredi.png` — та же расстановка видом спереди, нарисована скриптом по долям из room_layout.json.
