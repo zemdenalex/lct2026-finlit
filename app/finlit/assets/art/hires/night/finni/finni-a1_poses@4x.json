@@ -5,7 +5,7 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -13,11 +13,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -25,9 +25,9 @@
   {
    "filename": "finni-a1_poses@4x 1",
    "frame": {
-    "x": 468,
+    "x": 459,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -35,11 +35,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -47,9 +47,9 @@
   {
    "filename": "finni-a1_poses@4x 2",
    "frame": {
-    "x": 936,
+    "x": 918,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -57,11 +57,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -69,9 +69,9 @@
   {
    "filename": "finni-a1_poses@4x 3",
    "frame": {
-    "x": 1404,
+    "x": 1377,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -79,11 +79,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -93,7 +93,7 @@
    "frame": {
     "x": 0,
     "y": 468,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -101,11 +101,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -113,9 +113,9 @@
   {
    "filename": "finni-a1_poses@4x 5",
    "frame": {
-    "x": 468,
+    "x": 459,
     "y": 468,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -123,11 +123,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -135,9 +135,9 @@
   {
    "filename": "finni-a1_poses@4x 6",
    "frame": {
-    "x": 936,
+    "x": 918,
     "y": 468,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -145,11 +145,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -157,9 +157,9 @@
   {
    "filename": "finni-a1_poses@4x 7",
    "frame": {
-    "x": 1404,
+    "x": 1377,
     "y": 468,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "rotated": false,
@@ -167,11 +167,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "sourceSize": {
-    "w": 468,
+    "w": 459,
     "h": 468
    },
    "duration": 400
@@ -182,7 +182,7 @@
   "image": "finni-a1_poses@4x.png",
   "format": "RGBA8888",
   "size": {
-   "w": 1872,
+   "w": 1836,
    "h": 936
   },
   "scale": "1",
