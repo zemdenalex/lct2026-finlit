@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../data/world_content.dart' show UniversityContent;
+
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
@@ -21,13 +23,17 @@ class JobGames {
   const JobGames({
     required this.cashier,
     required this.consultant,
+    required this.accountant,
     required this.gardener,
     required this.courier,
     required this.programmer,
+    this.university = UniversityContent.empty,
   });
 
-  /// [jobs] — `jobs.json → jobs` по id профессии.
-  factory JobGames.fromData(Map<String, Map<String, Object?>> jobs) {
+  /// [jobs] — `jobs.json → jobs` по id профессии; [university] —
+  /// `jobs.json → university` (карточки вуза на доске).
+  factory JobGames.fromData(Map<String, Map<String, Object?>> jobs,
+      {UniversityContent university = UniversityContent.empty}) {
     Map<String, Object?> of(String id) {
       final Map<String, Object?>? d = jobs[id];
       if (d == null) throw StateError('jobs.json: нет мини-игры «$id»');
@@ -37,14 +43,22 @@ class JobGames {
     return JobGames(
       cashier: CashierContent.fromData(of('cashier')),
       consultant: ConsultantContent.fromData(of('consultant')),
+      accountant: ConsultantContent.fromData(of('accountant')),
       gardener: GardenerContent.fromData(of('gardener')),
       courier: CourierContent.fromData(of('courier')),
       programmer: ProgrammerContent.fromData(of('programmer')),
+      university: university,
     );
   }
 
+  /// Вуз Финни: почему открыты финансовые работы и советы с источниками.
+  final UniversityContent university;
+
   final CashierContent cashier;
   final ConsultantContent consultant;
+
+  /// Помощник бухгалтера — игра консультанта со своим содержанием.
+  final ConsultantContent accountant;
   final GardenerContent gardener;
   final CourierContent courier;
   final ProgrammerContent programmer;

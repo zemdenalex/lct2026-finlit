@@ -110,6 +110,9 @@ enum WorldLedgerKind {
   /// Куплено жильё (цель).
   homeBought,
 
+  /// Куплена техника (цель): ноутбук открывает работы (Денис 29.09, 941).
+  techBought,
+
   /// Вещь осталась у Финни: одежда, декор.
   itemOwned,
 
@@ -136,6 +139,10 @@ enum WorldLedgerKind {
   /// Прошёл игровой день (смена, досуг, событие с тратой ⚡): −😊, как −1 ⚡
   /// «на жизнь» (P7). Пишется перед записью самого действия.
   dayPassed,
+
+  /// Финни поел (Денис 29.09, 938): блюдо `args.foodId` за `args.price` из
+  /// НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу. Не игровой день.
+  mealEaten,
 }
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
@@ -164,6 +171,8 @@ class ResourceSnapshot {
     this.foodId,
     this.daysThisWeek = 0,
     this.snacksThisWeek = 0,
+    this.mealsThisWeek = 0,
+    this.mealsPerWeek = 0,
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -223,7 +232,8 @@ class ResourceSnapshot {
   // ── этап 4 (фидбек дизайнера 28.09, п. 7): холодильник в комнате ──
   // Добавлено с умолчаниями, как C2: выводится из журнала, не хранится.
 
-  /// Уровень еды недели (`food.options[].id`), null — мир не знает.
+  /// Домашнее меню (`food.options[].id`): это блюдо Финни ест в итогах
+  /// недели за приёмы, которые ребёнок не выбрал сам. null — мир не знает.
   final String? foodId;
 
   /// Игровых дней на этой неделе: действий, тративших ⚡ (смена, досуг,
@@ -232,6 +242,17 @@ class ResourceSnapshot {
 
   /// Перекусов куплено на этой неделе.
   final int snacksThisWeek;
+
+  /// Сколько раз Финни поел на этой неделе ([World.eat]).
+  final int mealsThisWeek;
+
+  /// Сколько раз за неделю Финни ест (`food.meals_per_week`); 0 — мир не
+  /// знает.
+  final int mealsPerWeek;
+
+  /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
+  int get mealsLeft =>
+      mealsPerWeek > mealsThisWeek ? mealsPerWeek - mealsThisWeek : 0;
 
   /// Доступно сейчас (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное.
   int get available => need + want + free + unallocated;
@@ -488,8 +509,11 @@ enum WorldAction {
   /// [World.chooseGoal], `id` — цель.
   chooseGoal,
 
-  /// [World.chooseFood], `id` — уровень еды.
+  /// [World.chooseFood], `id` — домашнее меню.
   chooseFood,
+
+  /// [World.eat], `id` — блюдо.
+  eat,
 
   /// [World.completeJob], `id` — работа, `variant` — уровень.
   job,
@@ -525,6 +549,9 @@ enum WorldCatalogCategory {
   /// Жильё — цель. Стартовой комнаты в каталоге нет: она не продаётся.
   home,
 
+  /// Техника — цель: ноутбук открывает программиста (`tech.options`).
+  tech,
+
   /// Одежда — из ХОЧУ, радость угасает за три недели.
   clothes,
 
@@ -535,7 +562,7 @@ enum WorldCatalogCategory {
   /// в неделю.
   snack,
 
-  /// Уровень еды недели — выбор, а не покупка ([World.chooseFood]).
+  /// Блюдо: приём пищи ([World.eat]), обязательная трата из НУЖНО.
   food,
 
   /// Досуг ([World.leisure]).
@@ -564,7 +591,7 @@ class WorldCatalogItem {
   });
 
   /// id для [World.buy], [World.chooseGoal], [World.chooseFood],
-  /// [World.leisure].
+  /// [World.eat], [World.leisure].
   final String id;
 
   /// Название по-русски.
@@ -572,11 +599,12 @@ class WorldCatalogItem {
 
   final WorldCatalogCategory category;
 
-  /// Цена в монетах. У еды — цена за неделю (она же [weeklyCost]).
+  /// Цена в монетах. У еды — за один приём.
   final int price;
 
   /// Сколько прибавится к недельному счёту, пока вещь есть: корм питомца
-  /// (со следующей недели после покупки), плата за жильё, еда.
+  /// (со следующей недели после покупки), плата за жильё. У еды — счёт
+  /// недели, если всю неделю есть только это блюдо (цена × приёмы).
   final int weeklyCost;
 
   /// 😊: питомец, еда, жильё — в неделю; одежда — при покупке (дальше по
@@ -587,7 +615,7 @@ class WorldCatalogItem {
   /// Одежда: 😊 по неделям владения, [0] — при покупке. У остальных пусто.
   final List<int> happinessByWeek;
 
-  /// ⚡ со знаком: перекус — сразу (+); еда — на следующую неделю (+);
+  /// ⚡ со знаком: перекус и еда — сразу, за раз (+);
   /// жильё — к запасу каждой недели (+); досуг — **цена сейчас** (−), уже с
   /// поправкой на 😊 и +1 «на жизнь».
   final double energy;
@@ -602,14 +630,15 @@ class WorldCatalogItem {
   /// Что ещё даёт (перк питомца, транспорт), одной фразой.
   final String? perk;
 
-  /// Сколько раз в неделю можно (перекус), или null — без лимита.
+  /// Сколько раз в неделю можно (перекус, еда), или null — без лимита.
   final int? weeklyLimit;
 
-  /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё).
+  /// Покупается из ЦЕЛИ целиком (питомцы, транспорт, жильё, техника).
   bool get isGoal =>
       category == WorldCatalogCategory.pet ||
       category == WorldCatalogCategory.transport ||
-      category == WorldCatalogCategory.home;
+      category == WorldCatalogCategory.home ||
+      category == WorldCatalogCategory.tech;
 }
 
 /// Что изменится, если выбрать вариант события — показывается **до** выбора
@@ -921,6 +950,8 @@ class WeekPlanFact {
     this.goalPrice,
     this.savedAtEnd = 0,
     this.parentBonus = false,
+    this.food = 0,
+    this.treats = 0,
   });
 
   final int weekNo;
@@ -957,6 +988,13 @@ class WeekPlanFact {
 
   /// Взрослый открыл на этой неделе дополнительную смену (ТЗ 2.5.12.3).
   final bool parentBonus;
+
+  /// Еда недели: и выбранная посреди недели, и домашняя в счёте (входит в
+  /// [need].actual).
+  final int food;
+
+  /// Из [food] — «вкусное без пользы» (пицца, бургер: `treat` в JSON).
+  final int treats;
 }
 
 /// Бонус взрослого (ТЗ 2.5.12.3, К4 решён 28.09): ключ записи
@@ -1011,8 +1049,14 @@ abstract class World {
   /// Выбрать активную цель накопления (шаг 6 онбординга, копилка S9).
   WorldResult chooseGoal(String goalId);
 
-  /// Выбрать уровень еды недели (`food.options[].id`). Меняет счёт недели.
+  /// Выбрать домашнее меню (`food.options[].id`): что Финни ест в итогах
+  /// недели за невыбранные приёмы. Меняет счёт недели.
   WorldResult chooseFood(String foodId);
+
+  /// Поесть сейчас (Денис 29.09, 938): блюдо из НУЖНО → заработок → ХОЧУ,
+  /// ⚡ и 😊 сразу, не больше [ResourceSnapshot.mealsPerWeek] раз в неделю.
+  /// Не игровой день. Не хватает — отказ с тем, что можно подешевле.
+  WorldResult eat(String foodId);
 
   /// Смена сделана. Оплата — как на карточке [offer]; ошибки ставку не
   /// снижают. Хорошая смена ([JobOffer.isGoodScore]) — плюс бонус

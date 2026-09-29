@@ -295,9 +295,16 @@ void main() {
     expect(w.pendingEvent?.id, 'piggy_challenge');
     expect(w.resolveEvent('join_small').ok, isTrue);
     _nextWeek(w, wants: 100); // неделя 4: первый повтор челленджа
-    for (final String job in <String>['cashier', 'gardener', 'gardener']) {
+    // Три смены и парк: с ⚡ домашних обедов прошлой недели (+1,5) неделя
+    // начинается выше, и в окно 3–5 ⚡ события попадаем после парка.
+    for (final WorldResult Function() act in <WorldResult Function()>[
+      () => w.completeJob('cashier', score: 0),
+      () => w.completeJob('gardener', score: 0),
+      () => w.completeJob('gardener', score: 0),
+      () => w.leisure('park'),
+    ]) {
       if (w.pendingEvent != null) break;
-      expect(w.completeJob(job, score: 0).ok, isTrue);
+      expect(act().ok, isTrue);
     }
     expect(w.pendingEvent?.id, 'tired_but_good_shift');
 
@@ -455,7 +462,8 @@ void main() {
     test('курьер без транспорта — замок, даже когда ещё и ⚡ мало', () {
       final WorldGame w = WorldGame();
       _nextWeek(w);
-      const String transport = 'Нужен транспорт: велосипед, самокат или скейт';
+      final String transport = 'Нужен транспорт: велосипед, самокат или скейт '
+          '(${const WorldConfig().transportPrice}) — копи в копилке';
       expectBlocked(w, 'courier', 'job.locked',
           variant: 'near', text: transport);
       w.completeJob('consultant', score: 0); // 10 → 7
@@ -484,6 +492,9 @@ void main() {
       w.completeJob('gardener', score: 0); // 12 → 10
       w.completeJob('consultant', score: 0); // 10 → 7
       expect(w.phase, WeekPhase.living);
+      // Программист закрыт ноутбуком — снимаем замки, чтобы проверить порядок
+      // «лимит раньше ⚡» на сложной задаче.
+      expect(w.demoUnlockAllJobs().ok, isTrue);
       const String text = 'На этой неделе смен больше нет — хватит работать.';
       expectBlocked(w, 'cashier', 'job.limit', text: text); // ⚡ 3 из 7 есть
       expectBlocked(w, 'programmer', 'job.limit', variant: 'hard', text: text);
@@ -494,6 +505,7 @@ void main() {
       _nextWeek(w);
       w.completeJob('consultant', score: 0); // 10 → 7
       w.completeJob('cashier', score: 0); // 7 → 4
+      expect(w.demoUnlockAllJobs().ok, isTrue); // программист — без ноутбука
       // Как на полосе ⚡: без «5.0» и точки (ребёнку 7–11 лет).
       expectBlocked(w, 'programmer', 'job.energy',
           variant: 'hard', text: 'Нужно ⚡ 5, есть 4.');

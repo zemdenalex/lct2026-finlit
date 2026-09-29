@@ -1,18 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
+import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import '../pic_text.dart';
 import 'shop_kit.dart';
 import '../../../core/world_theme.dart';
 
-/// S4 — магазин: еда недели (НУЖНО), «Хочу» (перекус, вещи для комнаты),
-/// одежда (`docs/game/shop-purchases.md`).
+/// S4 — магазин: еда (НУЖНО), «Хочу» (перекус, вещи для комнаты), одежда
+/// (`docs/game/shop-purchases.md`).
+///
+/// Еда (Денис 29.09, 938): блюда с тремя шкалами — цена, польза (⚡ сразу)
+/// и вкус (😊). Ребёнок сам выбирает, что Финни съест сейчас; приёмов в
+/// неделю немного, а невыбранные Финни ест дома в итогах недели.
 ///
 /// 🔴 До каждой покупки ребёнок видит цену, конверт, что даёт и счёт недели
 /// «сейчас → потом». Отказ мира — карточка с причиной и следующим шагом.
@@ -40,25 +48,38 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     }, onError: (Object _) {});
   }
 
-  Future<void> _chooseFood(WorldCatalogItem food) async {
+  Future<void> _eat(WorldCatalogItem food) async {
     final WorldState st = _state;
     final ResourceSnapshot s = st.snapshot;
-    final WorldCatalogItem? cur = chosenFood(st.world);
+    final WorldCatalogItem? home = chosenFood(st.world);
     final int now = s.weeklyBill;
-    final int after = now - (cur?.weeklyCost ?? 0) + food.weeklyCost;
+    // Съеденный сейчас приём больше не войдёт в счёт недели по цене
+    // домашнего меню.
+    final int after = now - (s.mealsLeft > 0 ? home?.price ?? 0 : 0);
+    final int leftAfter = s.mealsLeft - 1;
+    final bool full = s.energy + food.energy > WorldHud.energyMax + 1e-9;
     final bool yes = await confirmAction(
       context,
-      title: '${food.title} на неделю?',
+      title: '${food.title} — съесть сейчас?',
       lines: <String>[
-        'Цена: ${food.price} в неделю — из конверта НУЖНО, в конце недели.',
+        'Цена: ${food.price} — обязательная трата, из конверта НУЖНО '
+            '(не хватит — из заработка).',
+        s.need >= food.price
+            ? 'В НУЖНО сейчас ${s.need}, останется ${s.need - food.price}.'
+            : 'В НУЖНО сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+                'заработка.',
         if (effectText(food) case final String fx) fx,
+        if (full) '⚡ почти полная — лишняя польза не сохранится.',
+        leftAfter > 0
+            ? 'Потом на этой неделе можно поесть ещё $leftAfter '
+                '${Phrases.timesWord(leftAfter)}.'
+            : 'Это последний приём пищи на этой неделе.',
       ],
-      preview: BillPreview(now: now, after: after, when: 'с этой недели'),
-      yes: 'Выбрать',
+      preview: BillPreview(now: now, after: after, when: 'сразу'),
+      yes: 'Съесть',
     );
     if (!yes || !mounted) return;
-    final WorldResult r = st.act((World w) => w.chooseFood(food.id));
-    if (r.ok) rememberFood(st.world, food.id);
+    final WorldResult r = st.act((World w) => w.eat(food.id));
     setState(() => _last = r);
   }
 
@@ -100,44 +121,103 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
 
   Widget _foodTab(World w) {
     final ResourceSnapshot s = w.snapshot;
-    final String? cur = chosenFood(w)?.id;
+    final WorldCatalogItem? home = chosenFood(w);
     final List<WorldCatalogItem> foods =
         catalogOf(w, WorldCatalogCategory.food);
     final Widget? phase = foods.isEmpty
         ? null
-        : _phaseNote(w.canDo(WorldAction.chooseFood, id: foods.first.id));
+        : _phaseNote(w.canDo(WorldAction.eat, id: foods.first.id));
+    final int left = s.mealsLeft;
     return _list(<Widget>[
-      _intro(PayFrom.need, 'обязательная трата',
-          'Еда — часть счёта недели. Сейчас счёт недели: ${s.weeklyBill}.'),
+      _intro(
+          PayFrom.need,
+          'обязательная трата',
+          left > 0
+              ? 'Поесть на этой неделе можно ещё $left '
+                  '${Phrases.timesWord(left)}. Что не выберешь, Финни съест '
+                  'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
+                  'уже в счёте недели: ${s.weeklyBill}.'
+              : 'На этой неделе Финни наелся. Счёт недели: ${s.weeklyBill}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final WorldCatalogItem f in foods)
-          _foodCard(w, f, selected: f.id == cur),
+          _foodCard(w, f,
+              home: f.id == home?.id,
+              scales: FoodScales(f,
+                  maxEnergy: foods.fold<double>(0,
+                      (double m, WorldCatalogItem x) => math.max(m, x.energy)),
+                  maxHappiness: foods.fold<int>(
+                      0,
+                      (int m, WorldCatalogItem x) =>
+                          math.max(m, x.happiness)))),
       ]),
     ]);
   }
 
-  Widget _foodCard(World w, WorldCatalogItem f, {required bool selected}) {
-    final BlockReason? block =
-        selected ? null : w.canDo(WorldAction.chooseFood, id: f.id);
+  Widget _foodCard(World w, WorldCatalogItem f,
+      {required bool home, required Widget scales}) {
+    final BlockReason? block = w.canDo(WorldAction.eat, id: f.id);
+    final BlockReason? homeBlock =
+        home ? null : w.canDo(WorldAction.chooseFood, id: f.id);
     return _Card(
       key: ValueKey<String>('card:${f.id}'),
       entry: f,
       picture: _reg?.item(f.id),
-      priceSuffix: 'в неделю',
+      priceSuffix: 'за раз',
+      scales: scales,
       block: isPhaseBlock(block) ? null : block,
-      mark: selected
-          ? const MarkLine(Icons.check_circle_rounded, 'Выбрано')
-          : null,
-      action: selected
-          ? null
-          : OutlinedButton(
-              key: ValueKey<String>('food:${f.id}'),
-              style: OutlinedButton.styleFrom(minimumSize: kitButton),
-              onPressed: block == null ? () => _chooseFood(f) : null,
-              child: const Text('Выбрать'),
+      mark: home ? const MarkLine(Icons.home_rounded, 'Едим дома') : null,
+      action: Wrap(
+        spacing: Gap.sm,
+        runSpacing: Gap.xs,
+        children: <Widget>[
+          // Ревью 174d885: тонкий контур на карточке читался как текст.
+          OutlinedButton(
+            key: ValueKey<String>('eat:${f.id}'),
+            // Контур цвета НУЖНО: видно, что это кнопка, но не золото —
+            // золотая на экране одна (docs/design-system.md, принцип 6).
+            style: OutlinedButton.styleFrom(
+                minimumSize: kitButton,
+                side: const BorderSide(color: WorldColors.needs, width: 2)),
+            onPressed: block == null ? () => _eat(f) : null,
+            child: const Text('Съесть'),
+          ),
+          if (!home)
+            TextButton(
+              key: ValueKey<String>('home:${f.id}'),
+              style: TextButton.styleFrom(minimumSize: kitButton),
+              onPressed: homeBlock == null ? () => _chooseHome(f) : null,
+              child: const Text('Есть дома'),
             ),
+        ],
+      ),
     );
+  }
+
+  /// Домашнее меню: что Финни ест в итогах за приёмы, которые не выбрали
+  /// посреди недели. Меняет счёт недели — показываем «было → станет».
+  Future<void> _chooseHome(WorldCatalogItem food) async {
+    final WorldState st = _state;
+    final ResourceSnapshot s = st.snapshot;
+    final WorldCatalogItem? cur = chosenFood(st.world);
+    final int now = s.weeklyBill;
+    final int after = now + (food.price - (cur?.price ?? 0)) * s.mealsLeft;
+    final bool yes = await confirmAction(
+      context,
+      title: '${food.title} — есть дома?',
+      lines: <String>[
+        'Приёмы, которые ты не выберешь сам, Финни съест дома: '
+            '${food.price} за раз, из конверта НУЖНО в конце недели.',
+        if (effectText(food) case final String fx) fx,
+        'Польза дома придёт на следующую неделю.',
+      ],
+      preview: BillPreview(now: now, after: after, when: 'с этой недели'),
+      yes: 'Есть дома',
+    );
+    if (!yes || !mounted) return;
+    final WorldResult r = st.act((World w) => w.chooseFood(food.id));
+    if (r.ok) rememberFood(st.world, food.id);
+    setState(() => _last = r);
   }
 
   Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {
@@ -194,9 +274,13 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         snapshot: s,
         helpTitle: 'Магазин',
         result: _last,
-        help: 'Еда — обязательная трата: её оплачивает конверт НУЖНО в конце '
-            'недели. Чем вкуснее еда, тем больше 😊 и ⚡ на следующую неделю, '
-            'но и счёт больше.\n\n'
+        help: 'Еда — обязательная трата: её оплачивает конверт НУЖНО. Финни '
+            'ест несколько раз в неделю, и что съесть — выбираешь ты. У '
+            'каждого блюда три стороны: цена, польза (⚡ сразу) и вкус (😊). '
+            'Вкусное бывает дорогим и не очень полезным, дешёвое — не очень '
+            'вкусным. Лучшего блюда нет — есть то, что нужно сейчас.\n\n'
+            'Не выберешь — Финни поест дома простой едой в конце недели: она '
+            'уже в счёте недели, а её ⚡ перейдёт на следующую неделю.\n\n'
             '«Хочу» и одежда — необязательные покупки: платим из ХОЧУ, потом '
             'из заработка. Перед покупкой видно цену, что она даёт и каким '
             'будет счёт недели.\n\n'
@@ -255,6 +339,7 @@ class _Card extends StatelessWidget {
     required this.entry,
     this.picture,
     this.priceSuffix,
+    this.scales,
     this.block,
     this.locked,
     this.mark,
@@ -262,6 +347,9 @@ class _Card extends StatelessWidget {
   });
 
   final WorldCatalogItem entry;
+
+  /// Шкалы блюда (польза и вкус) — под названием, вместо строки эффекта.
+  final Widget? scales;
 
   /// Картинка из реестра; нет арта — карточка без неё, как раньше.
   final String? picture;
@@ -323,7 +411,12 @@ class _Card extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _head(context),
-                  if (effectText(entry) case final String fx)
+                  if (scales != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Gap.xs),
+                      child: scales,
+                    )
+                  else if (effectText(entry) case final String fx)
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.xs),
                       child: PicText(fx, style: kitBody(context)),

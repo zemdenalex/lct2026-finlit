@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
+import '../../../data/world_content.dart'
+    show UniversityCard, UniversityContent;
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../world_help.dart';
@@ -10,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
+import 'job_games.dart';
 import '../../../core/world_theme.dart';
 
 /// S6 · «Требуется…»: доска смен (`docs/game/jobs-board.md`).
@@ -89,6 +92,12 @@ class JobBoardScreen extends StatelessWidget {
     final String? banner = _phaseBanner(phase);
 
     final bool land = WorldLayout.isLandscape(context);
+    UniversityContent uni = UniversityContent.empty;
+    try {
+      uni = context.read<JobGames>().university;
+    } on ProviderNotFoundException {
+      // Экран без содержания мини-игр (отдельный тест) — без блока вуза.
+    }
     Widget card(JobOffer o) => Padding(
           padding: const EdgeInsets.only(bottom: Gap.sm),
           child: JobOfferCard(
@@ -175,11 +184,43 @@ class JobBoardScreen extends StatelessWidget {
                         style:
                             TextStyle(fontSize: 16, color: WorldColors.text)),
                     const SizedBox(height: Gap.sm),
+                    if (uni.short.isNotEmpty) ...<Widget>[
+                      _FinniNote(text: uni.short),
+                      const SizedBox(height: Gap.sm),
+                    ],
                     if (banner != null) ...<Widget>[
                       _Banner(text: banner),
                       const SizedBox(height: Gap.md),
                     ],
-                    ...sections,
+                    // Вуз — сразу после открытых работ, а не в самом низу
+                    // (ревью 28d9a1f): ниже — работы с замками.
+                    if (sections.isNotEmpty) sections.first,
+                    if (uni.cards.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: Gap.sm),
+                      Semantics(
+                        header: true,
+                        child: Text(uni.title,
+                            key: const ValueKey<String>('jobs:university'),
+                            style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: WorldColors.text)),
+                      ),
+                      const SizedBox(height: Gap.xs),
+                      Text(uni.intro,
+                          style: const TextStyle(
+                              fontSize: 16, color: WorldColors.textSoft)),
+                      const SizedBox(height: Gap.sm),
+                      CardGrid(
+                          minCard: _minCard,
+                          maxColumns: 2,
+                          children: <Widget>[
+                            for (final UniversityCard c in uni.cards)
+                              _UniversityTile(card: c),
+                          ]),
+                      const SizedBox(height: Gap.sm),
+                    ],
+                    ...sections.skip(1),
                   ],
                 ),
               ),
@@ -189,6 +230,78 @@ class JobBoardScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Финни о себе: почему ему сразу открыты финансовые работы (вуз).
+class _FinniNote extends StatelessWidget {
+  const _FinniNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey<String>('jobs:finni'),
+        // Одна строка без лишних полей: первая работа видна без прокрутки
+        // на 360 × 640 при шрифте 1,3 (ревью 28d9a1f).
+        padding: const EdgeInsets.symmetric(
+            horizontal: Gap.sm, vertical: Gap.xs),
+        decoration: BoxDecoration(
+          color: WorldColors.needsBg,
+          borderRadius: BorderRadius.circular(Radii.chip),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Icon(Icons.school_rounded, color: WorldColors.needs),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text(text,
+                  style:
+                      const TextStyle(fontSize: 16, color: WorldColors.text)),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Карточка вуза: совет и настоящий источник, без ссылки (адреса — только
+/// в разделе взрослого).
+class _UniversityTile extends StatelessWidget {
+  const _UniversityTile({required this.card});
+
+  final UniversityCard card;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: Gap.sm),
+        child: Container(
+          key: ValueKey<String>('jobs:uni:${card.id}'),
+          padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+          decoration: BoxDecoration(
+            color: WorldColors.panel,
+            borderRadius: BorderRadius.circular(Radii.chip),
+            border: Border.all(color: WorldColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(card.title,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: WorldColors.text)),
+              const SizedBox(height: Gap.xs),
+              Text(card.text,
+                  style:
+                      const TextStyle(fontSize: 16, color: WorldColors.text)),
+              const SizedBox(height: Gap.xs),
+              Text('Источник: ${card.source}',
+                  style: const TextStyle(
+                      fontSize: 16, color: WorldColors.textSoft)),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Banner extends StatelessWidget {

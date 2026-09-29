@@ -71,6 +71,9 @@ void _contractC2(NewWorld newWorld) {
     w.completeJob('consultant', score: 0.5);
     w.completeJob('consultant', score: 0.5);
     same('consultant', null, 'job.limit');
+    same('programmer', 'hard', 'job.locked'); // нужен мощный ноутбук
+    // Замок снят (демо) — дальше по порядку ⚡.
+    expect(w.demoUnlockAllJobs().ok, isTrue);
     same('programmer', 'hard', 'job.energy'); // 4 ⚡, смена стоит 5
   });
 

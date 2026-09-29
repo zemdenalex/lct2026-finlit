@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
+import '../jobs/job_games.dart';
 import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_help.dart';
@@ -318,6 +319,14 @@ class _Content extends StatelessWidget {
     final ResourceSnapshot s = st.snapshot;
     // Названия — из каталога мира; неизвестный id — как есть.
     String title(String id) => st.world.catalogItem(id)?.title ?? id;
+    // Откуда советы «вуза» Финни и адреса источников — только здесь, у
+    // взрослого (jobs.json → university.adult_note, ТЗ §3.1.5).
+    String sources = '';
+    try {
+      sources = context.read<JobGames>().university.adultNote;
+    } on ProviderNotFoundException {
+      // Раздел без содержания мини-игр (отдельный тест) — без строки.
+    }
     // Порядок блоков: 0 чему учит, 1 прогресс, 2 разговор, 3 бонус,
     // 4 управление.
     final List<Widget> blocks = <Widget>[
@@ -428,6 +437,11 @@ class _Content extends StatelessWidget {
               'Всё хранится только на этом устройстве. Аккаунта нет, '
               'имя, телефон и e-mail не спрашиваются.',
               style: kitSoft),
+          if (sources.isNotEmpty) ...<Widget>[
+            const SizedBox(height: Gap.sm),
+            Text(sources,
+                key: const ValueKey<String>('adult:sources'), style: kitSoft),
+          ],
         ],
       ),
     ];

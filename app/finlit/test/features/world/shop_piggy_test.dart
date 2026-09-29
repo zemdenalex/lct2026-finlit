@@ -66,6 +66,103 @@ String _text(WidgetTester tester, String key) => tester
 
 void main() {
   forEachWorld((WorldKind kind) {
+    // Ловит: окупаемость инструмента есть только в данных, а в копилке, где
+    // выбирают цель, её не видно (критерии ночи §3 п. 4).
+    testWidgets('копилка: у ноутбука видно, что открывает и когда окупится',
+        (WidgetTester tester) async {
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PiggyScreen(), w);
+      final Finder f = find.byKey(const ValueKey<String>('perk:tech_laptop'));
+      await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
+      expect(tester.widget<Text>(f).data,
+          allOf(contains('Программист'), contains('Окупится примерно за')));
+      expect(tester.takeException(), isNull);
+    });
+
+    // Ловит: карточка еды без шкал пользы и вкуса, «Съесть» ест без
+    // подтверждения или диалог не называет цену, ⚡ и 😊 до еды (ТЗ 2.5.6,
+    // 2.5.6.2; Денис 29.09, 938).
+    testWidgets('еда: шкалы на карточке, «Съесть» — с ценой, ⚡ и 😊 до еды',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+      ok(w.leisure('park'));
+      final WorldCatalogItem fish = w.catalogItem('food_fish')!;
+      await _pump(tester, const WorldShopScreen(), w);
+
+      expect(find.byKey(const ValueKey<String>('scale:energy:food_fish')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('scale:taste:food_fish')),
+          findsOneWidget);
+      expect(_text(tester, 'card:food_fish'), contains('${fish.price}'));
+
+      await _tap(tester, 'eat:food_fish');
+      expect(w.snapshot.mealsThisWeek, 0, reason: 'до подтверждения не едим');
+      final String dialog = tester
+          .widgetList<Text>(find.descendant(
+              of: find.byType(AlertDialog), matching: find.byType(Text)))
+          .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .join(' ');
+      expect(dialog, contains('${fish.price}'));
+      expect(dialog, contains('НУЖНО'));
+      final int need = w.snapshot.need;
+      expect(dialog, contains('В НУЖНО сейчас $need'),
+          reason: 'остаток конверта до еды (ревью 28d9a1f)');
+      String hudEnergy() => tester
+          .getSemantics(find.bySemanticsLabel(RegExp('^Энергия: ')).first)
+          .label;
+      final double before = w.snapshot.energy;
+      expect(hudEnergy(), 'Энергия: ${energyShown(before)} из 14');
+      await _tap(tester, 'confirm:yes');
+      expect(w.snapshot.mealsThisWeek, 1);
+      // ⚡ сразу видно в HUD (критерии §2 п. 4).
+      expect(w.snapshot.energy, closeTo(before + fish.energy, 1e-9));
+      await _step(tester);
+      expect(hudEnergy(), 'Энергия: ${energyShown(w.snapshot.energy)} из 14');
+      // «Почему» — в итоге действия (§2 п. 6).
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey<String>('result:reason'),
+                  skipOffstage: false))
+              .data,
+          contains('полезная'));
+      expect(tester.takeException(), isNull);
+    });
+
+    // Ловит: домашнее меню нельзя выбрать с экрана (ревью 174d885: chooseFood
+    // вызывали только тесты); кнопки еды меньше 48 dp на 360 × 640 при
+    // шрифте 1,3 (ТЗ 3.6).
+    testWidgets('еда при шрифте 1,3: кнопки ≥ 48 dp, «Есть дома» меняет меню',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+      await _pump(tester, const WorldShopScreen(), w, textScale: 1.3);
+      for (final String key in <String>[
+        'eat:food_regular',
+        'home:food_regular'
+      ]) {
+        final Finder f = find.byKey(ValueKey<String>(key));
+        await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
+        final Size size = tester.getSize(f);
+        expect(size.height, greaterThanOrEqualTo(48), reason: key);
+        expect(size.width, greaterThanOrEqualTo(48), reason: key);
+      }
+      final int before = w.snapshot.weeklyBill;
+      await _tap(tester, 'home:food_regular');
+      await _tap(tester, 'confirm:yes');
+      expect(w.snapshot.foodId, 'food_regular');
+      final int meals = w.snapshot.mealsLeft;
+      expect(
+          w.snapshot.weeklyBill,
+          before +
+              (w.catalogItem('food_regular')!.price -
+                      w.catalogItem('food_simple')!.price) *
+                  meals);
+      expect(tester.takeException(), isNull);
+    });
+
     // Ловит: превью счёта врёт — ребёнок покупает питомца, а со следующей
     // недели счёт другой, чем ему показали до покупки.
     testWidgets('превью счёта недели = счёт мира через неделю после питомца',

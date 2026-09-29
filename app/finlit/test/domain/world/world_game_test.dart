@@ -18,11 +18,13 @@ void main() {
 
   test(
       'пример Насти (v13, слайд 17): две смены консультанта, 500 в ЦЕЛЬ на '
-      'рыбку, счёт 450 → ⚡ 2, остаток 50, 😊 61', () {
+      'рыбку, счёт 460 → ⚡ 2, остаток 40, 😊 60', () {
     // Слайд 17 написан до решений 27.09: рыбка 500 (теперь 400) и без
     // стартового подарка 200. Переопределяем ровно эти числа — заодно видно,
     // что они приходят из конфига, а не из кода. Смены обычные (оценка ниже
-    // порога): ставка 300 без опыта и бонуса, как в примере (P1).
+    // порога): ставка 300 без опыта и бонуса, как в примере (P1). Еда с 29.09
+    // (Денис, 938) — три приёма: не выбранные Финни ест дома, три каши
+    // по 70 = 210 вместо «простой еды» 200 на неделю.
     final WorldGame w = WorldGame(
       config: const WorldConfig(
         startGift: 0,
@@ -53,17 +55,19 @@ void main() {
     expect(bills.ok, isTrue, reason: bills.reason);
 
     final ResourceSnapshot s = w.snapshot;
-    expect(s.available, 50, reason: 'после всех трат остаётся 50');
+    expect(s.available, 40,
+        reason: '400 + 600 − 500 в ЦЕЛЬ − 460 счёт (3 × 70 еда + 250 жильё)');
     expect(s.goal, 0);
-    expect(s.happiness, 61,
-        reason: '50 + 6 парк + 10 цель + 3 сон + 1 простая еда − 6 остывание '
-            '− 3 игровых дня (две смены и парк, P7); неделя 1 — без проверки '
-            'роста');
+    expect(s.happiness, 60,
+        reason: '50 + 6 парк + 10 цель + 3 сон + 0 за кашу дома − 6 '
+            'остывание − 3 игровых дня (две смены и парк, P7); неделя 1 — без '
+            'проверки роста');
     expect(s.owned, contains('pet_fish'));
 
     expect(w.startWeek().ok, isTrue);
-    expect(w.snapshot.energy, closeTo(11, 1e-9));
-    expect(w.snapshot.weeklyBill, 490, reason: 'корм рыбки +40 со 2-й недели');
+    expect(w.snapshot.energy, closeTo(12.5, 1e-9),
+        reason: '10 + 1 сон + 3 × 0,5 за кашу, съеденную дома в итогах');
+    expect(w.snapshot.weeklyBill, 500, reason: 'корм рыбки +40 со 2-й недели');
   });
 
   test('неделя кончается ровно на 0 ⚡, не раньше; без сна нет переноса ⚡', () {
@@ -88,8 +92,9 @@ void main() {
 
     expect(w.payBills().ok, isTrue);
     expect(w.startWeek().ok, isTrue);
-    expect(w.snapshot.energy, closeTo(10, 1e-9),
-        reason: 'бонус сна только за «Спать» с ⚡ ≥ 1');
+    expect(w.snapshot.energy, closeTo(10 + 3 * 0.5, 1e-9),
+        reason: 'бонус сна только за «Спать» с ⚡ ≥ 1; три каши дома '
+            'в итогах — +0,5 ⚡ каждый на новую неделю');
   });
 
   test(
@@ -156,7 +161,7 @@ void main() {
       final WorldGame w = _weekTwoWithFish()
         ..plan(needs: 0, wants: 280, goal: 120);
       expect(w.buy('cloth_cap').ok, isTrue); // 280 из ХОЧУ + 20 из заработка
-      expect(w.snapshot.available, 30);
+      expect(w.snapshot.available, 20);
       w.sleep();
       final int pointsBefore = w.snapshot.growthPoints;
 
@@ -167,13 +172,13 @@ void main() {
       expect(paid.map((Map<String, Object?> b) => b['bill']),
           <String>['petFood', 'food', 'rent'],
           reason: 'корм оплачивается первым');
-      expect(paid[0]['fromPockets'], 30);
-      expect(paid[0]['fromFamily'], 10);
+      expect(paid[0]['fromPockets'], 20);
+      expect(paid[0]['fromFamily'], 20);
       expect(paid[1]['fromPockets'], 0);
       expect(paid[2]['fromPockets'], 0);
 
       final WorldEntry help = _last(w, WorldLedgerKind.familyHelp);
-      expect(help.args['amount'], 460);
+      expect(help.args['amount'], 480, reason: 'счёт 500 − 20 своих');
       expect(help.happiness, -6);
       expect(_lastOrNull(w, LedgerKind.savingsWithdraw), isNull);
       expect(w.snapshot.goal, 120, reason: 'без согласия копилка не тратится');
@@ -202,24 +207,29 @@ void main() {
       expect(w.snapshot.available, 0);
     });
 
-    test('на вкусную еду не хватает — простая еда, остаток остаётся', () {
+    test('на вкусное домашнее меню не хватает — простое, остаток остаётся', () {
+      final int tasty = _homeWeek('food_tasty');
+      final int simple = _homeWeek('food_simple');
       final WorldGame w = _weekTwoWithFish()..chooseFood('food_tasty');
       w.plan(needs: 400, wants: 0, goal: 0);
       final int pay = w.offer('gardener')!.pay; // ставка по карточке
       w.completeJob('gardener', score: 0);
       final int pockets = w.snapshot.available;
-      expect(pockets, 450 + pay);
-      expect(pockets, lessThan(740), reason: 'на вкусную еду не хватает');
-      expect(pockets, greaterThanOrEqualTo(490), reason: 'на простую хватает');
-      expect(w.snapshot.weeklyBill, 40 + 450 + 250);
+      expect(pockets, 440 + pay);
+      expect(pockets, lessThan(40 + tasty + 250),
+          reason: 'на три пиццы не хватает');
+      expect(pockets, greaterThanOrEqualTo(40 + simple + 250),
+          reason: 'на три каши хватает');
+      expect(w.snapshot.weeklyBill, 40 + tasty + 250);
       w.sleep();
 
       expect(w.payBills(takeFromGoal: true).ok, isTrue);
       final Map<String, Object?> food = _bills(w)[1];
       expect(food['foodId'], 'food_simple');
-      expect(food['amount'], 200);
+      expect(food['amount'], simple);
+      expect(food['meals'], 3);
       expect(_lastOrNull(w, WorldLedgerKind.familyHelp), isNull);
-      expect(w.snapshot.available, pockets - 490);
+      expect(w.snapshot.available, pockets - (40 + simple + 250));
     });
 
     test('баланс не уходит в минус ни в одном кармане', () {
@@ -252,7 +262,8 @@ void main() {
                     '${s.unallocated}/${s.goal}');
             final int paid = _bills(w).fold<int>(0,
                 (int a, Map<String, Object?> b) => a + (b['amount']! as int));
-            expect(paid, greaterThanOrEqualTo(40 + 200 + 250),
+            expect(
+                paid, greaterThanOrEqualTo(40 + _homeWeek('food_simple') + 250),
                 reason: '$at: все счета закрыты, корм и еда не пропущены');
           }
         }
@@ -356,11 +367,18 @@ WorldGame _weekTwoWithFish() {
   expect(w.buy('pet_fish').ok, isTrue);
   w.sleep();
   w.payBills();
-  expect(w.snapshot.available, 50);
+  expect(w.snapshot.available, 40, reason: '700 − 200 в ЦЕЛЬ − 460 счёт');
   expect(w.snapshot.goal, 0);
   w.startWeek();
-  expect(w.snapshot.weeklyBill, 490);
+  expect(w.snapshot.weeklyBill, 500, reason: 'корм 40 + еда 210 + жильё 250');
   return w;
+}
+
+/// Счёт еды недели, если все приёмы — это блюдо дома (из конфига по
+/// умолчанию = `economy.json`).
+int _homeWeek(String foodId) {
+  const WorldConfig c = WorldConfig();
+  return c.food(foodId)!.price * c.mealsPerWeek;
 }
 
 List<Map<String, Object?>> _bills(WorldGame w) {

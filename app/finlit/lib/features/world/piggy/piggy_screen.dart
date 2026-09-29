@@ -131,6 +131,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
           in const <(WorldCatalogCategory, String)>[
         (WorldCatalogCategory.pet, 'Питомцы'),
         (WorldCatalogCategory.transport, 'Транспорт'),
+        (WorldCatalogCategory.tech, 'Техника'),
         (WorldCatalogCategory.home, 'Жильё'),
       ]) ...<Widget>[
         const SizedBox(height: Gap.sm),
@@ -486,6 +487,17 @@ class _GoalRow extends StatelessWidget {
                         color: WorldColors.text)),
                 PriceLine(e.price),
                 Text(weekly, style: kitSoft),
+                // Инструмент — вложение: что открывает и за сколько смен
+                // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
+                if (e.category == WorldCatalogCategory.tech ||
+                    e.category == WorldCatalogCategory.transport)
+                  if (e.perk case final String perk)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Text(perk,
+                          key: ValueKey<String>('perk:${e.id}'),
+                          style: kitSoft),
+                    ),
               ],
             ),
             if (owned)

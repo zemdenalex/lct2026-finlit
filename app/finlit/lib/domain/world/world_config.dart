@@ -12,25 +12,40 @@ library;
 
 import 'world_events.dart';
 
-/// Уровень еды недели (`food.options[]`).
+/// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
+/// и польза (⚡ сразу). Финни ест [WorldConfig.mealsPerWeek] раз в неделю;
+/// что ребёнок не выбрал сам, Финни ест дома в конце недели — это
+/// домашнее меню (`WorldState.foodId`, по умолчанию самое простое блюдо).
 class WorldFood {
   const WorldFood({
     required this.id,
     required this.title,
     required this.price,
     required this.happiness,
-    required this.energyNextWeek,
+    required this.energyNow,
+    this.treat = false,
+    this.why = '',
   });
 
   final String id;
   final String title;
+
+  /// Почему так вышло — фраза после «Съесть» (`food.options[].why`).
+  final String why;
+
+  /// «Вкусное без пользы» (`food.options[].treat`): итоги недели называют,
+  /// какую долю еды оно съело (критерии ночи 29.09, §2 п. 8).
+  final bool treat;
+
+  /// Монет за один приём.
   final int price;
 
-  /// 😊 за неделю, когда эта еда съедена.
+  /// Вкус: 😊 за один приём.
   final int happiness;
 
-  /// ⚡ на следующую неделю.
-  final double energyNextWeek;
+  /// Польза: ⚡ за один приём — сразу, если съедено посреди недели, и на
+  /// следующую неделю, если съедено дома в итогах.
+  final double energyNow;
 }
 
 /// Жильё (`homes.options[]`). Цена 0 — стартовое, не цель.
@@ -69,6 +84,34 @@ class WorldPet {
   final int price;
   final int foodPerWeek;
   final int happinessPerWeek;
+}
+
+/// Техника (`tech.options[]`): цель накопления, открывает работы. [unlocks]
+/// — возможности (`computer`, `computer_pro`), на которые ссылается
+/// [WorldJob.needs]. Денис 29.09, 941 п. 5.
+class WorldTech {
+  const WorldTech({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.unlocks,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+  final List<String> unlocks;
+}
+
+/// Самая дешёвая техника с возможностью [ability] (`computer` → ноутбук),
+/// или null — такую возможность техника не даёт.
+WorldTech? cheapestTechFor(WorldConfig c, String ability) {
+  WorldTech? best;
+  for (final WorldTech t in c.techs) {
+    if (!t.unlocks.contains(ability)) continue;
+    if (best == null || t.price < best.price) best = t;
+  }
+  return best;
 }
 
 /// Вещь из магазина: одежда (угасающая 😊), декор (+😊 один раз).
@@ -139,7 +182,9 @@ class WorldJob {
   final int pay;
   final double energy;
 
-  /// Что открывает работу: `transport` или id вещи (питомца).
+  /// Что открывает работу (или её уровень): `transport`, возможность
+  /// техники ([WorldTech.unlocks]: `computer`, `computer_pro`) или id вещи
+  /// (питомца). null — открыта с первого дня.
   final String? needs;
 }
 
@@ -180,6 +225,7 @@ class WorldConfig {
     this.simpleFoodId = 'food_simple',
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
+    this.mealsPerWeek = 3,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.02,
@@ -206,6 +252,7 @@ class WorldConfig {
     this.homes = _homes,
     this.pets = _pets,
     this.transports = _transports,
+    this.techs = _techs,
     this.clothes = _clothes,
     this.decor = _decor,
     this.leisure = _leisure,
@@ -285,6 +332,10 @@ class WorldConfig {
   final String startFoodId;
   final String startHomeId;
 
+  /// `food.meals_per_week`: сколько раз за неделю Финни ест. Приёмы, которые
+  /// ребёнок не выбрал сам, входят в счёт недели по цене домашнего меню.
+  final int mealsPerWeek;
+
   // ── работа ──
   /// Не больше стольких смен за неделю всего (P8: 4).
   final int maxShiftsPerWeek;
@@ -338,6 +389,9 @@ class WorldConfig {
 
   /// id транспорта → название. Цена у всех [transportPrice].
   final Map<String, String> transports;
+
+  /// Техника — цели, которые открывают работы.
+  final List<WorldTech> techs;
   final List<WorldItem> clothes;
   final List<WorldItem> decor;
   final List<WorldLeisure> leisure;
@@ -367,6 +421,7 @@ class WorldConfig {
   WorldFood? food(String id) => _find(foods, (WorldFood f) => f.id == id);
   WorldHome? home(String id) => _find(homes, (WorldHome h) => h.id == id);
   WorldPet? pet(String id) => _find(pets, (WorldPet p) => p.id == id);
+  WorldTech? tech(String id) => _find(techs, (WorldTech t) => t.id == id);
   WorldItem? cloth(String id) => _find(clothes, (WorldItem c) => c.id == id);
   WorldItem? decorItem(String id) => _find(decor, (WorldItem d) => d.id == id);
   WorldLeisure? leisureKind(String id) =>
@@ -385,25 +440,59 @@ class WorldConfig {
 
   // ─────────────────────── значения по умолчанию: v13 ───────────────────────
 
+  /// Блюда v0.5 (Денис 29.09, сообщение 938): цена · 😊 · ⚡ за один приём.
   static const List<WorldFood> _foods = <WorldFood>[
     WorldFood(
         id: 'food_simple',
-        title: 'Простая еда',
-        price: 200,
-        happiness: 1,
-        energyNextWeek: 0),
+        title: 'Каша с хлебом',
+        price: 70,
+        happiness: 0,
+        energyNow: 0.5,
+        why: 'дёшево, но сил немного'),
+    WorldFood(
+        id: 'food_soup',
+        title: 'Суп с хлебом',
+        price: 90,
+        happiness: 0,
+        energyNow: 1,
+        why: 'суп полезный, хоть и не праздник'),
     WorldFood(
         id: 'food_regular',
-        title: 'Обычная еда',
-        price: 300,
+        title: 'Котлета с картошкой',
+        price: 120,
+        happiness: 1,
+        energyNow: 1,
+        why: 'обычный обед: сытно'),
+    WorldFood(
+        id: 'food_syrniki',
+        title: 'Сырники с ягодами',
+        price: 150,
+        happiness: 2,
+        energyNow: 1,
+        why: 'вкусно и полезно'),
+    WorldFood(
+        id: 'food_burger',
+        title: 'Бургер с картошкой',
+        price: 160,
         happiness: 3,
-        energyNextWeek: 1),
+        energyNow: 0,
+        treat: true,
+        why: 'вкусно, но сил от фастфуда нет'),
     WorldFood(
         id: 'food_tasty',
-        title: 'Вкусная еда',
-        price: 450,
-        happiness: 7,
-        energyNextWeek: 2),
+        title: 'Пицца',
+        price: 200,
+        happiness: 4,
+        energyNow: 0.5,
+        treat: true,
+        why: 'пицца вкусная, но сил от неё мало'),
+    WorldFood(
+        id: 'food_fish',
+        title: 'Рыба с овощами',
+        price: 230,
+        happiness: 3,
+        energyNow: 1.5,
+        why: 'рыба полезная и вкусная'),
   ];
 
   static const List<WorldHome> _homes = <WorldHome>[
@@ -469,6 +558,20 @@ class WorldConfig {
     'transport_scooter': 'Самокат',
     'transport_skateboard': 'Скейт',
   };
+
+  /// Цены — разведка `ekonomika-realizm.md` §2.5 (1 монета ≈ 10 ₽).
+  static const List<WorldTech> _techs = <WorldTech>[
+    WorldTech(
+        id: 'tech_laptop',
+        title: 'Ноутбук',
+        price: 4500,
+        unlocks: <String>['computer']),
+    WorldTech(
+        id: 'tech_laptop_pro',
+        title: 'Мощный ноутбук',
+        price: 8000,
+        unlocks: <String>['computer', 'computer_pro']),
+  ];
 
   static const List<WorldItem> _clothes = <WorldItem>[
     WorldItem(
@@ -569,25 +672,30 @@ class WorldConfig {
     WorldJob(
         id: 'consultant', title: 'Продавец-консультант', pay: 300, energy: 2),
     WorldJob(id: 'cashier', title: 'Кассир', pay: 260, energy: 2),
+    WorldJob(
+        id: 'accountant', title: 'Помощник бухгалтера', pay: 280, energy: 2),
     WorldJob(id: 'gardener', title: 'Садовник', pay: 180, energy: 1),
     WorldJob(
         id: 'programmer',
         variant: 'easy',
         title: 'Программист · лёгкая',
         pay: 260,
-        energy: 2),
+        energy: 2,
+        needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'medium',
         title: 'Программист · средняя',
         pay: 360,
-        energy: 3),
+        energy: 3,
+        needs: 'computer'),
     WorldJob(
         id: 'programmer',
         variant: 'hard',
         title: 'Программист · сложная',
         pay: 460,
-        energy: 4),
+        energy: 4,
+        needs: 'computer_pro'),
     WorldJob(
         id: 'courier',
         variant: 'near',

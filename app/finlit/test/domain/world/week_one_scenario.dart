@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Ловит: «на жизнь» не добавили к цене действия (конец недели 6 ⚡ вместо 2),
 /// покупка списала ⚡, неделя закрылась по ⚡ на границе «осталось 2 — самое
-/// дешёвое стоит 2», сон не перенёс +1 ⚡ на неделю 2.
+/// дешёвое стоит 2», сон не перенёс +1 ⚡ на неделю 2, три невыбранных
+/// приёма пищи не съедены дома (+3 × 0,5 ⚡ каши на неделю 2).
 ///
 /// Порядок действий важен: рыбка покупается после парка — +10 😊 от цели
 /// удешевляет следующее действие по ⚡ (парк стоил бы 1,95).
@@ -18,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 void weekOneEnergyScenario(World Function() newWorld) {
   test(
       'неделя 1: 10 − 2×(2+1) за консультанта − (1+1) за парк = 2 ⚡, '
-      'неделя 2 начинается с 11', () {
+      'неделя 2 начинается с 12,5', () {
     final World w = newWorld();
     expect(w.phase, WeekPhase.onboarding);
 
@@ -58,7 +59,8 @@ void weekOneEnergyScenario(World Function() newWorld) {
 
     expect(w.startWeek().ok, isTrue);
     expect(w.snapshot.weekNo, 2);
-    expect(w.snapshot.energy, closeTo(11, 1e-9),
-        reason: 'ранний сон с ⚡ ≥ 1 переносит +1 на следующую неделю');
+    expect(w.snapshot.energy, closeTo(12.5, 1e-9),
+        reason: 'ранний сон с ⚡ ≥ 1 переносит +1 на следующую неделю, три '
+            'каши дома в итогах — ещё 3 × 0,5');
   });
 }

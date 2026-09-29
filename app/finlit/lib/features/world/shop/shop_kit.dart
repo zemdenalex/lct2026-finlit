@@ -315,7 +315,7 @@ String? effectText(WorldCatalogItem e) {
   return switch (e.category) {
     WorldCatalogCategory.pet => '😊 ${plus(e.happiness)} в неделю'
         '${e.perk == null ? '' : '. ${e.perk}'}',
-    WorldCatalogCategory.transport => e.perk,
+    WorldCatalogCategory.transport || WorldCatalogCategory.tech => e.perk,
     WorldCatalogCategory.home =>
       '😊 ${plus(e.happiness)} и ⚡ +$en каждую неделю',
     WorldCatalogCategory.clothes => e.happinessByWeek.length > 1
@@ -325,9 +325,7 @@ String? effectText(WorldCatalogItem e) {
     WorldCatalogCategory.decor => '😊 ${plus(e.happiness)} один раз',
     WorldCatalogCategory.snack => '⚡ +$en сразу'
         '${e.weeklyLimit == null ? '' : ', не больше ${e.weeklyLimit} в неделю'}',
-    WorldCatalogCategory.food => e.energy == 0
-        ? '😊 ${plus(e.happiness)} за неделю'
-        : '😊 ${plus(e.happiness)} за неделю, ⚡ +$en на следующую',
+    WorldCatalogCategory.food => '⚡ +$en сразу, 😊 ${plus(e.happiness)}',
     WorldCatalogCategory.leisure => '⚡ −$en, 😊 ${plus(e.happiness)}',
   };
 }
@@ -669,6 +667,94 @@ class PriceLine extends StatelessWidget {
         children: <Widget>[
           Coins(price, size: 20),
           if (suffix != null) Text(suffix!, style: kitSoft),
+        ],
+      );
+}
+
+/// Три шкалы блюда (Денис 29.09, 938; разведка §4): польза ⚡ и вкус 😊
+/// делениями — ряд блюд сравнивается взглядом, без чтения. Цена — в
+/// строке названия. Лучшего блюда не помечаем: выбор — компромисс.
+///
+/// Деления: ⚡ — по 0,5, 😊 — по 1; сколько делений всего — по самому
+/// полезному и самому вкусному блюду каталога, чисел в коде нет.
+class FoodScales extends StatelessWidget {
+  const FoodScales(this.food,
+      {super.key, required this.maxEnergy, required this.maxHappiness});
+
+  final WorldCatalogItem food;
+  final double maxEnergy;
+  final int maxHappiness;
+
+  @override
+  Widget build(BuildContext context) {
+    final int e = (food.energy * 2).round();
+    final int eMax = (maxEnergy * 2).round();
+    final String label = 'Польза: ⚡ +${energyAbs(food.energy)} сразу. '
+        'Вкус: 😊 ${food.happiness < 0 ? food.happiness : '+${food.happiness}'}.';
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Wrap(
+        spacing: Gap.md,
+        runSpacing: Gap.xs,
+        children: <Widget>[
+          _Scale(
+              key: ValueKey<String>('scale:energy:${food.id}'),
+              word: 'Польза',
+              icon: '⚡',
+              filled: e,
+              total: eMax,
+              color: WorldColors.energy),
+          _Scale(
+              key: ValueKey<String>('scale:taste:${food.id}'),
+              word: 'Вкус',
+              icon: '😊',
+              filled: food.happiness,
+              total: maxHappiness,
+              color: WorldColors.mood),
+        ],
+      ),
+    );
+  }
+}
+
+class _Scale extends StatelessWidget {
+  const _Scale({
+    super.key,
+    required this.word,
+    required this.icon,
+    required this.filled,
+    required this.total,
+    required this.color,
+  });
+
+  final String word;
+  final String icon;
+  final int filled;
+  final int total;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 0,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(right: Gap.xs),
+            child: Text('$word $icon', style: kitSoft),
+          ),
+          for (int i = 0; i < total; i++)
+            Container(
+              width: 10,
+              height: 14,
+              margin: const EdgeInsets.only(right: 2),
+              decoration: BoxDecoration(
+                color: i < filled ? color : Colors.transparent,
+                border: Border.all(color: color, width: 1.5),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
         ],
       );
 }

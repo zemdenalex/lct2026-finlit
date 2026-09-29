@@ -19,6 +19,15 @@ World _living(WorldKind kind) {
   return w;
 }
 
+/// Неделя идёт, и программист открыт. Ноутбук копится неделями, а тест про
+/// саму мини-игру — поэтому замки снимает демо «Открыть все профессии»
+/// (замки проверяет `test/domain/world/job_unlocks_test.dart`).
+World _programmer(WorldKind kind) {
+  final World w = _living(kind);
+  ok(w.demoUnlockAllJobs());
+  return w;
+}
+
 /// Мир с купленным транспортом: копим стипендию, пока не хватит на велосипед.
 World _withTransport(WorldKind kind) {
   final World w = kind.make();
@@ -429,7 +438,7 @@ void main() {
       testWidgets(
           'в экране смены: с ошибкой платит ставку; 360×640 при 1,3 · $kind',
           (WidgetTester tester) async {
-        final World world = _living(kind);
+        final World world = _programmer(kind);
         final JobOffer offer = world.offer('programmer', variant: 'medium')!;
         final int free = world.snapshot.free;
         await pumpWorldScreen(
@@ -543,7 +552,7 @@ void main() {
       testWidgets(
           'программист: три панели, ошибка на шаге и исправление · $kind',
           (WidgetTester tester) async {
-        final World world = _living(kind);
+        final World world = _programmer(kind);
         final JobOffer offer = world.offer('programmer', variant: 'medium')!;
         final int free = world.snapshot.free;
         await pumpWorldScreen(
@@ -576,7 +585,7 @@ void main() {
     for (final WorldKind kind in worldKinds) {
       testWidgets('программист: полив (6 шагов, 7 блоков) проходится · $kind',
           (WidgetTester tester) async {
-        final World world = _living(kind);
+        final World world = _programmer(kind);
         await pumpWorldScreen(
             tester,
             const JobPlayScreen(

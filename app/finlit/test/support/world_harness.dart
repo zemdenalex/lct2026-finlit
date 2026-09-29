@@ -37,7 +37,8 @@ final WorldContent shippedContent = WorldContent.parse(
 final WorldConfig contentConfig = worldConfigFromContent(shippedContent);
 
 /// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
-final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData);
+final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData,
+    university: shippedContent.university);
 
 String _readContent(String file) =>
     File('${WorldContentLoader.base}/$file').readAsStringSync();

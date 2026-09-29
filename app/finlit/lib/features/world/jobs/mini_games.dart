@@ -129,6 +129,7 @@ class MiniGame {
 const Map<String, MiniGame> miniGames = <String, MiniGame>{
   'cashier': MiniGame(help: cashierHelp, build: buildCashierGame),
   'consultant': MiniGame(help: consultantHelp, build: buildConsultantGame),
+  'accountant': MiniGame(help: accountantHelp, build: buildAccountantGame),
   'gardener': MiniGame(help: gardenerHelp, build: buildGardenerGame),
   'courier': MiniGame(help: courierHelp, build: buildCourierGame),
   'programmer': MiniGame(help: programmerHelp, build: buildProgrammerGame),
