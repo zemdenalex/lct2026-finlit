@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Фон комнаты по стадии — имена файлов из `assets/art/registry.json`
-/// (группа `room`), выписаны руками, а не взяты из `roomIdByStage`.
+/// (группа `room`, фоны общей раскладки `<stage>_room` из
+/// `room_layout.json`), выписаны руками, а не взяты из `roomIdByStage`.
 const Map<WorldStage, String> _bgByStage = <WorldStage, String>{
-  WorldStage.village: 'room-village@3x.png',
-  WorldStage.town: 'room-town@3x.png',
-  WorldStage.moscow: 'room-moscow@3x.png',
+  WorldStage.village: 'shell-village@3x.png',
+  WorldStage.town: 'shell-town@3x.png',
+  WorldStage.moscow: 'shell-moscow@3x.png',
 };
 
 /// Ловит (ТЗ 2.5.10.1): на всех стадиях одна комната — стадия не доходит
@@ -81,7 +82,8 @@ void main() {
           .widgetList<PixelImage>(find.byType(PixelImage))
           .map((PixelImage p) => p.path ?? '')
           .toList();
-      expect(paths.any((String p) => p.contains('door')), isTrue,
+      expect(find.byKey(const ValueKey<String>('room:furniture:door')),
+          findsOneWidget,
           reason: 'дверь нарисована — иначе проверка пустая: $paths');
       expect(
           find.bySemanticsLabel(

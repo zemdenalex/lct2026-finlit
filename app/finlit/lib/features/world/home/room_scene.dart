@@ -848,16 +848,19 @@ class RoomScene extends StatelessWidget {
       // По ногам — и у джойстика, и у места у предмета (порог двери).
       // Раскладка: кровать и стол — передний план у краёв кадра; Финни за
       // ними, пока его ноги выше их низа (сортировка по y ног).
-      final double? layoutFront = lay == null
-          ? null
-          : <double>[
-              for (final String id in <String>['bed', 'desk_chair'])
-                if (slots.furniture[id] case final Rect r) r.bottom,
-            ].fold<double?>(
-              null, (double? m, double b) => m == null ? b : math.min(m, b));
-      final bool behindFront = lay != null
-          ? layoutFront != null && feet.dy < layoutFront
-          : frontLine != null && feet.dy < frontLine;
+      // По ширине Финни ([RoomGeometry.halfWidth]) — только если он с ней
+      // перекрывается: посреди комнаты он перед мебелью у краёв.
+      final double half = sh * RoomGeometry.halfWidth;
+      final bool behindLayout = lay != null &&
+          <String>['bed', 'desk_chair'].any((String id) {
+            final Rect? r = slots.furniture[id];
+            return r != null &&
+                feet.dy < r.bottom &&
+                feet.dx + half > r.left &&
+                feet.dx - half < r.right;
+          });
+      final bool behindFront =
+          lay != null ? behindLayout : frontLine != null && feet.dy < frontLine;
       // Перспектива: в глубине Финни и питомец чуть меньше.
       final double fk = k * slots.depthAt(feet.dy);
       final double pk =
@@ -1192,11 +1195,13 @@ class _RoomTapState extends State<_RoomTap> {
     final Duration d = MediaQuery.maybeDisableAnimationsOf(context) ?? false
         ? Duration.zero
         : const Duration(milliseconds: 90);
+    // Пустая подпись — зона только для пальца (тумба под копилкой):
+    // TalkBack слышит одну «Копилку», а не две.
     return Semantics(
-      button: true,
-      label: widget.label,
+      button: widget.label.isNotEmpty,
+      label: widget.label.isEmpty ? null : widget.label,
       excludeSemantics: true,
-      onTap: widget.onTap, // иначе excludeSemantics отсекает касание
+      onTap: widget.label.isEmpty ? null : widget.onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _set(true),
@@ -1399,7 +1404,7 @@ class _DecorStub extends StatelessWidget {
       'desk' => ('Стол — работа', 'room:desk'),
       'fridge' => ('Холодильник', 'room:fridge'),
       'piggy' => ('Копилка', 'room:piggy'),
-      'cabinet' => ('Копилка', 'room:cabinet'),
+      'cabinet' => ('', 'room:cabinet'),
       _ => null,
     };
 
