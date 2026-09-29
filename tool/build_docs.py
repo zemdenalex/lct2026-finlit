@@ -55,6 +55,16 @@ FORBIDDEN = (
     "claude", "anthropic", "gpt-4", "copilot",
     "generated with", "ai-generated",
 )
+# Раскрытие по Q&A №11 (решение Дениса 29.09): промпты к графике готовились с
+# этой моделью — ровно эта строка в тексте разрешена, любое другое «claude» —
+# по-прежнему сборку роняет.
+DISCLOSED = ("claude opus 5.5",)
+
+
+def _undisclosed(low: str) -> str:
+    for phrase in DISCLOSED:
+        low = low.replace(phrase, "")
+    return low
 # Прежняя игра (до перехода на мир) в сводный документ попадать не должна.
 # Сборка падает, если что-то из этого просочилось: документ описывал бы
 # другое приложение, чем то, которое получает жюри.
@@ -825,7 +835,7 @@ def _audit_docx(docx: Path) -> list[str]:
             if not name.endswith((".xml", ".rels")):
                 continue
             text = zf.read(name).decode("utf-8", "ignore")
-            low = text.lower()
+            low = _undisclosed(text.lower())
             for token in FORBIDDEN:
                 if token in low:
                     problems.append(f"{name}: запрещённая подстрока «{token}»")
@@ -837,7 +847,7 @@ def _audit_markdown(md: str) -> list[str]:
     for pattern in SECRET_PATTERNS:
         for m in pattern.finditer(md):
             problems.append(f"похоже на секрет: {m.group(0)[:60]}")
-    low = md.lower()
+    low = _undisclosed(md.lower())
     for token in FORBIDDEN:
         if token in low:
             problems.append(f"в тексте документа запрещённая подстрока «{token}»")
