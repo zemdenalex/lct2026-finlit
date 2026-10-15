@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
+import '../../support/fake_world.dart';
 import 'package:finlit/domain/world/fridge_stock.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
