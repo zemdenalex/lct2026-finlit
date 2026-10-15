@@ -1414,6 +1414,23 @@ class WorldGame implements World {
   }
 
   @override
+  WorldResult placeItem(String itemId, int? cell) {
+    final WorldResult? no = placeRefusal(
+        itemId, cell, _state.owned.keys, _state.placements, _titleOf);
+    if (no != null) return no;
+    if (_state.placements[itemId] != cell) {
+      _write(WorldChoiceKind.itemPlaced, 'item.placed',
+          args: <String, Object?>{'itemId': itemId, 'cell': cell});
+    }
+    return WorldResult(
+        ok: true,
+        reasonCode: 'item.placed',
+        reason: cell == null
+            ? '${_titleOf(itemId)} — на своём месте.'
+            : '${_titleOf(itemId)} — в клетке ${cell + 1}.');
+  }
+
+  @override
   WorldResult chooseSkin(String itemId) {
     final String? object = skinObject(itemId);
     if (object == null || !_state.owned.containsKey(itemId)) {

@@ -70,6 +70,14 @@ class WorldState extends ChangeNotifier {
     if (_world.chooseSkin(id).ok) notifyListeners();
   }
 
+  /// Поставить вещь в клетку сетки пола (прототип 15.10); итог — для
+  /// подсказки при отказе. Мимо [act]: итог покупки не затирается.
+  WorldResult placeItem(String id, int? cell) {
+    final WorldResult r = _world.placeItem(id, cell);
+    if (r.ok) notifyListeners();
+    return r;
+  }
+
   /// Выполнить действие мира и перерисовать всех слушателей.
   WorldResult act(WorldResult Function(World w) action) {
     final WorldResult r = action(_world);

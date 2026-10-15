@@ -71,6 +71,9 @@ class WorldState {
   /// Предмет комнаты → выбранный вариант ([WorldChoiceKind.skinChosen]).
   final Map<String, String> chosenSkins = <String, String>{};
 
+  /// Вещь → клетка сетки пола ([WorldChoiceKind.itemPlaced]).
+  final Map<String, int> placements = <String, int>{};
+
   /// Демо «Открыть все профессии» ([WorldDemoKind.unlockAllJobs]): замки
   /// работ сняты. Владение не меняется — скидки транспорта и перков нет.
   bool allJobsUnlocked = false;
@@ -250,6 +253,7 @@ class WorldState {
         mealsPerWeek: config.mealsPerWeek,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
         chosenSkins: Map<String, String>.unmodifiable(chosenSkins),
+        placements: Map<String, int>.unmodifiable(placements),
       );
 
   /// Свернуть журнал с нуля.
@@ -408,6 +412,14 @@ class WorldState {
     } else if (k == WorldChoiceKind.skinChosen) {
       final String id = a['itemId']! as String;
       if (skinObject(id) case final String object) chosenSkins[object] = id;
+    } else if (k == WorldChoiceKind.itemPlaced) {
+      final String id = a['itemId']! as String;
+      final int? cell = a['cell'] as int?;
+      if (cell == null) {
+        placements.remove(id);
+      } else {
+        placements[id] = cell;
+      }
     } else if (k == WorldLedgerKind.parentBonus) {
       parentBonusThisWeek = true;
     } else if (k == WorldDemoKind.unlockAllJobs) {

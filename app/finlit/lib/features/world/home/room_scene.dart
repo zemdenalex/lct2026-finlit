@@ -687,6 +687,10 @@ class RoomScene extends StatelessWidget {
     this.petAwake = false,
     this.decorIds = const <String>[],
     this.furnitureSkins = const <String, String>{},
+    this.placements = const <String, int>{},
+    this.gridEdit = false,
+    this.onCellDrop,
+    this.badCell,
     this.onFinniTap,
     this.onPetTap,
     this.onBedTap,
@@ -728,6 +732,20 @@ class RoomScene extends StatelessWidget {
   /// Купленный вид мебели по слоту раскладки (`bed` → `skin_bed__4a`):
   /// рисуется поверх нарисованной в фоне, накрывая её. Пусто — фон как есть.
   final Map<String, String> furnitureSkins;
+
+  /// Прототип сетки (15.10): вещь → клетка пола ([roomGridCell]); вещь
+  /// без клетки — на своём месте.
+  final Map<String, int> placements;
+
+  /// Режим «Расставить»: поверх пола видна сетка, клетки принимают вещь,
+  /// поставленные вещи можно тащить в другую клетку.
+  final bool gridEdit;
+
+  /// Вещь [id] отпустили над клеткой [cell] (решает мир: занято — отказ).
+  final void Function(String id, int cell)? onCellDrop;
+
+  /// Клетка последнего отказа — красная, пока ребёнок не сделает новое.
+  final int? badCell;
   final VoidCallback? onFinniTap;
   final VoidCallback? onPetTap;
 
@@ -1359,7 +1377,24 @@ class RoomScene extends StatelessWidget {
                     ),
                   ),
                 for (final String id in decorIds)
-                  _decor(id, slots, k, at, reg?.item(id), onScreen),
+                  if (placements[id] case final int cell)
+                    _placedDecor(id, slots, cell, reg?.item(id), onScreen,
+                        draggable: gridEdit)
+                  else
+                    _decor(id, slots, k, at, reg?.item(id), onScreen),
+                // Сетка пола в режиме «Расставить» — над вещами, под Финни
+                // не прячется: Финни в этом режиме не ходит.
+                if (gridEdit)
+                  for (int cell = 0; cell < roomGridCells; cell++)
+                    if (roomGridCell(slots, cell) case final Rect r)
+                      _GridCell(
+                        key: ValueKey<String>('room:grid:$cell'),
+                        rect: onScreen(r),
+                        cell: cell,
+                        busy: placements.containsValue(cell),
+                        bad: badCell == cell,
+                        onDrop: onCellDrop,
+                      ),
                 // Раскладка: каждый предмет с действием — зона касания; порядок
                 // слотов — от младшего к старшему (копилка поверх тумбы).
                 if (lay != null) ...<Widget>[
@@ -1695,6 +1730,107 @@ class _NamePlate extends StatelessWidget {
               color: WorldColors.text,
             ),
           ),
+        ),
+      );
+}
+
+/// Клетка [cell] сетки пола (прототип 15.10) в px фона: зона ходьбы
+/// раскладки, поделённая на [roomGridColumns] × [roomGridRows]. Нет зоны —
+/// null.
+Rect? roomGridCell(RoomSlots slots, int cell) {
+  final Rect? w = slots.walk;
+  if (w == null || cell < 0 || cell >= roomGridCells) return null;
+  final double cw = w.width / roomGridColumns, ch = w.height / roomGridRows;
+  return Rect.fromLTWH(w.left + (cell % roomGridColumns) * cw,
+      w.top + (cell ~/ roomGridColumns) * ch, cw, ch);
+}
+
+/// Вещь в клетке сетки: размер — как на её обычном месте (масштаб тот же),
+/// низом по центру клетки, не больше клетки.
+Widget _placedDecor(String id, RoomSlots slots, int cell, String? path,
+    Rect Function(Rect) onScreen,
+    {required bool draggable}) {
+  final Rect c = roomGridCell(slots, cell)!;
+  final DecorPlace place = decorPlace(id);
+  final Rect? box = slots.boxes[place.slot];
+  final double sh = slots.size.height;
+  double w = box?.width ?? place.width * sh,
+      h = box?.height ?? place.height * sh;
+  final double fit = math.min(1, math.min(c.width / w, c.height / h));
+  w *= fit;
+  h *= fit;
+  final Rect r =
+      onScreen(Rect.fromLTWH(c.center.dx - w / 2, c.bottom - h, w, h));
+  final Widget img = path == null
+      ? const _DecorStub(k: 1)
+      : Image.asset(path,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+  return Positioned.fromRect(
+    key: ValueKey<String>('room:decor:$id'),
+    rect: r,
+    child: ExcludeSemantics(
+      child: draggable
+          ? Draggable<String>(
+              data: id,
+              feedback: SizedBox(width: r.width, height: r.height, child: img),
+              childWhenDragging: Opacity(opacity: 0.3, child: img),
+              child: img)
+          : img,
+    ),
+  );
+}
+
+/// Клетка сетки в режиме «Расставить»: свободная — зелёная при наведении,
+/// занятая — красная, после отказа — красная с рамкой (критерии К7–К9).
+class _GridCell extends StatelessWidget {
+  const _GridCell({
+    super.key,
+    required this.rect,
+    required this.cell,
+    required this.busy,
+    required this.bad,
+    required this.onDrop,
+  });
+
+  final Rect rect;
+  final int cell;
+  final bool busy;
+  final bool bad;
+  final void Function(String id, int cell)? onDrop;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fromRect(
+        rect: rect.deflate(1),
+        child: DragTarget<String>(
+          onAcceptWithDetails: (DragTargetDetails<String> d) =>
+              onDrop?.call(d.data, cell),
+          builder: (BuildContext context, List<String?> over, _) {
+            final bool hover = over.isNotEmpty;
+            final Color line = bad || (hover && busy)
+                ? const Color(0xFFE5484D)
+                : hover
+                    ? const Color(0xFF46C27A)
+                    : const Color(0x99FFFFFF);
+            return Semantics(
+              label: busy ? 'Клетка ${cell + 1}, занята' : 'Клетка ${cell + 1}',
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: bad
+                      ? const Color(0x55E5484D)
+                      : hover
+                          ? (busy
+                              ? const Color(0x44E5484D)
+                              : const Color(0x4446C27A))
+                          : const Color(0x14FFFFFF),
+                  border: Border.all(color: line, width: bad || hover ? 3 : 1),
+                  borderRadius: BorderRadius.circular(WorldRadii.tag),
+                ),
+              ),
+            );
+          },
         ),
       );
 }

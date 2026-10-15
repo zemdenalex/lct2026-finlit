@@ -179,6 +179,7 @@ class ResourceSnapshot {
     this.mealsPerWeek = 0,
     this.toolPayback = const <String, int>{},
     this.chosenSkins = const <String, String>{},
+    this.placements = const <String, int>{},
   });
 
   /// Номер игровой недели, с 1. До первой недели — 0.
@@ -265,6 +266,11 @@ class ResourceSnapshot {
   /// предмет (`skin_bed`, `decor_globe`) → id варианта. Из журнала — переживает
   /// перезапуск. Не выбран — в комнате последний купленный.
   final Map<String, String> chosenSkins;
+
+  /// Расстановка вещей по клеткам пола комнаты ([World.placeItem],
+  /// прототип сетки 15.10): вещь → номер клетки 0..[roomGridCells]-1. Из
+  /// журнала — переживает перезапуск. Нет вещи — она на своём месте.
+  final Map<String, int> placements;
 
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
@@ -465,6 +471,11 @@ class MoodReason {
   @override
   String toString() => 'MoodReason($code: $text)';
 }
+
+/// Клеток в сетке пола комнаты (прототип расстановки 15.10): 4 × 3 — это
+/// и лимит места: вещей на сетке не больше, чем клеток.
+const int roomGridColumns = 4, roomGridRows = 3;
+const int roomGridCells = roomGridColumns * roomGridRows;
 
 /// ⚡ на экране — шагом 0,5 и с запятой, как полоса HUD: «3», «2,5».
 /// Внутри ⚡ дробная (цена смены зависит от 😊), но ребёнку «3,02» ничего
@@ -1146,6 +1157,12 @@ abstract class World {
   /// или не вариант — отказ; уже выбран — ничего не пишется.
   WorldResult chooseSkin(String itemId);
 
+  /// Поставить купленную вещь комнаты (декор) в клетку [cell] сетки пола —
+  /// бесплатно, в любой фазе. null — убрать с сетки на её обычное место.
+  /// Клетка занята другой вещью, вещь не куплена или клетки нет — отказ,
+  /// журнал не меняется. Запись `itemPlaced`.
+  WorldResult placeItem(String itemId, int? cell);
+
   /// Урок после последней смены (критерии ночи §4), или null — урока нет
   /// или он уже решён. Держится до следующей смены или новой недели.
   LessonOffer? get pendingLesson;
@@ -1302,3 +1319,26 @@ abstract class World {
 
 /// Части счёта недели ([World.weeklyBillParts]).
 typedef WeekBillParts = ({int food, int petFood, int rent, int extra});
+
+/// Правило расстановки ([World.placeItem]) — одно для `WorldGame` и
+/// `FakeWorld`: null — можно. Отказ называет, что мешает и что сделать
+/// (критерии комнаты К5).
+WorldResult? placeRefusal(String itemId, int? cell, Iterable<String> owned,
+    Map<String, int> placements, String Function(String id) titleOf) {
+  if (!owned.contains(itemId)) {
+    return const WorldResult.refused(
+        'place.not_owned', 'Сначала купи эту вещь в магазине.');
+  }
+  if (cell == null) return null;
+  if (cell < 0 || cell >= roomGridCells) {
+    return const WorldResult.refused('place.no_cell', 'Такой клетки нет.');
+  }
+  for (final MapEntry<String, int> e in placements.entries) {
+    if (e.value == cell && e.key != itemId) {
+      return WorldResult.refused(
+          'place.busy', 'Здесь уже стоит ${titleOf(e.key)}.',
+          nextStep: 'Выбери свободную клетку');
+    }
+  }
+  return null;
+}

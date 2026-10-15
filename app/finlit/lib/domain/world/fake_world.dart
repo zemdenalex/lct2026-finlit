@@ -175,6 +175,7 @@ class FakeWorld implements World {
   /// Что куплено и на какой неделе.
   final Map<String, int> _owned = <String, int>{};
   final Map<String, String> _chosenSkins = <String, String>{};
+  final Map<String, int> _placements = <String, int>{};
 
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
@@ -388,6 +389,7 @@ class FakeWorld implements World {
         mealsThisWeek: _mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
         chosenSkins: Map<String, String>.unmodifiable(_chosenSkins),
+        placements: Map<String, int>.unmodifiable(_placements),
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -1387,6 +1389,19 @@ class FakeWorld implements World {
       reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: $_weeklyBill.',
     );
+  }
+
+  @override
+  WorldResult placeItem(String itemId, int? cell) {
+    final WorldResult? no =
+        placeRefusal(itemId, cell, _owned.keys, _placements, _titleOf);
+    if (no != null) return no;
+    if (cell == null) {
+      _placements.remove(itemId);
+    } else {
+      _placements[itemId] = cell;
+    }
+    return const WorldResult(ok: true, reasonCode: 'item.placed', reason: '');
   }
 
   @override
