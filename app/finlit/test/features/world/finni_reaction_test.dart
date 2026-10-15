@@ -263,4 +263,68 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey<String>('finni:hearts')), findsNothing);
   });
+
+  // Ревью 16.10. Уронит: строка снова в слое Финни (кровать и холодильник
+  // закрывают её, когда он за ними) или у края кадра уходит за экран.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets('${o.key}: строка над Финни — сверху и в кадре у края',
+        (WidgetTester tester) async {
+      final World world = worldKinds.first.make();
+      ok(world.startWeek());
+      ok(world.plan(needs: 250, wants: 100, goal: 50));
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const RoomScreen(),
+            world: world, size: o.value);
+      });
+      await _settle(tester);
+      final Finder status = find.byKey(const ValueKey<String>('finni:status'));
+      expect(find.ancestor(of: status, matching: find.byType(FinniBadgeLayer)),
+          findsOneWidget,
+          reason: 'строка — в верхнем слое, не в слое Финни');
+    });
+  }
+
+  // У края кадра строка сдвигается внутрь, под HUD не залезает. Уронит:
+  // строка по центру Финни у левого края — половина текста за экраном.
+  for (final (String name, Offset finni) in <(String, Offset)>[
+    ('левый край', const Offset(0, 300)),
+    ('правый край', const Offset(320, 300)),
+    ('под HUD', const Offset(160, 20)),
+  ]) {
+    testWidgets('FinniBadgeLayer: $name — строка в кадре',
+        (WidgetTester tester) async {
+      final GlobalKey key = GlobalKey();
+      await tester.pumpWidget(MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 360,
+            height: 640,
+            child: Stack(children: <Widget>[
+              Positioned(
+                left: finni.dx,
+                top: finni.dy,
+                child: SizedBox(key: key, width: 40, height: 80),
+              ),
+              Positioned.fill(
+                child: FinniBadgeLayer(
+                  finniKey: key,
+                  topLimit: 60,
+                  child: const SizedBox(
+                      key: ValueKey<String>('badge'), width: 200, height: 30),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final Rect r =
+          tester.getRect(find.byKey(const ValueKey<String>('badge')));
+      expect(r.left, greaterThanOrEqualTo(-0.5), reason: '$r');
+      expect(r.right, lessThanOrEqualTo(360.5), reason: '$r');
+      expect(r.top, greaterThanOrEqualTo(59.5), reason: '$r');
+    });
+  }
 }

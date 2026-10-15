@@ -13,6 +13,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../finni_walker.dart';
+import 'finni_reaction.dart';
 import 'room_layout.dart';
 
 /// Слоты комнаты из `room/slots.json`: точки в пикселях фона.
@@ -688,6 +689,7 @@ class RoomScene extends StatelessWidget {
     this.onFinniTap,
     this.finniPose,
     this.aboveFinni,
+    this.finniKey,
     this.onPetTap,
     this.onBedTap,
     this.onDoorTap,
@@ -730,8 +732,12 @@ class RoomScene extends StatelessWidget {
   /// null или нет такой позы — обычная.
   final String? finniPose;
 
-  /// Строка над головой Финни ([FinniBadge]).
+  /// Строка над головой Финни ([FinniBadge]) — верхним слоем сцены над
+  /// [finniKey] ([FinniBadgeLayer]).
   final Widget? aboveFinni;
+
+  /// Ключ спрайта Финни: по нему строка над ним находит, где он сейчас.
+  final GlobalKey? finniKey;
   final VoidCallback? onPetTap;
 
   /// Предметы комнаты (фидбек дизайнера 28.09, п. 4): кровать — «Спать»,
@@ -1106,7 +1112,6 @@ class RoomScene extends StatelessWidget {
             duration: finniFree != null ? Duration.zero : walk,
             at: Offset(left + feet.dx * k, top + feet.dy * k),
             bob: 3 * fk,
-            above: aboveFinni,
             builder: (bool walking) => Semantics(
               button: true,
               label: '$finniName. Настроение $happiness',
@@ -1117,31 +1122,34 @@ class RoomScene extends StatelessWidget {
                 key: const ValueKey<String>('room:finni'),
                 behavior: HitTestBehavior.opaque,
                 onTap: onFinniTap,
-                child: finni == null
-                    ? _SpriteStub(label: '🙂', size: 60.0 * fk)
-                    : (walking || finniMoving) && walkSheet != null
-                        // Кадры ходьбы своего облика (`finni_walk`, ветка арта).
-                        ? SpriteAnim(
-                            sprite: walkSheet,
-                            tag: 'walk-${idleTag.replaceFirst('idle-', '')}',
-                            scale: fk,
-                          )
-                        : SpriteAnim(
-                            // Реакция стоя: поза радости или усталости (A).
-                            key: ValueKey<String>(
-                                'room:finni:pose:${posed(walking) ? pose : idleTag}'),
-                            sprite: posed(walking) ? poseSheet! : finni,
-                            // Кадры ходьбы нарисованы для первого облика —
-                            // остальные идут своим обликом, покачиваясь.
-                            tag: posed(walking)
-                                ? pose
-                                : (walking || finniMoving) &&
-                                        canWalk &&
-                                        idleTag == 'idle-1'
-                                    ? 'walk'
-                                    : idleTag,
-                            scale: fk,
-                          ),
+                child: KeyedSubtree(
+                  key: finniKey,
+                  child: finni == null
+                      ? _SpriteStub(label: '🙂', size: 60.0 * fk)
+                      : (walking || finniMoving) && walkSheet != null
+                          // Кадры ходьбы своего облика (`finni_walk`, ветка арта).
+                          ? SpriteAnim(
+                              sprite: walkSheet,
+                              tag: 'walk-${idleTag.replaceFirst('idle-', '')}',
+                              scale: fk,
+                            )
+                          : SpriteAnim(
+                              // Реакция стоя: поза радости или усталости (A).
+                              key: ValueKey<String>(
+                                  'room:finni:pose:${posed(walking) ? pose : idleTag}'),
+                              sprite: posed(walking) ? poseSheet! : finni,
+                              // Кадры ходьбы нарисованы для первого облика —
+                              // остальные идут своим обликом, покачиваясь.
+                              tag: posed(walking)
+                                  ? pose
+                                  : (walking || finniMoving) &&
+                                          canWalk &&
+                                          idleTag == 'idle-1'
+                                      ? 'walk'
+                                      : idleTag,
+                              scale: fk,
+                            ),
+                ),
               ),
             ),
           ),
@@ -1413,9 +1421,23 @@ class RoomScene extends StatelessWidget {
             ),
           ),
         );
-        if (!camera) return world;
+        Widget badged(Widget scene) => aboveFinni == null || finniKey == null
+            ? scene
+            : Stack(
+                children: <Widget>[
+                  Positioned.fill(child: scene),
+                  Positioned.fill(
+                    child: FinniBadgeLayer(
+                      finniKey: finniKey!,
+                      topLimit: topInset,
+                      child: aboveFinni!,
+                    ),
+                  ),
+                ],
+              );
+        if (!camera) return badged(world);
         final CameraSpec cam = art?.layout?.camera ?? CameraSpec.standard;
-        return ClipRect(
+        return badged(ClipRect(
           child: Stack(
             children: <Widget>[
               Positioned.fill(
@@ -1464,7 +1486,7 @@ class RoomScene extends StatelessWidget {
               if (showName) namePlate,
             ],
           ),
-        );
+        ));
       },
     );
   }

@@ -73,6 +73,9 @@ class _RoomScreenState extends State<RoomScreen>
   int _hearts = 0;
   Timer? _reactionTimer;
 
+  /// Спрайт Финни — над ним строка состояния ([FinniBadgeLayer]).
+  final GlobalKey _finniKey = GlobalKey();
+
   /// Сколько держится поза и строка реакции.
   static const Duration reactionTime = Duration(milliseconds: 1500);
 
@@ -649,6 +652,7 @@ class _RoomScreenState extends State<RoomScreen>
             decorIds: decor,
             onFinniTap: _tapFinni,
             finniPose: pose,
+            finniKey: _finniKey,
             aboveFinni: FinniBadge(
               status: status,
               reaction: reaction,

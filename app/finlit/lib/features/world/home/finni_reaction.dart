@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
+import '../../../core/feel.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
@@ -215,6 +217,124 @@ class _Hearts extends StatelessWidget {
               builder: (BuildContext context, double t, Widget? _) => hearts(t),
             )
           : hearts(0),
+    );
+  }
+}
+
+/// Строка над Финни — верхним слоем сцены (ревью 16.10): в слое Финни её
+/// закрывали кровать и холодильник, когда он за ними, а у края кадра она
+/// обрезалась. Каждый кадр берёт прямоугольник Финни ([finniKey]) и ставит
+/// [child] над его макушкой, внутри своих границ и не выше [topLimit].
+class FinniBadgeLayer extends StatefulWidget {
+  const FinniBadgeLayer({
+    super.key,
+    required this.finniKey,
+    required this.child,
+    this.topLimit = 0,
+  });
+
+  final GlobalKey finniKey;
+  final Widget child;
+  final double topLimit;
+
+  @override
+  State<FinniBadgeLayer> createState() => _FinniBadgeLayerState();
+}
+
+class _FinniBadgeLayerState extends State<FinniBadgeLayer>
+    with SingleTickerProviderStateMixin {
+  final GlobalKey _badge = GlobalKey();
+  late final Ticker _ticker;
+  Offset? _at;
+
+  /// Когда строка последний раз сдвинулась: стоит 300 мс — тикер спит.
+  Duration _movedAt = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wake();
+  }
+
+  @override
+  void didUpdateWidget(FinniBadgeLayer old) {
+    super.didUpdateWidget(old);
+    _wake();
+  }
+
+  /// Сцена перестроилась (Финни пошёл, камера поехала): ставим строку после
+  /// кадра и, если анимации включены, ведём её за Финни, пока он движется.
+  /// С выключенными «Анимациями» тикера нет — комната неподвижна (ТЗ 3.6.7).
+  void _wake() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _place();
+    });
+    final bool motion =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+            context.motionOn;
+    if (motion && !_ticker.isActive) {
+      _movedAt = Duration.zero;
+      _ticker.start();
+    } else if (!motion && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _tick(Duration elapsed) {
+    if (_place()) _movedAt = elapsed;
+    if (elapsed - _movedAt > const Duration(milliseconds: 300)) _ticker.stop();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  /// true — строка сдвинулась.
+  bool _place() {
+    final RenderObject? f = widget.finniKey.currentContext?.findRenderObject();
+    final RenderObject? me = context.findRenderObject();
+    final RenderObject? b = _badge.currentContext?.findRenderObject();
+    if (f is! RenderBox || me is! RenderBox || !f.hasSize || !me.hasSize) {
+      return false;
+    }
+    final Rect finni = me.globalToLocal(f.localToGlobal(Offset.zero)) & f.size;
+    final Size badge = b is RenderBox && b.hasSize ? b.size : Size.zero;
+    final double maxLeft = math.max(0, me.size.width - badge.width);
+    final Offset at = Offset(
+      (finni.center.dx - badge.width / 2).clamp(0, maxLeft).toDouble(),
+      math.max(widget.topLimit, finni.top - badge.height),
+    );
+    if (_at != null && (at - _at!).distance <= 0.5) return false;
+    setState(() => _at = at);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Offset? at = _at;
+    return IgnorePointer(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Positioned(
+            left: at?.dx ?? 0,
+            top: at?.dy ?? 0,
+            child: Opacity(
+              // До первого замера — невидима: не мигает в углу.
+              opacity: at == null ? 0 : 1,
+              child: KeyedSubtree(key: _badge, child: widget.child),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

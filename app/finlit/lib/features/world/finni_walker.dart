@@ -17,7 +17,6 @@ class FinniWalker extends StatefulWidget {
     required this.duration,
     required this.bob,
     required this.builder,
-    this.above,
   });
 
   final Offset at;
@@ -25,20 +24,14 @@ class FinniWalker extends StatefulWidget {
   final double bob;
   final Widget Function(bool walking) builder;
 
-  /// Над головой Финни (строка состояния): идёт вместе с ним, но не
-  /// отражается, когда Финни смотрит влево. Ноги остаются в [at].
-  final Widget? above;
-
   @override
   State<FinniWalker> createState() => _FinniWalkerState();
 }
 
 class _FinniWalkerState extends State<FinniWalker>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    value: 1,
-  );
+  late final AnimationController _c =
+      AnimationController(vsync: this, value: 1);
   late Offset _from = widget.at;
   late Offset _to = widget.at;
   bool _faceLeft = false;
@@ -85,39 +78,12 @@ class _FinniWalkerState extends State<FinniWalker>
             top: p.dy + lift,
             child: FractionalTranslation(
               translation: const Offset(-0.5, -1),
-              child: _withAbove(
-                Transform.flip(
-                    flipX: _faceLeft, child: widget.builder(walking)),
+              child: Transform.flip(
+                flipX: _faceLeft,
+                child: widget.builder(walking),
               ),
             ),
           );
         },
       );
-
-  /// Строка над головой рисуется поверх, но в размер Финни не входит:
-  /// касания, камера и проверки «Финни в кадре» видят только его самого.
-  Widget _withAbove(Widget finni) => widget.above == null
-      ? finni
-      : Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            finni,
-            // Своей высоты: поднята ровно на неё над макушкой.
-            Positioned(
-              left: -_aboveSide,
-              right: -_aboveSide,
-              top: 0,
-              child: FractionalTranslation(
-                translation: const Offset(0, -1),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  heightFactor: 1,
-                  child: widget.above,
-                ),
-              ),
-            ),
-          ],
-        );
-
-  static const double _aboveSide = 120;
 }
