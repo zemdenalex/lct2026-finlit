@@ -275,12 +275,14 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey<String>('room:finni')));
       await _step(tester);
-      final String reason = world.snapshot.moodReason.text;
-      expect(reason, isNotEmpty);
-      // Вариант A (15.10): причина — строкой над Финни, не снекбаром.
-      expect(find.byKey(ValueKey<String>('finni:reaction:$reason')),
-          findsOneWidget);
-      expect(find.text(reason), findsOneWidget);
+      // Вариант A (15.10) и поглаживание (16.10): фраза мира о касании —
+      // строкой над Финни, не снекбаром; причина настроения — от мира.
+      expect(world.snapshot.moodReason.code, 'mood.petted');
+      expect(find.byWidgetPredicate((Widget w) {
+        final Key? k = w.key;
+        return k is ValueKey<String> && k.value.startsWith('finni:reaction:');
+      }), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     // Ловит: итоги недели молчат, почему у Финни такое настроение (S11).

@@ -485,22 +485,25 @@ class _RoomScreenState extends State<RoomScreen>
     });
   }
 
-  /// Тап по Финни — погладить: сердечки и причина настроения от мира одной
-  /// фразой над ним (ТЗ 2.5.10.3). Поза — по его настроению, а не радость:
-  /// грустная причина под прыжком читалась бы как неправда. Экономику не
-  /// меняет.
+  /// Тап по Финни — погладить (решение Дениса 16.10): мир даёт +1 😊 раз
+  /// в игровой день (`finni.pet`), повтор в тот же день — без начисления
+  /// (`finni.pet_again`). Реакция — на каждое касание: сердечки, поза по
+  /// настроению, фраза мира; «+1 😊» — только когда начислено.
   void _tapFinni() {
     final WorldState s = _state;
+    final WorldResult r = s.act((World w) => w.petFinni());
+    // Снимок после касания — уже «виденный»: иначе +1 😊 повторится второй
+    // реакцией «Стало веселее» при следующей перерисовке.
+    _seen = s.snapshot;
     final FinniMood mood = finniStatus(
       s.snapshot,
       living: s.phase == WeekPhase.living,
       tiredBelow: s.world.cheapestActionEnergy,
     ).mood;
-    _react(
-      FinniReaction(mood, s.snapshot.moodReason.text),
-      time: reasonTime,
-      pet: true,
-    );
+    final String line = r.happiness > 0
+        ? '${r.reason} +${r.happiness} 😊'
+        : r.reason;
+    _react(FinniReaction(mood, line), time: reasonTime, pet: true);
   }
 
   void _help() {

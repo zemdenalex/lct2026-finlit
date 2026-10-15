@@ -9,6 +9,7 @@ import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
+import '../pic_text.dart';
 
 /// Реакция Финни (вариант A, выбор Дениса 15.10, `docs/final/pet-react`):
 /// после решения Финни на 1,5 с меняет позу, над головой — строка причины;
@@ -140,7 +141,8 @@ class FinniBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.chip),
         border: r == null ? null : Border.all(color: _edge(r.mood), width: 2),
       ),
-      child: Text(
+      // PicText: «+1 😊» за поглаживание — значком приложения, не эмодзи.
+      child: PicText(
         r?.line ?? status.line,
         textAlign: TextAlign.center,
         style: TextStyle(

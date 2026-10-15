@@ -13,10 +13,11 @@ import '../../core/world_theme.dart';
 /// скриншотах бывает пустым (`docs/design-system.md` §5). [text] хранит
 /// исходную строку; значки подставляются только при отрисовке.
 class PicText extends StatelessWidget {
-  const PicText(this.text, {super.key, this.style});
+  const PicText(this.text, {super.key, this.style, this.textAlign});
 
   final String text;
   final TextStyle? style;
+  final TextAlign? textAlign;
 
   /// Значок и необязательный за ним U+FE0F («➡️», «⚠️»): селектор
   /// эмодзи-варианта уходит вместе со значком, а не остаётся в тексте.
@@ -72,7 +73,8 @@ class PicText extends StatelessWidget {
     return Semantics(
       label: spoken,
       excludeSemantics: true,
-      child: Text.rich(TextSpan(children: spans), style: style),
+      child: Text.rich(TextSpan(children: spans),
+          style: style, textAlign: textAlign),
     );
   }
 }
