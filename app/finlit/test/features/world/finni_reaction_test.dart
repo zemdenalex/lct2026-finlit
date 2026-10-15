@@ -101,7 +101,8 @@ void main() {
         'съел последнее',
         _s(meals: 6),
         _s(meals: 7),
-        const FinniReaction(FinniMood.hungry, 'Хочу есть — купи еды'),
+        const FinniReaction(
+            FinniMood.hungry, 'Холодильник пуст — доем дома в конце недели'),
       ),
       (
         'настроение +5',
@@ -130,6 +131,8 @@ void main() {
         finniStatus(s, living: living, tiredBelow: 1).mood;
     expect(m(_s(meals: 7)), FinniMood.hungry);
     expect(m(_s(meals: 7), living: false), FinniMood.calm);
+    // Меню не выбрано (0 приёмов) — пусто не значит «голоден».
+    expect(m(_s(mealsPerWeek: 0)), FinniMood.calm);
     expect(m(_s(energy: 0.5)), FinniMood.tired);
     expect(m(_s(happiness: 20)), FinniMood.sad);
     expect(m(_s(happiness: 80)), FinniMood.joy);
@@ -236,5 +239,28 @@ void main() {
     expect(_reaction(reason), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('finni:hearts')), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  // Уронит: реакция мира сменила поглаживание, а сердечки остались над
+  // чужой строкой (ревью 16.10).
+  testWidgets('погладили, потом решение — сердечки уходят',
+      (WidgetTester tester) async {
+    final World world = worldKinds.first.make();
+    ok(world.startWeek());
+    ok(world.plan(needs: 250, wants: 100, goal: 0));
+    late WorldState s;
+    await tester.runAsync(() async {
+      s = await pumpWorldScreen(tester, const RoomScreen(), world: world);
+    });
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('room:finni')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey<String>('finni:hearts')), findsOneWidget);
+    final WorldResult r = s.act((World w) => w.depositToGoal(20));
+    expect(r.ok, isTrue, reason: r.reason);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey<String>('finni:hearts')), findsNothing);
   });
 }

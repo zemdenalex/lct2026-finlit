@@ -50,8 +50,10 @@ FinniReaction finniStatus(
   required bool living,
   required double tiredBelow,
 }) {
-  if (living && fridgeOf(s).portions == 0) {
-    return const FinniReaction(FinniMood.hungry, 'Хочу есть');
+  // Пустой холодильник — не голод и не штраф (fridge_stock.dart): Финни
+  // доест дома в итогах недели. Строка — факт, без «купи».
+  if (living && s.mealsPerWeek > 0 && fridgeOf(s).portions == 0) {
+    return const FinniReaction(FinniMood.hungry, 'Холодильник пуст');
   }
   if (living && s.energy + 1e-9 < tiredBelow) {
     return const FinniReaction(FinniMood.tired, 'Устал, пора спать');
@@ -83,7 +85,8 @@ FinniReaction? reactionFor(
   final int foodBefore = fridgeOf(before).portions;
   final int foodAfter = fridgeOf(after).portions;
   if (foodBefore > 0 && foodAfter == 0) {
-    return const FinniReaction(FinniMood.hungry, 'Хочу есть — купи еды');
+    return const FinniReaction(
+        FinniMood.hungry, 'Холодильник пуст — доем дома в конце недели');
   }
   if (after.energy < before.energy - 1e-9 && after.energy + 1e-9 < tiredBelow) {
     return const FinniReaction(FinniMood.tired, 'Устал: пора спать');

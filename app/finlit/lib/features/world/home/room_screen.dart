@@ -455,7 +455,8 @@ class _RoomScreenState extends State<RoomScreen>
     _reactionTimer?.cancel();
     setState(() {
       _reaction = r;
-      if (pet) _hearts++;
+      // Реакция мира сменила поглаживание — сердечки уходят вместе с ним.
+      _hearts = pet ? _hearts + 1 : 0;
     });
     _reactionTimer = Timer(time, () {
       if (mounted) {
