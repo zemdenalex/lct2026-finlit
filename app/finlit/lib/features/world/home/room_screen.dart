@@ -16,6 +16,7 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'room_scene.dart';
+import 'room_skins.dart';
 import 'hud_strip.dart';
 import 'hud_chips.dart';
 import 'world_hud.dart';
@@ -501,7 +502,13 @@ class _RoomScreenState extends State<RoomScreen>
     final ResourceSnapshot snap = s.snapshot;
     final WorldProfile profile = s.profile;
     final _NextStep next = _nextStep(s);
-    final List<String> decor = decorToShow(snap.owned);
+    // Скины: выбранный из купленных вариант встаёт последним — на своём месте
+    // показывается он.
+    final Map<String, String> skins = equippedSkins(snap.owned, s.chosenSkins);
+    final List<String> decor = decorToShow(<String>[
+      ...snap.owned.where((String id) => !skins.containsValue(id)),
+      ...skins.values,
+    ]);
 
     // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
     // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
@@ -569,6 +576,7 @@ class _RoomScreenState extends State<RoomScreen>
             petId: snap.activePetId,
             petAwake: _petAwake,
             decorIds: decor,
+            furnitureSkins: furnitureSkins(skins),
             onFinniTap: _tapFinni,
             onPetTap: snap.activePetId == null
                 ? null

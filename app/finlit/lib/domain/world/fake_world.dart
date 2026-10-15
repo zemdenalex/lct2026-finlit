@@ -5,6 +5,7 @@ import '../phrases.dart';
 import 'contract.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
+import 'skin_id.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
 import 'world_config.dart';
@@ -173,6 +174,7 @@ class FakeWorld implements World {
 
   /// Что куплено и на какой неделе.
   final Map<String, int> _owned = <String, int>{};
+  final Map<String, String> _chosenSkins = <String, String>{};
 
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
@@ -385,6 +387,7 @@ class FakeWorld implements World {
         snacksThisWeek: _snacksThisWeek,
         mealsThisWeek: _mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        chosenSkins: Map<String, String>.unmodifiable(_chosenSkins),
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -1383,6 +1386,21 @@ class FakeWorld implements World {
       reasonCode: 'food.chosen',
       reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: $_weeklyBill.',
+    );
+  }
+
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_owned.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    _chosenSkins[object] = itemId;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
     );
   }
 

@@ -1,5 +1,6 @@
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'skin_id.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_mood.dart';
@@ -66,6 +67,9 @@ class WorldState {
 
   /// id вещи → номер недели покупки.
   final Map<String, int> owned = <String, int>{};
+
+  /// Предмет комнаты → выбранный вариант ([WorldChoiceKind.skinChosen]).
+  final Map<String, String> chosenSkins = <String, String>{};
 
   /// Демо «Открыть все профессии» ([WorldDemoKind.unlockAllJobs]): замки
   /// работ сняты. Владение не меняется — скидки транспорта и перков нет.
@@ -245,6 +249,7 @@ class WorldState {
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
+        chosenSkins: Map<String, String>.unmodifiable(chosenSkins),
       );
 
   /// Свернуть журнал с нуля.
@@ -400,6 +405,9 @@ class WorldState {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
       foodId = a['foodId']! as String;
+    } else if (k == WorldChoiceKind.skinChosen) {
+      final String id = a['itemId']! as String;
+      if (skinObject(id) case final String object) chosenSkins[object] = id;
     } else if (k == WorldLedgerKind.parentBonus) {
       parentBonusThisWeek = true;
     } else if (k == WorldDemoKind.unlockAllJobs) {

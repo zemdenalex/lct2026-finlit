@@ -5,6 +5,7 @@ import '../phrases.dart';
 import 'contract.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
+import 'skin_id.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -1409,6 +1410,24 @@ class WorldGame implements World {
       reasonCode: 'food.chosen',
       reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: ${_state.weeklyBill}.',
+    );
+  }
+
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_state.owned.containsKey(itemId)) {
+      return WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    if (_state.chosenSkins[object] != itemId) {
+      _write(WorldChoiceKind.skinChosen, 'skin.chosen',
+          args: <String, Object?>{'itemId': itemId});
+    }
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
     );
   }
 
