@@ -577,6 +577,7 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(v, wants, goal),
       ),
       _Stepper(
@@ -589,6 +590,7 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(needs, v, goal),
       ),
       _Stepper(
@@ -601,6 +603,7 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(needs, wants, v),
       ),
     ];
@@ -618,14 +621,17 @@ class _PlanEditorState extends State<PlanEditor> {
         ),
         const SizedBox(height: Gap.xs),
         if (row)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (int i = 0; i < steppers.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: Gap.xs),
-                Expanded(child: steppers[i]),
+          // Одной высоты (скриншот Саши 15.10: «ЦЕЛЬ» была ниже соседей).
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < steppers.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: Gap.xs),
+                  Expanded(child: steppers[i]),
+                ],
               ],
-            ],
+            ),
           )
         else
           ...steppers,
@@ -674,6 +680,7 @@ class _Stepper extends StatelessWidget {
     required this.canAdd,
     required this.onFull,
     required this.onSet,
+    this.digits = 2,
   });
 
   final String id;
@@ -688,6 +695,10 @@ class _Stepper extends StatelessWidget {
   /// «+», когда раскладывать уже нечего.
   final VoidCallback onFull;
   final ValueChanged<int> onSet;
+
+  /// Цифр в самой большой сумме (всё, что пришло): место под число одно на
+  /// все три конверта — «390» не мельче «10» (скриншот Саши 15.10).
+  final int digits;
 
   static const TextStyle _hintStyle =
       TextStyle(fontSize: 14, height: 1.2, color: WorldColors.textSoft);
@@ -719,7 +730,10 @@ class _Stepper extends StatelessWidget {
             child: Text('$value',
                 maxLines: 1,
                 textAlign: TextAlign.center,
-                style: AppType.number(18, color: WorldColors.text)),
+                // Одна сумма шрифта на все три конверта — по самой длинной
+                // возможной сумме, а не ужатие каждого числа отдельно.
+                style: AppType.number(column && digits >= 3 ? 13 : 18,
+                    color: WorldColors.text)),
           ),
         ),
         _RoundButton(
@@ -733,11 +747,15 @@ class _Stepper extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.xs),
       child: Panel(
-        padding: const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: 2),
+        // Заголовок не на рамке: скругление съедало верхний край «НУЖНО».
+        padding: column
+            ? const EdgeInsets.fromLTRB(Gap.xs, Gap.xs + 2, Gap.xs, Gap.xs)
+            : const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: 2),
         edge: color,
         child: column
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   label,
                   FittedBox(fit: BoxFit.scaleDown, child: buttons),
