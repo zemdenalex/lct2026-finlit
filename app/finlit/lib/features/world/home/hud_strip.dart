@@ -83,10 +83,12 @@ class HudStrip extends StatelessWidget {
                   children: <Widget>[
                     if (leading case final Widget l) ...<Widget>[l, sep()],
                     Expanded(
+                      flex: 4,
                       child: _StripValue(
                         key: const ValueKey<String>('hud:coins'),
                         icon: _icon('hud_coin', Pic.coin, WorldColors.gold),
                         value: '${s.available}',
+                        word: 'монеты',
                         semantic: 'Монет доступно: ${s.available}',
                         onTap: () =>
                             WorldHud.hintCoins(context, coins: s.available),
@@ -94,10 +96,12 @@ class HudStrip extends StatelessWidget {
                     ),
                     sep(),
                     Expanded(
+                      flex: 4,
                       child: _StripValue(
                         key: const ValueKey<String>('hud:energy'),
                         icon: _icon('hud_bolt', Pic.bolt, WorldColors.energy),
                         value: energy,
+                        word: 'энергия',
                         fill: s.energy / WorldHud.energyMax,
                         color: WorldColors.energy,
                         semantic: 'Энергия: $energy из 14',
@@ -107,10 +111,13 @@ class HudStrip extends StatelessWidget {
                     ),
                     sep(),
                     Expanded(
+                      // «настроение» — самое длинное слово полосы.
+                      flex: 5,
                       child: _StripValue(
                         key: const ValueKey<String>('hud:happiness'),
                         icon: _icon('hud_smile', Pic.smile, WorldColors.mood),
                         value: '${s.happiness}',
+                        word: 'настроение',
                         fill: s.happiness / 100,
                         color: WorldColors.mood,
                         semantic: 'Настроение: ${s.happiness} из 100',
@@ -147,13 +154,15 @@ class HudStrip extends StatelessWidget {
   }
 }
 
-/// Одно значение полосы: значок и число, под числом — тонкая полоска
-/// ([fill]), если это шкала. Касание — пояснение.
+/// Одно значение полосы: значок и число, под ним — слово ([word]: три
+/// значения со словами, разбор финала 15.10) и тонкая полоска ([fill]),
+/// если это шкала. Касание — пояснение.
 class _StripValue extends StatelessWidget {
   const _StripValue({
     super.key,
     required this.icon,
     required this.value,
+    required this.word,
     required this.semantic,
     required this.onTap,
     this.fill,
@@ -162,6 +171,7 @@ class _StripValue extends StatelessWidget {
 
   final Widget icon;
   final String value;
+  final String word;
   final String semantic;
   final VoidCallback onTap;
   final double? fill;
@@ -193,19 +203,32 @@ class _StripValue extends StatelessWidget {
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
+                            height: 1.1,
                             shadows: HudStrip.textShadow)),
                   ],
                 ),
               ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(word,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xE6FFFFFF),
+                        shadows: HudStrip.textShadow)),
+              ),
               if (fill case final double f) ...<Widget>[
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 FractionallySizedBox(
                   widthFactor: 0.7,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(3),
                     child: LinearProgressIndicator(
                       value: f.clamp(0.0, 1.0),
-                      minHeight: 5,
+                      minHeight: 4,
                       color: color,
                       backgroundColor: const Color(0x40FFFFFF),
                     ),

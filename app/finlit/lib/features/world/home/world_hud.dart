@@ -148,7 +148,7 @@ class WorldHud extends StatelessWidget {
       icon: Pic.coin,
       iconColor: WorldColors.gold,
       value: '${s.available}',
-      caption: 'есть',
+      caption: 'монеты',
       semantic: 'Монет доступно: ${s.available}',
       onTap: () => hintCoins(context, coins: s.available),
     );
@@ -161,6 +161,7 @@ class WorldHud extends StatelessWidget {
       fill: (s.energy / energyMax).clamp(0.0, 1.0),
       color: WorldColors.energy,
       value: energy,
+      word: 'энергия',
       semantic: 'Энергия: $energy из 14',
       onTap: () => hintEnergy(context, energy: s.energy),
     );
@@ -171,6 +172,7 @@ class WorldHud extends StatelessWidget {
       fill: (s.happiness / 100).clamp(0.0, 1.0),
       color: WorldColors.mood,
       value: '${s.happiness}',
+      word: 'настроение',
       semantic: 'Настроение: ${s.happiness} из 100',
       onTap: () => hintMood(context, mood: s.happiness),
     );
@@ -348,6 +350,7 @@ class _Meter extends StatelessWidget {
     required this.fill,
     required this.color,
     required this.value,
+    required this.word,
     required this.semantic,
     required this.onTap,
   });
@@ -357,6 +360,10 @@ class _Meter extends StatelessWidget {
   final double fill;
   final Color color;
   final String value;
+
+  /// Слово у значка: «энергия», «настроение» (разбор финала 15.10 — не
+  /// одни значки и числа).
+  final String word;
   final String semantic;
   final VoidCallback onTap;
 
@@ -379,15 +386,35 @@ class _Meter extends StatelessWidget {
                 children: <Widget>[
                   Pictogram(icon, size: 18, color: iconColor),
                   const SizedBox(width: Gap.xs),
+                  // Слово над полоской: в узкой ячейке (портрет 360 dp,
+                  // альбомная HUD) оно не режется, как в строку с полоской.
                   Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: fill,
-                        minHeight: 8,
-                        color: color,
-                        backgroundColor: WorldColors.raised,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(word,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.15,
+                                  color: WorldColors.textSoft)),
+                        ),
+                        const SizedBox(height: 2),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: fill,
+                            minHeight: 8,
+                            color: color,
+                            backgroundColor: WorldColors.raised,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: Gap.xs),
