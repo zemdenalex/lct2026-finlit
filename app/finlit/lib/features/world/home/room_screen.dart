@@ -9,6 +9,7 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
+import '../../../core/music.dart';
 import '../joystick.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
@@ -497,6 +498,10 @@ class _RoomScreenState extends State<RoomScreen>
 
     // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
     // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
+    // Читается здесь, а не в itemBuilder: тот строится и в закрывающемся
+    // меню, где искать предков уже нельзя.
+    final ({bool on, Future<void> Function() toggle})? music =
+        musicSwitch(context);
     final List<Widget> tools = <Widget>[
       HelpButton(
         key: const ValueKey<String>('room:help'),
@@ -508,9 +513,31 @@ class _RoomScreenState extends State<RoomScreen>
         icon: const Icon(Icons.more_vert_rounded,
             size: 28, color: WorldColors.text),
         color: WorldColors.panel,
-        onSelected: (String v) =>
-            _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings),
+        onSelected: (String v) {
+          if (v == 'music') {
+            music?.toggle();
+            return;
+          }
+          _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings);
+        },
         itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+          // Выключить мелодию в одно касание из комнаты (финал 15.10);
+          // выбор сохраняется в настройках.
+          if (music case (on: final bool on, toggle: _))
+            PopupMenuItem<String>(
+              key: const ValueKey<String>('room:music'),
+              value: 'music',
+              height: TapSize.min,
+              child: Row(children: <Widget>[
+                Icon(on ? Icons.music_off_rounded : Icons.music_note_rounded,
+                    size: 24, color: WorldColors.text),
+                const SizedBox(width: Gap.sm),
+                Flexible(
+                  child: Text(on ? 'Выключить музыку' : 'Включить музыку',
+                      style: const TextStyle(fontSize: 18)),
+                ),
+              ]),
+            ),
           const PopupMenuItem<String>(
             key: ValueKey<String>('room:adult'),
             value: 'adult',

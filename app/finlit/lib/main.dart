@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'app_state.dart';
+import 'core/music.dart';
 import 'core/speaker.dart';
 import 'data/storage.dart';
 import 'data/world_save.dart';
@@ -53,7 +54,10 @@ Future<void> main() async {
               ),
             ),
           ],
-          child: const FinniApp(),
+          child: BackgroundMusic(
+            sink: AudioplayersSink(),
+            child: const FinniApp(),
+          ),
         ),
       ),
     ),
