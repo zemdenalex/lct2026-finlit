@@ -6,7 +6,7 @@ import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
+import 'fake_world.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/jobs/job_games.dart';

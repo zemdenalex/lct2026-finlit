@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:finlit/data/storage.dart';
-import 'package:finlit/data/world_game_loader.dart';
+import '../../support/world_game_loader.dart';
 import 'package:finlit/domain/ledger/ledger_entry.dart' show LedgerKind;
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';

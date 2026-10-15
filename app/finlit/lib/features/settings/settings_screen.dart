@@ -6,7 +6,7 @@ import '../../core/icons.dart';
 import '../../core/speaker.dart';
 import '../../core/theme.dart';
 import '../../domain/models/profile.dart';
-import '../../routes.dart';
+import '../world/world_routes.dart';
 
 /// Настройки (§3.6).
 ///
@@ -203,7 +203,7 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: 'Переключает игру на отдельный тестовый профиль '
                       'и открывает экран «Проверка». Игру ребёнка не трогает: '
                       'она ждёт на своём месте.',
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.demo),
+                  onTap: () => Navigator.pushNamed(context, WorldRoutes.demo),
                 ),
                 // Экран внутри приложения, а не ссылка наружу, — §3.5 соблюдён.
                 _InfoRow(

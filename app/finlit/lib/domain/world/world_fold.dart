@@ -119,6 +119,9 @@ class WorldState {
   int day = 0;
   int lastTapDay = -1;
 
+  /// Игровой день последнего +😊 за касание Финни.
+  int lastFinniPetDay = -1;
+
   /// [day] в начале этой недели: игровых дней недели = [day] − это.
   int dayAtWeekStart = 0;
 
@@ -375,6 +378,8 @@ class WorldState {
       depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.petTapHappiness) {
       lastTapDay = day;
+    } else if (k == WorldLedgerKind.finniPetted) {
+      lastFinniPetDay = day;
     } else if (k == LedgerKind.purchase) {
       if (a['itemId'] == config.snackId) snacksThisWeek++;
     } else if (k == WorldLedgerKind.lessonChoice) {

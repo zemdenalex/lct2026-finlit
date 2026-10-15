@@ -406,6 +406,7 @@ class EconomyContent {
     required this.petsHappinessTotalCap,
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
+    required this.finniPetHappiness,
     required this.pets,
     required this.transport,
     required this.tech,
@@ -484,6 +485,9 @@ class EconomyContent {
   final int petsHappinessTotalCap;
   final bool petsOneActive;
   final int petDailyTouchHappiness;
+
+  /// `happiness.finni_pet`.
+  final int finniPetHappiness;
   final List<PetOption> pets;
   final TransportRule transport;
 
@@ -953,6 +957,7 @@ EconomyContent _parseEconomy(_Node r) {
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
+    finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
     transport: transport,
     tech: tech,

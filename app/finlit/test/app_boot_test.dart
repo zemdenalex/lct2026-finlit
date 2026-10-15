@@ -2,8 +2,6 @@ import 'package:finlit/app.dart';
 import 'package:finlit/app_state.dart';
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/features/home/home_screen.dart';
-import 'package:finlit/features/onboarding/onboarding_screen.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
@@ -64,8 +62,6 @@ void main() {
     await _launch(tester, const OnboardingProgress());
     expect(find.byType(BootScreen), findsNothing);
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
-    expect(find.byType(OnboardingScreen), findsNothing);
-    expect(find.byType(HomeScreen), findsNothing);
   });
 
   // Ловит ещё: раздел взрослого (ТЗ 2.5.12, а через него режим проверки
@@ -79,7 +75,6 @@ void main() {
             step: OnboardingProgress.stepDone, nickname: 'Кот'));
     expect(find.byType(BootScreen), findsNothing);
     expect(find.byType(RoomScreen), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
     await _step(tester);

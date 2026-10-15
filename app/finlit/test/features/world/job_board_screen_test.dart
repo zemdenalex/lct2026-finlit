@@ -1,6 +1,6 @@
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/fake_world.dart';
+import '../../support/fake_world.dart';
 import 'package:finlit/features/world/jobs/board/job_offer_card.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';

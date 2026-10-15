@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -60,7 +61,8 @@ class WorldDemoScreen extends StatefulWidget {
     (WorldRoutes.review, 'S11 · Итоги недели'),
     (WorldRoutes.adult, 'S14 · Взрослым'),
     (WorldRoutes.settings, 'S15 · Настройки'),
-    (WorldRoutes.sprites, 'Спрайты (разработка)'),
+    // Отладочный экран — только в debug-сборке, в релизе его нет.
+    if (kDebugMode) (WorldRoutes.sprites, 'Спрайты (разработка)'),
   ];
 
   @override

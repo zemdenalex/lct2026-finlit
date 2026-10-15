@@ -73,6 +73,8 @@ MoodReason moodReasonFor({
         const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>
         const MoodReason('mood.pet', 'Питомец рядом — Финни веселее.'),
+      'finni.pet' =>
+        const MoodReason('mood.petted', 'Финни погладили — ему приятно.'),
       'meal.eaten' => up
           ? const MoodReason(
               'mood.meal', 'Финни вкусно поел — настроение лучше.')

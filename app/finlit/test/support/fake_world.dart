@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 
-import '../ledger/ledger_entry.dart' show LedgerKind;
-import '../phrases.dart';
-import 'contract.dart';
-import 'lesson_rules.dart';
-import 'onboarding_keeper.dart';
-import 'week_history.dart';
-import 'world_catalog.dart';
-import 'world_config.dart';
-import 'world_mood.dart';
+import 'package:finlit/domain/ledger/ledger_entry.dart' show LedgerKind;
+import 'package:finlit/domain/phrases.dart';
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/lesson_rules.dart';
+import 'package:finlit/domain/world/onboarding_keeper.dart';
+import 'package:finlit/domain/world/week_history.dart';
+import 'package:finlit/domain/world/world_catalog.dart';
+import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/domain/world/world_mood.dart';
 
 /// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
 ///
@@ -211,6 +211,7 @@ class FakeWorld implements World {
   int _day = 0;
   int _dayAtWeekStart = 0;
   int _lastTapDay = -1;
+  int _lastFinniPetDay = -1;
 
   // Переходит на следующую неделю.
   double _carryEnergy = 0;
@@ -1711,6 +1712,25 @@ class FakeWorld implements World {
           : '${l.title} — Финни отдохнул.$tail',
       coins: -l.price,
       energy: -cost,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult petFinni() {
+    if (_lastFinniPetDay == _day) {
+      return const WorldResult(
+          ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
+    }
+    _lastFinniPetDay = _day;
+    final int before = _happiness;
+    _happiness = (_happiness + 1).clamp(0, 100);
+    _moodCause('finni.pet', _happiness - before);
+    _write(WorldLedgerKind.finniPetted, 'Финни погладили: +1 😊');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'finni.pet',
+      reason: 'Финни приятно — настроение чуть лучше.',
       happiness: _happiness - before,
     );
   }

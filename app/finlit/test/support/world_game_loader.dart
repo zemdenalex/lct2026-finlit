@@ -1,10 +1,10 @@
-import '../domain/world/world_config.dart';
-import '../domain/world/world_game.dart';
-import 'content_loader.dart' show ReadAsset;
-import 'onboarding_store.dart';
-import 'storage.dart';
-import 'world_config_from_content.dart';
-import 'world_content.dart';
+import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/data/content_loader.dart' show ReadAsset;
+import 'package:finlit/data/onboarding_store.dart';
+import 'package:finlit/data/storage.dart';
+import 'package:finlit/data/world_config_from_content.dart';
+import 'package:finlit/data/world_content.dart';
 
 /// Настоящий мир из файлов: `assets/content/world/*.json` → [WorldConfig] →
 /// [WorldGame] (карточки A11, A14).

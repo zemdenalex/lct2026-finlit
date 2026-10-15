@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -74,7 +75,9 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.event: (_) => const WorldTheme(child: EventScreen()),
   WorldRoutes.review: (_) => const WorldTheme(child: WeekReviewScreen()),
   WorldRoutes.history: (_) => const WorldTheme(child: HistoryScreen()),
-  WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
+  // Отладочный экран — только в debug-сборке, в релизе маршрута нет.
+  if (kDebugMode)
+    WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
