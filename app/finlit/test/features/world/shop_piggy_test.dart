@@ -5,6 +5,7 @@ import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,7 +75,7 @@ void main() {
       await _pump(tester, const PiggyScreen(), w);
       final Finder f = find.byKey(const ValueKey<String>('perk:tech_laptop'));
       await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
-      expect(tester.widget<Text>(f).data,
+      expect(tester.widget<PicText>(f).text,
           allOf(contains('Программист'), contains('Окупится примерно за')));
       expect(tester.takeException(), isNull);
     });

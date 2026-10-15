@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/goal_eta.dart';
+import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -526,7 +527,9 @@ class _GoalRow extends StatelessWidget {
                   else if (e.perk case final String perk)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
-                      child: Text(perk,
+                      // PicText: «смены на ⚡ легче» — значок приложения, а
+                      // не пустое место там, где в шрифте нет эмодзи.
+                      child: PicText(perk,
                           key: ValueKey<String>('perk:${e.id}'),
                           style: kitSoft),
                     ),
