@@ -868,7 +868,7 @@ def run_slot_sim(sim: dict, rng: random.Random) -> tuple[int, int, int | None]:
     """One 'pretend' run of the slot machine task. Returns (spent, won, accessory_spin)."""
     spent = won = 0
     acc_spin = None
-    ra = sim["rare_accessory"]
+    ra = sim.get("rare_accessory")  # optional: the shipped event has no prize at all
     for spin in range(1, sim["spins"] + 1):
         spent += sim["virtual_price_per_spin"]
         roll, acc, win = rng.random(), 0.0, 0
@@ -878,7 +878,7 @@ def run_slot_sim(sim: dict, rng: random.Random) -> tuple[int, int, int | None]:
                 win = row["coins"]
                 break
         won = min(won + win, int(spent * sim["max_win_share"]))
-        if acc_spin is None and spin >= ra["min_spin"]:
+        if ra and acc_spin is None and spin >= ra["min_spin"]:
             if rng.random() < ra["chance"] or spin >= ra["guaranteed_by_spin"]:
                 acc_spin = spin
     return spent, won, acc_spin
@@ -902,7 +902,9 @@ def slot_checks(events, runs: int, seed: int) -> tuple[list[str], str]:
         won_sum += won
         if spent - won < won:
             bad_loss += 1
-        if acc_spin is None or not (ACCESSORY_WINDOW[0] <= acc_spin <= ACCESSORY_WINDOW[1]):
+        if "rare_accessory" not in sim:
+            pass  # no prize: nothing to check
+        elif acc_spin is None or not (ACCESSORY_WINDOW[0] <= acc_spin <= ACCESSORY_WINDOW[1]):
             bad_acc += 1
         else:
             acc_spins.append(acc_spin)
@@ -911,8 +913,9 @@ def slot_checks(events, runs: int, seed: int) -> tuple[list[str], str]:
     if bad_acc:
         problems.append(f"автомат: в {bad_acc} из {runs} прогонов аксессуар выпал вне [3..15]")
     info = (f"Симуляция автомата ({runs} прогонов по {sim['spins']}): в среднем потрачено бы {spent_sum / runs:.0f}, "
-            f"выиграно бы {won_sum / runs:.0f}; проигрыш ≥ выигрыша — {runs - bad_loss}/{runs}; "
-            f"аксессуар в [3..15] — {runs - bad_acc}/{runs}, в среднем на {sum(acc_spins) / max(1, len(acc_spins)):.1f}-м вращении")
+            f"выиграно бы {won_sum / runs:.0f}; проигрыш ≥ выигрыша — {runs - bad_loss}/{runs}; " +
+            (f"аксессуар в [3..15] — {runs - bad_acc}/{runs}, в среднем на {sum(acc_spins) / max(1, len(acc_spins)):.1f}-м вращении"
+             if "rare_accessory" in sim else "приза нет — только счёт «потрачено бы / выиграно бы»"))
     return problems, info
 
 
