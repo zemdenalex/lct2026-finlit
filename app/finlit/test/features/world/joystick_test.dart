@@ -412,10 +412,15 @@ void main() {
       ]) {
         final Finder label =
             find.descendant(of: near, matching: find.textContaining(word));
-        final Rect thing = tester.getRect(find.byKey(ValueKey<String>(key)));
+        Rect thing = tester.getRect(find.byKey(ValueKey<String>(key)));
         for (int i = 0; i < 60 && label.evaluate().isEmpty; i++) {
+          // Камера идёт за Финни — считать в комнате (от двери), не на экране.
+          thing = tester.getRect(find.byKey(ValueKey<String>(key)));
+          final Offset door = tester
+              .getRect(find.byKey(const ValueKey<String>('room:door')))
+              .topLeft;
           // К месту у предмета — низ по центру, там и стоят.
-          final Offset d = thing.bottomCenter - feet(tester);
+          final Offset d = (thing.bottomCenter - door) - inRoom(tester);
           if (d.distance < 1) break;
           final TestGesture g = await hold(tester, d / d.distance, 100);
           await g.up();

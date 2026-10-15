@@ -189,9 +189,17 @@ class _RoomScreenState extends State<RoomScreen>
         Alignment.bottomLeft
       ),
     ];
+    // И не на свободном месте под палец для джойстика: камера (комната по
+    // высоте, 15.10) чаще ставит Финни в верхний угол, и кнопка уходила
+    // вниз — под палец, которым ведут Финни.
+    final Rect? stick = _stickRect;
     final (Rect r, Alignment a) = spots.firstWhere(
-        ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
-        orElse: () => spots.first);
+        ((Rect, Alignment) s) =>
+            (finni == null || !s.$1.overlaps(finni)) &&
+            (stick == null || !s.$1.overlaps(stick)),
+        orElse: () => spots.firstWhere(
+            ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
+            orElse: () => spots.first));
     return Positioned.fromRect(
       rect: r,
       child: Align(
@@ -575,6 +583,8 @@ class _RoomScreenState extends State<RoomScreen>
             fridge: fridgeOf(snap),
             // Магазин открывается на вкладке «Еда» (initialTab 0).
             onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+            // Кнопка у края (камера): Финни подходит, камера за ним.
+            onWalkTo: (String id) => _walkThen(id, () {}),
             finniNear: _near,
             walkTime: RoomScene.roomWalk,
             finniFree: _free,
