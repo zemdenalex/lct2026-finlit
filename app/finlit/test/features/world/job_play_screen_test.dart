@@ -307,16 +307,23 @@ void main() {
             .top));
     expect(find.byKey(const ValueKey<String>('job:slider')), findsNothing);
     expect(find.byKey(const ValueKey<String>('job:toPiggy')), findsNothing);
-    // Урок обязателен (Денис 29.09): до ответа уйти нельзя — ни «Назад»,
-    // ни «К доске работ», ни «Домой».
-    for (final String k in <String>['job:back', 'job:toBoard', 'job:toRoom']) {
-      final Widget b = tester.widget(find.byKey(ValueKey<String>(k)));
-      final VoidCallback? on = switch (b) {
-        final IconButton x => x.onPressed,
-        final ButtonStyleButton x => x.onPressed,
-        _ => () {},
-      };
-      expect(on, isNull, reason: '$k до ответа на урок');
+    // Урок обязателен (Денис 29.09): до ответа уйти нельзя. Но кнопки
+    // выхода не гаснут (баг-репорт 15.10: «кнопки не работают, только
+    // перезапуск») — ведут к уроку и говорят, что сделать.
+    expect(
+        find.byKey(const ValueKey<String>('job:lessonFirst')), findsOneWidget);
+    final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    for (final String k in <String>['job:toRoom', 'job:toBoard', 'job:back']) {
+      final Finder b = find.byKey(ValueKey<String>(k));
+      await tester.ensureVisible(b);
+      await tester.pumpAndSettle();
+      await tester.tap(b);
+      await tester.pumpAndSettle();
+      expect(find.byType(JobPlayScreen), findsOneWidget, reason: '$k увёл');
+      final Rect title =
+          tester.getRect(find.byKey(const ValueKey<String>('lesson:title')));
+      expect(title.top >= 0 && title.top < screen.height, isTrue,
+          reason: '$k: урок не на экране ($title)');
     }
     final Finder choice = find.byKey(const ValueKey<String>('lesson:cushion'));
     await tester.ensureVisible(choice);
