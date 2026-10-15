@@ -125,6 +125,27 @@ World _decorated() {
   return w;
 }
 
+/// Купленный вид мебели (финал 15.10, критерии комнаты): автопилот копит,
+/// неделя спланирована в «хочу», куплены кровать, стол и тумба.
+World _looks() {
+  final WorldGame w = contentWorld();
+  WorldAutopilot(w).playToStage(WorldStage.town);
+  WorldAutopilot(w).playWeeks(3);
+  if (w.phase == WeekPhase.review) w.payBills();
+  if (w.phase == WeekPhase.weekStart) w.startWeek();
+  if (w.phase == WeekPhase.planning) {
+    w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
+  }
+  for (final String id in <String>[
+    'skin_cabinet__19a',
+    'skin_desk__10a',
+    'skin_bed__4a',
+  ]) {
+    w.buy(id);
+  }
+  return w;
+}
+
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
 
@@ -152,6 +173,7 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's01-room-decor': (const RoomScreen(), _decorated),
+  's01-room-looks': (const RoomScreen(), _looks),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как

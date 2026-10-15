@@ -840,20 +840,22 @@ class RoomScene extends StatelessWidget {
     }
 
     final bool drawFurniture = lay != null && !lay.backgroundHasFurniture;
-    // Купленный вид мебели: накрывает нарисованный предмет целиком (с запасом
-    // 5 %), низом по центру места.
-    Widget? skinAt(String slot, Rect Function(Rect) onScreen) {
+    // Купленный вид мебели: вписан в место нарисованного предмета (низом по
+    // центру), не шире и не выше его — масштаб тот же, что у мебели фона,
+    // и соседей он не накрывает (К2, К3). Остаток места закрыт пустой
+    // комнатой (К1).
+    Widget? skinAt(String slot, Rect Function(Rect) onScreen,
+        {String layer = ''}) {
       final String? id = furnitureSkins[slot];
       final Rect? place = slots.furniture[slot];
       final String? path = id == null ? null : reg?.item(id);
       final Size? size = id == null ? null : reg?.itemSize(id);
       if (path == null || place == null || size == null) return null;
       final Rect r = onScreen(place);
-      final double sc =
-          math.max(r.width / size.width, r.height / size.height) * 1.05;
+      final double sc = math.min(r.width / size.width, r.height / size.height);
       final double w = size.width * sc, hh = size.height * sc;
       return _furniture(
-        'skin:$slot',
+        'skin:$slot$layer',
         path,
         Rect.fromLTWH(r.center.dx - w / 2, r.bottom - hh, w, hh),
       );
@@ -895,7 +897,8 @@ class RoomScene extends StatelessWidget {
               r.width * k,
               r.height * k,
             );
-        Widget? skin(String slot) => skinAt(slot, onScreen);
+        Widget? skin(String slot, {String layer = ''}) =>
+            skinAt(slot, onScreen, layer: layer);
 
         Widget at(String slot, Widget child) {
           final Offset o = slots.slot(slot);
@@ -1218,7 +1221,9 @@ class RoomScene extends StatelessWidget {
                           _backgroundCut(
                             'empty:$id',
                             empty,
-                            onScreen(f),
+                            // С запасом: нарисованная мебель чуть вылезает
+                            // из места (tools/room_empty.py, GROW).
+                            onScreen(f.inflate(slots.size.width * 0.025)),
                             Rect.fromLTWH(left, top, rw, rh),
                             k,
                           ),
@@ -1310,7 +1315,8 @@ class RoomScene extends StatelessWidget {
                 // на своём месте поверх Финни, когда он за ними (глубина).
                 if (lay != null && lay.backgroundHasFurniture)
                   for (final String id in <String>['bed', 'desk_chair'])
-                    if (skin(id) case final Widget w)
+                    // Тот же вид поверх Финни, когда он за предметом.
+                    if (skin(id, layer: ':front') case final Widget w)
                       w
                     else if (slots.furniture[id] case final Rect f)
                       _backgroundCut(
