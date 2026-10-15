@@ -501,7 +501,7 @@ class _RoomScreenState extends State<RoomScreen>
       tiredBelow: s.world.cheapestActionEnergy,
     ).mood;
     final String line = r.happiness > 0
-        ? '${r.reason} +${r.happiness} 😊'
+        ? '${r.reason}\n+${r.happiness} 😊'
         : r.reason;
     _react(FinniReaction(mood, line), time: reasonTime, pet: true);
   }
