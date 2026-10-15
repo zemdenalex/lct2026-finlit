@@ -407,6 +407,9 @@
       "screen": "S1",
       "stage": "village",
       "default": "hires/room/gen-village@3x.png",
+      "variants": {
+        "front": "hires/room/front-gen-village@3x.png"
+      },
       "size_px": [
         368,
         368
@@ -420,6 +423,9 @@
       "screen": "S1",
       "stage": "town",
       "default": "hires/room/gen-town@3x.png",
+      "variants": {
+        "front": "hires/room/front-gen-town@3x.png"
+      },
       "size_px": [
         368,
         368
@@ -433,6 +439,9 @@
       "screen": "S1",
       "stage": "moscow",
       "default": "hires/room/gen-moscow@3x.png",
+      "variants": {
+        "front": "hires/room/front-gen-moscow@3x.png"
+      },
       "size_px": [
         368,
         368

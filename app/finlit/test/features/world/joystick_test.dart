@@ -82,8 +82,10 @@ void main() {
     int finni = -1, front = -1;
     for (int i = 0; i < stack.children.length; i++) {
       final Key? k = stack.children[i].key;
-      // Передний план: прежний слой `front` или кровать общей раскладки.
+      // Передний план: прежний слой `front`, кровать общей раскладки
+      // прямоугольником или по форме (`room:front:shape`, 15.10).
       if (k == const ValueKey<String>('room:front') ||
+          k == const ValueKey<String>('room:front:shape') ||
           k == const ValueKey<String>('room:furniture:bed')) {
         front = i;
       }

@@ -1164,13 +1164,27 @@ class RoomScene extends StatelessWidget {
                 for (final String id in <String>['bed', 'desk_chair'])
                   if (sprite(id) case final String path)
                     _furniture(id, path, onScreen(slots.furniture[id]!)),
-              // Готовый фон с мебелью: кровать и стол — вырезка того же фона
-              // на своём месте поверх Финни, когда он за ними (глубина).
+              // Готовый фон с мебелью: кровать и стол поверх Финни, когда он за
+              // ними (глубина). По форме предметов (`front`, tools/
+              // room_front.py), а не прямоугольником места: прямоугольник
+              // держит и пол вокруг кровати, и Финни рядом с ней терял
+              // туловище до шеи (баг-репорт из чата задачи, 15.10).
               if (lay != null && lay.backgroundHasFurniture)
-                for (final String id in <String>['bed', 'desk_chair'])
-                  if (slots.furniture[id] case final Rect f)
-                    _backgroundCut(id, bg!, onScreen(f),
-                        Rect.fromLTWH(left, top, rw, rh), k),
+                if (reg?.room(id: lay.background, variant: 'front')
+                    case final String shape)
+                  Positioned(
+                    key: const ValueKey<String>('room:front:shape'),
+                    left: left,
+                    top: top,
+                    width: rw,
+                    height: rh,
+                    child: IgnorePointer(child: PixelImage(shape, scale: k)),
+                  )
+                else
+                  for (final String id in <String>['bed', 'desk_chair'])
+                    if (slots.furniture[id] case final Rect f)
+                      _backgroundCut(id, bg!, onScreen(f),
+                          Rect.fromLTWH(left, top, rw, rh), k),
               if (front != null && placed.isNotEmpty)
                 Positioned(
                   key: const ValueKey<String>('room:front'),
