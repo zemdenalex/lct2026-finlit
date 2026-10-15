@@ -63,8 +63,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   void _toLesson() {
     final BuildContext? c = _lessonAnchor.currentContext;
     if (c != null) {
+      // Низ вариантов — у низа экрана: видны все варианты (и над ними —
+      // сколько поместится от вопроса).
       Scrollable.ensureVisible(c,
-          duration: context.motion(Motion.state), alignment: 0.1);
+          duration: context.motion(Motion.state), alignment: 1);
     }
   }
 
@@ -147,31 +149,40 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final LessonOffer? l = world.pendingLesson;
     if (l == null || l.jobId != jobId) return const <Widget>[];
     return <Widget>[
-      KeyedSubtree(
-        key: _lessonAnchor,
-        child: Text(l.title,
-            key: const ValueKey<String>('lesson:title'),
-            style: Theme.of(context).textTheme.titleMedium),
-      ),
+      Text(l.title,
+          key: const ValueKey<String>('lesson:title'),
+          style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: Gap.xs),
       Text(l.situation,
           key: const ValueKey<String>('lesson:situation'),
           style: gameText(context)),
       const SizedBox(height: Gap.sm),
-      for (final LessonChoiceView c in l.choices) ...<Widget>[
-        OutlinedButton(
-          key: ValueKey<String>('lesson:${c.id}'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.min),
-              alignment: Alignment.centerLeft,
-              side: const BorderSide(color: WorldColors.needs, width: 2)),
-          onPressed: c.available ? () => _chooseLesson(c.id) : null,
-          child: PicText(
-              c.preview.isEmpty ? c.label : '${c.label} (${c.preview.text})',
-              style: const TextStyle(fontSize: 16)),
+      // Варианты — одним блоком: к нему прокручивают кнопки выхода, и
+      // на экране оказываются все варианты, а не только заголовок.
+      KeyedSubtree(
+        key: _lessonAnchor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final LessonChoiceView c in l.choices) ...<Widget>[
+              OutlinedButton(
+                key: ValueKey<String>('lesson:${c.id}'),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min),
+                    alignment: Alignment.centerLeft,
+                    side: const BorderSide(color: WorldColors.needs, width: 2)),
+                onPressed: c.available ? () => _chooseLesson(c.id) : null,
+                child: PicText(
+                    c.preview.isEmpty
+                        ? c.label
+                        : '${c.label} (${c.preview.text})',
+                    style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: Gap.xs),
+            ],
+          ],
         ),
-        const SizedBox(height: Gap.xs),
-      ],
+      ),
       const SizedBox(height: Gap.sm),
     ];
   }

@@ -320,10 +320,10 @@ void main() {
       await tester.tap(b);
       await tester.pumpAndSettle();
       expect(find.byType(JobPlayScreen), findsOneWidget, reason: '$k увёл');
-      final Rect title =
-          tester.getRect(find.byKey(const ValueKey<String>('lesson:title')));
-      expect(title.top >= 0 && title.top < screen.height, isTrue,
-          reason: '$k: урок не на экране ($title)');
+      final Rect last =
+          tester.getRect(find.byKey(const ValueKey<String>('lesson:treat')));
+      expect(last.top >= 0 && last.bottom <= screen.height, isTrue,
+          reason: '$k: варианты урока не на экране ($last)');
     }
     final Finder choice = find.byKey(const ValueKey<String>('lesson:cushion'));
     await tester.ensureVisible(choice);
@@ -344,6 +344,59 @@ void main() {
     expect((toBoard as ButtonStyleButton).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
+
+  // Баг-репорт из чата задачи (15.10, скриншот садовника): «вернуться с
+  // работы не можешь, кнопки не работают — только перезапуск». Состояние
+  // со скриншота: садовник, хорошая смена, урок ждёт ответа. Уронит: выход
+  // не открывается после любого из трёх ответов, или до ответа кнопка
+  // выхода молчит, а не ведёт к уроку.
+  for (final String answer in <String>['tenth', 'third', 'none']) {
+    testWidgets('садовник: урок «$answer» открывает выход',
+        (WidgetTester tester) async {
+      final World world = _living(worldKinds.last); // мир из content/
+      ok(world.demoUnlockAllJobs());
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('gardener')),
+          world: world);
+      await _tap(tester, 'job:start');
+      for (int turn = 0; turn < contentJobGames.gardener.calmTurns; turn++) {
+        for (int i = 0; i < contentJobGames.gardener.beds; i++) {
+          for (final String label in <String>['Полей!', 'Поникла']) {
+            if (find
+                .byKey(ValueKey<String>('gardener:bed:$i:$label'))
+                .evaluate()
+                .isNotEmpty) {
+              await _tap(tester, 'gardener:bed:$i');
+              break;
+            }
+          }
+        }
+        await _tap(tester, 'gardener:next');
+      }
+      await _tap(tester, 'gardener:done');
+      expect(world.pendingLesson?.jobId, 'gardener', reason: 'настройка');
+      // До ответа: «Домой» ведёт к уроку, а не молчит.
+      final Finder home = find.byKey(const ValueKey<String>('job:toRoom'));
+      await tester.ensureVisible(home);
+      await tester.pumpAndSettle();
+      await tester.tap(home);
+      await tester.pumpAndSettle();
+      expect(find.byType(JobPlayScreen), findsOneWidget);
+      final Finder choice = find.byKey(ValueKey<String>('lesson:$answer'));
+      final Rect seen = tester.getRect(choice);
+      final double screenH =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      expect(seen.top >= 0 && seen.bottom <= screenH, isTrue,
+          reason: 'после «Домой» вариант урока целиком на экране: $seen');
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(world.pendingLesson, isNull);
+      final Widget b = tester.widget(home);
+      expect((b as ButtonStyleButton).onPressed, isNotNull);
+      expect(
+          find.byKey(const ValueKey<String>('job:lessonFirst')), findsNothing);
+    });
+  }
 
   for (final WorldKind kind in worldKinds) {
     // Ловит: ползунок с итога смены убрали, а отложить на цель руками
