@@ -927,6 +927,13 @@ class RoomScene extends StatelessWidget {
         // Копилка: в арте города и Москвы она на полке; в деревне — на комоде.
         final bool piggyOnDresser =
             !slots.taps.containsKey('piggy') && placed.containsKey('dresser');
+        // Форма кровати и стола из готового фона (одна картинка на обе вещи,
+        // вокруг них прозрачно; tools/room_front.py).
+        final String? frontShape = lay != null && lay.backgroundHasFurniture
+            ? reg?.room(id: lay.background, variant: 'front')
+            : null;
+        final bool frontSkinned = furnitureSkins.containsKey('bed') ||
+            furnitureSkins.containsKey('desk_chair');
 
         // Предмет в фокусе — в px фона; Финни встаёт сбоку от него, со
         // стороны своего места, и не выходит за края сцены.
@@ -1311,21 +1318,48 @@ class RoomScene extends StatelessWidget {
                   for (final String id in <String>['bed', 'desk_chair'])
                     if (sprite(id) case final String path)
                       _furniture(id, path, onScreen(slots.furniture[id]!)),
-                // Готовый фон с мебелью: кровать и стол — вырезка того же фона
-                // на своём месте поверх Финни, когда он за ними (глубина).
-                if (lay != null && lay.backgroundHasFurniture)
+                // Готовый фон с мебелью: кровать и стол поверх Финни, когда он
+                // за ними (глубина). Без купленных видов — по форме предметов
+                // (`front`, tools/room_front.py), а не прямоугольником места:
+                // прямоугольник держит и пол вокруг кровати, и Финни рядом с
+                // ней терял туловище до шеи (баг-репорт из чата задачи, 15.10).
+                // Куплен вид одной из вещей — форму целиком не рисуем
+                // (нарисованная кровать легла бы поверх купленной): каждая
+                // не купленная вещь — своей формой, вырезанной по её месту.
+                if (frontShape != null && !frontSkinned)
+                  Positioned(
+                    key: const ValueKey<String>('room:front:shape'),
+                    left: left,
+                    top: top,
+                    width: rw,
+                    height: rh,
+                    child: IgnorePointer(
+                      child: PixelImage(frontShape, scale: k),
+                    ),
+                  )
+                else if (lay != null && lay.backgroundHasFurniture)
                   for (final String id in <String>['bed', 'desk_chair'])
                     // Тот же вид поверх Финни, когда он за предметом.
                     if (skin(id, layer: ':front') case final Widget w)
                       w
                     else if (slots.furniture[id] case final Rect f)
-                      _backgroundCut(
-                        id,
-                        bg!,
-                        onScreen(f),
-                        Rect.fromLTWH(left, top, rw, rh),
-                        k,
-                      ),
+                      frontShape != null
+                          ? _backgroundCut(
+                              'shape:$id',
+                              frontShape,
+                              // С запасом, как пустая комната под видом:
+                              // нарисованная мебель чуть вылезает из места.
+                              onScreen(f.inflate(slots.size.width * 0.025)),
+                              Rect.fromLTWH(left, top, rw, rh),
+                              k,
+                            )
+                          : _backgroundCut(
+                              id,
+                              bg!,
+                              onScreen(f),
+                              Rect.fromLTWH(left, top, rw, rh),
+                              k,
+                            ),
                 if (front != null && placed.isNotEmpty)
                   Positioned(
                     key: const ValueKey<String>('room:front'),

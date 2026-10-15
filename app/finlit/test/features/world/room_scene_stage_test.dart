@@ -82,8 +82,9 @@ void main() {
           .widgetList<PixelImage>(find.byType(PixelImage))
           .map((PixelImage p) => p.path ?? '')
           .toList();
-      // Мебель в готовом фоне: кровать — его вырезка поверх Финни.
-      expect(find.byKey(const ValueKey<String>('room:furniture:bed')),
+      // Мебель в готовом фоне: кровать — его вырезка поверх Финни, по
+      // форме предметов (15.10: прямоугольник накрывал Финни полом).
+      expect(find.byKey(const ValueKey<String>('room:front:shape')),
           findsOneWidget,
           reason: 'кровать нарисована — иначе проверка пустая: $paths');
       expect(

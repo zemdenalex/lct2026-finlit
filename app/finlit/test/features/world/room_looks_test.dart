@@ -171,4 +171,59 @@ void main() {
       expect(idx('empty:$slot'), lessThan(idx('skin:$slot')), reason: slot);
     }
   });
+
+  // Слияние bed-depth и видов. Уронит: форма нарисованных кровати и стола
+  // (одна картинка на обе) рисуется поверх купленной вещи — старая видна над
+  // новой; или не купленная вещь режется прямоугольником места — Финни у неё
+  // опять теряет туловище (баг-репорт 15.10). [shapes] — какие вещи идут
+  // своей формой по месту; `*` — форма целиком.
+  for (final (String name, Map<String, String> skins, Set<String> shapes)
+      in <(String, Map<String, String>, Set<String>)>[
+    ('без видов — форма целиком', <String, String>{}, <String>{'*'}),
+    (
+      'куплена кровать — стол своей формой',
+      <String, String>{'bed': 'skin_bed__4a'},
+      <String>{'desk_chair'},
+    ),
+    (
+      'куплен стол — кровать своей формой',
+      <String, String>{'desk_chair': 'skin_desk__10a'},
+      <String>{'bed'},
+    ),
+  ]) {
+    testWidgets('глубина: $name', (WidgetTester tester) async {
+      late RoomArt art;
+      await tester.runAsync(() async => art = await RoomArt.load());
+      await tester.pumpWidget(MediaQuery(
+        data:
+            const MediaQueryData(size: Size(640, 360), disableAnimations: true),
+        child: MaterialApp(
+          home: SizedBox(
+            width: 640,
+            height: 360,
+            child: RoomScene(
+              art: art,
+              stage: WorldStage.town,
+              species: 'finni-a2',
+              idleTag: 'idle-1',
+              finniName: 'Финни',
+              happiness: 60,
+              furnitureSkins: skins,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(find.byKey(const ValueKey<String>('room:front:shape')),
+          shapes.contains('*') ? findsOneWidget : findsNothing);
+      for (final String id in <String>['bed', 'desk_chair']) {
+        expect(find.byKey(ValueKey<String>('room:furniture:shape:$id')),
+            shapes.contains(id) ? findsOneWidget : findsNothing,
+            reason: '$id: форма по месту');
+        // Прямоугольник фона (старый срез) — нигде, раз форма есть.
+        expect(find.byKey(ValueKey<String>('room:furniture:$id')), findsNothing,
+            reason: '$id: срез прямоугольником');
+      }
+    });
+  }
 }
