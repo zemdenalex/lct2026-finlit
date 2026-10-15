@@ -295,6 +295,7 @@ class WorldConfig {
     this.goalReachedBonus = 10,
     this.petsHappinessCap = 14,
     this.petTapHappiness = 1,
+    this.finniPetHappiness = 1,
     this.familyHelpHappiness = -6,
     this.simpleFoodId = 'food_simple',
     this.startFoodId = 'food_simple',
@@ -398,6 +399,9 @@ class WorldConfig {
   final int goalReachedBonus;
   final int petsHappinessCap;
   final int petTapHappiness;
+
+  /// `happiness.finni_pet`: 😊 за первое касание Финни в игровой день.
+  final int finniPetHappiness;
 
   /// `shortfall_rule.order[family_help].happiness`.
   final int familyHelpHappiness;

@@ -507,6 +507,10 @@ def simulate(eco: Economy, style_id: str, weeks: int, seed: int, verbose: bool =
         if st.pets:
             days = shifts + sum(1 for b in bought if b in eco.leisure)
             hap_week += eco.raw["pets"]["daily_touch_happiness"] * days
+        # --- Finni petted (Denis 16.10): the first touch of each game day gives 😊. Every style pets him daily —
+        # the upper bound, so the snowball checks below see the most joy this rule can add.
+        days = shifts + sum(1 for b in bought if b in eco.leisure)
+        hap_week += eco.hap.get("finni_pet", 0) * days
 
         # --- week end: sleep or exhausted
         cheapest = min(

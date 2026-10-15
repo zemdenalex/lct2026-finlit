@@ -1808,6 +1808,22 @@ class WorldGame implements World {
   }
 
   @override
+  WorldResult petFinni() {
+    if (_state.lastFinniPetDay == _state.day) {
+      return const WorldResult(
+          ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
+    }
+    final int dh = _happinessDelta(config.finniPetHappiness);
+    _write(WorldLedgerKind.finniPetted, 'finni.pet', happiness: dh);
+    return WorldResult(
+      ok: true,
+      reasonCode: 'finni.pet',
+      reason: 'Финни приятно — настроение чуть лучше.',
+      happiness: dh,
+    );
+  }
+
+  @override
   WorldResult sleep() {
     final BlockReason? block = canDo(WorldAction.sleep);
     if (block != null) return block.refusal;
