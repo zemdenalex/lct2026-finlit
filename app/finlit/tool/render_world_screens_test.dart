@@ -206,10 +206,18 @@ void main() {
       ('port', const Size(360, 640)),
       ('land800', const Size(800, 360)),
       ('port800', const Size(360, 800)),
+      // Фидбек 15.10 [1555]: S25 Ultra (1440×3120 физ., ≈412×891 dp) и
+      // браузер на 1440×3120 css-px (веб-демо).
+      if (Platform.environment['TALL'] != null) ...<(String, Size)>[
+        ('s25', const Size(412, 891)),
+        ('s25land', const Size(891, 412)),
+        ('web1440', const Size(1440, 3120)),
+      ],
     ]) {
       testWidgets('${s.key}-$tag', (WidgetTester tester) async {
-        tester.view.physicalSize = size * 2;
-        tester.view.devicePixelRatio = 2;
+        final double dpr = size.width > 1000 ? 1 : 2;
+        tester.view.physicalSize = size * dpr;
+        tester.view.devicePixelRatio = dpr;
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.runAsync(() async {

@@ -119,14 +119,14 @@ void main() {
         roomFrame(s, box: const Size(640, 560), hires: true, topInset: 120);
     expect(f.top, 120);
     expect(f.k * 368, closeTo(440, 1e-6));
-    // Длинный портрет: масштаб ограничен (кровать и стол на ¾), но комната
-    // по центру под HUD — без пустой полосы с одной стороны.
+    // Длинный портрет (S25, фидбек 15.10): масштаб ограничен, комната стоит
+    // на низу сцены — под ней нет зеркального пола, запас только сверху.
     final RoomFrame tall =
-        roomFrame(s, box: const Size(360, 700), hires: true, topInset: 100);
+        roomFrame(s, box: const Size(412, 900), hires: true, topInset: 100);
     final double rh = tall.k * 368;
-    expect(tall.top, closeTo(100 + (700 - 100 - rh) / 2, 1e-6),
-        reason: 'по центру под HUD — поровну потолка и пола');
-    expect(tall.k * 368, lessThan(600), reason: 'масштаб ограничен');
+    expect(rh, lessThan(800), reason: 'масштаб ограничен');
+    expect(tall.top + rh, closeTo(900, 1e-6),
+        reason: 'низ комнаты = низ сцены');
   });
 
   Future<void> pumpRoom(WidgetTester tester, Widget room,

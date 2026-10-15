@@ -341,7 +341,8 @@ RoomFrame roomFrame(RoomSlots slots,
     bool hasPet = false,
     bool petAwake = false,
     bool cover = false,
-    double topInset = 0}) {
+    double topInset = 0,
+    double tallZoom = RoomScene.tallZoom}) {
   final double w = box.width, h = box.height;
   final double sw = slots.size.width, sh = slots.size.height;
   // Общая раскладка: квадрат cover-fit, но не крупнее, чем нужно, чтобы
@@ -354,20 +355,22 @@ RoomFrame roomFrame(RoomSlots slots,
   if (slots.interest != null) {
     final double inset = topInset.clamp(0.0, h * 0.5).toDouble();
     // По высоте сцены, но не крупнее, чем нужно, чтобы кровать и стол в
-    // покое были видны почти целиком ([RoomSlots.restSpan]); ниже высоты —
-    // комната по центру под HUD ([topInset]); сверху — продолжение потолка,
-    // снизу — зеркальная полоса пола, без пустой полосы.
+    // покое были видны почти целиком ([RoomSlots.restSpan]); [tallZoom] > 1
+    // берёт крупнее на высоком экране (S25): меньше пустой стены сверху, но
+    // холодильник и стол в покое уходят за край — выбор Дениса, пока 1.
     final Rect? rest = slots.restSpan;
-    final double k = math.min(
-        (h - inset) / sh, rest == null ? double.infinity : w / rest.width);
+    final double k = math.min((h - inset) / sh,
+        rest == null ? double.infinity : w / rest.width * tallZoom);
     final double rw = sw * k;
     final double left = rw <= w
         ? (w - rw) / 2
         : (w / 2 - sw / 2 * k).clamp(w - rw, 0.0).toDouble();
-    // Ниже сцены — по центру между HUD и низом: сверху потолок, снизу пол
-    // (сцена дорисовывает оба), без мёртвой полосы с одной стороны.
+    // Ниже сцены — комната стоит на низу сцены, запас уходит наверх: стена
+    // продолжается своим цветом и темнеет к потолку. Растянутые ряды фона
+    // сверху и зеркальный пол снизу (кровать вверх ногами) на высоких
+    // экранах читались как «фона нет» (фидбек 15.10 [1555]: S25, 360 × 800).
     final double rh = sh * k;
-    return (k: k, left: left, top: inset + math.max(0.0, (h - inset - rh) / 2));
+    return (k: k, left: left, top: inset + math.max(0.0, h - inset - rh));
   }
   // [cover] — фон закрывает сцену целиком, без полей по бокам (сценки
   // знакомства: узкая полоса комнаты над планом не должна быть в швах).
@@ -737,6 +740,11 @@ class RoomScene extends StatelessWidget {
   /// ногами вместе). Больше — Финни занимает почти всю сцену.
   static const double maxHiresCrop = 0.45;
 
+  /// Общая раскладка на высоком экране: во сколько раз крупнее масштаба
+  /// «кровать и стол в покое почти целиком» можно взять, чтобы комната
+  /// заняла больше высоты (1 — как до 15.10).
+  static const double tallZoom = 1;
+
   @override
   Widget build(BuildContext context) {
     final AssetRegistry? reg = art?.registry;
@@ -1037,36 +1045,9 @@ class RoomScene extends StatelessWidget {
                   child: ColoredBox(
                       color: slots.edgeFloor ?? SceneColors.floorLine),
                 ),
-              // Общая раскладка: над комнатой (под HUD) — потолок: верхние
-              // ряды фона растянуты по высоте полосы, без пустой полосы и без
-              // повторов окна (29.09).
-              if (slots.interest != null && top > 0.5)
-                Positioned(
-                  key: const ValueKey<String>('room:ceiling:more'),
-                  left: left,
-                  top: 0,
-                  width: rw,
-                  height: top,
-                  child: IgnorePointer(
-                    child: FittedBox(
-                      fit: BoxFit.fill,
-                      child: ClipRect(
-                        child: SizedBox(
-                          width: rw,
-                          height: 4 * k,
-                          child: OverflowBox(
-                            alignment: Alignment.topCenter,
-                            minHeight: rh,
-                            maxHeight: rh,
-                            child: PixelImage(bg, scale: k),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              // Потолок читается как потолок, а не пустая полоса: к верху
-              // темнеет (перспектива), у стены — тень карниза (29.09).
+              // Над комнатой (под HUD) — стена её цветом ([RoomSlots.edgeWall],
+              // поле сцены), к потолку темнеет. Без растянутых рядов фона:
+              // на высоком экране они были мутной полосой (фидбек 15.10).
               if (slots.interest != null && top > 0.5)
                 Positioned(
                   key: const ValueKey<String>('room:ceiling:shade'),
@@ -1080,34 +1061,13 @@ class RoomScene extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          stops: <double>[0, 0.85, 1],
+                          stops: <double>[0, 0.7, 1],
                           colors: <Color>[
-                            Color(0x59000000),
-                            Color(0x14000000),
-                            Color(0x40000000),
+                            Color(0x8C000000),
+                            Color(0x26000000),
+                            Color(0x00000000),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              // Общая раскладка ниже сцены: пол продолжается вниз — нижние
-              // ряды фона зеркально (без пустой полосы, 29.09).
-              if (slots.interest != null && top + rh < h - 0.5)
-                Positioned(
-                  key: const ValueKey<String>('room:floor:more'),
-                  left: left,
-                  top: top + rh,
-                  width: rw,
-                  height: h - top - rh,
-                  child: IgnorePointer(
-                    child: ClipRect(
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: rh,
-                        maxHeight: rh,
-                        child: Transform.flip(
-                            flipY: true, child: PixelImage(bg, scale: k)),
                       ),
                     ),
                   ),
@@ -1123,6 +1083,31 @@ class RoomScene extends StatelessWidget {
                   fallback: const _RoomStub(),
                 ),
               ),
+              // Шов стены и фона: верхний край фона растворяется в цвете
+              // стены над ним — без резкой границы обоев.
+              if (hires && slots.interest != null && top > 0.5)
+                Positioned(
+                  key: const ValueKey<String>('room:ceiling:seam'),
+                  left: left,
+                  top: top,
+                  width: rw,
+                  height: rh * 0.04,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[
+                            slots.edgeWall ?? WorldColors.night,
+                            (slots.edgeWall ?? WorldColors.night)
+                                .withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               // Раскладка: мебель в глубине (дверь, тумба с копилкой, место
               // питомца) и холодильник с едой недели — за Финни.
               if (drawFurniture)
