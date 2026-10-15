@@ -13,6 +13,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import 'board/job_offer_card.dart';
 import 'job_games.dart';
+import 'job_offer_looks.dart';
 import 'mini_games.dart';
 import '../../../core/world_theme.dart';
 
@@ -272,43 +273,46 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final BlockReason? block = offer.blockReason;
     final String? why = block == null ? null : blockText(block);
     final bool land = WorldLayout.isLandscape(context);
+    final List<Widget>? look = jobOfferNumbers(context, offer, ws.snapshot);
     return _split(
       context,
       const ValueKey<String>('job:offer'),
-      <Widget>[
-        _Row(
-          icon: Pic.coin,
-          label: 'Заплатят',
-          value: '${offer.pay}',
-          valueKey: 'job:offer:pay',
-        ),
-        _Row(
-          icon: Pic.star,
-          label: 'Ещё за эффективность',
-          value: 'до ${offer.efficiencyBonusMax}',
-        ),
-        _Row(
-          icon: Pic.bolt,
-          label: 'Потратишь энергии',
-          value: WorldHud.energyText(offer.energyCost),
-          valueKey: 'job:offer:energy',
-        ),
-        _Row(
-          icon: Pic.week,
-          label: 'Смен на неделе осталось',
-          value: '${offer.shiftsLeft}',
-        ),
-      ],
+      look ??
+          <Widget>[
+            _Row(
+              icon: Pic.coin,
+              label: 'Заплатят',
+              value: '${offer.pay}',
+              valueKey: 'job:offer:pay',
+            ),
+            _Row(
+              icon: Pic.star,
+              label: 'Ещё за эффективность',
+              value: 'до ${offer.efficiencyBonusMax}',
+            ),
+            _Row(
+              icon: Pic.bolt,
+              label: 'Потратишь энергии',
+              value: WorldHud.energyText(offer.energyCost),
+              valueKey: 'job:offer:energy',
+            ),
+            _Row(
+              icon: Pic.week,
+              label: 'Смен на неделе осталось',
+              value: '${offer.shiftsLeft}',
+            ),
+          ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
-        PicText(
-          'Ставка ${offer.basePay}'
-          '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
-          '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
-          'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
-          key: const ValueKey<String>('job:offer:terms'),
-          style: land ? gameText(context) : text.bodyLarge,
-        ),
+        if (look == null)
+          PicText(
+            'Ставка ${offer.basePay}'
+            '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
+            '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
+            'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
+            key: const ValueKey<String>('job:offer:terms'),
+            style: land ? gameText(context) : text.bodyLarge,
+          ),
         if (why != null) ...<Widget>[
           const SizedBox(height: Gap.sm),
           _Note(icon: Icons.lock_rounded, text: why),

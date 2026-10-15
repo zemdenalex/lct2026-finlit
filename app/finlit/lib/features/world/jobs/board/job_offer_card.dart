@@ -89,7 +89,7 @@ class JobOfferCard extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  _JobPicture(jobId: o.jobId, locked: locked),
+                  JobPicture(jobId: o.jobId, locked: locked),
                   const SizedBox(width: Gap.sm),
                   Expanded(
                     child: Text(o.title,
@@ -271,17 +271,21 @@ class _Fact extends StatelessWidget {
 
 /// Картинка работы (реестр `job_pictures`: касса, лейка, сумка курьера…);
 /// нет арта — прежний значок. Закрытая работа — картинка бледнее, с замком.
-class _JobPicture extends StatefulWidget {
-  const _JobPicture({required this.jobId, required this.locked});
+class JobPicture extends StatefulWidget {
+  const JobPicture(
+      {super.key, required this.jobId, this.locked = false, this.size = 40});
 
   final String jobId;
   final bool locked;
 
+  /// Сторона квадрата картинки: 40 на доске, крупнее — на карточке смены.
+  final double size;
+
   @override
-  State<_JobPicture> createState() => _JobPictureState();
+  State<JobPicture> createState() => _JobPictureState();
 }
 
-class _JobPictureState extends State<_JobPicture> {
+class _JobPictureState extends State<JobPicture> {
   String? _path;
 
   @override
@@ -293,7 +297,7 @@ class _JobPictureState extends State<_JobPicture> {
   // Карточки доски без ключей: состояние переходит к другой работе —
   // картинку ищем заново.
   @override
-  void didUpdateWidget(_JobPicture old) {
+  void didUpdateWidget(JobPicture old) {
     super.didUpdateWidget(old);
     if (old.jobId != widget.jobId) {
       _path = null;
@@ -321,7 +325,7 @@ class _JobPictureState extends State<_JobPicture> {
     return ExcludeSemantics(
       child: SizedBox.square(
         key: ValueKey<String>('jobs:picture:${widget.jobId}'),
-        dimension: 40,
+        dimension: widget.size,
         child: Stack(
           children: <Widget>[
             Positioned.fill(

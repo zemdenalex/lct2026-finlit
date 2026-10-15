@@ -14,6 +14,7 @@ import 'package:finlit/features/world/event/event_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/jobs/job_offer_looks.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/leisure/leisure_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
@@ -197,6 +198,11 @@ const Set<String> _withProfile = <String>{'s13-glossary', 's15-settings'};
 void main() {
   setUpAll(loadAppFonts);
   setUp(rootBundle.clear);
+  // Вид карточки смены для страницы вариантов: JOB_LOOK=twoNumbers и т. п.
+  final String look = Platform.environment['JOB_LOOK'] ?? '';
+  jobOfferLook = JobOfferLook.values.firstWhere(
+      (JobOfferLook l) => l.name == look,
+      orElse: () => JobOfferLook.asIs);
   final String only = Platform.environment['ONLY'] ?? '';
   for (final MapEntry<String, (Widget, World Function())> s
       in _screens.entries) {
