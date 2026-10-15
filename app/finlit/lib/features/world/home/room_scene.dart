@@ -686,6 +686,8 @@ class RoomScene extends StatelessWidget {
     this.petAwake = false,
     this.decorIds = const <String>[],
     this.onFinniTap,
+    this.finniPose,
+    this.aboveFinni,
     this.onPetTap,
     this.onBedTap,
     this.onDoorTap,
@@ -723,6 +725,13 @@ class RoomScene extends StatelessWidget {
   /// значок-заглушка на подоконнике.
   final List<String> decorIds;
   final VoidCallback? onFinniTap;
+
+  /// Поза реакции (`joy-1`, `sleep-2` из `finni_poses`), пока Финни стоит;
+  /// null или нет такой позы — обычная.
+  final String? finniPose;
+
+  /// Строка над головой Финни ([FinniBadge]).
+  final Widget? aboveFinni;
   final VoidCallback? onPetTap;
 
   /// Предметы комнаты (фидбек дизайнера 28.09, п. 4): кровать — «Спать»,
@@ -916,6 +925,14 @@ class RoomScene extends StatelessWidget {
               );
         final bool canWalk = reg?.finniHasTag(species, 'walk') ?? false;
         final SpriteRef? walkSheet = reg?.finniWalk(species);
+        final String? pose = finniPose;
+        final SpriteRef? poseSheet =
+            pose != null && (reg?.finniHasPose(species, pose) ?? false)
+                ? reg?.finniPoses(species)
+                : null;
+        // Поза реакции — только стоя: идёт Финни своими кадрами.
+        bool posed(bool walking) =>
+            poseSheet != null && !(walking || finniMoving);
 
         // Где можно ходить (ноги, px фона): пол от стены до низа кадра, по
         // ширине — видимая часть сцены с полями.
@@ -1089,6 +1106,7 @@ class RoomScene extends StatelessWidget {
             duration: finniFree != null ? Duration.zero : walk,
             at: Offset(left + feet.dx * k, top + feet.dy * k),
             bob: 3 * fk,
+            above: aboveFinni,
             builder: (bool walking) => Semantics(
               button: true,
               label: '$finniName. Настроение $happiness',
@@ -1109,14 +1127,19 @@ class RoomScene extends StatelessWidget {
                             scale: fk,
                           )
                         : SpriteAnim(
-                            sprite: finni,
+                            // Реакция стоя: поза радости или усталости (A).
+                            key: ValueKey<String>(
+                                'room:finni:pose:${posed(walking) ? pose : idleTag}'),
+                            sprite: posed(walking) ? poseSheet! : finni,
                             // Кадры ходьбы нарисованы для первого облика —
                             // остальные идут своим обликом, покачиваясь.
-                            tag: (walking || finniMoving) &&
-                                    canWalk &&
-                                    idleTag == 'idle-1'
-                                ? 'walk'
-                                : idleTag,
+                            tag: posed(walking)
+                                ? pose
+                                : (walking || finniMoving) &&
+                                        canWalk &&
+                                        idleTag == 'idle-1'
+                                    ? 'walk'
+                                    : idleTag,
                             scale: fk,
                           ),
               ),
@@ -1898,8 +1921,11 @@ class _FollowCameraState extends State<_FollowCamera> {
         tween: Tween<double>(end: _x),
         duration: widget.ease,
         curve: Curves.easeOut,
-        child:
-            _CameraView(x: _x, viewport: widget.viewport, child: widget.child),
+        child: _CameraView(
+          x: _x,
+          viewport: widget.viewport,
+          child: widget.child,
+        ),
         builder: (BuildContext context, double x, Widget? child) =>
             Transform.translate(
           key: const ValueKey<String>('room:camera'),
@@ -1939,8 +1965,11 @@ class _FollowCameraState extends State<_FollowCamera> {
 /// Куда смотрит камера: сдвиг [x] (px экрана) и ширина экрана — для зон
 /// касания предметов ([_RoomTap.worldRect]).
 class _CameraView extends InheritedWidget {
-  const _CameraView(
-      {required this.x, required this.viewport, required super.child});
+  const _CameraView({
+    required this.x,
+    required this.viewport,
+    required super.child,
+  });
 
   final double x;
   final double viewport;
@@ -1973,7 +2002,10 @@ typedef RoomEdgeTarget = ({
 /// закрывает собой полпредмета, ведущего в другое место).
 @visibleForTesting
 (RoomEdgeTarget?, RoomEdgeTarget?) offscreenTargets(
-    List<RoomEdgeTarget> all, double x, double viewport) {
+  List<RoomEdgeTarget> all,
+  double x,
+  double viewport,
+) {
   RoomEdgeTarget? left, right;
   for (final RoomEdgeTarget t in all) {
     final double seen = visibleWidth(t.rect, x, viewport);
@@ -2024,11 +2056,12 @@ class _EdgeButton extends StatelessWidget {
                   width: TapSize.min,
                   height: TapSize.min * 1.5,
                   child: Icon(
-                      left
-                          ? Icons.chevron_left_rounded
-                          : Icons.chevron_right_rounded,
-                      color: Colors.white,
-                      size: 36),
+                    left
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                    color: Colors.white,
+                    size: 36,
+                  ),
                 ),
               ),
             ),

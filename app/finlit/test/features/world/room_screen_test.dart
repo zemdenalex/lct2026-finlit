@@ -277,10 +277,10 @@ void main() {
       await _step(tester);
       final String reason = world.snapshot.moodReason.text;
       expect(reason, isNotEmpty);
-      expect(
-          find.descendant(
-              of: find.byType(SnackBar), matching: find.text(reason)),
+      // Вариант A (15.10): причина — строкой над Финни, не снекбаром.
+      expect(find.byKey(ValueKey<String>('finni:reaction:$reason')),
           findsOneWidget);
+      expect(find.text(reason), findsOneWidget);
     });
 
     // Ловит: итоги недели молчат, почему у Финни такое настроение (S11).

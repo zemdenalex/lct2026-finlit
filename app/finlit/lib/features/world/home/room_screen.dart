@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../world_routes.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
+import 'finni_reaction.dart';
 import 'room_scene.dart';
 import 'hud_strip.dart';
 import 'hud_chips.dart';
@@ -62,6 +64,20 @@ class _RoomScreenState extends State<RoomScreen>
     with SingleTickerProviderStateMixin {
   late final Future<RoomArt> _art = RoomArt.load();
   bool _petAwake = false;
+
+  /// Реакция Финни (вариант A): снимок мира, который ребёнок уже видел в
+  /// комнате. Решения с других экранов сравниваются при возврате — пока
+  /// комната под другим экраном, снимок не обновляется.
+  ResourceSnapshot? _seen;
+  FinniReaction? _reaction;
+  int _hearts = 0;
+  Timer? _reactionTimer;
+
+  /// Сколько держится поза и строка реакции.
+  static const Duration reactionTime = Duration(milliseconds: 1500);
+
+  /// Причина настроения по касанию Финни — длиннее, её читают.
+  static const Duration reasonTime = Duration(milliseconds: 3000);
 
   /// Раскладка сцены для хода джойстиком (px фона) — от [RoomScene].
   RoomGeometry? _geo;
@@ -123,6 +139,7 @@ class _RoomScreenState extends State<RoomScreen>
 
   @override
   void dispose() {
+    _reactionTimer?.cancel();
     _driveOrNull?.dispose();
     super.dispose();
   }
@@ -432,8 +449,55 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
-  /// Тап по Финни — причина настроения одной фразой от мира (ТЗ 2.5.10.3).
-  void _tapFinni() => _say(_state.snapshot.moodReason.text);
+  /// Показать реакцию: поза и строка над Финни на [time].
+  void _react(FinniReaction r,
+      {Duration time = reactionTime, bool pet = false}) {
+    _reactionTimer?.cancel();
+    setState(() {
+      _reaction = r;
+      if (pet) _hearts++;
+    });
+    _reactionTimer = Timer(time, () {
+      if (mounted) {
+        setState(() {
+          _reaction = null;
+          _hearts = 0;
+        });
+      }
+    });
+  }
+
+  /// Решение изменило мир — реакция, когда комната снова на экране.
+  void _watchWorld(WorldState s, ResourceSnapshot snap) {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final ResourceSnapshot? before = _seen;
+    _seen = snap;
+    if (before == null) return;
+    final FinniReaction? r =
+        reactionFor(before, snap, tiredBelow: s.world.cheapestActionEnergy);
+    if (r == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _react(r);
+    });
+  }
+
+  /// Тап по Финни — погладить: сердечки и причина настроения от мира одной
+  /// фразой над ним (ТЗ 2.5.10.3). Поза — по его настроению, а не радость:
+  /// грустная причина под прыжком читалась бы как неправда. Экономику не
+  /// меняет.
+  void _tapFinni() {
+    final WorldState s = _state;
+    final FinniMood mood = finniStatus(
+      s.snapshot,
+      living: s.phase == WeekPhase.living,
+      tiredBelow: s.world.cheapestActionEnergy,
+    ).mood;
+    _react(
+      FinniReaction(mood, s.snapshot.moodReason.text),
+      time: reasonTime,
+      pet: true,
+    );
+  }
 
   void _help() {
     showHelp(
@@ -502,6 +566,19 @@ class _RoomScreenState extends State<RoomScreen>
     final WorldProfile profile = s.profile;
     final _NextStep next = _nextStep(s);
     final List<String> decor = decorToShow(snap.owned);
+    _watchWorld(s, snap);
+    final FinniReaction status = finniStatus(
+      snap,
+      living: s.phase == WeekPhase.living,
+      tiredBelow: s.world.cheapestActionEnergy,
+    );
+    final FinniReaction? reaction = _reaction;
+    // Поза: на время реакции — её эмоция; в покое прыгать нельзя всё время,
+    // поэтому из состояния — только усталость (сидит).
+    final FinniMood? posedMood = reaction?.mood ??
+        (status.mood == FinniMood.tired ? FinniMood.tired : null);
+    final String? pose =
+        posedMood == null ? null : finniPoseTag(posedMood, profile.look);
 
     // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
     // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
@@ -570,6 +647,12 @@ class _RoomScreenState extends State<RoomScreen>
             petAwake: _petAwake,
             decorIds: decor,
             onFinniTap: _tapFinni,
+            finniPose: pose,
+            aboveFinni: FinniBadge(
+              status: status,
+              reaction: reaction,
+              hearts: _hearts,
+            ),
             onPetTap: snap.activePetId == null
                 ? null
                 : () => _tapPet(snap.activePetId!),
