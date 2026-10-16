@@ -23,10 +23,18 @@ import '../../support/world_harness.dart';
 /// Уронит: день кончается неделей (`sleep` по-старому), сытость только в
 /// памяти, или флаг перестал выключать дни.
 void main() {
-  WorldConfig configWith(Map<String, Object?> dayCycle) {
+  WorldConfig configWith(Map<String, Object?> dayCycle,
+      {int? sleepCarryNextWeek}) {
     final Map<String, Object?> eco = jsonDecode(
             File('${WorldContentLoader.base}/economy.json').readAsStringSync())
         as Map<String, Object?>;
+    if (sleepCarryNextWeek != null) {
+      final Map<String, Object?> en = eco['energy']! as Map<String, Object?>;
+      en['sleep'] = <String, Object?>{
+        ...en['sleep']! as Map<String, Object?>,
+        'carry_next_week': sleepCarryNextWeek,
+      };
+    }
     eco['day_cycle'] = <String, Object?>{
       ...(eco['day_cycle'] as Map<String, Object?>? ?? <String, Object?>{}),
       ...dayCycle,
@@ -215,6 +223,38 @@ void main() {
       expect(sleepWeek(w).ok, isTrue);
       expect(w.phase, WeekPhase.review, reason: 'дней ${c.daysPerWeek}');
     }
+  });
+
+  // Защищает: «+1 ⚡ на следующую неделю» за сон с остатком (и всё, что
+  // кладёт ⚡ в следующую неделю: перк, домашняя еда, события) в режиме дней
+  // доходит до первого утра новой недели. Уронит: startWeek в днях берёт ⚡
+  // только из сна и сытости и молча теряет перенос (найдено 16.10 при
+  // описании формул §5.6).
+  test('перенос ⚡ на следующую неделю доходит до первого утра', () {
+    double week2Energy(int carry) {
+      final WorldGame w = living(
+          configWith(const <String, Object?>{}, sleepCarryNextWeek: carry));
+      expect(sleepWeek(w).reasonCode, 'sleep.bonus',
+          reason: 'спим с остатком — бонус сна');
+      ok(w.payBills());
+      ok(w.startWeek());
+      return w.snapshot.energy;
+    }
+
+    expect(week2Energy(1) - week2Energy(0), closeTo(1, 1e-9));
+  });
+
+  // Защищает «погладить раз в день» в режиме дней: после ночи без дел
+  // поглаживание снова даёт 😊; второй раз за день — без 😊. Уронит: «день»
+  // считается по делам (счётчик игровых дней), и после ночи без смены
+  // поглаживание молчит.
+  test('погладить Финни: раз в день недели, в том числе после ночи без дел',
+      () {
+    final WorldGame w = living(shipped);
+    expect(w.petFinni().reasonCode, 'finni.pet');
+    expect(w.petFinni().reasonCode, 'finni.pet_again');
+    ok(w.sleep());
+    expect(w.petFinni().reasonCode, 'finni.pet', reason: 'новый день');
   });
 
   test('последний день недели: «Спать» заканчивает неделю, как раньше', () {

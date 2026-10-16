@@ -1478,7 +1478,9 @@ class WorldGame implements World {
       // уровня», сытость), плюс бонус жилья; в первую неделю ночи не было.
       final ({double energy, int happiness, int satiety, bool hungry}) m =
           _morning(
-              home: homeEnergy,
+              // Перенос на следующую неделю (бонус сна, перк, домашняя еда,
+              // события) приходит в первое утро, как в режиме «неделя».
+              home: homeEnergy + _state.carryNextWeek,
               night: !first,
               pre: first ? 0 : _homeMealSatiety());
       energy = m.energy;
@@ -2061,7 +2063,12 @@ class WorldGame implements World {
 
   @override
   WorldResult petFinni() {
-    if (_state.lastFinniPetDay == _state.day) {
+    // Режим дней: «раз в день» — день недели (утро сбрасывает doneToday), а не
+    // счётчик дел: после ночи без смены погладить снова можно.
+    final bool again = config.dayCycle.enabled
+        ? _state.doneToday.contains('pet')
+        : _state.lastFinniPetDay == _state.day;
+    if (again) {
       return const WorldResult(
           ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
     }
