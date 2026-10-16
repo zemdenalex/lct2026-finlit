@@ -278,8 +278,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       icon: Icons.event_note_rounded,
       tone: _Tone.info,
       title: 'Итоги пока рано',
-      text: 'Итоги будут, когда неделя кончится: нажми «Спать» дома или '
-          'потрать все ⚡.',
+      text: 'Итоги будут в конце недели — после «Спать» в последний '
+          'её день.',
     );
 
     final Widget content;

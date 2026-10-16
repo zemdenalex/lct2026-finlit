@@ -17,7 +17,7 @@ import '../../support/world_harness.dart';
 /// включаются флагом `day_cycle.daily_activities`, в сборке он выключен.
 ///
 /// Уронит: дело или кнопка листа меньше 48 dp, дело без подписи для
-/// TalkBack, бледный текст карточки. Только портрет — см. ниже.
+/// TalkBack, бледный текст карточки; в альбомной — переполнение ряда дел.
 void main() {
   WorldGame living() {
     final Map<String, Object?> eco = jsonDecode(
@@ -56,11 +56,11 @@ void main() {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   }
 
-  // 🟡 Альбомная 640×360: карточка у узкой боковой «Сейчас», ряд дела
-  // переполняется на 39 px — передано front3 (аудит 16.10), проверка
-  // вернётся сюда вместе с правкой раскладки.
+  // Альбомная 640×360: карточка в узкой боковой «Сейчас» — дела друг под
+  // другом (было переполнение 39 px, аудит 16.10, правка front3 41c18c5).
   for (final MapEntry<String, Size> o in <String, Size>{
     'портрет 360×640': portrait,
+    'альбомная 640×360': landscape,
   }.entries) {
     testWidgets('«Сегодня» и лист холодильника · ${o.key}',
         (WidgetTester tester) async {
