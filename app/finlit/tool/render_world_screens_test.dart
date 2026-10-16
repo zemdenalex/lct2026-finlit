@@ -141,6 +141,8 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's01-room-decor': (const RoomScreen(), _decorated),
+  // Реакция питомца A: Финни погладили — сердечки, радость, причина.
+  's01-room-pet': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
@@ -181,6 +183,7 @@ final Map<String, (Widget, World Function())> _screens =
 /// снимка.
 final Map<String, List<String>> _taps = <String, List<String>>{
   's00-scene-envelopes': <String>['onboarding-next'],
+  's01-room-pet': <String>['room:finni'],
   's00-scene-piggy': <String>['onboarding-next', 'onboarding-next'],
   's00-scene-fridge': <String>[
     for (int i = 0; i < 3; i++) 'onboarding-next',
@@ -206,10 +209,18 @@ void main() {
       ('port', const Size(360, 640)),
       ('land800', const Size(800, 360)),
       ('port800', const Size(360, 800)),
+      // Фидбек 15.10 [1555]: S25 Ultra (1440×3120 физ., ≈412×891 dp) и
+      // браузер на 1440×3120 css-px (веб-демо).
+      if (Platform.environment['TALL'] != null) ...<(String, Size)>[
+        ('s25', const Size(412, 891)),
+        ('s25land', const Size(891, 412)),
+        ('web1440', const Size(1440, 3120)),
+      ],
     ]) {
       testWidgets('${s.key}-$tag', (WidgetTester tester) async {
-        tester.view.physicalSize = size * 2;
-        tester.view.devicePixelRatio = 2;
+        final double dpr = size.width > 1000 ? 1 : 2;
+        tester.view.physicalSize = size * dpr;
+        tester.view.devicePixelRatio = dpr;
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.runAsync(() async {

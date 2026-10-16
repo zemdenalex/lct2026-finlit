@@ -95,6 +95,16 @@ class AssetRegistry {
   /// реестре — null, и Финни идёт прежними кадрами или покачиваясь.
   SpriteRef? finniWalk(String species) => _sprite('finni_walk', species);
 
+  /// Позы вида Финни (`finni_poses`, теги `joy-<облик>`, `sleep-<облик>`):
+  /// радость и усталость для реакции в комнате. Нет группы — null.
+  SpriteRef? finniPoses(String species) => _sprite('finni_poses', species);
+
+  /// Есть ли тег [tag] в позах вида Финни.
+  bool finniHasPose(String species, String tag) {
+    final Object? tags = _entry('finni_poses', species)?['tags'];
+    return tags is List<Object?> && tags.contains(tag);
+  }
+
   /// Есть ли у вида Финни тег анимации ([tag]: `walk`, `wave`, …) — по
   /// списку `tags` реестра.
   bool finniHasTag(String species, String tag) {

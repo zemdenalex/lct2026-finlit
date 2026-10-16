@@ -131,13 +131,32 @@ final List<WorldKind> worldKinds = <WorldKind>[
           contentWorld(onboarding: o, saveOnboarding: s)),
 ];
 
+/// Настоящий движок с днями — как в релизе (`contentDayWorld`).
+final WorldKind dayWorldKind = WorldKind._(
+    'WorldGameDay',
+    (OnboardingProgress o, OnboardingSave? s) =>
+        contentDayWorld(onboarding: o, saveOnboarding: s));
+
+/// `FINNI_DAY=1 flutter test …` — те же экранные тесты ещё и на мире с
+/// днями (третья группа `WorldGameDay`). Обычный прогон — без неё: многие
+/// тесты написаны под неделю («Спать» = итоги), и красное в дневном прогоне —
+/// список работы, а не сломанный CI.
+final bool dayRun = Platform.environment['FINNI_DAY'] == '1';
+
 /// Каждый тест из [body] — на обоих мирах, в группах `FakeWorld` и
-/// `WorldGame`.
+/// `WorldGame` (и `WorldGameDay` при [dayRun]).
 void forEachWorld(void Function(WorldKind kind) body) {
-  for (final WorldKind k in worldKinds) {
+  for (final WorldKind k in <WorldKind>[
+    ...worldKinds,
+    if (dayRun) dayWorldKind
+  ]) {
     group(k.name, () => body(k));
   }
 }
+
+/// Тест из [body] только на мире с днями (группа `WorldGameDay`).
+void forEachDayWorld(void Function(WorldKind kind) body) =>
+    group(dayWorldKind.name, () => body(dayWorldKind));
 
 /// Действие настройки теста обязано пройти: отказ здесь — это дыра в
 /// контракте, а не будущая загадочная ошибка ниже по тесту.
@@ -201,9 +220,35 @@ Future<WorldState> pumpWorldScreen(
   return ws;
 }
 
+/// Комната шире экрана (Денис 15.10: по высоте, камера за Финни):
+/// предмет [key] за краем — кнопка у того края подводит к нему Финни, пока
+/// предмет не окажется под пальцем. Уже под пальцем — ничего не делает.
+/// true — Финни подводили (он уже у предмета или рядом).
+Future<bool> bringIntoReach(WidgetTester tester, String key) async {
+  bool walked = false;
+  for (int i = 0; i < 3 && _pointOrNull(tester, key) == null; i++) {
+    walked = true;
+    final Rect screen =
+        Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+    final bool right = tester.getCenter(find.byKey(ValueKey<String>(key))).dx >
+        screen.center.dx;
+    final Finder edge =
+        find.byKey(ValueKey<String>('room:edge:${right ? 'right' : 'left'}'));
+    expect(edge, findsOneWidget, reason: '$key: за краем, кнопки у края нет');
+    await tester.tap(edge);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+  }
+  return walked;
+}
+
 /// Точка на экране, где палец попадает в предмет [key], а не в Финни или
 /// питомца над ним.
-Offset pointOn(WidgetTester tester, String key) {
+Offset pointOn(WidgetTester tester, String key) =>
+    _pointOrNull(tester, key) ?? fail('$key: не попасть пальцем');
+
+Offset? _pointOrNull(WidgetTester tester, String key) {
   final Finder f = find.byKey(ValueKey<String>(key));
   final RenderObject target = tester.renderObject(f);
   final Rect r = tester.getRect(f).intersect(
@@ -219,7 +264,7 @@ Offset pointOn(WidgetTester tester, String key) {
       }
     }
   }
-  fail('$key: не попасть пальцем');
+  return null;
 }
 
 /// Город в портрете: список мест — в листе «Все места». Открывает лист,
