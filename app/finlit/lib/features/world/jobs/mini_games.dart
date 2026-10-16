@@ -137,7 +137,7 @@ const Map<String, MiniGame> miniGames = <String, MiniGame>{
 
 /// Игра для работы без своей мини-игры: одна кнопка «Сделать» (оценка 1).
 const MiniGame placeholderGame = MiniGame(
-  help: 'Эта работа пока без мини-игры: нажми «Сделать», и смена засчитана.',
+  help: 'Эта работа простая: нажми «Сделать» — и смена готова.',
   build: _buildPlaceholder,
 );
 
@@ -155,7 +155,7 @@ class _PlaceholderGame extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text('Здесь скоро будет мини-игра. Пока просто сделай работу.',
+          Text('Работа простая: нажми «Сделать» — и смена готова.',
               style: Theme.of(context).textTheme.bodyLarge),
           const SizedBox(height: Gap.md),
           FilledButton.icon(

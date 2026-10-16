@@ -123,7 +123,10 @@ List<WeekPlanFact> foldWeekHistory(
       // Урок виден в истории недели (критерии §4 п. 7).
       t.events.add('Урок: ${a['title'] ?? a['jobId']}');
       t.saved += e.goal;
-      t.wantSpent += -(e.free < 0 ? e.free : 0) - (e.want < 0 ? e.want : 0);
+      // Трата урока — только покупка (`spend`). Доли в копилку и в НУЖНО —
+      // перевод между частями, не трата (эксперт 16.10: «Не покупать»
+      // показывалось как «ХОЧУ: потратили 110»).
+      t.wantSpent += math.max<int>(0, out - e.goal - e.need);
     } else if (k == WorldLedgerKind.mealEaten) {
       // Еда посреди недели — обязательная трата: факт НУЖНО, как счёт.
       final int price = a['price'] as int? ?? 0;
