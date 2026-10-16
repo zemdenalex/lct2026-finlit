@@ -16,6 +16,7 @@ import '../world_routes.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'plan_sheet.dart';
+import 'day_energy_looks.dart';
 import 'finni_reaction.dart';
 import 'room_scene.dart';
 import 'hud_strip.dart';
@@ -500,9 +501,8 @@ class _RoomScreenState extends State<RoomScreen>
       living: s.phase == WeekPhase.living,
       tiredBelow: s.world.cheapestActionEnergy,
     ).mood;
-    final String line = r.happiness > 0
-        ? '${r.reason}\n+${r.happiness} 😊'
-        : r.reason;
+    final String line =
+        r.happiness > 0 ? '${r.reason}\n+${r.happiness} 😊' : r.reason;
     _react(FinniReaction(mood, line), time: reasonTime, pet: true);
   }
 
@@ -574,11 +574,16 @@ class _RoomScreenState extends State<RoomScreen>
     final _NextStep next = _nextStep(s);
     final List<String> decor = decorToShow(snap.owned);
     _watchWorld(s, snap);
-    final FinniReaction status = finniStatus(
+    final FinniReaction worldStatus = finniStatus(
       snap,
       living: s.phase == WeekPhase.living,
       tiredBelow: s.world.cheapestActionEnergy,
     );
+    // Варианты дня: моковая сытость ниже трети — строка о голоде
+    // (страница hud-day-energy; домена сытости ещё нет).
+    final FinniReaction status = hudLook != HudLook.asIs && dayMock.fed < 0.3
+        ? const FinniReaction(FinniMood.hungry, 'Проголодался')
+        : worldStatus;
     final FinniReaction? reaction = _reaction;
     // Поза: на время реакции — её эмоция; в покое прыгать нельзя всё время,
     // поэтому из состояния — только усталость (сидит).
@@ -660,6 +665,12 @@ class _RoomScreenState extends State<RoomScreen>
               status: status,
               reaction: reaction,
               hearts: _hearts,
+              leading: switch (hudLook) {
+                HudLook.fedOnFinni => const FedOnFinni(),
+                HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
+                HudLook.fedWhenLow when fedInHud => MoodOnFinni(snap.happiness),
+                _ => null,
+              },
             ),
             onPetTap: snap.activePetId == null
                 ? null
@@ -1301,7 +1312,7 @@ class _BottomBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              icon,
+              key == 'progress' ? progressIcon(icon) : icon,
               SizedBox(height: compact ? 1 : 2),
               Text(label,
                   maxLines: 1,

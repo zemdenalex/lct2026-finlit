@@ -13,6 +13,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../finni_walker.dart';
+import 'day_energy_looks.dart';
 import 'finni_reaction.dart';
 import 'room_layout.dart';
 
@@ -1421,20 +1422,30 @@ class RoomScene extends StatelessWidget {
             ),
           ),
         );
-        Widget badged(Widget scene) => aboveFinni == null || finniKey == null
-            ? scene
-            : Stack(
-                children: <Widget>[
-                  Positioned.fill(child: scene),
-                  Positioned.fill(
-                    child: FinniBadgeLayer(
-                      finniKey: finniKey!,
-                      topLimit: topInset,
-                      child: aboveFinni!,
-                    ),
-                  ),
-                ],
-              );
+        final Color? tint = roomTint();
+        Widget badged(Widget scene) =>
+            (aboveFinni == null || finniKey == null) && tint == null
+                ? scene
+                : Stack(
+                    children: <Widget>[
+                      Positioned.fill(child: scene),
+                      // Варианты дня (страница hud-day-energy): вечер и ночь —
+                      // тонировкой всей сцены, своей картинки окна нет.
+                      if (tint != null)
+                        Positioned.fill(
+                          key: const ValueKey<String>('room:tint'),
+                          child: IgnorePointer(child: ColoredBox(color: tint)),
+                        ),
+                      if (aboveFinni != null && finniKey != null)
+                        Positioned.fill(
+                          child: FinniBadgeLayer(
+                            finniKey: finniKey!,
+                            topLimit: topInset,
+                            child: aboveFinni!,
+                          ),
+                        ),
+                    ],
+                  );
         if (!camera) return badged(world);
         final CameraSpec cam = art?.layout?.camera ?? CameraSpec.standard;
         return badged(ClipRect(

@@ -116,7 +116,11 @@ class FinniBadge extends StatelessWidget {
     this.reaction,
     this.hearts = 0,
     this.maxWidth = 236,
+    this.leading,
   });
+
+  /// Слева от строки состояния (варианты HUD: сытость или настроение).
+  final Widget? leading;
 
   final FinniReaction status;
   final FinniReaction? reaction;
@@ -142,16 +146,18 @@ class FinniBadge extends StatelessWidget {
         border: r == null ? null : Border.all(color: _edge(r.mood), width: 2),
       ),
       // PicText: «+1 😊» за поглаживание — значком приложения, не эмодзи.
-      child: PicText(
-        r?.line ?? status.line,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: r == null ? 14 : 15,
-          height: 1.2,
-          fontWeight: r == null ? FontWeight.w500 : FontWeight.w700,
-          color: r == null ? WorldColors.textSoft : WorldColors.text,
-        ),
-      ),
+      child: _withLeading(
+          r == null ? leading : null,
+          PicText(
+            r?.line ?? status.line,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: r == null ? 14 : 15,
+              height: 1.2,
+              fontWeight: r == null ? FontWeight.w500 : FontWeight.w700,
+              color: r == null ? WorldColors.textSoft : WorldColors.text,
+            ),
+          )),
     );
     return IgnorePointer(
       child: Semantics(
@@ -340,3 +346,14 @@ class _FinniBadgeLayerState extends State<FinniBadgeLayer>
     );
   }
 }
+
+Widget _withLeading(Widget? leading, Widget text) => leading == null
+    ? text
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          leading,
+          const SizedBox(width: Gap.xs + 2),
+          Flexible(child: text),
+        ],
+      );

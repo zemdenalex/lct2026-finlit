@@ -5,6 +5,7 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
+import 'day_energy_looks.dart';
 import 'hud_chips.dart';
 import 'world_hud.dart';
 
@@ -100,30 +101,64 @@ class HudStrip extends StatelessWidget {
                         value: energy,
                         fill: s.energy / WorldHud.energyMax,
                         color: WorldColors.energy,
-                        semantic: 'Энергия: $energy из 14',
+                        // Вариант B: под энергией вторая полоска — сытость.
+                        fill2:
+                            hudLook == HudLook.doubleBar ? dayMock.fed : null,
+                        semantic: hudLook == HudLook.doubleBar
+                            ? 'Энергия: $energy из 14. Сытость: '
+                                '${(dayMock.fed * 100).round()} из 100'
+                            : 'Энергия: $energy из 14',
                         onTap: () =>
                             WorldHud.hintEnergy(context, energy: s.energy),
                       ),
                     ),
                     sep(),
-                    Expanded(
-                      child: _StripValue(
-                        key: const ValueKey<String>('hud:happiness'),
-                        icon: _icon('hud_smile', Pic.smile, WorldColors.mood),
-                        value: '${s.happiness}',
-                        fill: s.happiness / 100,
-                        color: WorldColors.mood,
-                        semantic: 'Настроение: ${s.happiness} из 100',
-                        onTap: () => WorldHud.hintMood(context,
-                            mood: s.happiness, reason: s.moodReason.text),
+                    // Вариант C: третья ячейка — сытость, настроение на Финни.
+                    if (fedInHud)
+                      Expanded(
+                        child: _StripValue(
+                          key: const ValueKey<String>('hud:fed'),
+                          icon: const Pictogram(Pic.bowl,
+                              size: 20, color: fedColor),
+                          value: '${(dayMock.fed * 100).round()}',
+                          fill: dayMock.fed,
+                          color: fedColor,
+                          semantic: 'Сытость: '
+                              '${(dayMock.fed * 100).round()} из 100',
+                          onTap: () {},
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: _StripValue(
+                          key: const ValueKey<String>('hud:happiness'),
+                          icon: _icon('hud_smile', Pic.smile, WorldColors.mood),
+                          value: '${s.happiness}',
+                          fill: s.happiness / 100,
+                          color: WorldColors.mood,
+                          semantic: 'Настроение: ${s.happiness} из 100',
+                          onTap: () => WorldHud.hintMood(context,
+                              mood: s.happiness, reason: s.moodReason.text),
+                        ),
                       ),
-                    ),
                     if (tools.isNotEmpty) sep(),
                     ...tools,
                   ],
                 ),
               ),
-              if (goal case final Widget g) g,
+              // Варианты дня: метка времени перед строкой цели.
+              if (hudLook != HudLook.asIs)
+                Row(
+                  children: <Widget>[
+                    const DayTimeChip(),
+                    if (goal case final Widget g) ...<Widget>[
+                      const SizedBox(width: Gap.sm),
+                      Expanded(child: g),
+                    ],
+                  ],
+                )
+              else if (goal case final Widget g)
+                g,
             ],
           ),
         ),
@@ -157,6 +192,7 @@ class _StripValue extends StatelessWidget {
     required this.semantic,
     required this.onTap,
     this.fill,
+    this.fill2,
     this.color = WorldColors.text,
   });
 
@@ -165,6 +201,9 @@ class _StripValue extends StatelessWidget {
   final String semantic;
   final VoidCallback onTap;
   final double? fill;
+
+  /// Вторая полоска (сытость, вариант B) — под первой.
+  final double? fill2;
   final Color color;
 
   @override
@@ -210,6 +249,13 @@ class _StripValue extends StatelessWidget {
                       backgroundColor: const Color(0x40FFFFFF),
                     ),
                   ),
+                ),
+              ],
+              if (fill2 case final double f2) ...<Widget>[
+                const SizedBox(height: 2),
+                FractionallySizedBox(
+                  widthFactor: 0.7,
+                  child: ValueBar(f2, fedColor, height: 4),
                 ),
               ],
             ],
