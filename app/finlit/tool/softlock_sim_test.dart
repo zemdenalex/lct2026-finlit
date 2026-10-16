@@ -9,7 +9,7 @@
 //   SIM_CARRY=1           перенос ⚡ (day_cycle.carry_max)
 //   SIM_SHIFTS_DAY=1      смен в день (day_cycle.max_shifts_per_day; 0 — без лимита)
 //   SIM_NIGHT=60          сытость за ночь (day_cycle.satiety_night): проверка, что детектор голода не слеп
-//   SIM_SEEDS=1000        зёрен на стратегию
+//   SIM_SEEDS=20          зёрен на стратегию (20 — быстрый прогон в CI; полный — SIM_SEEDS=1000)
 //   SIM_WEEKS=10          недель на прогон
 //   SIM_STRATEGIES=random,greedy,...   (по умолчанию все)
 //   SIM_SEED=17 SIM_STRATEGIES=random SIM_TRACE=1   — воспроизвести одно зерно с журналом ходов
@@ -333,7 +333,10 @@ RunResult runOne(WorldConfig cfg, String strategy, int seed, int weeks,
   final WorldAutopilot ap = WorldAutopilot(w);
   final Strategy pick = strategies[strategy]!;
   int stepsThisWeek = 0;
+  // Выход считается в текущей фазе: план в начале недели не выводит из
+  // «живём», если «Спать» заперт.
   bool exitSeen = false;
+  WeekPhase? exitPhase;
   int lastDayKey = -1;
   int hungryRun = 0;
   final Set<String> eventsThisWeek = <String>{};
@@ -418,6 +421,10 @@ RunResult runOne(WorldConfig cfg, String strategy, int seed, int weeks,
                 'sleep: ${w.canDo(WorldAction.sleep)?.code}');
         break;
       }
+      if (w.phase != exitPhase) {
+        exitPhase = w.phase;
+        exitSeen = false;
+      }
       if (legal.any((Move m) => _exits.contains(m.kind))) exitSeen = true;
       final Move? mv = pick(w, legal, rng, ap);
       if (mv == null) {
@@ -461,10 +468,14 @@ RunResult runOne(WorldConfig cfg, String strategy, int seed, int weeks,
   return r;
 }
 
+/// Защищает: в режиме дней у ребёнка всегда есть ход к итогам недели, баланс
+/// не уходит в минус, `canDo` не обещает того, что действие отклонит.
+/// Уронит: новая проверка фазы или лимита, которая запирает неделю (нет
+/// «Спать»/счетов), событие без доступного варианта, списание в минус.
 void main() {
   test('softlock sim', () {
     final WorldConfig cfg = buildConfig();
-    final int seeds = _envInt('SIM_SEEDS', 1000);
+    final int seeds = _envInt('SIM_SEEDS', 20);
     final int weeks = _envInt('SIM_WEEKS', 10);
     final String? one = Platform.environment['SIM_SEED'];
     final bool trace = _env('SIM_TRACE', '') == '1';
@@ -535,5 +546,22 @@ void main() {
     final String? path = Platform.environment['SIM_OUT'];
     if (path != null) File(path).writeAsStringSync(out);
     if (one != null || path == null) stdout.writeln(out);
+    // Тупики из правил (не следствия выбора игрока) — ноль в любой стратегии.
+    // Без переменных окружения это быстрый прогон CI: 20 зёрен на числах DEN-18.
+    for (final MapEntry<String, Object?> e in per.entries) {
+      final Map<String, int> f =
+          (e.value! as Map<String, Object?>)['flags']! as Map<String, int>;
+      for (final String hard in const <String>[
+        'stuck',
+        'no_review',
+        'negative',
+        'event_loop',
+        'no_free_choice',
+        'cando_lies',
+        'exception',
+      ]) {
+        expect(f[hard], 0, reason: '${e.key}: $hard');
+      }
+    }
   }, timeout: Timeout.none);
 }
