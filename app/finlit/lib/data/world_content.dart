@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
-import '../domain/world/world_config.dart' show WorldLesson, WorldLessonChoice;
+import '../domain/world/world_config.dart'
+    show DayCycle, WorldLesson, WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -406,6 +407,7 @@ class EconomyContent {
     required this.petsHappinessTotalCap,
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
+    this.dayCycle = const DayCycle(),
     required this.pets,
     required this.transport,
     required this.tech,
@@ -484,6 +486,9 @@ class EconomyContent {
   final int petsHappinessTotalCap;
   final bool petsOneActive;
   final int petDailyTouchHappiness;
+
+  /// `day_cycle` (необязательный раздел): день по энергии и сытость.
+  final DayCycle dayCycle;
   final List<PetOption> pets;
   final TransportRule transport;
 
@@ -953,6 +958,7 @@ EconomyContent _parseEconomy(_Node r) {
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
+    dayCycle: _dayCycle(r.opt('day_cycle')),
     pets: roster,
     transport: transport,
     tech: tech,
@@ -1381,4 +1387,27 @@ class _Node {
     if (v is List<Object?>) return v.map(_strip).toList();
     return v;
   }
+}
+
+/// `day_cycle`: нет раздела — прежняя неделя (`days_per_week` 1).
+DayCycle _dayCycle(_Node? n) {
+  if (n == null) return const DayCycle();
+  const DayCycle d = DayCycle();
+  int i(String k, int def) => n.opt(k)?.integer ?? def;
+  double x(String k, double def) => n.opt(k)?.number ?? def;
+  return DayCycle(
+    daysPerWeek: i('days_per_week', d.daysPerWeek),
+    sleepLevel: x('sleep_level', d.sleepLevel),
+    carryMax: x('carry_max', d.carryMax),
+    satietyStart: i('satiety_start', d.satietyStart),
+    satietyPerAction: i('satiety_per_action', d.satietyPerAction),
+    satietyNight: i('satiety_night', d.satietyNight),
+    fullAt: i('satiety_full_at', d.fullAt),
+    fullBonus: x('satiety_full_bonus', d.fullBonus),
+    hungryAt: i('satiety_hungry_at', d.hungryAt),
+    hungryMalus: x('satiety_hungry_malus', d.hungryMalus),
+    hungryHappiness: i('satiety_hungry_happiness', d.hungryHappiness),
+    mealBase: i('satiety_meal_base', d.mealBase),
+    mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
+  );
 }

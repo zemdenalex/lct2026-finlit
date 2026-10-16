@@ -140,6 +140,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     leisureWeeklyCap: e.leisureWeeklyCap,
     goalReachedBonus: e.goalReachedBonus,
     petsHappinessCap: e.petsHappinessTotalCap,
+    dayCycle: e.dayCycle,
     petTapHappiness: e.petDailyTouchHappiness,
     familyHelpHappiness: familyHelp,
     simpleFoodId: simpleFoodId,

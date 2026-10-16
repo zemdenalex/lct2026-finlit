@@ -8,13 +8,43 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
 import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
+import '../../support/world_harness.dart' show weekMode;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Мир из настоящих файлов контента — те же байты, что едут в assets.
+/// A8 и демо-режим считаются в режиме «неделя» (флаг `days_per_week: 1`):
+/// в модели дней автопилот до Москвы к 5-й неделе не доходит — это записано в
+/// `docs/final/day-energy-model.md` §6, числа демо для дней — отдельно.
 Future<WorldGame> _world() => openWorldGame(
+    read: (String p) async {
+      final String s = await File(p).readAsString();
+      return p.endsWith('economy.json') ? weekMode(s) : s;
+    },
+    storage: MemoryStorage());
+
+/// Тот же мир, но с днями по энергии — как в сборке по умолчанию.
+Future<WorldGame> _dayWorld() => openWorldGame(
     read: (String p) => File(p).readAsString(), storage: MemoryStorage());
 
 void main() {
+  // Защищает: демо-автопилот работает и в модели дней — каждый шаг принят
+  // миром, недели идут, в неделе больше одного утра. Уронит: автопилот ждёт,
+  // что «Спать» кончает неделю, и зацикливается или стоит на месте.
+  test('автопилот в модели дней: 3 недели без отказов, дни внутри недели',
+      () async {
+    final WorldGame w = await _dayWorld();
+    expect(w.config.daysPerWeek, greaterThan(1));
+    final List<AutopilotStep> steps = WorldAutopilot(w).playWeeks(3);
+    for (final AutopilotStep s in steps) {
+      expect(s.result.ok, isTrue, reason: '$s');
+    }
+    expect(w.snapshot.weekNo, greaterThanOrEqualTo(3));
+    expect(
+        w.journal.where((WorldEntry e) => e.kind == WorldLedgerKind.dayEnded),
+        isNotEmpty,
+        reason: 'неделя прожита по дням');
+  });
+
   // Защищает: «Дойти до 3-й стадии» в демо — настоящей игрой за 5 недель
   // (ТЗ 2.6 «рост ≥ 3», 2.5.13.2), и неделя показывает все системы.
   // Уронит: автопилот не закрывает счёт своими деньгами (семья → нет очка),

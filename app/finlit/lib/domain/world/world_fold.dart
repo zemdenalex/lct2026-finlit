@@ -117,6 +117,10 @@ class WorldState {
 
   /// Игровой день = число действий, тративших ⚡, за всю игру (T7).
   int day = 0;
+
+  /// День по энергии: день недели (с 1) и сытость 0–100 (`day_cycle`).
+  int dayInWeek = 1;
+  late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
   /// [day] в начале этой недели: игровых дней недели = [day] − это.
@@ -241,6 +245,9 @@ class WorldState {
         ),
         foodId: foodId,
         daysThisWeek: day - dayAtWeekStart,
+        dayInWeek: dayInWeek,
+        daysPerWeek: config.daysPerWeek,
+        satiety: config.dayCycle.enabled ? satiety : null,
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
@@ -264,6 +271,8 @@ class WorldState {
     free += e.free;
     unallocated += e.unallocated;
     energy = roundEnergy(energy + e.energy);
+    final Object? sat = e.args['satiety'];
+    if (sat is num) satiety = (satiety + sat.round()).clamp(0, 100);
     happiness += e.happiness;
 
     final Enum k = e.kind;
@@ -308,6 +317,7 @@ class WorldState {
       eventsShownThisWeek = 0;
       extraBill = 0;
       dayAtWeekStart = day;
+      dayInWeek = 1;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
     } else if (k == LedgerKind.planConfirmed) {
@@ -412,6 +422,8 @@ class WorldState {
       phase = WeekPhase.review;
       endedBy = WeekEnd.sleep;
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
+    } else if (k == WorldLedgerKind.dayEnded) {
+      dayInWeek = a['dayInWeek']! as int;
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.energyOut;

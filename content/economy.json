@@ -73,6 +73,22 @@
       "max_per_week": 2
     }
   },
+  "day_cycle": {
+    "_note": "День по энергии (решения Дениса D1, D2, D7, 15.10): неделя делится на days_per_week дней; утро — сон «до уровня» sleep_level + перенос остатка не больше carry_max; отдельная сытость 0–100: еда наполняет (meal_base + meal_per_energy × ⚡ блюда), каждое дело и ночь тратят; утром сытость ≥ full_at даёт +⚡, ниже hungry_at — голод (−⚡, −😊). days_per_week = 1 — прежняя неделя без дней (запасной флаг). Числа — вариант A из docs/final/day-energy-model.md, не финал.",
+    "days_per_week": 3,
+    "sleep_level": 4,
+    "carry_max": 1,
+    "satiety_start": 70,
+    "satiety_per_action": 10,
+    "satiety_night": 20,
+    "satiety_full_at": 60,
+    "satiety_full_bonus": 1,
+    "satiety_hungry_at": 25,
+    "satiety_hungry_malus": 1,
+    "satiety_hungry_happiness": -2,
+    "satiety_meal_base": 30,
+    "satiety_meal_per_energy": 15
+  },
   "happiness": {
     "_note": "😊 — непрерывная шкала 0–100, старт 50 (Настя v13: в интерфейсе лицо Финни и шкала, число по нажатию). Влияет плавно на цену действий в ⚡ и на оплату смен — по 😊 на НАЧАЛО недели (P7, A15): всю неделю карточки стоят одинаково. P7, Денис 28.09: «happiness gets drained as with energy… if you stay on the same money level happiness usually doesn't increase, actually it decreases if you're not growing» — каждый игровой день тратит 😊 (day_drain), в итогах недели проверка роста (week_growth). Колпаки на эффектах и остывание сверху держат снежный ком.",
     "start": 50,

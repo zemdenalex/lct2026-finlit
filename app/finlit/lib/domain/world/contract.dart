@@ -147,6 +147,11 @@ enum WorldLedgerKind {
   /// Финни поел (Денис 29.09, 938): блюдо `args.foodId` за `args.price` из
   /// НУЖНО → заработок → ХОЧУ, ⚡ и 😊 сразу. Не игровой день.
   mealEaten,
+
+  /// День кончился (сон или ⚡ на нуле), но неделя идёт: ночь тратит сытость,
+  /// утро даёт ⚡ «до уровня» (`day_cycle`). `args.dayInWeek` — новый день,
+  /// `args.satiety` — перемена сытости.
+  dayEnded,
 }
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
@@ -178,7 +183,19 @@ class ResourceSnapshot {
     this.mealsThisWeek = 0,
     this.mealsPerWeek = 0,
     this.toolPayback = const <String, int>{},
+    this.dayInWeek = 1,
+    this.daysPerWeek = 1,
+    this.satiety,
   });
+
+  /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
+  final int dayInWeek;
+
+  /// Дней в игровой неделе (`day_cycle.days_per_week`).
+  final int daysPerWeek;
+
+  /// Сытость 0–100; `null` — шкалы нет (прежняя неделя).
+  final int? satiety;
 
   /// Номер игровой недели, с 1. До первой недели — 0.
   final int weekNo;
