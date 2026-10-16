@@ -106,26 +106,49 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--weeks", type=int, default=10)
     ap.add_argument("--write", type=Path, help="папка для economy.json каждой строки (прогон A8 в Dart)")
+    ap.add_argument("--days", default="A", help="варианты дня через запятую: A (3 дня), B (5), C (7)")
+    ap.add_argument("--rows", default="", help="ключи строк через запятую; пусто — все")
+    ap.add_argument("--summary", action="store_true", help="одна строка на (строка, вариант дня)")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VAL", help="переопределить число дня")
     args = ap.parse_args()
     raw_full = json.loads((sim.CONTENT / "economy.json").read_text(encoding="utf-8"))
-    v = dict(day_sim.VARIANTS["A"])
     styles = list(sim.STYLES)
-    for key, label, r in rows(raw_full):
-        if args.write:
-            args.write.mkdir(parents=True, exist_ok=True)
-            (args.write / f"{key}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2) + "\n",
-                                                   encoding="utf-8")
-        out = run(sim.strip_notes(r), v, args.weeks)
-        print(f"\n## {key} · {label} · карманные {r['pocket_money']['base']} / счета {bills(r)}")
-        print(f"проблем: {len(out['problems'])}")
-        for p in out["problems"]:
-            print("  ⚠", p)
-        print("цель | " + " | ".join(sim.STYLES[s]["label"] for s in styles))
-        for name, per in out["goal_weeks"].items():
-            print(f"{name} | " + " | ".join(fmt(per[s], args.weeks) for s in styles))
-        for mode, sp in out["spender"].items():
-            print(f"транжира, поглаживание {mode}: 1-я цель {fmt(sp['first_goal'], args.weeks)}, "
-                  f"нехватка {sp['short']} нед, семья {sp['family']} нед, 😊 к концу {sp['happy']:.0f}")
+    keep = set(args.rows.split(",")) if args.rows else None
+    for day_key in args.days.split(","):
+        v = dict(day_sim.VARIANTS[day_key])
+        for kv in args.set:
+            k, _, val = kv.partition("=")
+            v[k] = float(val) if "." in val else int(val)
+        for key, label, r in rows(raw_full):
+            if keep and key not in keep:
+                continue
+            if args.write:
+                args.write.mkdir(parents=True, exist_ok=True)
+                (args.write / f"{key}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2) + "\n",
+                                                       encoding="utf-8")
+            out = run(sim.strip_notes(r), v, args.weeks)
+            if args.summary:
+                gw = out["goal_weeks"]
+                base = out["base"]
+                apd = sum(x["actions_per_day"] for x in base.values()) / len(base)
+                idle = sum(x["idle_days"] for x in base.values())
+                days = sum(x["days"] for x in base.values())
+                sp = out["spender"]["action"]
+                print(f"{day_key} | {key} | {len(out['problems'])} | "
+                      f"{fmt(gw['рыбка']['balanced'], args.weeks)} · {fmt(gw['велосипед']['balanced'], args.weeks)} · "
+                      f"{fmt(gw['Москва']['balanced'], args.weeks)} | "
+                      f"{fmt(sp['first_goal'], args.weeks)}, семья {sp['family']} | {apd:.1f} | {idle}/{days}")
+                continue
+            print(f"\n## {day_key} · {key} · {label} · карманные {r['pocket_money']['base']} / счета {bills(r)}")
+            print(f"проблем: {len(out['problems'])}")
+            for p in out["problems"]:
+                print("  ⚠", p)
+            print("цель | " + " | ".join(sim.STYLES[s]["label"] for s in styles))
+            for name, per in out["goal_weeks"].items():
+                print(f"{name} | " + " | ".join(fmt(per[s], args.weeks) for s in styles))
+            for mode, sp in out["spender"].items():
+                print(f"транжира, поглаживание {mode}: 1-я цель {fmt(sp['first_goal'], args.weeks)}, "
+                      f"нехватка {sp['short']} нед, семья {sp['family']} нед, 😊 к концу {sp['happy']:.0f}")
     return 0
 
 
