@@ -185,6 +185,107 @@ class WorldGame implements World {
     return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
   }
 
+  static const WorldResult _activitiesOff =
+      WorldResult.refused('feature.off', 'Скоро: это дело ещё не открыто.');
+
+  @override
+  WorldResult stockFridge(String foodId, int count) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
+    if (_state.phase != WeekPhase.living) return _phaseBlock('eat').refusal;
+    final WorldFood? f = config.food(foodId);
+    if (f == null || count <= 0) {
+      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    final int price = f.price * count;
+    if (_state.pockets < price) {
+      return WorldResult.refused(
+          'fridge.short', 'Не хватает ${price - _state.pockets}.');
+    }
+    final double cost = roundEnergy(dc.shopEnergy);
+    if (_state.energy + _eps < cost) {
+      return WorldResult.refused(
+          'fridge.energy', energyShortText(cost, _state.energy));
+    }
+    _dayPassed();
+    int left = price;
+    final int fromNeed = math.min(_state.need, left);
+    left -= fromNeed;
+    final int fromFree = math.min(_state.free, left);
+    left -= fromFree;
+    _write(WorldLedgerKind.fridgeStocked, 'fridge.stocked',
+        need: -fromNeed,
+        free: -fromFree,
+        want: -left,
+        energy: -cost,
+        args: <String, Object?>{
+          'foodId': f.id,
+          'count': count,
+          'price': price,
+        });
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'fridge.stocked',
+      reason: '${f.title} × $count в холодильнике: Финни будет есть сам по '
+          'утрам.$tail',
+      coins: -price,
+      energy: -cost,
+    );
+  }
+
+  @override
+  WorldResult restAtHome() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
+    if (_state.phase != WeekPhase.living) {
+      return _phaseBlock('leisure').refusal;
+    }
+    final double cost = roundEnergy(dc.restEnergy);
+    if (_state.energy + _eps < cost) {
+      return WorldResult.refused(
+          'rest.energy', energyShortText(cost, _state.energy));
+    }
+    _dayPassed();
+    final int dh = _happinessDelta(dc.restHappiness);
+    _write(WorldLedgerKind.restAtHome, 'rest.done',
+        energy: -cost, happiness: dh);
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'rest.done',
+      reason: 'Финни отдохнул дома — настроение лучше.$tail',
+      energy: -cost,
+      happiness: dh,
+    );
+  }
+
+  /// Утро с холодильником: Финни ест сам, если сегодня ещё можно и есть что.
+  void _breakfastFromFridge() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.dailyActivities || _state.fridge.isEmpty) return;
+    if (_state.mealsLeft == 0 || _state.mealsToday >= _state.mealsPerDay) {
+      return;
+    }
+    final WorldFood? f = config.food(_state.fridge.keys.first);
+    if (f == null) return;
+    final double gain = roundEnergy(math.max(
+        0.0,
+        math.min(config.energyMax, _state.energy + f.energyNow) -
+            _state.energy));
+    _write(WorldLedgerKind.mealEaten, 'meal.fridge',
+        energy: gain,
+        happiness: _happinessDelta(f.happiness),
+        args: <String, Object?>{
+          'foodId': f.id,
+          'price': 0,
+          'energyNow': f.energyNow,
+          'fromFridge': true,
+          'satiety': _satietyDelta(
+              dc.mealBase + (dc.mealPerEnergy * f.energyNow).round()),
+        });
+  }
+
   /// День кончился, неделя идёт: новое утро той же недели.
   WorldResult _endDay(String code) {
     final int next = _state.dayInWeek + 1;
@@ -199,6 +300,7 @@ class WorldGame implements World {
           'satiety': m.satiety,
           'morningEnergy': m.energy,
         });
+    _breakfastFromFridge();
     final String hungry =
         m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
     return WorldResult(

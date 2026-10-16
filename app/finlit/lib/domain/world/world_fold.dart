@@ -123,6 +123,9 @@ class WorldState {
 
   /// Приёмов еды сегодня (день по энергии: не больше [mealsPerDay]).
   int mealsToday = 0;
+
+  /// Холодильник: блюдо → порций.
+  final Map<String, int> fridge = <String, int>{};
   late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
@@ -259,6 +262,7 @@ class WorldState {
         dayInWeek: dayInWeek,
         daysPerWeek: config.daysPerWeek,
         satiety: config.dayCycle.enabled ? satiety : null,
+        fridge: Map<String, int>.unmodifiable(fridge),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
@@ -408,6 +412,15 @@ class WorldState {
       // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
       mealsThisWeek++;
       mealsToday++;
+      if (a['fromFridge'] == true) {
+        final String id = a['foodId']! as String;
+        final int left = (fridge[id] ?? 0) - 1;
+        if (left > 0) {
+          fridge[id] = left;
+        } else {
+          fridge.remove(id);
+        }
+      }
     } else if (k == WorldLedgerKind.petBought ||
         k == WorldLedgerKind.transportBought ||
         k == WorldLedgerKind.homeBought ||
@@ -437,6 +450,9 @@ class WorldState {
       phase = WeekPhase.review;
       endedBy = WeekEnd.sleep;
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
+    } else if (k == WorldLedgerKind.fridgeStocked) {
+      final String id = a['foodId']! as String;
+      fridge[id] = (fridge[id] ?? 0) + (a['count']! as int);
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
       mealsToday = 0;

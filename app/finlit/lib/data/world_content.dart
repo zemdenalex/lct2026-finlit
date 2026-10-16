@@ -1413,5 +1413,9 @@ DayCycle _dayCycle(_Node? n) {
     hungryHappiness: i('satiety_hungry_happiness', d.hungryHappiness),
     mealBase: i('satiety_meal_base', d.mealBase),
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
+    dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
+    shopEnergy: x('shop_energy', d.shopEnergy),
+    restEnergy: x('rest_energy', d.restEnergy),
+    restHappiness: i('rest_happiness', d.restHappiness),
   );
 }

@@ -157,6 +157,14 @@ enum WorldLedgerKind {
   /// дня, повтор в тот же день — без 😊. День берётся из журнала, поэтому
   /// перезапуск второго начисления не даёт.
   finniPetted,
+
+  /// Закупка в холодильник (ежедневные дела): `args.foodId`, `args.count`,
+  /// `args.price` за всё. Утром Финни ест оттуда сам (`mealEaten` с
+  /// `args.fromFridge`), денег второй раз не берётся.
+  fridgeStocked,
+
+  /// «Отдохнуть дома» (ежедневные дела): −⚡, +😊, игровой день.
+  restAtHome,
 }
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
@@ -191,7 +199,11 @@ class ResourceSnapshot {
     this.dayInWeek = 1,
     this.daysPerWeek = 1,
     this.satiety,
+    this.fridge = const <String, int>{},
   });
+
+  /// Холодильник: блюдо → порций (ежедневные дела; иначе пусто).
+  final Map<String, int> fridge;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
@@ -1197,6 +1209,15 @@ abstract class World {
   /// за первое касание в игровой день, `reasonCode` `finni.pet`. Повтор в тот
   /// же день — `finni.pet_again`, 😊 = 0. Монеты, ⚡ и копилку не меняет.
   WorldResult petFinni();
+
+  /// Ежедневное дело: купить [count] порций [foodId] в холодильник — деньги и
+  /// ⚡ похода один раз; утром Финни ест сам. `fridge.stocked`; выключено —
+  /// `feature.off`.
+  WorldResult stockFridge(String foodId, int count);
+
+  /// Ежедневное дело: «отдохнуть дома» — −⚡, +😊. `rest.done`; выключено —
+  /// `feature.off`.
+  WorldResult restAtHome();
 
   /// «Спать»: неделя кончается сейчас. Бонус сна — если ⚡ осталось.
   WorldResult sleep();

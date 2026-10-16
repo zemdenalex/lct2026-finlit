@@ -87,7 +87,12 @@
     "satiety_hungry_malus": 1,
     "satiety_hungry_happiness": -2,
     "satiety_meal_base": 30,
-    "satiety_meal_per_energy": 15
+    "satiety_meal_per_energy": 15,
+    "_daily_activities_note": "Ежедневные дела (холодильник, отдохнуть дома) — контракт §4; включаются решением Дениса.",
+    "daily_activities": false,
+    "shop_energy": 1,
+    "rest_energy": 1,
+    "rest_happiness": 2
   },
   "happiness": {
     "_note": "😊 — непрерывная шкала 0–100, старт 50 (Настя v13: в интерфейсе лицо Финни и шкала, число по нажатию). Влияет плавно на цену действий в ⚡ и на оплату смен — по 😊 на НАЧАЛО недели (P7, A15): всю неделю карточки стоят одинаково. P7, Денис 28.09: «happiness gets drained as with energy… if you stay on the same money level happiness usually doesn't increase, actually it decreases if you're not growing» — каждый игровой день тратит 😊 (day_drain), в итогах недели проверка роста (week_growth). Колпаки на эффектах и остывание сверху держат снежный ком.",

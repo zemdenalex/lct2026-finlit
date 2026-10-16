@@ -281,7 +281,22 @@ class DayCycle {
     this.hungryHappiness = -2,
     this.mealBase = 30,
     this.mealPerEnergy = 15,
+    this.dailyActivities = false,
+    this.shopEnergy = 1,
+    this.restEnergy = 1,
+    this.restHappiness = 2,
   });
+
+  /// Ежедневные дела (контракт §4): холодильник и «отдохнуть дома». Выключено,
+  /// пока Денис не решил; выключено — `stockFridge`/`restAtHome` отказывают.
+  final bool dailyActivities;
+
+  /// ⚡ похода в магазин за едой для холодильника.
+  final double shopEnergy;
+
+  /// «Отдохнуть дома»: ⚡ и 😊.
+  final double restEnergy;
+  final int restHappiness;
 
   /// Дней в игровой неделе. 1 — дней нет, неделя как сдано.
   final int daysPerWeek;
