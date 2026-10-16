@@ -366,8 +366,18 @@ class _RoomScreenState extends State<RoomScreen>
         title: const Text('Лечь спать?'),
         content: PicText(
           <String>[
-            '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
-                '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
+            // Сколько раз ещё спать до итогов — словами: ребёнок не должен
+            // гадать, почему после сна снова утро, а не итоги.
+            lastDay
+                ? (snap.daysPerWeek > 1
+                    ? 'Это последний день недели: после сна — итоги недели. '
+                        '⚡ осталось ${WorldHud.energyText(snap.energy)}.'
+                    : 'Неделя закончится сейчас. '
+                        '⚡ осталось ${WorldHud.energyText(snap.energy)}.')
+                : 'День закончится, утром — день ${snap.dayInWeek + 1} '
+                    'из ${snap.daysPerWeek}. Итоги недели — после дня '
+                    '${snap.daysPerWeek}. ⚡ осталось '
+                    '${WorldHud.energyText(snap.energy)}.',
             if (short > 0 && lastDay)
               '${s.finniName}: «На счета не хватает $short. '
                   'Может, сначала возьмём смену?»',

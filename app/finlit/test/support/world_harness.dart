@@ -131,13 +131,32 @@ final List<WorldKind> worldKinds = <WorldKind>[
           contentWorld(onboarding: o, saveOnboarding: s)),
 ];
 
+/// Настоящий движок с днями — как в релизе (`contentDayWorld`).
+final WorldKind dayWorldKind = WorldKind._(
+    'WorldGameDay',
+    (OnboardingProgress o, OnboardingSave? s) =>
+        contentDayWorld(onboarding: o, saveOnboarding: s));
+
+/// `FINNI_DAY=1 flutter test …` — те же экранные тесты ещё и на мире с
+/// днями (третья группа `WorldGameDay`). Обычный прогон — без неё: многие
+/// тесты написаны под неделю («Спать» = итоги), и красное в дневном прогоне —
+/// список работы, а не сломанный CI.
+final bool dayRun = Platform.environment['FINNI_DAY'] == '1';
+
 /// Каждый тест из [body] — на обоих мирах, в группах `FakeWorld` и
-/// `WorldGame`.
+/// `WorldGame` (и `WorldGameDay` при [dayRun]).
 void forEachWorld(void Function(WorldKind kind) body) {
-  for (final WorldKind k in worldKinds) {
+  for (final WorldKind k in <WorldKind>[
+    ...worldKinds,
+    if (dayRun) dayWorldKind
+  ]) {
     group(k.name, () => body(k));
   }
 }
+
+/// Тест из [body] только на мире с днями (группа `WorldGameDay`).
+void forEachDayWorld(void Function(WorldKind kind) body) =>
+    group(dayWorldKind.name, () => body(dayWorldKind));
 
 /// Действие настройки теста обязано пройти: отказ здесь — это дыра в
 /// контракте, а не будущая загадочная ошибка ниже по тесту.
