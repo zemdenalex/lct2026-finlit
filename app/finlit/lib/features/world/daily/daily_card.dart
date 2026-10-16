@@ -28,6 +28,15 @@ class DailyCard extends StatelessWidget {
     final bool evening = isEvening(w);
     final int acts = actsLeftToday(w);
     final int portions = fridgePortions(s);
+    // Можно ли сейчас — у мира (контракт §4): кнопка гаснет с причиной до
+    // нажатия. Магазин проверяется на домашнем блюде, одна порция.
+    final BlockReason? restBlock = w.canDo(WorldAction.restAtHome);
+    final String? homeFood = s.foodId;
+    final BlockReason? shopBlock = homeFood == null
+        ? null
+        : w.canDo(WorldAction.stockFridge, id: homeFood, variant: '1');
+    final Set<String> done = s.doneToday;
+    final BlockReason? why = evening ? null : (shopBlock ?? restBlock);
     // Силы кончились — домен сам кладёт Финни спать, и сразу утро (D7,
     // контракт §2): отдельного вечера нет, поэтому карточка называет
     // переход словами, пока ребёнок не сделает следующее дело.
@@ -77,10 +86,13 @@ class DailyCard extends StatelessWidget {
                     key: const ValueKey<String>('daily:shop'),
                     pic: Pic.basket,
                     title: 'Магазин',
+                    done: done.contains('fridge'),
                     energy: rules.shopEnergy,
                     said: 'Магазин: наполнить холодильник. Энергия: '
                         'минус ${_num(rules.shopEnergy)}',
-                    onTap: evening ? null : () => _stock(context),
+                    onTap: evening || shopBlock != null
+                        ? null
+                        : () => _stock(context),
                   ),
                 ),
                 const SizedBox(width: Gap.xs),
@@ -89,16 +101,29 @@ class DailyCard extends StatelessWidget {
                     key: const ValueKey<String>('daily:rest'),
                     pic: Pic.house,
                     title: 'Отдых',
+                    done: done.contains('rest'),
                     energy: rules.restEnergy,
                     extra: '+${rules.restHappiness}',
                     said: 'Отдых дома. Энергия: минус '
                         '${_num(rules.restEnergy)}, настроение: плюс '
                         '${rules.restHappiness}',
-                    onTap: evening ? null : () => _rest(context),
+                    onTap: evening || restBlock != null
+                        ? null
+                        : () => _rest(context),
                   ),
                 ),
               ],
             ),
+            if (why != null) ...<Widget>[
+              const SizedBox(height: Gap.xs),
+              Text(why.text,
+                  key: const ValueKey<String>('daily:why'), style: _soft),
+            ],
+            if (done.isNotEmpty) ...<Widget>[
+              const SizedBox(height: Gap.xs),
+              Text('Сегодня сделано: ${_doneText(done)}',
+                  key: const ValueKey<String>('daily:done'), style: _soft),
+            ],
             const SizedBox(height: Gap.xs),
             Text(
               portions == 0
@@ -120,6 +145,18 @@ class DailyCard extends StatelessWidget {
       r != null &&
       r.ok &&
       (r.reasonCode == 'day.next' || r.reason.contains('наступил вечер'));
+
+  /// Коды `snapshot.doneToday` словами, в порядке дня.
+  static String _doneText(Set<String> done) => <(String, String)>[
+        ('meal', 'поел'),
+        ('pet', 'погладили'),
+        ('job', 'смена'),
+        ('fridge', 'магазин'),
+        ('rest', 'отдых'),
+      ]
+          .where(((String, String) e) => done.contains(e.$1))
+          .map(((String, String) e) => e.$2)
+          .join(' · ');
 
   static String _actsWord(int n) {
     final int m10 = n % 10, m100 = n % 100;
@@ -172,6 +209,7 @@ class _Act extends StatelessWidget {
     required this.said,
     required this.onTap,
     this.extra,
+    this.done = false,
   });
 
   final Pic pic;
@@ -181,6 +219,9 @@ class _Act extends StatelessWidget {
   final String said;
   final VoidCallback? onTap;
 
+  /// Уже сделано сегодня (`snapshot.doneToday`): галочка перед значком.
+  final bool done;
+
   @override
   Widget build(BuildContext context) {
     final bool off = onTap == null;
@@ -188,7 +229,7 @@ class _Act extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: !off,
-      label: said,
+      label: done ? '$said. Сегодня уже сделано' : said,
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -207,6 +248,11 @@ class _Act extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
+                  if (done) ...<Widget>[
+                    const Icon(Icons.check_rounded,
+                        size: 18, color: WorldColors.needs),
+                    const SizedBox(width: 2),
+                  ],
                   Pictogram(pic, size: 18, color: c),
                   const SizedBox(width: Gap.xs),
                   Flexible(
@@ -266,7 +312,6 @@ class _FridgeSheetState extends State<_FridgeSheet> {
   Widget build(BuildContext context) {
     final World w = widget.world;
     final ResourceSnapshot s = w.snapshot;
-    final int money = s.need + s.want + s.free;
     final int maxCount = s.daysPerWeek;
     const TextStyle body = TextStyle(
         fontSize: 16, color: WorldColors.text, fontFamily: AppType.family);
@@ -318,7 +363,9 @@ class _FridgeSheetState extends State<_FridgeSheet> {
                 // (docs/design-system.md, принцип 6), а блюд в списке много.
                 child: OutlinedButton(
                   key: ValueKey<String>('daily:fridge:${f.id}'),
-                  onPressed: f.price * _count <= money
+                  onPressed: w.canDo(WorldAction.stockFridge,
+                              id: f.id, variant: '$_count') ==
+                          null
                       ? () => Navigator.of(context).pop((f.id, _count))
                       : null,
                   style: OutlinedButton.styleFrom(

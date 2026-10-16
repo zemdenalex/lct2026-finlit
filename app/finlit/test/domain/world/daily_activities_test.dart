@@ -96,4 +96,42 @@ void main() {
     expect(r.unreadable, 0);
     expect(r.snapshot.fridge, w.snapshot.fridge);
   });
+
+  // Защищает: экран «Сегодня» гасит кнопку с той же причиной, что и вызов
+  // (контракт §4). Уронит: canDo молчит, а вызов отказывает, или наоборот.
+  test('canDo: те же причины, что у вызова', () {
+    final WorldConfig off = configWith(const <String, Object?>{});
+    final WorldGame w0 = living(off);
+    expect(w0.canDo(WorldAction.stockFridge, id: 'food_simple')?.code,
+        'feature.off');
+    expect(w0.canDo(WorldAction.restAtHome)?.code, 'feature.off');
+
+    final WorldGame w = living(on);
+    expect(w.canDo(WorldAction.stockFridge, id: 'food_simple'), isNull);
+    expect(w.canDo(WorldAction.restAtHome), isNull);
+    final String many = '${w.snapshot.available ~/ 10 + 1}';
+    final BlockReason? short =
+        w.canDo(WorldAction.stockFridge, id: 'food_simple', variant: many);
+    expect(short?.code, 'fridge.short');
+    expect(
+        w.stockFridge('food_simple', int.parse(many)).reasonCode, short?.code);
+  });
+
+  // Защищает: экран «Сегодня» знает, что уже сделано за день, и это
+  // переживает перезапуск; утром список пустой. Уронит: список живёт в
+  // памяти экрана или не сбрасывается на новый день.
+  test('doneToday: дела дня из журнала, утром — пусто', () {
+    final WorldGame w = living(on);
+    expect(w.snapshot.doneToday, isEmpty);
+    ok(w.stockFridge('food_simple', 1));
+    ok(w.restAtHome());
+    expect(w.snapshot.doneToday, containsAll(<String>['fridge', 'rest']));
+    final WorldGame r = WorldGame.fromJson(
+        jsonDecode(jsonEncode(w.toJson())) as List<Object?>,
+        config: w.config);
+    expect(r.snapshot.doneToday, w.snapshot.doneToday);
+    ok(r.sleep());
+    expect(r.snapshot.doneToday, isNot(contains('rest')),
+        reason: 'новый день — дела заново');
+  });
 }

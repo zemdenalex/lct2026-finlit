@@ -283,6 +283,7 @@ class DayCycle {
     this.mealBase = 30,
     this.mealPerEnergy = 15,
     this.dailyActivities = false,
+    this.homeMealDaily = false,
     this.shopEnergy = 1,
     this.restEnergy = 1,
     this.restHappiness = 2,
@@ -291,6 +292,11 @@ class DayCycle {
   /// Ежедневные дела (контракт §4): холодильник и «отдохнуть дома». Выключено,
   /// пока Денис не решил; выключено — `stockFridge`/`restAtHome` отказывают.
   final bool dailyActivities;
+
+  /// День без своей еды Финни ест дома меню недели (магазин так и обещает:
+  /// «Приёмы, которые ты не выберешь сам, Финни съест дома»): вечером
+  /// +сытость блюда. Монеты не списываются — домашняя еда уже в счёте недели.
+  final bool homeMealDaily;
 
   /// ⚡ похода в магазин за едой для холодильника.
   final double shopEnergy;

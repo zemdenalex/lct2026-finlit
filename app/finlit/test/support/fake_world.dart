@@ -698,6 +698,10 @@ class FakeWorld implements World {
           return const BlockReason('goal.owned', 'Это у Финни уже есть.');
         }
         return null;
+      case WorldAction.stockFridge:
+      case WorldAction.restAtHome:
+        return const BlockReason(
+            'feature.off', 'Скоро: это дело ещё не открыто.');
       case WorldAction.eat:
         return _eatBlock(key);
       case WorldAction.chooseFood:

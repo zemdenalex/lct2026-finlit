@@ -1,9 +1,4 @@
-import 'dart:io';
-
-import 'package:finlit/data/world_config_from_content.dart';
-import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
-import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -21,18 +16,6 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// Мир на числах сборки как есть — с днями. Харнесс экранов держит режим
-/// «неделя» (`weekMode`), поэтому здесь свой мир из тех же файлов.
-WorldGame _dayWorld() {
-  String read(String f) =>
-      File('${WorldContentLoader.base}/$f').readAsStringSync();
-  return WorldGame(
-      config: worldConfigFromContent(WorldContent.parse(
-          economy: read('economy.json'),
-          jobs: read('jobs.json'),
-          events: read('events.json'))));
-}
-
 String _label(WidgetTester tester, String key) => tester
     .getSemantics(find.byKey(ValueKey<String>(key)))
     .getSemanticsData()
@@ -46,7 +29,7 @@ void main() {
   testWidgets('дни включены: «День N из M» и сытость — из снимка мира',
       (WidgetTester tester) async {
     final SemanticsHandle sem = tester.ensureSemantics();
-    final World w = _dayWorld()..startWeek();
+    final World w = contentDayWorld()..startWeek();
     ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
     expect(w.snapshot.daysPerWeek, greaterThan(1), reason: 'контент: дни');
     late WorldState ws;
