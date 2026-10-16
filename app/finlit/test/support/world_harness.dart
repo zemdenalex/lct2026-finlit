@@ -139,6 +139,17 @@ void forEachWorld(void Function(WorldKind kind) body) {
   }
 }
 
+/// «Спать» до итогов недели: в режиме дней сон до последнего дня даёт новое
+/// утро (`day.next`), итоги — только после последнего. В режиме «неделя» —
+/// один `sleep()`, как раньше. Возвращает последний результат (итоги недели).
+WorldResult sleepWeek(World w) {
+  WorldResult r = w.sleep();
+  while (r.ok && r.reasonCode == 'day.next') {
+    r = w.sleep();
+  }
+  return r;
+}
+
 /// Действие настройки теста обязано пройти: отказ здесь — это дыра в
 /// контракте, а не будущая загадочная ошибка ниже по тесту.
 WorldResult ok(WorldResult r) {

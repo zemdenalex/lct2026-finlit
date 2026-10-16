@@ -1421,6 +1421,7 @@ DayCycle _dayCycle(_Node? n) {
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     homeMealDaily: n.opt('home_meal_daily')?.boolean ?? d.homeMealDaily,
     maxShiftsPerDay: n.opt('max_shifts_per_day')?.integer,
+    maxEventsPerDay: n.opt('max_events_per_day')?.integer,
     shopEnergy: x('shop_energy', d.shopEnergy),
     restEnergy: x('rest_energy', d.restEnergy),
     restHappiness: i('rest_happiness', d.restHappiness),

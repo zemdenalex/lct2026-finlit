@@ -756,6 +756,12 @@ class WorldGame implements World {
       return;
     }
     if (_state.eventsShownThisWeek >= config.eventsPerWeekMax) return;
+    final int? perDay = config.dayCycle.maxEventsPerDay;
+    if (config.dayCycle.enabled &&
+        perDay != null &&
+        _state.eventsShownToday >= perDay) {
+      return;
+    }
     for (final WorldEventSpec e in _eventOrder) {
       if (!weekOpening && !allowRing && !e.conditions.reactive) continue;
       if (!_eligible(e)) continue;

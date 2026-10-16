@@ -127,6 +127,9 @@ class WorldState {
   /// Смен сегодня (правило `day_cycle.max_shifts_per_day`).
   int shiftsToday = 0;
 
+  /// Событий показано сегодня (правило `day_cycle.max_events_per_day`).
+  int eventsShownToday = 0;
+
   /// Холодильник: блюдо → порций.
   final Map<String, int> fridge = <String, int>{};
 
@@ -399,6 +402,7 @@ class WorldState {
       dayInWeek = 1;
       mealsToday = 0;
       shiftsToday = 0;
+      eventsShownToday = 0;
       doneToday.clear();
       familyHelpThisWeek = false;
     } else if (k == LedgerKind.pocketMoney) {
@@ -439,6 +443,7 @@ class WorldState {
       eventLastShown[id] = e.weekNo;
       pendingEventId = id;
       eventsShownThisWeek++;
+      eventsShownToday++;
     } else if (k == WorldLedgerKind.eventChoice) {
       incomeThisWeek += a['income'] as int? ?? 0;
       earnedThisWeek += a['income'] as int? ?? 0;
@@ -535,6 +540,7 @@ class WorldState {
       dayInWeek = a['dayInWeek']! as int;
       mealsToday = 0;
       shiftsToday = 0;
+      eventsShownToday = 0;
       doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;

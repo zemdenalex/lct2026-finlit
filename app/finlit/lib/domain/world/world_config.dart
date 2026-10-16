@@ -285,6 +285,7 @@ class DayCycle {
     this.dailyActivities = false,
     this.homeMealDaily = false,
     this.maxShiftsPerDay,
+    this.maxEventsPerDay,
     this.shopEnergy = 1,
     this.restEnergy = 1,
     this.restHappiness = 2,
@@ -302,6 +303,11 @@ class DayCycle {
   /// Не больше стольких смен за день (DEN-18, «короткий день»); `null` — без
   /// ограничения: смены держат только силы и недельный лимит.
   final int? maxShiftsPerDay;
+
+  /// Не больше стольких событий за день (DEN-23); `null` — как раньше: только
+  /// недельный предел. Иначе после выбора в событии в тот же день сразу
+  /// приходило следующее (slot_machine_sim → tired_but_good_shift).
+  final int? maxEventsPerDay;
 
   /// ⚡ похода в магазин за едой для холодильника.
   final double shopEnergy;
