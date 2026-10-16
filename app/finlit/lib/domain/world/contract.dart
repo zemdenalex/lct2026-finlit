@@ -207,7 +207,10 @@ class ResourceSnapshot {
     this.dayInWeek = 1,
     this.daysPerWeek = 1,
     this.satiety,
+    this.satietyHungryAt = 25,
+    this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
+    this.doneToday = const <String>{},
     this.achievements = const <AchievementView>[],
   });
 
@@ -217,6 +220,12 @@ class ResourceSnapshot {
   /// Холодильник: блюдо → порций (ежедневные дела; иначе пусто).
   final Map<String, int> fridge;
 
+  /// Что уже сделано за текущий день (режим дней) — для экрана «Сегодня»:
+  /// `meal` (поел, в том числе из холодильника), `pet` (погладили Финни),
+  /// `fridge`, `rest`, `job`. Из журнала; утром нового дня — пусто. Без дней
+  /// «день» = неделя.
+  final Set<String> doneToday;
+
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
 
@@ -225,6 +234,17 @@ class ResourceSnapshot {
 
   /// Сытость 0–100; `null` — шкалы нет (прежняя неделя).
   final int? satiety;
+
+  /// Пороги сытости из `day_cycle` — чтобы экран не копировал числа:
+  /// ниже [satietyHungryAt] утром голод (−⚡, −😊), от [satietyFullAt] — +⚡.
+  final int satietyHungryAt;
+  final int satietyFullAt;
+
+  /// Финни голоден: утром будет −⚡ и −😊, если не поест. `false` без дней.
+  bool get hungry => satiety != null && satiety! < satietyHungryAt;
+
+  /// Финни сыт: утром +⚡. `false` без дней.
+  bool get full => satiety != null && satiety! >= satietyFullAt;
 
   /// Номер игровой недели, с 1. До первой недели — 0.
   final int weekNo;
@@ -597,6 +617,12 @@ enum WorldAction {
 
   /// [World.parentExtraShift] — бонус взрослого на S14.
   parentBonus,
+
+  /// [World.stockFridge], `id` — блюдо, `variant` — сколько порций (нет — 1).
+  stockFridge,
+
+  /// [World.restAtHome].
+  restAtHome,
 }
 
 /// Раздел каталога (карточка A11).
