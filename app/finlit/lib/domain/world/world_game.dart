@@ -200,28 +200,51 @@ class WorldGame implements World {
     return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
   }
 
-  static const WorldResult _activitiesOff =
-      WorldResult.refused('feature.off', 'Скоро: это дело ещё не открыто.');
-
-  @override
-  WorldResult stockFridge(String foodId, int count) {
+  /// Почему сейчас нельзя закупить [count] порций [foodId] в холодильник —
+  /// общее у [stockFridge] и [canDo].
+  BlockReason? _fridgeBlock(String foodId, int count) {
     final DayCycle dc = config.dayCycle;
-    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
-    if (_state.phase != WeekPhase.living) return _phaseBlock('eat').refusal;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOffBlock;
+    if (_state.phase != WeekPhase.living) return _phaseBlock('eat');
     final WorldFood? f = config.food(foodId);
     if (f == null || count <= 0) {
-      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
+      return const BlockReason('food.unknown', 'Такой еды нет.');
     }
     final int price = f.price * count;
     if (_state.pockets < price) {
-      return WorldResult.refused(
+      return BlockReason(
           'fridge.short', 'Не хватает ${price - _state.pockets}.');
     }
     final double cost = roundEnergy(dc.shopEnergy);
     if (_state.energy + _eps < cost) {
-      return WorldResult.refused(
-          'fridge.energy', energyShortText(cost, _state.energy));
+      return BlockReason('fridge.energy', energyShortText(cost, _state.energy));
     }
+    return null;
+  }
+
+  /// Почему сейчас нельзя «отдохнуть дома» — общее у [restAtHome] и [canDo].
+  BlockReason? _restBlock() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOffBlock;
+    if (_state.phase != WeekPhase.living) return _phaseBlock('leisure');
+    final double cost = roundEnergy(dc.restEnergy);
+    if (_state.energy + _eps < cost) {
+      return BlockReason('rest.energy', energyShortText(cost, _state.energy));
+    }
+    return null;
+  }
+
+  static const BlockReason _activitiesOffBlock =
+      BlockReason('feature.off', 'Скоро: это дело ещё не открыто.');
+
+  @override
+  WorldResult stockFridge(String foodId, int count) {
+    final BlockReason? block = _fridgeBlock(foodId, count);
+    if (block != null) return block.refusal;
+    final DayCycle dc = config.dayCycle;
+    final WorldFood f = config.food(foodId)!;
+    final int price = f.price * count;
+    final double cost = roundEnergy(dc.shopEnergy);
     _dayPassed();
     int left = price;
     final int fromNeed = math.min(_state.need, left);
@@ -251,16 +274,10 @@ class WorldGame implements World {
 
   @override
   WorldResult restAtHome() {
+    final BlockReason? block = _restBlock();
+    if (block != null) return block.refusal;
     final DayCycle dc = config.dayCycle;
-    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
-    if (_state.phase != WeekPhase.living) {
-      return _phaseBlock('leisure').refusal;
-    }
     final double cost = roundEnergy(dc.restEnergy);
-    if (_state.energy + _eps < cost) {
-      return WorldResult.refused(
-          'rest.energy', energyShortText(cost, _state.energy));
-    }
     _dayPassed();
     final int dh = _happinessDelta(dc.restHappiness);
     _write(WorldLedgerKind.restAtHome, 'rest.done',
@@ -1273,6 +1290,10 @@ class WorldGame implements World {
         return null;
       case WorldAction.eat:
         return _eatBlock(key);
+      case WorldAction.stockFridge:
+        return _fridgeBlock(key, int.tryParse(variant ?? '') ?? 1);
+      case WorldAction.restAtHome:
+        return _restBlock();
       case WorldAction.job:
         if (p != WeekPhase.living) return _phaseBlock('job');
         final WorldJob? job = config.job(key, variant);

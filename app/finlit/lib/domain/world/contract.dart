@@ -210,6 +210,7 @@ class ResourceSnapshot {
     this.satietyHungryAt = 25,
     this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
+    this.doneToday = const <String>{},
     this.achievements = const <AchievementView>[],
   });
 
@@ -218,6 +219,12 @@ class ResourceSnapshot {
 
   /// Холодильник: блюдо → порций (ежедневные дела; иначе пусто).
   final Map<String, int> fridge;
+
+  /// Что уже сделано за текущий день (режим дней) — для экрана «Сегодня»:
+  /// `meal` (поел, в том числе из холодильника), `pet` (погладили Финни),
+  /// `fridge`, `rest`, `job`. Из журнала; утром нового дня — пусто. Без дней
+  /// «день» = неделя.
+  final Set<String> doneToday;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
@@ -610,6 +617,12 @@ enum WorldAction {
 
   /// [World.parentExtraShift] — бонус взрослого на S14.
   parentBonus,
+
+  /// [World.stockFridge], `id` — блюдо, `variant` — сколько порций (нет — 1).
+  stockFridge,
+
+  /// [World.restAtHome].
+  restAtHome,
 }
 
 /// Раздел каталога (карточка A11).

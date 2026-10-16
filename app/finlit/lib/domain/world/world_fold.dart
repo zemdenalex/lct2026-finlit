@@ -127,6 +127,9 @@ class WorldState {
   /// Холодильник: блюдо → порций.
   final Map<String, int> fridge = <String, int>{};
 
+  /// Дела текущего дня ([ResourceSnapshot.doneToday]).
+  final Set<String> doneToday = <String>{};
+
   // ── награды (D3) ──
   int shiftsTotal = 0;
   int goalsBoughtTotal = 0;
@@ -309,6 +312,7 @@ class WorldState {
         satietyHungryAt: config.dayCycle.hungryAt,
         satietyFullAt: config.dayCycle.fullAt,
         fridge: Map<String, int>.unmodifiable(fridge),
+        doneToday: Set<String>.unmodifiable(doneToday),
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
@@ -336,6 +340,15 @@ class WorldState {
     if (goal > goalSavedMax) goalSavedMax = goal;
     final Object? sat = e.args['satiety'];
     if (sat is num) satiety = (satiety + sat.round()).clamp(0, 100);
+    final String? done = switch (e.kind) {
+      WorldLedgerKind.mealEaten => 'meal',
+      WorldLedgerKind.finniPetted => 'pet',
+      WorldLedgerKind.fridgeStocked => 'fridge',
+      WorldLedgerKind.restAtHome => 'rest',
+      WorldLedgerKind.jobPayout => 'job',
+      _ => null,
+    };
+    if (done != null) doneToday.add(done);
     happiness += e.happiness;
 
     final Enum k = e.kind;
@@ -382,6 +395,7 @@ class WorldState {
       dayAtWeekStart = day;
       dayInWeek = 1;
       mealsToday = 0;
+      doneToday.clear();
       familyHelpThisWeek = false;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
@@ -515,6 +529,7 @@ class WorldState {
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
       mealsToday = 0;
+      doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.energyOut;
