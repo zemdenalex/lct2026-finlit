@@ -27,6 +27,7 @@ class WorldSettingsScreen extends StatelessWidget {
   const WorldSettingsScreen({super.key});
 
   static const Key soundKey = ValueKey<String>('settings:sound');
+  static const Key musicKey = ValueKey<String>('settings:music');
   static const Key motionKey = ValueKey<String>('settings:motion');
   static const Key helpKey = ValueKey<String>('settings:help');
 
@@ -64,6 +65,7 @@ class WorldSettingsScreen extends StatelessWidget {
                 'Что здесь?',
                 'Здесь настраивают звук и движение.\n\n'
                     '«Звуки» — щелчок и вибрация, когда смена получилась.\n'
+                    '«Музыка» — мелодия под игрой.\n'
                     '«Анимации» — движутся ли Финни, питомцы и экраны. '
                     'Выключишь — всё стоит на месте.\n\n'
                     'Начать игру заново можно только в разделе «Взрослым» '
@@ -101,13 +103,20 @@ class _Body extends StatelessWidget {
           key: WorldSettingsScreen.soundKey,
           title: 'Звуки',
           // По факту: игра сама звучит только щелчком с вибрацией, когда
-          // смена сделана верно (`context.cue`). Музыки и озвучки нет.
+          // смена сделана верно (`context.cue`). Мелодия — отдельный тумблер ниже.
           // 🔴 Щелчок на каждое касание кнопки на Android играет система
           // («Звук касаний»), а не игра, — тумблер его не гасит, и подпись
           // не обещает «полную тишину»: об этом сказано в блоке ниже.
           text: 'Щелчок и вибрация, когда смена получилась.',
           value: s.soundOn,
           onChanged: (bool v) => apply(s.copyWith(soundOn: v)),
+        ),
+        _Toggle(
+          key: WorldSettingsScreen.musicKey,
+          title: 'Музыка',
+          text: 'Тихая мелодия, пока играешь. Без «Звуков» молчит и она.',
+          value: s.musicOn,
+          onChanged: (bool v) => apply(s.copyWith(musicOn: v)),
         ),
         _Toggle(
           key: WorldSettingsScreen.motionKey,
