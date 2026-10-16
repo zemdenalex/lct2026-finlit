@@ -157,6 +157,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   Widget _foodCard(World w, WorldCatalogItem f,
       {required bool home, required Widget scales}) {
     final BlockReason? block = w.canDo(WorldAction.eat, id: f.id);
+    final ResourceSnapshot s = w.snapshot;
+    // Сколько блюда в холодильнике: куплено на дни вперёд (дела дня), иначе
+    // у домашнего блюда — приёмы недели, которые Финни съест дома.
+    final int stock =
+        s.fridge[f.id] ?? (home && s.fridge.isEmpty ? s.mealsLeft : 0);
     final BlockReason? homeBlock =
         home ? null : w.canDo(WorldAction.chooseFood, id: f.id);
     return _Card(
@@ -166,7 +171,25 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       priceSuffix: 'за раз',
       scales: scales,
       block: isPhaseBlock(block) ? null : block,
-      mark: home ? const MarkLine(Icons.home_rounded, 'Едим дома') : null,
+      // Эксперт 16.10: «Едим дома» (состояние) и «Есть дома» (кнопка)
+      // читались одинаково. Теперь у выбранного блюда — отметка с галочкой и
+      // сколько его в холодильнике, у остальных — кнопка с другим глаголом.
+      mark: home || stock > 0
+          ? Column(
+              key: ValueKey<String>('food:home:${f.id}'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (home)
+                  const MarkLine(Icons.check_circle_rounded, 'Дома едим это',
+                      color: WorldColors.needs),
+                if (stock > 0)
+                  Text('В холодильнике: $stock ${_portionWord(stock)}',
+                      key: ValueKey<String>('food:fridge:${f.id}'),
+                      style: kitSoft),
+              ],
+            )
+          : null,
       action: Wrap(
         spacing: Gap.sm,
         runSpacing: Gap.xs,
@@ -183,15 +206,27 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             child: const Text('Съесть'),
           ),
           if (!home)
-            TextButton(
+            OutlinedButton.icon(
               key: ValueKey<String>('home:${f.id}'),
-              style: TextButton.styleFrom(minimumSize: kitButton),
+              // Контур тоньше и спокойнее, чем у «Съесть»: второе действие.
+              style: OutlinedButton.styleFrom(
+                  minimumSize: kitButton,
+                  side: const BorderSide(
+                      color: WorldColors.textSoft, width: 1.5)),
               onPressed: homeBlock == null ? () => _chooseHome(f) : null,
-              child: const Text('Есть дома'),
+              icon: const Icon(Icons.home_rounded, size: 20),
+              label: const Text('Готовить дома'),
             ),
         ],
       ),
     );
+  }
+
+  static String _portionWord(int n) {
+    final int m10 = n % 10, m100 = n % 100;
+    if (m10 == 1 && m100 != 11) return 'порция';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'порции';
+    return 'порций';
   }
 
   /// Домашнее меню: что Финни ест в итогах за приёмы, которые не выбрали
@@ -204,7 +239,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final int after = now + (food.price - (cur?.price ?? 0)) * s.mealsLeft;
     final bool yes = await confirmAction(
       context,
-      title: '${food.title} — есть дома?',
+      title: '${food.title} — готовить дома?',
       lines: <String>[
         'Приёмы, которые ты не выберешь сам, Финни съест дома: '
             '${food.price} за раз, из конверта НУЖНО в конце недели.',
@@ -212,7 +247,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         'Польза дома придёт на следующую неделю.',
       ],
       preview: BillPreview(now: now, after: after, when: 'с этой недели'),
-      yes: 'Есть дома',
+      yes: 'Готовить дома',
     );
     if (!yes || !mounted) return;
     final WorldResult r = st.act((World w) => w.chooseFood(food.id));
