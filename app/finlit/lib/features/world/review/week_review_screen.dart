@@ -510,7 +510,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         icon: Icons.receipt_long_rounded,
         tone: short > 0 && !_paid ? _Tone.warn : _Tone.info,
         title: 'Счета недели: $bill 💰',
-        text: 'Из них ${billPartsText(_billParts)}. Своих монет было $money 💰'
+        // 💰 для TalkBack звучит словом «монет» — в тексте его не повторять.
+        text: 'Из них ${billPartsText(_billParts)}. Своих было $money 💰'
             '${short > 0 ? ' — не хватает $short.' : ' — хватает.'}',
       ),
       const SizedBox(height: Gap.sm),
@@ -553,9 +554,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       tone: _Tone.info,
       title: 'План и на деле',
       lines: <String>[
-        _paidOnOpen
-            ? '🐷 В копилке: ${now.goal}'
-            : '🐷 Копилка: было ${_before.goal} → стало ${now.goal}',
+        _piggyLine(now, w),
         _paidOnOpen
             ? '😊 Настроение: ${now.happiness}'
             : '😊 Настроение: было ${_before.happiness} → '
@@ -583,6 +582,29 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
               ],
             ),
     );
+  }
+
+  /// Копилка в итогах. «Было → стало» — только когда итоги её изменили
+  /// (взяли на счета); иначе «было 0 → стало 0» ничего не говорит. Цель,
+  /// купленная на неделе, названа с ценой: иначе пустая копилка после
+  /// покупки выглядит как пропажа (проход демо 16.10).
+  String _piggyLine(ResourceSnapshot now, WeekPlanFact? w) {
+    final List<String> bought = <String>[
+      for (final String title in w?.goalsReached ?? const <String>[])
+        _boughtGoal(title, w!.purchases),
+    ];
+    final String tail = bought.isEmpty ? '' : ' — ${bought.join(', ')}';
+    if (_paidOnOpen || _before.goal == now.goal) {
+      return '🐷 В копилке: ${now.goal}$tail';
+    }
+    return '🐷 Копилка: было ${_before.goal} → стало ${now.goal}$tail';
+  }
+
+  static String _boughtGoal(String title, List<WeekItem> purchases) {
+    for (final WeekItem p in purchases) {
+      if (p.title == title) return 'купили цель «$title» за ${p.amount} 💰';
+    }
+    return 'купили цель «$title»';
   }
 
   Widget _growthBox(ResourceSnapshot now, World world) {
