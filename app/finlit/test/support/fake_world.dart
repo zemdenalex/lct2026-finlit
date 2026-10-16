@@ -211,6 +211,7 @@ class FakeWorld implements World {
   int _day = 0;
   int _dayAtWeekStart = 0;
   int _lastTapDay = -1;
+  int _lastFinniPetDay = -1;
 
   // Переходит на следующую неделю.
   double _carryEnergy = 0;
@@ -1711,6 +1712,25 @@ class FakeWorld implements World {
           : '${l.title} — Финни отдохнул.$tail',
       coins: -l.price,
       energy: -cost,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  WorldResult petFinni() {
+    if (_lastFinniPetDay == _day) {
+      return const WorldResult(
+          ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
+    }
+    _lastFinniPetDay = _day;
+    final int before = _happiness;
+    _happiness = (_happiness + 1).clamp(0, 100);
+    _moodCause('finni.pet', _happiness - before);
+    _write(WorldLedgerKind.finniPetted, 'Финни погладили: +1 😊');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'finni.pet',
+      reason: 'Финни приятно — настроение чуть лучше.',
       happiness: _happiness - before,
     );
   }

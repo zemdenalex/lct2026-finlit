@@ -142,6 +142,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     petsHappinessCap: e.petsHappinessTotalCap,
     dayCycle: e.dayCycle,
     petTapHappiness: e.petDailyTouchHappiness,
+    finniPetHappiness: e.finniPetHappiness,
     familyHelpHappiness: familyHelp,
     simpleFoodId: simpleFoodId,
     // Отдельного «стартового уровня еды» в файле нет: стартуем с той же

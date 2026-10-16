@@ -408,6 +408,7 @@ class EconomyContent {
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
+    required this.finniPetHappiness,
     required this.pets,
     required this.transport,
     required this.tech,
@@ -489,6 +490,8 @@ class EconomyContent {
 
   /// `day_cycle` (необязательный раздел): день по энергии и сытость.
   final DayCycle dayCycle;
+  /// `happiness.finni_pet`.
+  final int finniPetHappiness;
   final List<PetOption> pets;
   final TransportRule transport;
 
@@ -959,6 +962,7 @@ EconomyContent _parseEconomy(_Node r) {
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     dayCycle: _dayCycle(r.opt('day_cycle')),
+    finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
     transport: transport,
     tech: tech,
