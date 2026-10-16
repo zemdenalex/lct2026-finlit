@@ -239,7 +239,7 @@ void main() {
           find.byKey(const ValueKey<String>('gardener:summary')), findsNothing,
           reason: 'время само не идёт');
       await _playGardenerCalm(tester, tapGreenOnce: false);
-      expect(_textIn(tester, 'gardener:summary'), contains('Ты полил'));
+      expect(_textIn(tester, 'gardener:summary'), contains('Получилось полить'));
       await _tap(tester, 'gardener:done');
       await _tapNow(tester, 'gardener:done');
       expect(scores, <double>[1]);
