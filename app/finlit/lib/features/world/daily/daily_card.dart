@@ -48,10 +48,9 @@ class DailyCard extends StatelessWidget {
             Row(
               children: <Widget>[
                 Text(
-                  evening
-                      ? 'Вечер'
-                      : '${morning ? 'Утро' : 'Сегодня'} · день '
-                          '${s.dayInWeek} из ${s.daysPerWeek}',
+                  // День недели — в HUD («День 1 из 3»), здесь не повторяем:
+                  // на 360 dp строка с «сил на N дел» не помещалась.
+                  evening ? 'Вечер' : (morning ? 'Утро' : 'Сегодня'),
                   key: const ValueKey<String>('daily:title'),
                   style: AppType.title(15, color: WorldColors.gold),
                 ),
@@ -62,7 +61,7 @@ class DailyCard extends StatelessWidget {
                   child: Text(
                     evening
                         ? 'сил нет — пора спать'
-                        : 'хватит на $acts ${_actsWord(acts)}',
+                        : 'сил на $acts ${_actsWord(acts)}',
                     key: const ValueKey<String>('daily:left'),
                     style: _soft,
                     overflow: TextOverflow.ellipsis,
@@ -79,8 +78,8 @@ class DailyCard extends StatelessWidget {
                     pic: Pic.basket,
                     title: 'Магазин',
                     energy: rules.shopEnergy,
-                    said: 'Магазин: наполнить холодильник, '
-                        '${_num(rules.shopEnergy)} силы',
+                    said: 'Магазин: наполнить холодильник. Энергия: '
+                        'минус ${_num(rules.shopEnergy)}',
                     onTap: evening ? null : () => _stock(context),
                   ),
                 ),
@@ -92,8 +91,9 @@ class DailyCard extends StatelessWidget {
                     title: 'Отдых',
                     energy: rules.restEnergy,
                     extra: '+${rules.restHappiness}',
-                    said: 'Отдых дома: ${_num(rules.restEnergy)} силы, '
-                        'настроение плюс ${rules.restHappiness}',
+                    said: 'Отдых дома. Энергия: минус '
+                        '${_num(rules.restEnergy)}, настроение: плюс '
+                        '${rules.restHappiness}',
                     onTap: evening ? null : () => _rest(context),
                   ),
                 ),
@@ -270,8 +270,9 @@ class _FridgeSheetState extends State<_FridgeSheet> {
     final int maxCount = s.daysPerWeek;
     const TextStyle body = TextStyle(
         fontSize: 16, color: WorldColors.text, fontFamily: AppType.family);
+    // Блюд больше десятка: лист прокручивается, а не вылезает за экран.
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Gap.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -282,8 +283,8 @@ class _FridgeSheetState extends State<_FridgeSheet> {
             const SizedBox(height: Gap.xs),
             Text(
                 'Платишь сейчас, а Финни ест сам — по порции утром. '
-                'Поход в магазин — ${DailyCard._num(widget.rules.shopEnergy)} '
-                'силы.',
+                'Поход в магазин тратит энергию: '
+                '${DailyCard._num(widget.rules.shopEnergy)}.',
                 style: body.copyWith(color: WorldColors.textSoft)),
             const SizedBox(height: Gap.sm),
             Row(
@@ -313,13 +314,17 @@ class _FridgeSheetState extends State<_FridgeSheet> {
                 in catalogOf(w, WorldCatalogCategory.food))
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.xs),
-                child: FilledButton(
+                // Контур, не золото: золотая кнопка на экране одна
+                // (docs/design-system.md, принцип 6), а блюд в списке много.
+                child: OutlinedButton(
                   key: ValueKey<String>('daily:fridge:${f.id}'),
                   onPressed: f.price * _count <= money
                       ? () => Navigator.of(context).pop((f.id, _count))
                       : null,
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min),
+                      side:
+                          const BorderSide(color: WorldColors.needs, width: 2)),
                   child: Text('${f.title} × $_count — ${f.price * _count}'),
                 ),
               ),
