@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
-import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/daily/daily_layer.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
