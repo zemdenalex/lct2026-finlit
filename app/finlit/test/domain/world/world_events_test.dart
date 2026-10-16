@@ -450,7 +450,7 @@ void main() {
     test('до плана — фаза', () {
       final WorldGame w = WorldGame()..startWeek();
       expectBlocked(w, 'consultant', 'phase.job',
-          text: 'Сначала план недели: разложи карманные по конвертам.');
+          text: 'Сначала план недели: раздели карманные на три части.');
     });
 
     test('нет такой работы', () {

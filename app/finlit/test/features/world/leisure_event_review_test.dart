@@ -271,10 +271,10 @@ void main() {
         expect(fact.need.actual, greaterThan(250), reason: 'счёт больше плана');
         expect(
             row('need'),
-            allOf(contains('НУЖНО'), contains('план 250'),
+            allOf(contains('Нужное'), contains('план 250'),
                 contains('счета ${fact.need.actual}')));
-        expect(row('want'), allOf(contains('ХОЧУ'), contains('план 0')));
-        expect(row('goal'), allOf(contains('ЦЕЛЬ'), contains('план 0')));
+        expect(row('want'), allOf(contains('Хочу'), contains('план 0')));
+        expect(row('goal'), allOf(contains('Копилка'), contains('план 0')));
         expect(find.byKey(const ValueKey<String>('review:takeaway')),
             findsOneWidget);
       });
@@ -435,8 +435,13 @@ void main() {
     });
 
     group('S10 событие', () {
+      // Тексты результата идут через PicText (значки читаются словами).
       String own(WidgetTester tester, String key) =>
-          tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+          switch (tester.widget(find.byKey(ValueKey<String>(key)))) {
+            final PicText p => p.text,
+            final Text t => t.data!,
+            final Widget w => throw StateError('$key: $w'),
+          };
 
       /// Неделя, когда сломался рюкзак, а в копилке меньше, чем стоит
       /// хороший рюкзак, — вариант «из копилки» погашен (как в

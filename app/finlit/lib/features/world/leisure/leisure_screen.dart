@@ -83,7 +83,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
         'Что здесь?',
         'Здесь Финни отдыхает. Отдых тратит силы, но поднимает '
             'настроение.\n\n'
-            '💰 — сколько монет стоит. Платим из ХОЧУ, потом из заработка. '
+            '💰 — сколько монет стоит. Платим из части «Хочу», потом из заработка. '
             'Парк — бесплатно.\n'
             '⚡ — сколько сил уйдёт, вместе с «на жизнь». С плохим '
             'настроением сил уходит больше — на карточке уже с этим.\n'
@@ -496,7 +496,7 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.xs),
-          Text(r.reason,
+          PicText(r.reason,
               key: const ValueKey<String>('leisure:reason'),
               style: const TextStyle(fontSize: 16)),
           if (r.ok) ...<Widget>[

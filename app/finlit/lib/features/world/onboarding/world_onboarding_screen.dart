@@ -195,7 +195,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   void _say(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: PicText(text)));
   }
 
   /// Облик сохраняется в мире сразу при выборе — превью и сохранение

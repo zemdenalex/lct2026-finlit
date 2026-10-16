@@ -135,9 +135,9 @@ String billPartsText(WeekBillParts p) => <String>[
 enum PayFrom { need, want, goal }
 
 (IconData, String, Color) payFromLook(PayFrom p) => switch (p) {
-      PayFrom.need => (Icons.receipt_long_rounded, 'НУЖНО', WorldColors.needs),
-      PayFrom.want => (Icons.favorite_rounded, 'ХОЧУ', WorldColors.wants),
-      PayFrom.goal => (Icons.savings_rounded, 'ЦЕЛЬ', WorldColors.goal),
+      PayFrom.need => (Icons.receipt_long_rounded, 'Нужное', WorldColors.needs),
+      PayFrom.want => (Icons.favorite_rounded, 'Хочу', WorldColors.wants),
+      PayFrom.goal => (Icons.savings_rounded, 'Копилка', WorldColors.goal),
     };
 
 PayFrom payFromOf(WorldCatalogItem e) => e.isGoal
@@ -276,7 +276,7 @@ Future<bool> confirmBuy(BuildContext context, World w, WorldCatalogItem e) {
   final PayFrom from = payFromOf(e);
   final String pay = switch (from) {
     PayFrom.goal => 'Платим из копилки: там ${s.goal}.',
-    PayFrom.want => 'Платим из ХОЧУ (${s.want}), потом из заработка '
+    PayFrom.want => 'Платим из части «Хочу» (${s.want}), потом из заработка '
         '(${s.free}).',
     PayFrom.need => 'Это счёт недели.',
   };
@@ -351,9 +351,9 @@ class BlockNote extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(block.text, style: kitBody(context)),
+                PicText(block.text, style: kitBody(context)),
                 if (showNext && block.nextStep != null)
-                  Text('Что можно: ${block.nextStep}', style: kitSoft),
+                  PicText('Что можно: ${block.nextStep}', style: kitSoft),
               ],
             ),
           ),
@@ -502,7 +502,7 @@ class ResultCard extends StatelessWidget {
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: WorldColors.text)),
-                Text(result.reason,
+                PicText(result.reason,
                     key: const ValueKey<String>('result:reason'),
                     style: kitText),
                 if (result.nextStep != null)

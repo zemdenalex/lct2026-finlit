@@ -548,7 +548,7 @@ const String planAllSpentHint =
 
 /// Строка под конвертами, когда всё разложено: сразу подсказывает, как переложить.
 const String planAllSpentLine =
-    'Всё разложено. Переложить: «−» в одном конверте, «+» в другом.';
+    'Всё разделено. Переложить: «−» в одной части, «+» в другой.';
 
 String energyShown(double e) {
   final double r = (e * 2).round() / 2;

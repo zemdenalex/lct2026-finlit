@@ -183,8 +183,8 @@ class OnboardingScript {
       OnboardingScene(
           id: 'plan',
           kind: SceneKind.plan,
-          lines: <String>['Разложи монеты недели по конвертам.'],
-          help: 'НУЖНО — еда и жильё. ХОЧУ — приятное. ЦЕЛЬ — копилка.'),
+          lines: <String>['Раздели монеты недели на три части.'],
+          help: '«Нужное» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
       OnboardingScene(
           id: 'goal',
           kind: SceneKind.goal,
@@ -194,7 +194,7 @@ class OnboardingScript {
     envelopes: (
       need: 'Потратить на нужное',
       want: 'Потратить на желаемое',
-      goal: 'Отложить на мечту',
+      goal: 'Отложить на цель',
     ),
     skip: 'Пропустить',
     ui: <String, String>{

@@ -226,7 +226,7 @@ class _GardenerGameState extends State<GardenerGame> {
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  'Ты полил $_watered ${_bedsWord(_watered)} из $_dried.\n'
+                  'Получилось полить $_watered ${_bedsWord(_watered)} из $_dried.\n'
                   '${_c.resultLine(_share)}',
                   style: gameText(context),
                 ),

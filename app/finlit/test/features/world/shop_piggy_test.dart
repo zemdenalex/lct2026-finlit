@@ -7,6 +7,7 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -62,7 +63,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
 String _text(WidgetTester tester, String key) => tester
     .widgetList<Text>(find.descendant(
         of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text)))
-    .map((Text t) => t.data)
+    .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
     .join(' ');
 
 void main() {
@@ -106,27 +107,28 @@ void main() {
           .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
           .join(' ');
       expect(dialog, contains('${fish.price}'));
-      expect(dialog, contains('НУЖНО'));
+      expect(dialog, contains('Нужное'));
       final int need = w.snapshot.need;
-      expect(dialog, contains('В НУЖНО сейчас $need'),
+      expect(dialog, contains('В части «Нужное» сейчас $need'),
           reason: 'остаток конверта до еды (ревью 28d9a1f)');
       String hudEnergy() => tester
-          .getSemantics(find.bySemanticsLabel(RegExp('^Энергия: ')).first)
+          .getSemantics(find.bySemanticsLabel(RegExp('^Сил: ')).first)
           .label;
       final double before = w.snapshot.energy;
-      expect(hudEnergy(), 'Энергия: ${energyShown(before)} из 14');
+      expect(hudEnergy(), 'Сил: ${energyShown(before)} из 14');
       await _tap(tester, 'confirm:yes');
       expect(w.snapshot.mealsThisWeek, 1);
       // ⚡ сразу видно в HUD (критерии §2 п. 4).
       expect(w.snapshot.energy, closeTo(before + fish.energy, 1e-9));
       await _step(tester);
-      expect(hudEnergy(), 'Энергия: ${energyShown(w.snapshot.energy)} из 14');
+      expect(hudEnergy(), 'Сил: ${energyShown(w.snapshot.energy)} из 14');
       // «Почему» — в итоге действия (§2 п. 6).
       expect(
           tester
-              .widget<Text>(find.byKey(const ValueKey<String>('result:reason'),
+              .widget<PicText>(find.byKey(
+                  const ValueKey<String>('result:reason'),
                   skipOffstage: false))
-              .data,
+              .text,
           contains('полезная'));
       expect(tester.takeException(), isNull);
     });

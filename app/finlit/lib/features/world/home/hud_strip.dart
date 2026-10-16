@@ -109,15 +109,15 @@ class HudStrip extends StatelessWidget {
                         key: const ValueKey<String>('hud:energy'),
                         icon: _icon('hud_bolt', Pic.bolt, WorldColors.energy),
                         value: energy,
-                        word: 'энергия',
+                        word: 'силы',
                         fill: s.energy / WorldHud.energyMax,
                         color: WorldColors.energy,
                         // Вариант B: под энергией вторая полоска — сытость.
                         fill2: day.look == HudLook.doubleBar ? fed : null,
                         semantic: day.look == HudLook.doubleBar
-                            ? 'Энергия: $energy из 14. Сытость: '
+                            ? 'Сил: $energy из 14. Сытость: '
                                 '${(fed * 100).round()} из 100'
-                            : 'Энергия: $energy из 14',
+                            : 'Сил: $energy из 14',
                         onTap: () =>
                             WorldHud.hintEnergy(context, energy: s.energy),
                       ),

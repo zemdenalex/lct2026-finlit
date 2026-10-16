@@ -128,7 +128,7 @@ class WorldHud extends StatelessWidget {
           max: energyText(energyMax),
           fill: energy == null ? null : energy / energyMax,
           color: WorldColors.energy,
-          fallbackTitle: 'Энергия');
+          fallbackTitle: 'Силы');
 
   static void hintMood(BuildContext context, {int? mood, String? reason}) =>
       explain(context, 'happiness',
@@ -161,8 +161,8 @@ class WorldHud extends StatelessWidget {
       fill: (s.energy / energyMax).clamp(0.0, 1.0),
       color: WorldColors.energy,
       value: energy,
-      word: 'энергия',
-      semantic: 'Энергия: $energy из 14',
+      word: 'силы',
+      semantic: 'Сил: $energy из 14',
       onTap: () => hintEnergy(context, energy: s.energy),
     );
     final Widget happinessMeter = _Meter(
