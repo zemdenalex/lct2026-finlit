@@ -502,13 +502,23 @@ class _RoomScreenState extends State<RoomScreen>
 
   // ─────────────────────────────── вид ───────────────────────────────
 
-  /// Сцена со своим местом для сообщений ([_sceneMessages]).
-  Widget _messagesOver(Widget scene) => ScaffoldMessenger(
-        key: _sceneMessages,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: scene,
-        ),
+  /// Сцена со своим местом для сообщений ([_sceneMessages]). Сообщения —
+  /// слоем над сценой, сквозь который проходят касания: снекбар 4 с не
+  /// ловит пол под собой (кнопок в нём нет, TalkBack его по-прежнему читает).
+  Widget _messagesOver(Widget scene) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          scene,
+          IgnorePointer(
+            child: ScaffoldMessenger(
+              key: _sceneMessages,
+              child: const Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
       );
 
   @override

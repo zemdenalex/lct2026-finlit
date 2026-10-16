@@ -23,6 +23,7 @@ void main() {
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
     testWidgets('${o.key}: сообщение комнаты не закрывает кнопки',
         (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
       final World w = worldKinds.first.make();
       ok(w.startWeek());
       ok(w.plan(needs: 250, wants: 100, goal: 50));
@@ -45,6 +46,14 @@ void main() {
           find.byKey(ValueKey<String>(land ? 'room:side' : 'room:dock')));
       expect(msg.overlaps(controls), isFalse,
           reason: 'сообщение $msg поверх кнопок $controls');
+      // Ловит (handoff 16.10): сообщение 4 с ловит касания пола под собой —
+      // Финни не идёт туда, куда ткнули. Касание проходит сквозь него в сцену.
+      expect(bar.hitTestable(), findsNothing,
+          reason: 'касание по сообщению должно доходить до сцены');
+      expect(
+          find.bySemanticsLabel(RegExp('План на эту неделю')), findsOneWidget,
+          reason: 'TalkBack читает сообщение');
+      sem.dispose();
     });
   }
 }
