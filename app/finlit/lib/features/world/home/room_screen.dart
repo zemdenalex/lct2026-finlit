@@ -201,13 +201,17 @@ class _RoomScreenState extends State<RoomScreen>
       (Rect.fromLTWH(box.maxWidth - Gap.xs - w, top, w, h), Alignment.topRight),
       (
         Rect.fromLTWH(
-            box.maxWidth - Gap.xs - w, box.maxHeight - Gap.xs - h, w, h),
-        Alignment.bottomRight
+          box.maxWidth - Gap.xs - w,
+          box.maxHeight - Gap.xs - h,
+          w,
+          h,
+        ),
+        Alignment.bottomRight,
       ),
       (Rect.fromLTWH(Gap.xs, top, w, h), Alignment.topLeft),
       (
         Rect.fromLTWH(left, box.maxHeight - Gap.xs - h, w, h),
-        Alignment.bottomLeft
+        Alignment.bottomLeft,
       ),
     ];
     // И не на свободном месте под палец для джойстика: камера (комната по
@@ -215,12 +219,14 @@ class _RoomScreenState extends State<RoomScreen>
     // вниз — под палец, которым ведут Финни.
     final Rect? stick = _stickRect;
     final (Rect r, Alignment a) = spots.firstWhere(
-        ((Rect, Alignment) s) =>
-            (finni == null || !s.$1.overlaps(finni)) &&
-            (stick == null || !s.$1.overlaps(stick)),
-        orElse: () => spots.firstWhere(
-            ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
-            orElse: () => spots.first));
+      ((Rect, Alignment) s) =>
+          (finni == null || !s.$1.overlaps(finni)) &&
+          (stick == null || !s.$1.overlaps(stick)),
+      orElse: () => spots.firstWhere(
+        ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
+        orElse: () => spots.first,
+      ),
+    );
     return Positioned.fromRect(
       rect: r,
       child: Align(
@@ -258,16 +264,19 @@ class _RoomScreenState extends State<RoomScreen>
     final RoomGeometry? g = _geo;
     if (g == null) return spots.first;
     Rect onScreen(Rect r) => Rect.fromLTRB(
-        g.origin.dx + r.left * g.k,
-        g.origin.dy + r.top * g.k,
-        g.origin.dx + r.right * g.k,
-        g.origin.dy + r.bottom * g.k);
+          g.origin.dx + r.left * g.k,
+          g.origin.dy + r.top * g.k,
+          g.origin.dx + r.right * g.k,
+          g.origin.dy + r.bottom * g.k,
+        );
     final List<Rect> busy = <Rect>[
       for (final Rect r in g.objects.values) onScreen(r),
       g.finniOnScreen(_free ?? g.feet),
     ];
-    return spots.firstWhere((Rect r) => !busy.any((Rect b) => b.overlaps(r)),
-        orElse: () => spots.first);
+    return spots.firstWhere(
+      (Rect r) => !busy.any((Rect b) => b.overlaps(r)),
+      orElse: () => spots.first,
+    );
   }
 
   /// Предмет, к которому Финни подошёл по касанию ребёнка.
@@ -330,8 +339,10 @@ class _RoomScreenState extends State<RoomScreen>
     }
     if (s.phase != WeekPhase.planning) {
       final ResourceSnapshot snap = s.snapshot;
-      return _say('План на эту неделю уже есть: нужно ${snap.need}, '
-          'хочу ${snap.want}, в копилке ${snap.goal}.');
+      return _say(
+        'План на эту неделю уже есть: нужно ${snap.need}, '
+        'хочу ${snap.want}, в копилке ${snap.goal}.',
+      );
     }
     final WorldResult? r = await showPlanSheet(context, s);
     if (r != null && mounted) _sayResult(r);
@@ -353,21 +364,25 @@ class _RoomScreenState extends State<RoomScreen>
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Лечь спать?'),
-        content: PicText(<String>[
-          '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
-              '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
-          if (short > 0 && lastDay)
-            '${s.finniName}: «На счета не хватает $short. '
-                'Может, сначала возьмём смену?»',
-        ].join('\n\n')),
+        content: PicText(
+          <String>[
+            '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
+                '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
+            if (short > 0 && lastDay)
+              '${s.finniName}: «На счета не хватает $short. '
+                  'Может, сначала возьмём смену?»',
+          ].join('\n\n'),
+        ),
         actions: <Widget>[
           TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('Ещё нет')),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('Ещё нет'),
+          ),
           TextButton(
-              key: const ValueKey<String>('sleep:confirm'),
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('Спать')),
+            key: const ValueKey<String>('sleep:confirm'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Спать'),
+          ),
         ],
       ),
     );
@@ -384,12 +399,14 @@ class _RoomScreenState extends State<RoomScreen>
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Спокойной ночи'),
         content: Text(
-            r.nextStep == null ? r.reason : '${r.reason}\n\n${r.nextStep}'),
+          r.nextStep == null ? r.reason : '${r.reason}\n\n${r.nextStep}',
+        ),
         actions: <Widget>[
           TextButton(
-              key: const ValueKey<String>('sleep:next'),
-              onPressed: () => Navigator.of(c).pop(),
-              child: const Text('К итогам')),
+            key: const ValueKey<String>('sleep:next'),
+            onPressed: () => Navigator.of(c).pop(),
+            child: const Text('К итогам'),
+          ),
         ],
       ),
     );
@@ -431,20 +448,28 @@ class _RoomScreenState extends State<RoomScreen>
               OutlinedButton.icon(
                 key: const ValueKey<String>('room:week:plan'),
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(TapSize.min)),
+                  minimumSize: const Size.fromHeight(TapSize.min),
+                ),
                 onPressed: () => Navigator.of(c).pop('plan'),
-                icon: const Pictogram(Pic.envelope,
-                    size: 24, color: WorldColors.text),
+                icon: const Pictogram(
+                  Pic.envelope,
+                  size: 24,
+                  color: WorldColors.text,
+                ),
                 label: const Text('План недели'),
               ),
               const SizedBox(height: Gap.sm),
               OutlinedButton.icon(
                 key: const ValueKey<String>('room:week:piggy'),
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(TapSize.min)),
+                  minimumSize: const Size.fromHeight(TapSize.min),
+                ),
                 onPressed: () => Navigator.of(c).pop('piggy'),
-                icon:
-                    const Pictogram(Pic.jar, size: 24, color: WorldColors.text),
+                icon: const Pictogram(
+                  Pic.jar,
+                  size: 24,
+                  color: WorldColors.text,
+                ),
                 label: const Text('Копилка'),
               ),
             ],
@@ -461,8 +486,11 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   /// Показать реакцию: поза и строка над Финни на [time].
-  void _react(FinniReaction r,
-      {Duration time = reactionTime, bool pet = false}) {
+  void _react(
+    FinniReaction r, {
+    Duration time = reactionTime,
+    bool pet = false,
+  }) {
     _reactionTimer?.cancel();
     setState(() {
       _reaction = r;
@@ -485,8 +513,11 @@ class _RoomScreenState extends State<RoomScreen>
     final ResourceSnapshot? before = _seen;
     _seen = snap;
     if (before == null) return;
-    final FinniReaction? r =
-        reactionFor(before, snap, tiredBelow: s.world.cheapestActionEnergy);
+    final FinniReaction? r = reactionFor(
+      before,
+      snap,
+      tiredBelow: s.world.cheapestActionEnergy,
+    );
     if (r == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _react(r);
@@ -515,25 +546,26 @@ class _RoomScreenState extends State<RoomScreen>
 
   void _help() {
     showHelp(
-        context,
-        'Что здесь?',
-        'Это дом Финни.\n\n'
-            'Вверху: монеты, которые можно тратить, копилка на цель, '
-            'силы на неделю и настроение. Нажми на любое — Финни '
-            'объяснит.\n\n'
-            'Полоса «Цель» — сколько накоплено и сколько осталось.\n\n'
-            'Работа — это финансовые задания: каждая смена — мини-игра.\n\n'
-            '«Сейчас» подсказывает следующий шаг. Внизу: «Работа» — '
-            'смены; «Магазин» — еда, вещи и питомцы; «Прогулки» — парк, '
-            'кино и кафе. «Спать» — закончить неделю пораньше и получить '
-            'бонус.\n\n'
-            'Нажми на Финни — узнаешь, какое у Финни настроение.\n\n'
-            'Кровать, дверь, копилку и холодильник тоже можно нажимать — '
-            'Финни к ним подойдёт. Или веди Финни сам джойстиком внизу '
-            'слева: у предмета появится кнопка его действия.\n\n'
-            'В холодильнике видно, сколько еды осталось на неделю.\n\n'
-            'Ползунки вверху — звук и анимации. Замок — раздел для '
-            'взрослого.');
+      context,
+      'Что здесь?',
+      'Это дом Финни.\n\n'
+          'Вверху: монеты, которые можно тратить, копилка на цель, '
+          'силы на неделю и настроение. Нажми на любое — Финни '
+          'объяснит.\n\n'
+          'Полоса «Цель» — сколько накоплено и сколько осталось.\n\n'
+          'Работа — это финансовые задания: каждая смена — мини-игра.\n\n'
+          '«Сейчас» подсказывает следующий шаг. Внизу: «Работа» — '
+          'смены; «Магазин» — еда, вещи и питомцы; «Прогулки» — парк, '
+          'кино и кафе. «Спать» — закончить неделю пораньше и получить '
+          'бонус.\n\n'
+          'Нажми на Финни — узнаешь, какое у Финни настроение.\n\n'
+          'Кровать, дверь, копилку и холодильник тоже можно нажимать — '
+          'Финни к ним подойдёт. Или веди Финни сам джойстиком внизу '
+          'слева: у предмета появится кнопка его действия.\n\n'
+          'В холодильнике видно, сколько еды осталось на неделю.\n\n'
+          'Ползунки вверху — звук и анимации. Замок — раздел для '
+          'взрослого.',
+    );
   }
 
   /// Неделя идёт, и сил хватает хотя бы на одно дело (смену или досуг).
@@ -550,24 +582,41 @@ class _RoomScreenState extends State<RoomScreen>
     final ResourceSnapshot snap = s.snapshot;
     final int money = snap.need + snap.want + snap.free;
     return switch (s.phase) {
-      WeekPhase.onboarding => _NextStep('Познакомься с Финни и выбери цель',
-          'знакомство', () => _go(WorldRoutes.onboarding)),
-      WeekPhase.weekStart =>
-        _NextStep('Новая неделя! Получи карманные', 'карманные', _startWeek),
+      WeekPhase.onboarding => _NextStep(
+          'Познакомься с Финни и выбери цель',
+          'знакомство',
+          () => _go(WorldRoutes.onboarding),
+        ),
+      WeekPhase.weekStart => _NextStep(
+          'Новая неделя! Получи карманные',
+          'карманные',
+          _startWeek,
+        ),
       WeekPhase.planning => _NextStep(
           'Составь план недели: разложи ${snap.unallocated}',
           'план недели',
-          _plan),
-      WeekPhase.review => _NextStep('Неделя кончилась — посмотри итоги',
-          'итоги недели', () => _go(WorldRoutes.review)),
-      WeekPhase.living when !canAct(s) =>
-        _NextStep('Сил на дела не осталось — пора спать', 'спать', _sleep),
+          _plan,
+        ),
+      WeekPhase.review => _NextStep(
+          'Неделя кончилась — посмотри итоги',
+          'итоги недели',
+          () => _go(WorldRoutes.review),
+        ),
+      WeekPhase.living when !canAct(s) => _NextStep(
+          'Сил на дела не осталось — пора спать',
+          'спать',
+          _sleep,
+        ),
       WeekPhase.living when money < snap.weeklyBill => _NextStep(
           'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
           'на смену',
-          () => _go(WorldRoutes.jobs)),
-      WeekPhase.living => _NextStep('Сходи в город: работа, покупки, отдых',
-          'в город', () => _go(WorldRoutes.city)),
+          () => _go(WorldRoutes.jobs),
+        ),
+      WeekPhase.living => _NextStep(
+          'Сходи в город: работа, покупки, отдых',
+          'в город',
+          () => _go(WorldRoutes.city),
+        ),
     };
   }
 
@@ -588,7 +637,9 @@ class _RoomScreenState extends State<RoomScreen>
     );
     // Варианты дня: моковая сытость ниже трети — строка о голоде
     // (страница hud-day-energy; домена сытости ещё нет).
-    final FinniReaction status = hudLook != HudLook.asIs && dayMock.fed < 0.3
+    final DayView day = DayView.of(snap);
+    // Голод (сытость ниже порога) — строка над Финни; без дней — как сдано.
+    final FinniReaction status = day.look != HudLook.asIs && day.hungry
         ? const FinniReaction(FinniMood.hungry, 'Проголодался')
         : worldStatus;
     final FinniReaction? reaction = _reaction;
@@ -602,15 +653,15 @@ class _RoomScreenState extends State<RoomScreen>
     // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
     // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
     final List<Widget> tools = <Widget>[
-      HelpButton(
-        key: const ValueKey<String>('room:help'),
-        onPressed: _help,
-      ),
+      HelpButton(key: const ValueKey<String>('room:help'), onPressed: _help),
       PopupMenuButton<String>(
         key: const ValueKey<String>('room:menu'),
         tooltip: 'Ещё: взрослым, настройки',
-        icon: const Icon(Icons.more_vert_rounded,
-            size: 28, color: WorldColors.text),
+        icon: const Icon(
+          Icons.more_vert_rounded,
+          size: 28,
+          color: WorldColors.text,
+        ),
         color: WorldColors.panel,
         onSelected: (String v) =>
             _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings),
@@ -619,29 +670,35 @@ class _RoomScreenState extends State<RoomScreen>
             key: ValueKey<String>('room:adult'),
             value: 'adult',
             height: TapSize.min,
-            child: Row(children: <Widget>[
-              Pictogram(Pic.lock, size: 24, color: WorldColors.text),
-              SizedBox(width: Gap.sm),
-              Text('Взрослым', style: TextStyle(fontSize: 18)),
-            ]),
+            child: Row(
+              children: <Widget>[
+                Pictogram(Pic.lock, size: 24, color: WorldColors.text),
+                SizedBox(width: Gap.sm),
+                Text('Взрослым', style: TextStyle(fontSize: 18)),
+              ],
+            ),
           ),
           const PopupMenuItem<String>(
             key: ValueKey<String>('room:settings'),
             value: 'settings',
             height: TapSize.min,
-            child: Row(children: <Widget>[
-              Pictogram(Pic.sliders, size: 24, color: WorldColors.text),
-              SizedBox(width: Gap.sm),
-              Text('Настройки', style: TextStyle(fontSize: 18)),
-            ]),
+            child: Row(
+              children: <Widget>[
+                Pictogram(Pic.sliders, size: 24, color: WorldColors.text),
+                SizedBox(width: Gap.sm),
+                Text('Настройки', style: TextStyle(fontSize: 18)),
+              ],
+            ),
           ),
           const PopupMenuDivider(),
           const PopupMenuItem<String>(
             key: ValueKey<String>('room:build'),
             enabled: false,
             height: TapSize.min,
-            child: Text('Сборка $buildSha',
-                style: TextStyle(fontSize: 16, color: WorldColors.textSoft)),
+            child: Text(
+              'Сборка $buildSha',
+              style: TextStyle(fontSize: 16, color: WorldColors.textSoft),
+            ),
           ),
         ],
       ),
@@ -672,10 +729,11 @@ class _RoomScreenState extends State<RoomScreen>
               status: status,
               reaction: reaction,
               hearts: _hearts,
-              leading: switch (hudLook) {
-                HudLook.fedOnFinni => const FedOnFinni(),
+              leading: switch (day.look) {
+                HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
                 HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
-                HudLook.fedWhenLow when fedInHud => MoodOnFinni(snap.happiness),
+                HudLook.fedWhenLow when day.fedInHud =>
+                  MoodOnFinni(snap.happiness),
                 _ => null,
               },
             ),
@@ -778,18 +836,24 @@ class _RoomScreenState extends State<RoomScreen>
         // (Денис 29.09: весь интерфейс ≤ 20–30 % высоты).
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
-          padding:
-              const EdgeInsets.symmetric(horizontal: Gap.md, vertical: Gap.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Gap.md,
+            vertical: Gap.xs,
+          ),
         ),
         onPressed: next.onTap,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Flexible(
-              child: Text('Сейчас: ${next.button}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text(
+                'Сейчас: ${next.button}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
             const Icon(Icons.chevron_right_rounded, size: 26),
           ],
@@ -809,86 +873,89 @@ class _RoomScreenState extends State<RoomScreen>
     // Сцена во весь экран, показатели и джойстик — поверх неё (бюджет
     // интерфейса по вертикали 20–30 %, Денис 29.09; room_ui_budget_test).
     Widget sceneArea({required bool withStick, required bool withGoal}) =>
-        LayoutBuilder(builder: (BuildContext context, BoxConstraints area) {
-          // Сцена — на всю область; комната (общая раскладка) встаёт сразу
-          // под показатели. Масштаб ограничивает сама сцена (кровать и стол
-          // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
-          // продолжение пола: пустой полосы над стеной нет (29.09).
-          final double h = area.maxHeight;
-          final double inset = withGoal ? hudOverlayHeight : hudChipsHeight;
-          final Widget scene = sceneWith(inset);
-          final BoxConstraints box =
-              BoxConstraints.tight(Size(area.maxWidth, h));
-          _stickRect =
-              withStick && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
-          final Offset? pad = _padCenter;
-          return Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: h,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    // Касание предмета — его действие; ход пальцем по полу
-                    // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
-                    if (withStick && joystick)
-                      GestureDetector(
-                        onPanStart: (DragStartDetails d) =>
-                            _padStart(d.localPosition),
-                        onPanUpdate: (DragUpdateDetails d) =>
-                            _padMove(d.localPosition),
-                        onPanEnd: (_) => _padEnd(),
-                        onPanCancel: _padEnd,
-                        child: scene,
-                      )
-                    else
-                      scene,
-                    if (nearFree != null) _nearAt(box, nearFree),
-                    // Невидимое место на пустом полу: сюда можно положить
-                    // палец наверняка (и Финни под него не заходит).
-                    if (_stickRect case final Rect r when withStick)
-                      Positioned.fromRect(
-                        rect: r,
-                        child: const IgnorePointer(
-                          child: SizedBox.expand(
-                              key: ValueKey<String>('room:joystick')),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints area) {
+            // Сцена — на всю область; комната (общая раскладка) встаёт сразу
+            // под показатели. Масштаб ограничивает сама сцена (кровать и стол
+            // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
+            // продолжение пола: пустой полосы над стеной нет (29.09).
+            final double h = area.maxHeight;
+            final double inset = withGoal ? hudOverlayHeight : hudChipsHeight;
+            final Widget scene = sceneWith(inset);
+            final BoxConstraints box = BoxConstraints.tight(
+              Size(area.maxWidth, h),
+            );
+            _stickRect = withStick && joystick
+                ? _stickSpot(Size(area.maxWidth, h))
+                : null;
+            final Offset? pad = _padCenter;
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      // Касание предмета — его действие; ход пальцем по полу
+                      // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
+                      if (withStick && joystick)
+                        GestureDetector(
+                          onPanStart: (DragStartDetails d) =>
+                              _padStart(d.localPosition),
+                          onPanUpdate: (DragUpdateDetails d) =>
+                              _padMove(d.localPosition),
+                          onPanEnd: (_) => _padEnd(),
+                          onPanCancel: _padEnd,
+                          child: scene,
+                        )
+                      else
+                        scene,
+                      if (nearFree != null) _nearAt(box, nearFree),
+                      // Невидимое место на пустом полу: сюда можно положить
+                      // палец наверняка (и Финни под него не заходит).
+                      if (_stickRect case final Rect r when withStick)
+                        Positioned.fromRect(
+                          rect: r,
+                          child: const IgnorePointer(
+                            child: SizedBox.expand(
+                              key: ValueKey<String>('room:joystick'),
+                            ),
+                          ),
                         ),
-                      ),
-                    if (pad != null)
-                      Positioned(
-                        left: pad.dx - stickSize / 2,
-                        top: pad.dy - stickSize / 2,
-                        child: IgnorePointer(
-                          child: _PadView(knob: _padKnob),
+                      if (pad != null)
+                        Positioned(
+                          left: pad.dx - stickSize / 2,
+                          top: pad.dy - stickSize / 2,
+                          child: IgnorePointer(child: _PadView(knob: _padKnob)),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: Gap.sm,
-                right: Gap.sm,
-                top: Gap.xs,
-                // Одна полупрозрачная плашка (Денис 29.09, варианты 2 + 3):
-                // показатели с полосками, «?» ⋮ и строка цели внутри.
-                child: FutureBuilder<RoomArt>(
-                  future: _art,
-                  builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
-                      HudStrip(
-                    snapshot: snap,
-                    registry: a.data?.registry,
-                    tools: tools,
-                    goal: withGoal ? goalLineOf(bare: true) : null,
+                    ],
                   ),
                 ),
-              ),
-            ],
-          );
-        });
+                Positioned(
+                  left: Gap.sm,
+                  right: Gap.sm,
+                  top: Gap.xs,
+                  // Одна полупрозрачная плашка (Денис 29.09, варианты 2 + 3):
+                  // показатели с полосками, «?» ⋮ и строка цели внутри.
+                  child: FutureBuilder<RoomArt>(
+                    future: _art,
+                    builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
+                        HudStrip(
+                      snapshot: snap,
+                      registry: a.data?.registry,
+                      tools: tools,
+                      goal: withGoal ? goalLineOf(bare: true) : null,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
 
     return Scaffold(
       backgroundColor: WorldColors.night,
@@ -936,7 +1003,8 @@ class _RoomScreenState extends State<RoomScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(
-                  child: sceneArea(withStick: true, withGoal: goalOverScene)),
+                child: sceneArea(withStick: true, withGoal: goalOverScene),
+              ),
               Material(
                 key: const ValueKey<String>('room:dock'),
                 color: WorldColors.panel,
@@ -944,8 +1012,12 @@ class _RoomScreenState extends State<RoomScreen>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Padding(
-                      padding:
-                          const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, 0),
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.sm,
+                        Gap.xs,
+                        Gap.sm,
+                        0,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
@@ -1015,8 +1087,11 @@ class _GoalStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle main =
-        TextStyle(fontSize: 16, height: 1.15, color: WorldColors.text);
+    const TextStyle main = TextStyle(
+      fontSize: 16,
+      height: 1.15,
+      color: WorldColors.text,
+    );
     final String said = <String>[
       'Цель: $title',
       count,
@@ -1047,81 +1122,101 @@ class _GoalStrip extends StatelessWidget {
                   const SizedBox(width: Gap.xs + 2),
                   Expanded(
                     child: LayoutBuilder(
-                        builder: (BuildContext context, BoxConstraints box) {
-                      // Числа не режутся: при нехватке места (крупный
-                      // шрифт) ужимаются, но не шире 60 % полосы — остальное
-                      // название.
-                      Widget capped(Widget t) => ConstrainedBox(
-                            constraints:
-                                BoxConstraints(maxWidth: box.maxWidth * 0.6),
-                            child: FittedBox(
+                      builder: (BuildContext context, BoxConstraints box) {
+                        // Числа не режутся: при нехватке места (крупный
+                        // шрифт) ужимаются, но не шире 60 % полосы — остальное
+                        // название.
+                        Widget capped(Widget t) => ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: box.maxWidth * 0.6,
+                              ),
+                              child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
-                                child: t),
-                          );
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Flexible(
-                                child: Text.rich(
-                                  TextSpan(children: <InlineSpan>[
-                                    const TextSpan(
-                                        text: 'Цель: ',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w800)),
-                                    TextSpan(text: title),
-                                  ]),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: main,
-                                ),
+                                child: t,
                               ),
-                              const SizedBox(width: Gap.sm),
-                              capped(Text(count,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: main.copyWith(
-                                      fontWeight: FontWeight.w800))),
-                            ],
-                          ),
-                          if (progress != null || rest != null) ...<Widget>[
-                            const SizedBox(height: 3),
+                            );
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
                             Row(
                               children: <Widget>[
-                                if (progress != null)
-                                  Expanded(
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: progress,
-                                        minHeight: 6,
-                                        color: WorldColors.goal,
-                                        backgroundColor: WorldColors.panel,
-                                      ),
+                                Flexible(
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: <InlineSpan>[
+                                        const TextSpan(
+                                          text: 'Цель: ',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        TextSpan(text: title),
+                                      ],
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: main,
+                                  ),
+                                ),
+                                const SizedBox(width: Gap.sm),
+                                capped(
+                                  Text(
+                                    count,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: main.copyWith(
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                if (rest != null) ...<Widget>[
-                                  const SizedBox(width: Gap.sm),
-                                  capped(Text(rest!,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: const TextStyle(
-                                          fontSize: 14,
-                                          height: 1.15,
-                                          color: WorldColors.textSoft))),
-                                ],
+                                ),
                               ],
                             ),
+                            if (progress != null || rest != null) ...<Widget>[
+                              const SizedBox(height: 3),
+                              Row(
+                                children: <Widget>[
+                                  if (progress != null)
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: progress,
+                                          minHeight: 6,
+                                          color: WorldColors.goal,
+                                          backgroundColor: WorldColors.panel,
+                                        ),
+                                      ),
+                                    ),
+                                  if (rest != null) ...<Widget>[
+                                    const SizedBox(width: Gap.sm),
+                                    capped(
+                                      Text(
+                                        rest!,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          height: 1.15,
+                                          color: WorldColors.textSoft,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
-                      );
-                    }),
+                        );
+                      },
+                    ),
                   ),
-                  const Icon(Icons.chevron_right,
-                      size: 20, color: WorldColors.textSoft),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: WorldColors.textSoft,
+                  ),
                 ],
               ),
             ),
@@ -1180,17 +1275,20 @@ class _BottomBar extends StatelessWidget {
   // Трекинг чуть плотнее: шесть подписей в 14 sp встают в 360 dp без
   // сжатия и с зазором.
   static const TextStyle _label = TextStyle(
-      fontSize: 14,
-      height: 1.15,
-      letterSpacing: -0.4,
-      fontWeight: FontWeight.w700,
-      color: WorldColors.text);
+    fontSize: 14,
+    height: 1.15,
+    letterSpacing: -0.4,
+    fontWeight: FontWeight.w700,
+    color: WorldColors.text,
+  );
 
   /// Ширина подписи в [_label] — как её нарисует `Text`.
   static double _width(BuildContext context, String label) {
     final TextPainter tp = TextPainter(
       text: TextSpan(
-          text: label, style: DefaultTextStyle.of(context).style.merge(_label)),
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(_label),
+      ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -1205,7 +1303,9 @@ class _BottomBar extends StatelessWidget {
   /// котором влезают.
   static double _squeeze(List<double> widths, double room) {
     double need(double k) => widths.fold(
-        0, (double a, double w) => a + math.max(w * k + 2 * pad, minCell));
+          0,
+          (double a, double w) => a + math.max(w * k + 2 * pad, minCell),
+        );
     if (need(1) <= room) return 1;
     double lo = 0, hi = 1;
     for (int i = 0; i < 30; i++) {
@@ -1241,7 +1341,7 @@ class _BottomBar extends StatelessWidget {
                   pic(Pic.city),
                   'Город',
                   'Город: работа — мини-игры, магазин, прогулки',
-                  onCity
+                  onCity,
                 ),
                 (
                   'progress',
@@ -1258,14 +1358,14 @@ class _BottomBar extends StatelessWidget {
                   icon(Icons.sports_esports_rounded),
                   'Работа',
                   'Работа — мини-игры',
-                  onJobs
+                  onJobs,
                 ),
                 (
                   'shop',
                   icon(Icons.storefront_rounded),
                   'Магазин',
                   'Магазин',
-                  onShop
+                  onShop,
                 ),
                 ('piggy', pic(Pic.jar), 'Копилка', 'Копилка', onPiggy),
                 (
@@ -1299,14 +1399,17 @@ class _BottomBar extends StatelessWidget {
     );
   }
 
-  Widget _item((String, Widget, String, String, VoidCallback) i, double width,
-      double k) {
+  Widget _item(
+    (String, Widget, String, String, VoidCallback) i,
+    double width,
+    double k,
+  ) {
     final (
       String key,
       Widget icon,
       String label,
       String said,
-      VoidCallback onTap
+      VoidCallback onTap,
     ) = i;
     // Подпись в коробке своей ширины, ужатая ровно в k раз: у всех шести
     // один кегль, и у «Плана» в широкой ячейке тоже.
@@ -1321,11 +1424,13 @@ class _BottomBar extends StatelessWidget {
             children: <Widget>[
               key == 'progress' ? progressIcon(icon) : icon,
               SizedBox(height: compact ? 1 : 2),
-              Text(label,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  style: _label),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: _label,
+              ),
             ],
           ),
         ),
@@ -1345,7 +1450,10 @@ class _BottomBar extends StatelessWidget {
           key: ValueKey<String>('room:nav:$key'),
           onTap: onTap,
           child: compact
-              ? SizedBox(height: compactHeight, child: Center(child: content))
+              ? SizedBox(
+                  height: compactHeight,
+                  child: Center(child: content),
+                )
               : ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: TapSize.min),
                   child: Center(child: content),
@@ -1376,7 +1484,9 @@ class _NearButton extends StatelessWidget {
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-                minHeight: TapSize.min, minWidth: TapSize.min),
+              minHeight: TapSize.min,
+              minWidth: TapSize.min,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
               child: Center(
@@ -1386,12 +1496,15 @@ class _NearButton extends StatelessWidget {
                 // наезжает на джойстик.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      maxLines: 1,
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: WorldColors.text)),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: WorldColors.text,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1433,7 +1546,8 @@ class _GoalLine extends StatelessWidget {
             fontSize: 16,
             height: 1.1,
             color: Colors.white,
-            shadows: HudStrip.textShadow)
+            shadows: HudStrip.textShadow,
+          )
         : const TextStyle(fontSize: 16, height: 1.1, color: WorldColors.text);
     Widget back(Widget child) => bare ? child : HudBacking(child: child);
     return Semantics(
@@ -1449,87 +1563,115 @@ class _GoalLine extends StatelessWidget {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(children: <Widget>[
-                        const Pictogram(Pic.flag,
-                            size: 16, color: WorldColors.goal),
-                        const SizedBox(width: Gap.xs),
-                        Expanded(child: GoalTitle(title, style: main)),
-                      ]),
-                      const SizedBox(height: Gap.xs),
-                      Row(children: <Widget>[
-                        if (progress case final double p) ...<Widget>[
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(WorldRadii.tag),
-                              child: LinearProgressIndicator(
-                                value: p,
-                                minHeight: 6,
-                                color: WorldColors.goal,
-                                backgroundColor: WorldColors.raised,
-                              ),
-                            ),
+                      Row(
+                        children: <Widget>[
+                          const Pictogram(
+                            Pic.flag,
+                            size: 16,
+                            color: WorldColors.goal,
                           ),
                           const SizedBox(width: Gap.xs),
+                          Expanded(child: GoalTitle(title, style: main)),
                         ],
-                        // «в копилке 1220» без цели: ужимается, не режется.
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: progress == null
-                                ? Alignment.centerLeft
-                                : Alignment.centerRight,
-                            child: Text(count,
-                                maxLines: 1,
-                                softWrap: false,
-                                style:
-                                    main.copyWith(fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      ]),
-                    ],
-                  )
-                : Row(
-                    children: <Widget>[
-                      const Pictogram(Pic.flag,
-                          size: 16, color: WorldColors.goal),
-                      const SizedBox(width: Gap.xs),
-                      Expanded(
-                        child: GoalTitle(title,
-                            style: main.copyWith(fontWeight: FontWeight.w700)),
                       ),
-                      const SizedBox(width: Gap.xs),
-                      // Числа над короткой полосой — название цели целиком
-                      // помещается в строку на 360 dp (29.09).
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      const SizedBox(height: Gap.xs),
+                      Row(
                         children: <Widget>[
-                          Text(count,
-                              key: const ValueKey<String>('room:goal:count'),
-                              maxLines: 1,
-                              softWrap: false,
-                              style: main.copyWith(
-                                  fontSize: 14,
-                                  height: 1.0,
-                                  fontWeight: FontWeight.w800)),
                           if (progress case final double p) ...<Widget>[
-                            const SizedBox(height: 2),
-                            SizedBox(
-                              width: 64,
+                            Expanded(
                               child: ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(WorldRadii.tag),
+                                borderRadius: BorderRadius.circular(
+                                  WorldRadii.tag,
+                                ),
                                 child: LinearProgressIndicator(
                                   value: p,
-                                  minHeight: 4,
+                                  minHeight: 6,
                                   color: WorldColors.goal,
                                   backgroundColor: WorldColors.raised,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: Gap.xs),
                           ],
+                          // «в копилке 1220» без цели: ужимается, не режется.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: progress == null
+                                  ? Alignment.centerLeft
+                                  : Alignment.centerRight,
+                              child: Text(
+                                count,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: main.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: <Widget>[
+                      const Pictogram(
+                        Pic.flag,
+                        size: 16,
+                        color: WorldColors.goal,
+                      ),
+                      const SizedBox(width: Gap.xs),
+                      Expanded(
+                        child: GoalTitle(
+                          title,
+                          style: main.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: Gap.xs),
+                      // Числа над короткой полосой — название цели целиком
+                      // помещается в строку на 360 dp (29.09). Рядом с меткой
+                      // дня («День 1 из 3») места меньше — числа ужимаются,
+                      // а не вылезают за край.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: <Widget>[
+                              Text(
+                                count,
+                                key: const ValueKey<String>('room:goal:count'),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: main.copyWith(
+                                  fontSize: 14,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (progress case final double p) ...<Widget>[
+                                const SizedBox(height: 2),
+                                SizedBox(
+                                  width: 64,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      WorldRadii.tag,
+                                    ),
+                                    child: LinearProgressIndicator(
+                                      value: p,
+                                      minHeight: 4,
+                                      color: WorldColors.goal,
+                                      backgroundColor: WorldColors.raised,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1599,39 +1741,46 @@ class GoalTitle extends StatelessWidget {
   static const double fitSize = 14;
 
   @override
-  Widget build(BuildContext context) =>
-      LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
-        final TextScaler scaler = MediaQuery.textScalerOf(context);
-        // Мерить тем же шрифтом, что нарисует Text: стиль темы + свой.
-        final TextStyle full = DefaultTextStyle.of(context).style.merge(style);
-        double width(String t, double size) => (TextPainter(
-              text: TextSpan(text: t, style: full.copyWith(fontSize: size)),
-              textDirection: TextDirection.ltr,
-              textScaler: scaler,
-              maxLines: 1,
-            )..layout())
-                .width;
-        final double base = style.fontSize ?? 16;
-        // Не влезает целиком — должно влезть первое слово с многоточием.
-        final List<String> words = title.split(' ');
-        final String head = words.length > 1 ? '${words.first}…' : title;
-        double size = base;
-        // Сначала — всё название чуть мельче (не мельче [fitSize]).
-        final double whole = width(title, base);
-        if (whole > box.maxWidth &&
-            base * box.maxWidth / whole * 0.98 >= fitSize) {
-          size = base * box.maxWidth / whole * 0.98;
-        } else if (whole > box.maxWidth && width(head, base) > box.maxWidth) {
-          // С запасом на округление ширины глифов при другом кегле.
-          size = (base * box.maxWidth / width(head, base) * 0.98)
-              .clamp(minSize, base)
-              .toDouble();
-        }
-        return Text(title,
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final TextScaler scaler = MediaQuery.textScalerOf(context);
+          // Мерить тем же шрифтом, что нарисует Text: стиль темы + свой.
+          final TextStyle full =
+              DefaultTextStyle.of(context).style.merge(style);
+          double width(String t, double size) => (TextPainter(
+                text: TextSpan(
+                  text: t,
+                  style: full.copyWith(fontSize: size),
+                ),
+                textDirection: TextDirection.ltr,
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout())
+                  .width;
+          final double base = style.fontSize ?? 16;
+          // Не влезает целиком — должно влезть первое слово с многоточием.
+          final List<String> words = title.split(' ');
+          final String head = words.length > 1 ? '${words.first}…' : title;
+          double size = base;
+          // Сначала — всё название чуть мельче (не мельче [fitSize]).
+          final double whole = width(title, base);
+          if (whole > box.maxWidth &&
+              base * box.maxWidth / whole * 0.98 >= fitSize) {
+            size = base * box.maxWidth / whole * 0.98;
+          } else if (whole > box.maxWidth && width(head, base) > box.maxWidth) {
+            // С запасом на округление ширины глифов при другом кегле.
+            size = (base * box.maxWidth / width(head, base) * 0.98)
+                .clamp(minSize, base)
+                .toDouble();
+          }
+          return Text(
+            title,
             key: const ValueKey<String>('room:goal:title'),
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: style.copyWith(fontSize: size));
-      });
+            style: style.copyWith(fontSize: size),
+          );
+        },
+      );
 }

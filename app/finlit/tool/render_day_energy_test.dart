@@ -57,8 +57,9 @@ void main() {
   setUpAll(loadAppFonts);
   setUp(rootBundle.clear);
   tearDown(() {
-    hudLook = HudLook.asIs;
-    dayMock = const DayMock();
+    hudLook = HudLook.fedOnFinni;
+    dayMock = null;
+    progressNew = 0;
   });
   final String only = Platform.environment['ONLY'] ?? '';
   for (final (String name, HudLook look, DayMock mock) in _cases) {
@@ -66,26 +67,30 @@ void main() {
     testWidgets(name, (WidgetTester tester) async {
       hudLook = look;
       dayMock = mock;
+      // Новые награды на «Прогрессе» — у вариантов (как на странице 16.10).
+      progressNew = look == HudLook.asIs ? 0 : 2;
       tester.view.physicalSize = const Size(360, 640) * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final GlobalKey key = GlobalKey();
       await tester.runAsync(() async {
-        await tester.pumpWidget(RepaintBoundary(
-          key: key,
-          child: Provider<OnboardingScript>.value(
-            value: contentScript,
-            child: ChangeNotifierProvider<WorldState>.value(
-              value: WorldState(_town()),
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: buildAppTheme(),
-                routes: worldRoutes,
-                home: const WorldTheme(child: RoomScreen()),
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: Provider<OnboardingScript>.value(
+              value: contentScript,
+              child: ChangeNotifierProvider<WorldState>.value(
+                value: WorldState(_town()),
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: buildAppTheme(),
+                  routes: worldRoutes,
+                  home: const WorldTheme(child: RoomScreen()),
+                ),
               ),
             ),
           ),
-        ));
+        );
         for (int i = 0; i < 10; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 40));
           await tester.pump(const Duration(milliseconds: 50));
@@ -93,8 +98,9 @@ void main() {
         final RenderRepaintBoundary b =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final ui.Image img = await b.toImage(pixelRatio: 2);
-        final ByteData? png =
-            await img.toByteData(format: ui.ImageByteFormat.png);
+        final ByteData? png = await img.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
         final File out = File('build/day/$name.png');
         await out.create(recursive: true);
         await out.writeAsBytes(png!.buffer.asUint8List());

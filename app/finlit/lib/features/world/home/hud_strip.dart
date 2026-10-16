@@ -56,12 +56,15 @@ class HudStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
+    final DayView day = DayView.of(s);
+    final double fed = day.fed ?? 0;
     final String energy = WorldHud.energyText(s.energy);
     Widget sep() => Container(
-        width: 1,
-        height: 28,
-        color: divider,
-        margin: const EdgeInsets.symmetric(horizontal: 2));
+      width: 1,
+      height: 28,
+      color: divider,
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+    );
     return NoLargerText(
       child: DecoratedBox(
         key: const ValueKey<String>('hud:strip'),
@@ -72,8 +75,12 @@ class HudStrip extends StatelessWidget {
         ),
         child: Padding(
           // Без строки цели снизу отступа нет: одна полоса в 48 dp.
-          padding:
-              EdgeInsets.fromLTRB(Gap.xs, 0, Gap.xs, goal == null ? 0 : Gap.xs),
+          padding: EdgeInsets.fromLTRB(
+            Gap.xs,
+            0,
+            Gap.xs,
+            goal == null ? 0 : Gap.xs,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,11 +109,10 @@ class HudStrip extends StatelessWidget {
                         fill: s.energy / WorldHud.energyMax,
                         color: WorldColors.energy,
                         // Вариант B: под энергией вторая полоска — сытость.
-                        fill2:
-                            hudLook == HudLook.doubleBar ? dayMock.fed : null,
-                        semantic: hudLook == HudLook.doubleBar
+                        fill2: day.look == HudLook.doubleBar ? fed : null,
+                        semantic: day.look == HudLook.doubleBar
                             ? 'Энергия: $energy из 14. Сытость: '
-                                '${(dayMock.fed * 100).round()} из 100'
+                                  '${(fed * 100).round()} из 100'
                             : 'Энергия: $energy из 14',
                         onTap: () =>
                             WorldHud.hintEnergy(context, energy: s.energy),
@@ -114,17 +120,21 @@ class HudStrip extends StatelessWidget {
                     ),
                     sep(),
                     // Вариант C: третья ячейка — сытость, настроение на Финни.
-                    if (fedInHud)
+                    if (day.fedInHud)
                       Expanded(
                         child: _StripValue(
                           key: const ValueKey<String>('hud:fed'),
-                          icon: const Pictogram(Pic.bowl,
-                              size: 20, color: fedColor),
-                          value: '${(dayMock.fed * 100).round()}',
-                          fill: dayMock.fed,
+                          icon: const Pictogram(
+                            Pic.bowl,
+                            size: 20,
+                            color: fedColor,
+                          ),
+                          value: '${(fed * 100).round()}',
+                          fill: fed,
                           color: fedColor,
-                          semantic: 'Сытость: '
-                              '${(dayMock.fed * 100).round()} из 100',
+                          semantic:
+                              'Сытость: '
+                              '${(fed * 100).round()} из 100',
                           onTap: () {},
                         ),
                       )
@@ -137,8 +147,11 @@ class HudStrip extends StatelessWidget {
                           fill: s.happiness / 100,
                           color: WorldColors.mood,
                           semantic: 'Настроение: ${s.happiness} из 100',
-                          onTap: () => WorldHud.hintMood(context,
-                              mood: s.happiness, reason: s.moodReason.text),
+                          onTap: () => WorldHud.hintMood(
+                            context,
+                            mood: s.happiness,
+                            reason: s.moodReason.text,
+                          ),
                         ),
                       ),
                     if (tools.isNotEmpty) sep(),
@@ -147,10 +160,10 @@ class HudStrip extends StatelessWidget {
                 ),
               ),
               // Варианты дня: метка времени перед строкой цели.
-              if (hudLook != HudLook.asIs)
+              if (day.look != HudLook.asIs)
                 Row(
                   children: <Widget>[
-                    const DayTimeChip(),
+                    DayTimeChip(day),
                     if (goal case final Widget g) ...<Widget>[
                       const SizedBox(width: Gap.sm),
                       Expanded(child: g),
@@ -170,15 +183,16 @@ class HudStrip extends StatelessWidget {
     final String? path = registry?.hudIcon(id);
     if (path == null) return Pictogram(fallback, size: 20, color: color);
     // Пиксель-арт: 12 × 12 пикселей рисунка на 24 dp, без сглаживания.
-    return Image.asset(path,
-        key: ValueKey<String>('hud:icon:$id'),
-        width: 24,
-        height: 24,
-        filterQuality: FilterQuality.none,
-        isAntiAlias: false,
-        excludeFromSemantics: true,
-        errorBuilder: (_, __, ___) =>
-            Pictogram(fallback, size: 20, color: color));
+    return Image.asset(
+      path,
+      key: ValueKey<String>('hud:icon:$id'),
+      width: 24,
+      height: 24,
+      filterQuality: FilterQuality.none,
+      isAntiAlias: false,
+      excludeFromSemantics: true,
+      errorBuilder: (_, __, ___) => Pictogram(fallback, size: 20, color: color),
+    );
   }
 }
 
@@ -208,58 +222,61 @@ class _StripValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: semantic,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(WorldRadii.tag),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    icon,
-                    const SizedBox(width: 4),
-                    Text(value,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            shadows: HudStrip.textShadow)),
-                  ],
-                ),
-              ),
-              if (fill case final double f) ...<Widget>[
-                const SizedBox(height: 3),
-                FractionallySizedBox(
-                  widthFactor: 0.7,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: f.clamp(0.0, 1.0),
-                      minHeight: 5,
-                      color: color,
-                      backgroundColor: const Color(0x40FFFFFF),
-                    ),
+    button: true,
+    label: semantic,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(WorldRadii.tag),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                icon,
+                const SizedBox(width: 4),
+                Text(
+                  value,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    shadows: HudStrip.textShadow,
                   ),
                 ),
               ],
-              if (fill2 case final double f2) ...<Widget>[
-                const SizedBox(height: 2),
-                FractionallySizedBox(
-                  widthFactor: 0.7,
-                  child: ValueBar(f2, fedColor, height: 4),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-      );
+          if (fill case final double f) ...<Widget>[
+            const SizedBox(height: 3),
+            FractionallySizedBox(
+              widthFactor: 0.7,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: f.clamp(0.0, 1.0),
+                  minHeight: 5,
+                  color: color,
+                  backgroundColor: const Color(0x40FFFFFF),
+                ),
+              ),
+            ),
+          ],
+          if (fill2 case final double f2) ...<Widget>[
+            const SizedBox(height: 2),
+            FractionallySizedBox(
+              widthFactor: 0.7,
+              child: ValueBar(f2, fedColor, height: 4),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }
