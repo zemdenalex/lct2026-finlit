@@ -565,8 +565,9 @@ void main() {
       expect(tester.widget(find.byKey(const ValueKey<String>('room:now'))),
           isA<FilledButton>());
       expect(find.byType(FilledButton), findsOneWidget);
+      // Под шагом — его причина второй строкой («сил на дела не осталось»).
       expect(_textIn(tester, 'room:now'),
-          cityGold ? isNot(contains('спать')) : 'Сейчас: спать');
+          cityGold ? isNot(contains('спать')) : startsWith('Сейчас: спать'));
     });
   }
 
