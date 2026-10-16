@@ -142,8 +142,15 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   /// Подписи знакомства: из сценария, пока его нет — запасные.
   OnboardingScript get _ui => _loaded ?? OnboardingScript.fallback;
 
+  /// Весь путь знакомства: регистрация и сценки (путь ребёнка 16.10,
+  /// дефект 12: «Шаг 1 из 2» обещал два шага, а впереди было ещё семь).
+  int get _total => _regTotal + _ui.scenes.length;
+
+  /// Номер шага с нуля: регистрация, потом сценка.
+  int get _stepIndex => _inScenes ? _regTotal + _scene : _regStep;
+
   String get _stepOf => _ui.t('step_of',
-      <String, String>{'n': '${_regStep + 1}', 'total': '$_regTotal'});
+      <String, String>{'n': '${_stepIndex + 1}', 'total': '$_total'});
 
   bool get _lastScene =>
       _loaded != null && _scene == _loaded!.scenes.length - 1;
@@ -518,8 +525,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                         style: AppType.title(18, color: WorldColors.text)),
                     Expanded(
                       child: StepBar(
-                        step: _regStep,
-                        total: _regTotal,
+                        step: _stepIndex,
+                        total: _total,
                         label: _stepOf,
                         padding: const EdgeInsets.symmetric(horizontal: Gap.md),
                       ),
@@ -582,7 +589,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         body: SafeArea(
           child: Column(
             children: <Widget>[
-              StepBar(step: _regStep, total: _regTotal, label: _stepOf),
+              StepBar(step: _stepIndex, total: _total, label: _stepOf),
               Expanded(child: _regSteps()),
               Padding(
                 padding:
@@ -599,7 +606,22 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   /// Шапка сценок: назад · «Знакомство» или «Пропустить» · «?». Пока
   /// можно пропустить, вместо заголовка — кнопка: на 640 × 360 правой
   /// панели не хватает ширины на оба.
-  Widget _scenesBar() => SizedBox(
+  Widget _scenesBar() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _scenesBarRow(),
+          // Сколько ещё до игры — и в сценках, не только на регистрации.
+          StepBar(
+            key: const ValueKey<String>('onboarding:steps'),
+            step: _stepIndex,
+            total: _total,
+            label: _stepOf,
+            padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.xs),
+          ),
+        ],
+      );
+
+  Widget _scenesBarRow() => SizedBox(
         height: 52,
         child: Row(
           children: <Widget>[

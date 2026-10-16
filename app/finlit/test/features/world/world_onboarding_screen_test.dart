@@ -118,6 +118,9 @@ Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
   return ws;
 }
 
+/// Шагов знакомства: два экрана регистрации и все сценки.
+final int _steps = 2 + contentScript.scenes.length;
+
 /// Текст на экране целиком (в том числе внутри [Text.rich]).
 Finder _say(String text) => find.byWidgetPredicate(
     (Widget w) => w is Text && (w.data ?? w.textSpan?.toPlainText()) == text);
@@ -163,12 +166,12 @@ void main() {
       expect(
           find.byKey(const ValueKey<String>('onboarding-nick')), findsOneWidget,
           reason: 'первый экран — ник');
-      expect(find.text('Шаг 1 из 2'), findsOneWidget);
+      expect(find.text('Шаг 1 из $_steps'), findsOneWidget);
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
       await _tapNext(tester);
-      expect(find.text('Шаг 2 из 2'), findsOneWidget);
+      expect(find.text('Шаг 2 из $_steps'), findsOneWidget);
       expect(
           find.byWidgetPredicate((Widget w) =>
               w.key is ValueKey<String> &&
@@ -314,7 +317,7 @@ void main() {
       await pumpWorldScreen(tester, const WorldOnboardingScreen(),
           world: world);
       await _settle(tester);
-      expect(find.text('Шаг 2 из 2'), findsOneWidget);
+      expect(find.text('Шаг 2 из $_steps'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('gender:boy')), findsOneWidget);
 
       await tester.tap(find.byTooltip('Назад'));
@@ -399,6 +402,20 @@ void main() {
       expect(ws.phase, WeekPhase.planning);
       await _confirmPlan(tester);
       expect(ws.phase, WeekPhase.living, reason: '«Так и оставить» — дальше');
+    });
+
+    // Путь ребёнка 16.10, дефект 12: «Шаг 1 из 2», а впереди ещё 7 сценок.
+    // Уронит: счётчик снова считает только регистрацию или пропал в сценках.
+    testWidgets('счётчик шагов — весь путь знакомства, и в сценках тоже',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      expect(_steps, greaterThan(2));
+      expect(find.text('Шаг 1 из $_steps'), findsOneWidget);
+      await _register(tester, customise: false);
+      final Finder bar = find.byKey(const ValueKey<String>('onboarding:steps'));
+      expect(bar, findsOneWidget, reason: 'полоса шагов видна в сценках');
+      expect(tester.getSemantics(bar).label, 'Шаг 3 из $_steps');
     });
 
     testWidgets('план и цель тоже сохраняются: шаг цели, потом «готово»',
