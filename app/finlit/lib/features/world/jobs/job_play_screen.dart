@@ -23,6 +23,11 @@ import '../../../core/world_theme.dart';
 /// ⚡ списывается лишь в `completeJob`: вышел из игры — ничего не потрачено.
 /// Мини-игры — реестр [miniGames] (`mini_games.dart`).
 class JobPlayScreen extends StatefulWidget {
+  /// Раунд мини-игры: по всем сменам за игру, а не по хорошим — после
+  /// неудачной смены следующая даёт другой набор (эксперт 16.10: «не хотим
+  /// угадайку»; повтор того же набора учил запоминать ответ).
+  static int roundFor(ResourceSnapshot s) => s.shiftsTotal;
+
   const JobPlayScreen({super.key, this.args});
 
   /// Для тестов; из таблицы маршрутов — аргумент маршрута.
@@ -80,7 +85,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   void _start(JobOffer offer, WorldState ws) => setState(() {
         _shownOffer = offer;
-        _round = ws.snapshot.experience;
+        _round = JobPlayScreen.roundFor(ws.snapshot);
         _stage = _Stage.play;
       });
 
