@@ -211,6 +211,10 @@ class _ConsultantGameState extends State<ConsultantGame> {
 
   bool get _pickedRight => _picked == _set.customer.bestFit;
 
+  /// Ценник виден: после сканера — у всех, до него — один якорь у среднего
+  /// товара, чтобы раскладка была «сравни с ценой», а не угадайка.
+  bool _priceShown(ConsultantItem item) => _scanned || _set.tierOf(item) == 1;
+
   void _put(ConsultantItem item, int tier) => setState(() {
         _shelf[item.id] = tier;
         _wrong.remove(item.id);
@@ -308,14 +312,14 @@ class _ConsultantGameState extends State<ConsultantGame> {
                     children: <Widget>[
                       Expanded(
                         child: _ItemHead(
-                            item: item, showPrice: _scanned, compact: true),
+                            item: item, showPrice: _priceShown(item), compact: true),
                       ),
                       const SizedBox(width: Gap.sm),
                       shelves(item),
                     ],
                   )
                 else ...<Widget>[
-                  _ItemHead(item: item, showPrice: _scanned, compact: land),
+                  _ItemHead(item: item, showPrice: _priceShown(item), compact: land),
                   const SizedBox(height: Gap.xs),
                   shelves(item),
                 ],

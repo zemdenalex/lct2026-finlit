@@ -163,6 +163,7 @@ class FakeWorld implements World {
   int _happinessAtWeekStart = _happinessStart;
   int _growthPoints = 0;
   int _experience = 0;
+  int _shiftsTotal = 0;
   String _foodId = _simpleFood;
   String _homeId = 'home_room';
   String _rentHomeId = 'home_room';
@@ -369,6 +370,7 @@ class FakeWorld implements World {
         growthPoints: _growthPoints,
         stage: _stage,
         experience: _experience,
+        shiftsTotal: _shiftsTotal,
         shiftsThisWeek: _shiftsThisWeek,
         weeklyBill: _weeklyBill,
         owned: Set<String>.unmodifiable(_owned.keys),
@@ -1524,6 +1526,7 @@ class FakeWorld implements World {
     final int start = _happiness;
     _dayPassed();
     final int before = _happiness;
+    _shiftsTotal++;
     if (good) {
       _happiness = (_happiness + o.goodHappiness).clamp(0, 100);
       _experience++;

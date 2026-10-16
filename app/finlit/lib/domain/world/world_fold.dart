@@ -316,6 +316,7 @@ class WorldState {
         satietyFullAt: config.dayCycle.fullAt,
         fridge: Map<String, int>.unmodifiable(fridge),
         doneToday: Set<String>.unmodifiable(doneToday),
+        shiftsTotal: shiftsTotal,
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,

@@ -211,6 +211,7 @@ class ResourceSnapshot {
     this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
     this.doneToday = const <String>{},
+    this.shiftsTotal = 0,
     this.achievements = const <AchievementView>[],
   });
 
@@ -225,6 +226,10 @@ class ResourceSnapshot {
   /// `fridge`, `rest`, `job`. Из журнала; утром нового дня — пусто. Без дней
   /// «день» = неделя.
   final Set<String> doneToday;
+
+  /// Смен всего за игру, хороших и нет. Номер раунда мини-игры: после
+  /// неудачной смены следующая даёт другой набор, а не тот же.
+  final int shiftsTotal;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;

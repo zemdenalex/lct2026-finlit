@@ -41,7 +41,9 @@ String _feedback(WidgetTester tester, String key) {
       .join(' ');
 }
 
-/// Кассир, смена 0: 10 − 7 = 3, затем 50 − 12 = 38. Обе с ошибкой.
+/// Кассир, смена 0: 10 − 7 = 3, затем 10 − 9 = 1 (вход — только «до 10»,
+/// эксперт 16.10). Обе с ошибкой; первая сдача — другой верной комбинацией
+/// (1 + 1 + 1 вместо 2 + 1).
 Future<void> _playCashierWithMistakes(WidgetTester tester) async {
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
@@ -53,11 +55,11 @@ Future<void> _playCashierWithMistakes(WidgetTester tester) async {
   expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
   await _tap(tester, 'cashier:next');
 
-  await _coins(tester, <int>[10, 10, 10, 10]);
+  await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 2'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
   await _tap(tester, 'cashier:undo');
-  await _coins(tester, <int>[5, 1, 1, 1]);
+  await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
   await _tap(tester, 'cashier:next');
@@ -82,7 +84,7 @@ void main() {
         contentJobGames.cashier
             .purchasesFor(0)
             .map((CashierPurchase p) => p.change),
-        <int>[3, 38]);
+        <int>[3, 1]);
     for (final CashierPurchase p in contentJobGames.cashier.purchases) {
       expect(p.change, inInclusiveRange(1, 100));
     }
@@ -109,7 +111,7 @@ void main() {
     await _coins(tester, <int>[2, 1]);
     await _tap(tester, 'cashier:give');
     await _tap(tester, 'cashier:next');
-    await _coins(tester, <int>[10, 10, 10, 5, 2, 1]);
+    await _coins(tester, <int>[1]);
     await _tap(tester, 'cashier:give');
     await _tap(tester, 'cashier:next');
     expect(score, 1);
@@ -215,7 +217,7 @@ void main() {
       await _coins(tester, <int>[2, 1]);
       await _tap(tester, 'cashier:give');
       await _tap(tester, 'cashier:next');
-      await _coins(tester, <int>[10, 10, 10, 5, 2, 1]);
+      await _coins(tester, <int>[1]);
       await _tap(tester, 'cashier:give');
       await _tap(tester, 'cashier:next');
 
