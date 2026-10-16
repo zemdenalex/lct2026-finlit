@@ -100,7 +100,7 @@ class HudStrip extends StatelessWidget {
                         value: energy,
                         fill: s.energy / WorldHud.energyMax,
                         color: WorldColors.energy,
-                        semantic: 'Энергия: $energy из 14',
+                        semantic: 'Сил: $energy из 14',
                         onTap: () =>
                             WorldHud.hintEnergy(context, energy: s.energy),
                       ),

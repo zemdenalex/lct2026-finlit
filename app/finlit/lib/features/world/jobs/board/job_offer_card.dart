@@ -125,8 +125,8 @@ class JobOfferCard extends StatelessWidget {
                   _Fact(
                       key: ValueKey<String>('jobs:energy:$k'),
                       pic: Pic.bolt,
-                      text: 'энергия $energy',
-                      semantic: 'Потратит энергии: $energy'),
+                      text: 'силы $energy',
+                      semantic: 'Потратит сил: $energy'),
                   _Fact(
                       key: ValueKey<String>('jobs:exp:$k'),
                       pic: Pic.chart,

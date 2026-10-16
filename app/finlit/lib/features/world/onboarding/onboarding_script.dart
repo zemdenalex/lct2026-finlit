@@ -194,7 +194,7 @@ class OnboardingScript {
     envelopes: (
       need: 'Потратить на нужное',
       want: 'Потратить на желаемое',
-      goal: 'Отложить на мечту',
+      goal: 'Отложить на цель',
     ),
     skip: 'Пропустить',
     ui: <String, String>{

@@ -289,7 +289,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ),
         _Row(
           icon: Pic.bolt,
-          label: 'Потратишь энергии',
+          label: 'Потратишь сил',
           value: WorldHud.energyText(offer.energyCost),
           valueKey: 'job:offer:energy',
         ),
@@ -406,8 +406,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         _Row(
             icon: Pic.bolt,
             label: good
-                ? 'Энергии потрачено (с хорошей сменой)'
-                : 'Энергии потрачено',
+                ? 'Сил потрачено (с хорошей сменой)'
+                : 'Сил потрачено',
             value: WorldHud.energyText(-r.energy),
             valueKey: 'job:result:energy'),
         // Смена и урок вместе: иначе строка «−2», а 😊 в шапке уже на 1

@@ -1555,7 +1555,7 @@ class WorldGame implements World {
         'buy.points',
         'Переезд откроется, когда звёзд будет $need — сейчас '
             '${_state.growthPoints}.',
-        nextStep: 'Звёзды — за счета своими деньгами, план и отложенное');
+        nextStep: 'Звёзды — за счета своими монетами, план и отложенное');
   }
 
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
@@ -2153,7 +2153,7 @@ class WorldGame implements World {
     }
 
     final Map<String, String> whyText = <String, String>{
-      'required_covered': 'обязательное закрыто своими деньгами',
+      'required_covered': 'обязательное закрыто своими монетами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
           '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',

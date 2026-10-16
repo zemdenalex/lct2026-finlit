@@ -95,7 +95,7 @@ void main() {
             'Заплатят ${o.pay}',
             reason: k);
         expect(textOf(tester, 'jobs:energy:$k'),
-            'энергия ${energyShown(o.energyCost)}',
+            'силы ${energyShown(o.energyCost)}',
             reason: k);
         expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
             reason: k);
