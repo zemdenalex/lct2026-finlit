@@ -41,6 +41,47 @@ class DailyCard extends StatelessWidget {
     // контракт §2): отдельного вечера нет, поэтому карточка называет
     // переход словами, пока ребёнок не сделает следующее дело.
     final bool morning = !evening && _newDay(ws.lastResult);
+    final Widget title = Text(
+      // День недели — в HUD («День 1 из 3»), здесь не повторяем:
+      // на 360 dp строка с «сил на N дел» не помещалась.
+      evening ? 'Вечер' : (morning ? 'Утро' : 'Сегодня'),
+      key: const ValueKey<String>('daily:title'),
+      style: AppType.title(15, color: WorldColors.gold),
+    );
+    final List<Widget> left = <Widget>[
+      const Pictogram(Pic.bolt, size: 16, color: WorldColors.energy),
+      const SizedBox(width: Gap.xs),
+      Flexible(
+        child: Text(
+          evening ? 'сил нет — пора спать' : 'сил на $acts ${_actsWord(acts)}',
+          key: const ValueKey<String>('daily:left'),
+          style: _soft,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ];
+    final Widget shop = _Act(
+      key: const ValueKey<String>('daily:shop'),
+      pic: Pic.basket,
+      title: 'Магазин',
+      done: done.contains('fridge'),
+      energy: rules.shopEnergy,
+      said: 'Магазин: наполнить холодильник. Силы: '
+          'минус ${_num(rules.shopEnergy)}',
+      onTap: evening || shopBlock != null ? null : () => _stock(context),
+    );
+    final Widget rest = _Act(
+      key: const ValueKey<String>('daily:rest'),
+      pic: Pic.house,
+      title: 'Отдых',
+      done: done.contains('rest'),
+      energy: rules.restEnergy,
+      extra: '+${rules.restHappiness}',
+      said: 'Отдых дома. Силы: минус '
+          '${_num(rules.restEnergy)}, настроение: плюс '
+          '${rules.restHappiness}',
+      onTap: evening || restBlock != null ? null : () => _rest(context),
+    );
     return Material(
       key: const ValueKey<String>('daily:card'),
       color: WorldColors.panel.withValues(alpha: 0.95),
@@ -50,90 +91,56 @@ class DailyCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(Gap.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
+        // В альбомной карточка стоит в узкой боковой «Сейчас» (~154 dp):
+        // два дела в ряд и «сил на N дел» рядом с заголовком не помещаются
+        // (переполнение 39 px, аудит 16.10) — тогда ставим друг под другом.
+        child: LayoutBuilder(
+          builder: (BuildContext _, BoxConstraints box) {
+            final bool narrow = box.maxWidth < 300;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                if (narrow) ...<Widget>[
+                  title,
+                  Row(children: left),
+                ] else
+                  Row(children: <Widget>[title, const Spacer(), ...left]),
+                const SizedBox(height: Gap.xs),
+                if (narrow) ...<Widget>[
+                  shop,
+                  const SizedBox(height: Gap.xs),
+                  rest,
+                ] else
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: shop),
+                      const SizedBox(width: Gap.xs),
+                      Expanded(child: rest),
+                    ],
+                  ),
+                if (why != null) ...<Widget>[
+                  const SizedBox(height: Gap.xs),
+                  Text(why.text,
+                      key: const ValueKey<String>('daily:why'), style: _soft),
+                ],
+                if (done.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: Gap.xs),
+                  Text('Сегодня сделано: ${_doneText(done)}',
+                      key: const ValueKey<String>('daily:done'), style: _soft),
+                ],
+                const SizedBox(height: Gap.xs),
                 Text(
-                  // День недели — в HUD («День 1 из 3»), здесь не повторяем:
-                  // на 360 dp строка с «сил на N дел» не помещалась.
-                  evening ? 'Вечер' : (morning ? 'Утро' : 'Сегодня'),
-                  key: const ValueKey<String>('daily:title'),
-                  style: AppType.title(15, color: WorldColors.gold),
-                ),
-                const Spacer(),
-                const Pictogram(Pic.bolt, size: 16, color: WorldColors.energy),
-                const SizedBox(width: Gap.xs),
-                Flexible(
-                  child: Text(
-                    evening
-                        ? 'сил нет — пора спать'
-                        : 'сил на $acts ${_actsWord(acts)}',
-                    key: const ValueKey<String>('daily:left'),
-                    style: _soft,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  portions == 0
+                      ? 'Холодильник пуст'
+                      : 'В холодильнике: ${_fridgeText(w)} — '
+                          'Финни поест сам утром',
+                  key: const ValueKey<String>('daily:fridge'),
+                  style: _soft,
                 ),
               ],
-            ),
-            const SizedBox(height: Gap.xs),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _Act(
-                    key: const ValueKey<String>('daily:shop'),
-                    pic: Pic.basket,
-                    title: 'Магазин',
-                    done: done.contains('fridge'),
-                    energy: rules.shopEnergy,
-                    said: 'Магазин: наполнить холодильник. Силы: '
-                        'минус ${_num(rules.shopEnergy)}',
-                    onTap: evening || shopBlock != null
-                        ? null
-                        : () => _stock(context),
-                  ),
-                ),
-                const SizedBox(width: Gap.xs),
-                Expanded(
-                  child: _Act(
-                    key: const ValueKey<String>('daily:rest'),
-                    pic: Pic.house,
-                    title: 'Отдых',
-                    done: done.contains('rest'),
-                    energy: rules.restEnergy,
-                    extra: '+${rules.restHappiness}',
-                    said: 'Отдых дома. Силы: минус '
-                        '${_num(rules.restEnergy)}, настроение: плюс '
-                        '${rules.restHappiness}',
-                    onTap: evening || restBlock != null
-                        ? null
-                        : () => _rest(context),
-                  ),
-                ),
-              ],
-            ),
-            if (why != null) ...<Widget>[
-              const SizedBox(height: Gap.xs),
-              Text(why.text,
-                  key: const ValueKey<String>('daily:why'), style: _soft),
-            ],
-            if (done.isNotEmpty) ...<Widget>[
-              const SizedBox(height: Gap.xs),
-              Text('Сегодня сделано: ${_doneText(done)}',
-                  key: const ValueKey<String>('daily:done'), style: _soft),
-            ],
-            const SizedBox(height: Gap.xs),
-            Text(
-              portions == 0
-                  ? 'Холодильник пуст'
-                  : 'В холодильнике: ${_fridgeText(w)} — '
-                      'Финни поест сам утром',
-              key: const ValueKey<String>('daily:fridge'),
-              style: _soft,
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -219,7 +226,7 @@ class _Act extends StatelessWidget {
   final String said;
   final VoidCallback? onTap;
 
-  /// Уже сделано сегодня (`snapshot.doneToday`): галочка перед значком.
+  /// Уже сделано сегодня (`snapshot.doneToday`): галочка вместо значка.
   final bool done;
 
   @override
@@ -248,12 +255,13 @@ class _Act extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  if (done) ...<Widget>[
+                  // Сделано — галочка на месте значка: рядом со значком в узкой
+                  // карточке (альбомная, шрифт 1,3) название сжималось до «О…».
+                  if (done)
                     const Icon(Icons.check_rounded,
-                        size: 18, color: WorldColors.needs),
-                    const SizedBox(width: 2),
-                  ],
-                  Pictogram(pic, size: 18, color: c),
+                        size: 18, color: WorldColors.needs)
+                  else
+                    Pictogram(pic, size: 18, color: c),
                   const SizedBox(width: Gap.xs),
                   Flexible(
                     child: Text(title,
@@ -271,7 +279,7 @@ class _Act extends StatelessWidget {
                       color: off ? WorldColors.textMute : WorldColors.energy),
                   Text(DailyCard._num(energy),
                       style: TextStyle(
-                          fontSize: 13, color: c, fontFamily: AppType.family)),
+                          fontSize: 14, color: c, fontFamily: AppType.family)),
                   if (extra != null) ...<Widget>[
                     const SizedBox(width: Gap.xs),
                     Pictogram(Pic.heart,
@@ -279,7 +287,7 @@ class _Act extends StatelessWidget {
                         color: off ? WorldColors.textMute : WorldColors.mood),
                     Text(extra!,
                         style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             color: c,
                             fontFamily: AppType.family)),
                   ],

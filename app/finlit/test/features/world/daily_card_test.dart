@@ -116,4 +116,32 @@ void main() {
     expect(w.snapshot.fridge[food], greaterThan(0));
     expect(_text(tester, 'daily:fridge'), startsWith('В холодильнике: '));
   });
+
+  // Ловит (16.10): в альбомной карточка у «Сейчас» закрывала строку цели,
+  // а при шрифте 1,3 после дела — и разделы «Неделя · Город · Прогресс».
+  testWidgets('альбомная, шрифт 1,3: карточка не закрывает цель и разделы',
+      (WidgetTester tester) async {
+    final WorldGame w = _living(daily: true);
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const DailyLayer(child: RoomScreen()),
+          world: w, size: landscape, textScale: 1.3);
+    });
+    await _settle(tester);
+    // Высота ограничена разделами: второе дело — прокруткой карточки.
+    await tester
+        .ensureVisible(find.byKey(const ValueKey<String>('daily:rest')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('daily:rest')));
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    final Rect visible =
+        tester.getRect(find.byKey(const ValueKey<String>('daily:scroll')));
+    final Rect goal =
+        tester.getRect(find.byKey(const ValueKey<String>('room:goal')));
+    final Rect nav =
+        tester.getRect(find.byKey(const ValueKey<String>('room:nav:progress')));
+    expect(visible.top, greaterThanOrEqualTo(goal.bottom));
+    expect(visible.bottom, lessThanOrEqualTo(nav.top));
+    expect(find.byKey(const ValueKey<String>('daily:done')), findsOneWidget);
+  });
 }
