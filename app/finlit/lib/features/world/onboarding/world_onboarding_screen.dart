@@ -14,6 +14,7 @@ import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
+import '../shop/shop_kit.dart' show confirmAction;
 import '../world_state.dart';
 import 'onboarding_script.dart';
 import 'onboarding_steps.dart';
@@ -257,6 +258,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         }
       case SceneKind.plan:
         if (ws.phase == WeekPhase.planning) {
+          if (!await _billsFit(ws)) return;
+          if (!mounted) return;
           final WorldResult r = ws.act(
               (World w) => w.plan(needs: _needs, wants: _wants, goal: _goal));
           if (!r.ok) return _say(r.reason);
@@ -270,6 +273,32 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
         break;
     }
     await _toScene(_scene + 1);
+  }
+
+  /// В НУЖНО меньше счетов недели — сказать до «Готово», а не в итогах
+  /// (путь ребёнка 16.10, дефект 4). false — ребёнок решил поправить план.
+  /// Числа экономики не меняются: если карманных меньше счетов, так и
+  /// говорим, что недостающее зарабатывают на сменах.
+  Future<bool> _billsFit(WorldState ws) async {
+    final ResourceSnapshot s = ws.snapshot;
+    final int bill = s.weeklyBill;
+    if (_needs >= bill) return true;
+    final int pool = s.unallocated;
+    return confirmAction(
+      context,
+      title: 'Хватит ли на счета?',
+      lines: <String>[
+        'Счета недели — $bill, а в НУЖНО — $_needs. '
+            'Не хватит ${bill - _needs}.',
+        pool < bill
+            ? 'Даже если положить в НУЖНО всё, не хватит ${bill - pool}: '
+                'их заработаем на сменах в городе.'
+            : 'Положи в НУЖНО больше — или заработай недостающее на '
+                'сменах в городе.',
+      ],
+      yes: 'Так и оставить',
+      no: 'Изменить план',
+    );
   }
 
   /// Сценка [i]; за последней — комната.

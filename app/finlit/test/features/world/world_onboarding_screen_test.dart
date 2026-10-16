@@ -81,6 +81,17 @@ Future<void> _fillNeeds(WidgetTester tester) async {
   await _settle(tester);
 }
 
+/// «Дальше» на плане: если в НУЖНО меньше счетов, игра спрашивает —
+/// оставляем план как есть.
+Future<void> _confirmPlan(WidgetTester tester) async {
+  await _tapNext(tester);
+  final Finder keep = find.byKey(const ValueKey<String>('confirm:yes'));
+  if (keep.evaluate().isNotEmpty) {
+    await tester.tap(keep);
+    await _settle(tester);
+  }
+}
+
 /// Проходит регистрацию и все сценки; возвращает состояние мира.
 Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
     {double textScale = 1, Size size = portrait}) async {
@@ -91,7 +102,7 @@ Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
   expect(ws.phase, WeekPhase.planning);
   await _talkToPlan(tester);
   await _fillNeeds(tester); // конверты с нуля: всё — в НУЖНО
-  await _tapNext(tester);
+  await _confirmPlan(tester);
   expect(ws.phase, WeekPhase.living);
   expect(tester.widget<FilledButton>(_next).onPressed, isNull,
       reason: 'цель по умолчанию не выбирается');
@@ -360,6 +371,36 @@ void main() {
 
     // Ловит: план и цель не доходят до хранилища — после перезапуска
     // знакомство снова с начала, а конверты недели уже разложены.
+    // Путь ребёнка 16.10, дефект 4: с НУЖНО меньше счетов игра молчала до
+    // итогов. Уронит: «Дальше» на плане снова не предупреждает или
+    // предупреждение не даёт поправить план.
+    testWidgets('план: НУЖНО меньше счетов — предупреждение до «Готово»',
+        (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      await _talkToPlan(tester);
+      final int bill = ws.snapshot.weeklyBill;
+      await tester.ensureVisible(_planPlus);
+      await tester.tap(_planPlus); // НУЖНО = один шаг — заведомо меньше
+      await _settle(tester);
+      await _tapNext(tester);
+      expect(find.text('Хватит ли на счета?'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining('Счета недели — $bill, а в НУЖНО')),
+          findsOneWidget);
+      expect(ws.phase, WeekPhase.planning, reason: 'план ещё не отдан миру');
+      await tester.tap(find.byKey(const ValueKey<String>('confirm:no')));
+      await _settle(tester);
+      expect(_planPlus, findsOneWidget, reason: '«Изменить план» — назад');
+      expect(ws.phase, WeekPhase.planning);
+      await _confirmPlan(tester);
+      expect(ws.phase, WeekPhase.living, reason: '«Так и оставить» — дальше');
+    });
+
     testWidgets('план и цель тоже сохраняются: шаг цели, потом «готово»',
         (WidgetTester tester) async {
       final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
@@ -370,7 +411,7 @@ void main() {
       await _register(tester, customise: false);
       await tester.tap(_skip);
       await _settle(tester);
-      await _tapNext(tester); // план
+      await _confirmPlan(tester); // план
       expect(saved.last['step'], OnboardingProgress.stepGoal);
       final Finder goal = find.byKey(const ValueKey<String>('goal:pet_fish'));
       await tester.ensureVisible(goal);
