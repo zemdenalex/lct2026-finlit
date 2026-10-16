@@ -4,6 +4,7 @@ import '../../../../core/art/asset_registry.dart';
 import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
+import '../../../../domain/phrases.dart';
 import '../../../../domain/world/contract.dart';
 import '../../pic_text.dart';
 import '../../world_layout.dart';
@@ -149,7 +150,8 @@ class JobOfferCard extends StatelessWidget {
                       key: ValueKey<String>('jobs:left:$k'),
                       pic: Pic.week,
                       text: 'смен на неделе: ${o.shiftsLeft}',
-                      semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
+                      semantic: 'Можно взять ещё ${o.shiftsLeft} '
+                          '${Phrases.shiftWord(o.shiftsLeft)} '
                           'на этой неделе'),
                 ],
               ),
