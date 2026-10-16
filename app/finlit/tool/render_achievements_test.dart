@@ -199,7 +199,13 @@ class _ListLook extends StatelessWidget {
                                       a.now / a.of, WorldColors.gold,
                                       height: 6)),
                               const SizedBox(width: Gap.sm),
-                              Text('${a.now} / ${a.of}', style: _soft),
+                              // Счётчики одной колонкой: «3 / 5» и «640 / 1000»
+                              // кончаются у одного края.
+                              SizedBox(
+                                  width: 84,
+                                  child: Text('${a.now} / ${a.of}',
+                                      textAlign: TextAlign.right,
+                                      style: _soft)),
                             ]),
                           ],
                         ],
