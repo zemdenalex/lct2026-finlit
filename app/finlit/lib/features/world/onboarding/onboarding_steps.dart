@@ -479,6 +479,17 @@ class _LookTile extends StatelessWidget {
 
 // ──────────────────────────── план ────────────────────────────
 
+/// Варианты раскладки плана для страницы `docs/final/envelope-step` (H004):
+/// шаг «+» 10 или 50 и быстрые кнопки «Поровну» / «Всё в НУЖНО». Переключает
+/// только инструмент рендера; в приложении — [PlanLook.asIs], пока Денис
+/// не выбрал.
+enum PlanLook { asIs, step50, quick, step50Quick }
+
+PlanLook planLook = PlanLook.asIs;
+
+bool get _planQuick =>
+    planLook == PlanLook.quick || planLook == PlanLook.step50Quick;
+
 /// План первой недели в сценке: пришло · три степпера со смыслом конверта
 /// · остаток. План уже подтверждён — только итог по конвертам.
 ///
@@ -558,8 +569,13 @@ class _PlanEditorState extends State<PlanEditor> {
         ],
       );
     }
-    final int step = ui.planStep;
+    final int step =
+        planLook == PlanLook.step50 || planLook == PlanLook.step50Quick
+            ? 50
+            : ui.planStep;
     final int pool = snapshot.unallocated;
+    // «Поровну»: по трети, кратно шагу; остаток — в НУЖНО (счета первыми).
+    final int third = pool ~/ 3 ~/ step * step;
     final int left = pool - needs - wants - goal;
     // Альбомная: три конверта в ряд — все видны без прокрутки (ревью
     // 29.09). Портрет: три компактные строки.
@@ -617,6 +633,32 @@ class _PlanEditorState extends State<PlanEditor> {
           compact: row,
         ),
         const SizedBox(height: Gap.xs),
+        if (_planQuick) ...<Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey<String>('plan:even'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  onPressed: () => onChange(pool - 2 * third, third, third),
+                  child: const Text('Поровну'),
+                ),
+              ),
+              const SizedBox(width: Gap.xs),
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey<String>('plan:all_need'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(TapSize.min)),
+                  onPressed: () => onChange(pool, 0, 0),
+                  child: const Text('Всё в НУЖНО'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.xs),
+        ],
         if (row)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
