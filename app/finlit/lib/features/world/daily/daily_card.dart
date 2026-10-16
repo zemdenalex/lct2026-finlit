@@ -88,7 +88,7 @@ class DailyCard extends StatelessWidget {
                     title: 'Магазин',
                     done: done.contains('fridge'),
                     energy: rules.shopEnergy,
-                    said: 'Магазин: наполнить холодильник. Энергия: '
+                    said: 'Магазин: наполнить холодильник. Силы: '
                         'минус ${_num(rules.shopEnergy)}',
                     onTap: evening || shopBlock != null
                         ? null
@@ -104,7 +104,7 @@ class DailyCard extends StatelessWidget {
                     done: done.contains('rest'),
                     energy: rules.restEnergy,
                     extra: '+${rules.restHappiness}',
-                    said: 'Отдых дома. Энергия: минус '
+                    said: 'Отдых дома. Силы: минус '
                         '${_num(rules.restEnergy)}, настроение: плюс '
                         '${rules.restHappiness}',
                     onTap: evening || restBlock != null
@@ -328,7 +328,7 @@ class _FridgeSheetState extends State<_FridgeSheet> {
             const SizedBox(height: Gap.xs),
             Text(
                 'Платишь сейчас, а Финни ест сам — по порции утром. '
-                'Поход в магазин тратит энергию: '
+                'Поход в магазин тратит силы: '
                 '${DailyCard._num(widget.rules.shopEnergy)}.',
                 style: body.copyWith(color: WorldColors.textSoft)),
             const SizedBox(height: Gap.sm),
