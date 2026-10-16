@@ -12,8 +12,8 @@
 **Статусы** — словарь из §7.1 п.6, других не используем:
 🔴 не начато · 🟡 в работе · 🟢 реализовано.
 
-**Состояние на 16.10.2026.** Сверено по коммиту `40b079b` (ветка `final/integration-day-energy`):
-`flutter test` — **1394 теста, все зелёные**. Режим дней включён
+**Состояние на 16.10.2026.** Сверено по коммиту `c48f58c` (ветка `final/integration-day-energy`):
+`flutter test` — **1398 тестов, все зелёные**. Режим дней включён
 (`assets/content/world/economy.json → day_cycle.days_per_week = 3`: неделя из трёх игровых дней, «Спать» в первый и
 второй день — новое утро, итоги и счета — в конце недели); «неделя» (`days_per_week: 1`) осталась запасным флагом.
 Экранные тесты мира по умолчанию идут на мире с флагом «неделя» (`test/support/world_harness.dart`), правила дня
@@ -232,7 +232,7 @@ git rev-parse --short HEAD             # коммит, на котором эт�
 | 3.4.4 | Только необходимые разрешения, каждое обосновано | 🟢 | разрешений нет вовсе · `manifest_privacy_test.dart`; [sdacha/09-razresheniya-i-dannye.md](sdacha/09-razresheniya-i-dannye.md) |
 | 3.4.5 | Холодный старт ≤ 5 с; отклик ≤ 1 с | 🔴 | прежний замер на эмуляторе (медиана 376 мс, `tool/measure_startup.sh`) относился к первой игре; для нового мира замера на телефоне нет. Отклик — `integration_test/perf_test.dart` (profile-сборка). [proizvoditelnost.md](proizvoditelnost.md) |
 | 3.4.6 | В демо-сценарии нет падений и тупиковых экранов | 🟡 | автопилот проходит 5 недель без единого отказа в обоих режимах (`world_autopilot_test.dart` «автопилот в модели дней: 3 недели без отказов, дни внутри недели»); на устройстве — после 3.1.3 |
-| 3.4.7 | **Логика бюджета, списаний, накоплений и прогресса покрыта автотестами** | 🟢 | **1394 теста, все зелёные** на `40b079b` (`flutter test`): `test/domain/world/world_game_test.dart` (неделя Насти: план, смены, счета), `week_plan_fact_test.dart`, `rent_stage_test.dart`, `day_cycle_test.dart` (день, сытость, голод), `achievements_test.dart`, `daily_activities_test.dart`, `world_autopilot_test.dart` (A8 в обоих режимах), `test/world_save_test.dart` (перезапуск) |
+| 3.4.7 | **Логика бюджета, списаний, накоплений и прогресса покрыта автотестами** | 🟢 | **1398 тестов, все зелёные** на `c48f58c` (`flutter test`): `test/domain/world/world_game_test.dart` (неделя Насти: план, смены, счета), `week_plan_fact_test.dart`, `rent_stage_test.dart`, `day_cycle_test.dart` (день, сытость, голод), `achievements_test.dart`, `daily_activities_test.dart`, `world_autopilot_test.dart` (A8 в обоих режимах), `test/world_save_test.dart` (перезапуск) |
 | **3.5** | **Данные и защита ребёнка** | | |
 | 3.5.1 | Без аккаунта и без персональных данных | 🟢 | `OnboardingProgress` в `lib/domain/world/contract.dart`: ник, вид, облик, пол и имя Финни — больше ничего · `contract_c2_test.dart` «A14: …»; [sdacha/09-razresheniya-i-dannye.md](sdacha/09-razresheniya-i-dannye.md) |
 | 3.5.2 | Платёжные данные не запрашиваются | 🟢 | их негде запросить · `manifest_privacy_test.dart` |
@@ -285,7 +285,7 @@ git rev-parse --short HEAD             # коммит, на котором эт�
 | 5.7 | Карта образовательного контента | 🟢 | [sdacha/07-obrazovatelnyy-kontent.md](sdacha/07-obrazovatelnyy-kontent.md); рядом — [chemu-uchit-i-pochemu.md](chemu-uchit-i-pochemu.md) |
 | 5.8 | Обоснование UX/UI и настройки доступности | 🟢 | [sdacha/08-ux-ui.md](sdacha/08-ux-ui.md) |
 | 5.9 | Разрешения Android, состав данных, удаление профиля | 🟢 | [sdacha/09-razresheniya-i-dannye.md](sdacha/09-razresheniya-i-dannye.md) · `manifest_privacy_test.dart` |
-| 5.10 | Тест-кейсы и отчёт о проверке на устройстве | 🟡 | **1394 автотеста** на `40b079b` (все зелёные) — [sdacha/10-testy-i-proverka.md](sdacha/10-testy-i-proverka.md); 🔴 отчёт с устройства — после 3.1.3 |
+| 5.10 | Тест-кейсы и отчёт о проверке на устройстве | 🟡 | **1398 автотестов** на `c48f58c` (все зелёные) — [sdacha/10-testy-i-proverka.md](sdacha/10-testy-i-proverka.md); 🔴 отчёт с устройства — после 3.1.3 |
 | 5.11 | Известные ограничения и план развития | 🟢 | [sdacha/11-ogranicheniya-i-plan.md](sdacha/11-ogranicheniya-i-plan.md) |
 | 5.12 | Сторонние библиотеки, шрифты, изображения, звуки и лицензии | 🟡 | [sdacha/12-storonnie-komponenty.md](sdacha/12-storonnie-komponenty.md); права на арт — см. 3.3.5 |
 
