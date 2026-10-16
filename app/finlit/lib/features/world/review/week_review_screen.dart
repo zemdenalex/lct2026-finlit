@@ -53,8 +53,8 @@ class WeekReviewScreen extends StatefulWidget {
       }
       if (home == null || i.price < home.price) home = i;
     }
-    if (home == null) return '➡️ Очков хватает — можно переезжать';
-    return '➡️ Очков хватает — можно переезжать: ${home.title}, залог '
+    if (home == null) return '➡️ Звёзд хватает — можно переезжать';
+    return '➡️ Звёзд хватает — можно переезжать: ${home.title}, цена '
         '${home.price}. '
         '${now.goal >= home.price ? 'В копилке хватает.' : 'В копилке ${now.goal} из ${home.price}.'}';
   }
@@ -125,7 +125,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             'или семья поможет, но Финни станет грустнее.\n'
             '📊 Потом сверяем план с тем, что вышло на деле: сколько '
             'положили в каждую часть и сколько потратили или отложили.\n'
-            '⭐ Очки роста дают за счета своими деньгами, неделю без '
+            '⭐ Звёзды дают за счета своими деньгами, неделю без '
             'нехватки и отложенные монеты. Наберёшь больше — Финни '
             'переедет дальше.');
   }
@@ -238,7 +238,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             SizedBox(width: Gap.sm),
             Expanded(
               child: Text(
-                  'После счетов здесь будут план против факта и очки роста.',
+                  'После счетов здесь будут план против факта и звёзды.',
                   style: TextStyle(fontSize: 16, color: WorldColors.textSoft)),
             ),
           ],
@@ -489,7 +489,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     final int short = _short;
     final WorldResult? r = _bills;
     const Widget familyNote = Text(
-        'Если семья поможет, Финни станет грустнее и без очка роста за '
+        'Если семья поможет, Финни станет грустнее и без звезды за '
         'счета.',
         style: TextStyle(fontSize: 16, color: WorldColors.textSoft));
     if (_paidOnOpen) {
@@ -593,12 +593,12 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       key: const ValueKey<String>('review:growth'),
       icon: Icons.star_rounded,
       tone: _Tone.ok,
-      title: _paidOnOpen ? 'Очки роста' : 'Очки роста: +$gained за неделю',
+      title: _paidOnOpen ? 'Звёзды' : 'Звёзды: +$gained за неделю',
       lines: <String>[
         '⭐ Всего: ${now.growthPoints}',
         '🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'
             '${moved ? ' — переезд!' : ''}',
-        move ?? '🏁 Это последняя стадия.',
+        move ?? '🏁 Дальше переездов нет.',
       ],
     );
   }

@@ -39,7 +39,7 @@ class HistoryScreen extends StatelessWidget {
         context,
         'Что здесь?',
         'Прогресс Финни и все недели.\n\n'
-            '⭐ Очки роста копятся каждую неделю — за счета своими '
+            '⭐ Звёзды копятся каждую неделю — за счета своими '
             'деньгами, неделю без нехватки и отложенные монеты.\n'
             'По каждой неделе видно, сколько мы положили в каждую часть '
             'по плану и сколько вышло на деле.\n'
@@ -185,12 +185,12 @@ class _Summary extends StatelessWidget {
     return _Panel(
       key: const ValueKey<String>('history:summary'),
       children: <Widget>[
-        PicText('⭐ Очки роста: ${now.growthPoints}',
+        PicText('⭐ Звёзды: ${now.growthPoints}',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: Gap.xs),
         _line('🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'),
         _line(WeekReviewScreen.moveLine(now, catalog) ??
-            '🏁 Это последняя стадия.'),
+            '🏁 Дальше переездов нет.'),
         _line(goalLine),
         if (g != null && g.price > 0) ...<Widget>[
           const SizedBox(height: Gap.xs),

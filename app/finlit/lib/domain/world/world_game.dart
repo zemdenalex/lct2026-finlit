@@ -1553,9 +1553,9 @@ class WorldGame implements World {
     if (_state.growthPoints >= need) return null;
     return BlockReason(
         'buy.points',
-        'Переезд откроется при $need очках роста — сейчас '
+        'Переезд откроется, когда звёзд будет $need — сейчас '
             '${_state.growthPoints}.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        nextStep: 'Звёзды — за счета своими деньгами, план и отложенное');
   }
 
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
@@ -1893,7 +1893,7 @@ class WorldGame implements World {
         return WorldResult(
           ok: true,
           reasonCode: 'buy.goal',
-          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+          reason: 'Финни переезжает: ${home.title}! Переезд и первая неделя — '
               '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
               'больше, но и всё дороже.',
           goal: -price,
@@ -2178,7 +2178,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
-          'Очки роста: +$points'
+          'Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
           '${grew ? ' Финни переезжает дальше!' : ''}'
@@ -2199,10 +2199,10 @@ class WorldGame implements World {
       if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
       // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
       return _state.goal >= h.price
-          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+          ? ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, и в копилке уже хватает. Переехать — '
               'в копилке, если захочешь.'
-          : ' Очков роста хватает на переезд: ${h.title} — залог '
+          : ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, копи в копилке.';
     }
     return '';

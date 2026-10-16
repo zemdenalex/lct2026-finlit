@@ -104,7 +104,7 @@ void main() {
       expect(w.snapshot.stage, WorldStage.village);
       await pumpWorldScreen(tester, const HistoryScreen(), world: w);
       final String summary = textOf(tester, 'history:summary');
-      expect(summary, contains('Очков хватает — можно переезжать'));
+      expect(summary, contains('Звёзд хватает — можно переезжать'));
       expect(summary, contains('В копилке'));
       expect(summary, isNot(matches(RegExp(r'ещё [−-]'))));
     });

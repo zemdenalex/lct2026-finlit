@@ -299,8 +299,8 @@ class FakeWorld implements World {
         : 0;
     if (_growthPoints >= need) return null;
     return BlockReason('buy.points',
-        'Переезд откроется при $need очках роста — сейчас $_growthPoints.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        'Переезд откроется, когда звёзд будет $need — сейчас $_growthPoints.',
+        nextStep: 'Звёзды — за счета своими деньгами, план и отложенное');
   }
 
   WorldStage _stageAt(int points) {
@@ -1646,7 +1646,7 @@ class FakeWorld implements World {
         ok: true,
         reasonCode: 'buy.goal',
         reason: config.home(itemId) != null && _stage.index > 0
-            ? 'Финни переезжает: $title! Залог и первая неделя — $price. '
+            ? 'Финни переезжает: $title! Переезд и первая неделя — $price. '
                 'Дальше ${_homes[itemId]!.rent} в неделю: жизнь лучше и платят '
                 'больше, но и всё дороже.'
             : 'Цель достигнута: $title!$food',
@@ -1956,7 +1956,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: familyHelped ? 'bills.family_help' : 'bills.paid',
-      reason: 'Счета недели — $due.$shortfall Очки роста: +$points'
+      reason: 'Счета недели — $due.$shortfall Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
           '${growth == weekGrowthUp ? ' Неделя роста: +$growthDelta 😊.' : ''}'
           '${growth == weekGrowthFlat ? ' Неделя без роста: $growthDelta 😊.' : ''}'
