@@ -287,8 +287,15 @@ class _RoomScreenState extends State<RoomScreen>
 
   WorldState get _state => context.read<WorldState>();
 
+  /// Сообщения комнаты — внизу сцены, над панелью разделов: снекбар всего
+  /// экрана закрывал «Сейчас» и разделы (скриншот Саши 15.10, «План на эту
+  /// неделю уже есть…»).
+  final GlobalKey<ScaffoldMessengerState> _sceneMessages =
+      GlobalKey<ScaffoldMessengerState>();
+
   void _say(String text) {
-    final ScaffoldMessengerState m = ScaffoldMessenger.of(context);
+    final ScaffoldMessengerState m =
+        _sceneMessages.currentState ?? ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(content: Text(text)));
   }
@@ -621,6 +628,25 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   // ─────────────────────────────── вид ───────────────────────────────
+
+  /// Сцена со своим местом для сообщений ([_sceneMessages]). Сообщения —
+  /// слоем над сценой, сквозь который проходят касания: снекбар 4 с не
+  /// ловит пол под собой (кнопок в нём нет, TalkBack его по-прежнему читает).
+  Widget _messagesOver(Widget scene) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          scene,
+          IgnorePointer(
+            child: ScaffoldMessenger(
+              key: _sceneMessages,
+              child: const Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -972,7 +998,9 @@ class _RoomScreenState extends State<RoomScreen>
                 children: <Widget>[
                   // Сцена — на всю высоту экрана (29.09): разделы, «Сейчас» и
                   // цель — в боковом столбце, не полосой под комнатой.
-                  Expanded(child: sceneArea(withStick: true, withGoal: false)),
+                  Expanded(
+                      child: _messagesOver(
+                          sceneArea(withStick: true, withGoal: false))),
                   Material(
                     key: const ValueKey<String>('room:side'),
                     color: WorldColors.panel,
@@ -1003,8 +1031,8 @@ class _RoomScreenState extends State<RoomScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(
-                child: sceneArea(withStick: true, withGoal: goalOverScene),
-              ),
+                  child: _messagesOver(
+                      sceneArea(withStick: true, withGoal: goalOverScene))),
               Material(
                 key: const ValueKey<String>('room:dock'),
                 color: WorldColors.panel,
