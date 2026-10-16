@@ -325,6 +325,30 @@ void main() {
       expect(w.snapshot.free, 50);
     });
 
+    // Ловит (ТЗ 2.5.7.5): при снятии с цели не видно, как сдвинется срок,
+    // хотя срок на экране считается.
+    testWidgets('снятие: в подтверждении — как изменится срок до цели',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: 0, wants: 0, goal: 100));
+      ok(w.chooseGoal('pet_dog'));
+      await _pump(tester, const PiggyScreen(), w);
+      final int left = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
+      final int before = (left / 100).ceil();
+      final int after = ((left + 50) / 100).ceil();
+      expect(after, greaterThan(before), reason: 'настройка: срок сдвинется');
+      for (int i = 0; i < 5; i++) {
+        await _tap(tester, 'withdraw:plus');
+      }
+      await _tap(tester, 'withdraw:go');
+      expect(
+          find.textContaining('Срок до цели: примерно $before → $after '
+              '${Phrases.weekWord(after)}'),
+          findsOneWidget);
+      await _tap(tester, 'confirm:no');
+    });
+
     // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.
     for (final (String name, Widget screen) in <(String, Widget)>[
       ('магазин', const WorldShopScreen()),

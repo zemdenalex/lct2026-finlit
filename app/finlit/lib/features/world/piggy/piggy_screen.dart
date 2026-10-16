@@ -74,12 +74,34 @@ class _PiggyScreenState extends State<PiggyScreen> {
         if (goal != null)
           'До цели «${goal.title}»: было ${math.max(0, goal.price - s.goal)} '
               '→ станет ${math.max(0, goal.price - s.goal + amount)}.',
+        // ТЗ 2.5.7.5: срок считается — показать, как он сдвинется. Темп тот
+        // же, что в строке срока на экране (до снятия).
+        if (goal != null)
+          if (_etaShift(st.world, goal, s, amount) case final String eta) eta,
       ],
       yes: 'Снять',
       no: 'Оставить',
     );
     if (!yes || !mounted) return;
     _show(st.act((World w) => w.withdrawFromGoal(amount)));
+  }
+
+  /// «Срок до цели: примерно 3 → 4 недели» или null, если срока нет
+  /// (до первого взноса) или цель уже набрана.
+  static String? _etaShift(
+      World w, WorldCatalogItem goal, ResourceSnapshot s, int amount) {
+    final int left = math.max(0, goal.price - s.goal);
+    final GoalEta? e = goalEta(w.weekHistory, left);
+    final int? before = e?.weeks;
+    final int? per = e?.perWeek;
+    if (before == null || per == null || per <= 0) return null;
+    final int after = (left + amount + per - 1) ~/ per;
+    if (after == before) {
+      return 'Срок до цели не изменится: примерно $before '
+          '${Phrases.weekWord(before)}.';
+    }
+    return 'Срок до цели: примерно $before → $after '
+        '${Phrases.weekWord(after)}.';
   }
 
   Future<void> _buy(WorldCatalogItem e) async {
