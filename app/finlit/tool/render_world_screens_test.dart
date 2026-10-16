@@ -143,6 +143,8 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-decor': (const RoomScreen(), _decorated),
   // Реакция питомца A: Финни погладили — сердечки, радость, причина.
   's01-room-pet': (const RoomScreen(), () => _livingAt(WorldStage.town)),
+  // Сообщение комнаты над панелью разделов, а не поверх (Саша, 15.10).
+  's01-room-msg': (const RoomScreen(), _living),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
@@ -184,6 +186,7 @@ final Map<String, (Widget, World Function())> _screens =
 final Map<String, List<String>> _taps = <String, List<String>>{
   's00-scene-envelopes': <String>['onboarding-next'],
   's01-room-pet': <String>['room:finni'],
+  's01-room-msg': <String>['room:nav:week', 'room:week:plan'],
   's00-scene-piggy': <String>['onboarding-next', 'onboarding-next'],
   's00-scene-fridge': <String>[
     for (int i = 0; i < 3; i++) 'onboarding-next',

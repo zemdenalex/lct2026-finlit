@@ -51,13 +51,18 @@ class RoomScreen extends StatefulWidget {
 
 /// Ближайший шаг — главная кнопка «Сейчас: …» (ТЗ 3.6.2).
 class _NextStep {
-  const _NextStep(this.text, this.button, this.onTap);
+  const _NextStep(this.text, this.button, this.onTap, {this.why});
 
   /// Подсказка целиком — для TalkBack и для кровати вне недели.
   final String text;
 
   /// Короткое действие на кнопке: «Сейчас: в город».
   final String button;
+
+  /// Почему этот шаг — второй строкой на кнопке. Без неё «Сейчас: на
+  /// смену» выглядит приказом без причины (путь ребёнка 16.10, дефект 3):
+  /// причина раньше была только в тексте для TalkBack.
+  final String? why;
   final VoidCallback onTap;
 }
 
@@ -287,8 +292,15 @@ class _RoomScreenState extends State<RoomScreen>
 
   WorldState get _state => context.read<WorldState>();
 
+  /// Сообщения комнаты — внизу сцены, над панелью разделов: снекбар всего
+  /// экрана закрывал «Сейчас» и разделы (скриншот Саши 15.10, «План на эту
+  /// неделю уже есть…»).
+  final GlobalKey<ScaffoldMessengerState> _sceneMessages =
+      GlobalKey<ScaffoldMessengerState>();
+
   void _say(String text) {
-    final ScaffoldMessengerState m = ScaffoldMessenger.of(context);
+    final ScaffoldMessengerState m =
+        _sceneMessages.currentState ?? ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(content: Text(text)));
   }
@@ -616,11 +628,13 @@ class _RoomScreenState extends State<RoomScreen>
           'Сил на дела не осталось — пора спать',
           'спать',
           _sleep,
+          why: 'сил на дела не осталось',
         ),
       WeekPhase.living when money < snap.weeklyBill => _NextStep(
           'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
           'на смену',
           () => _go(WorldRoutes.jobs),
+          why: 'на счета не хватает ${snap.weeklyBill - money}',
         ),
       WeekPhase.living => _NextStep(
           'Сходи в город: работа, покупки, отдых',
@@ -631,6 +645,25 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   // ─────────────────────────────── вид ───────────────────────────────
+
+  /// Сцена со своим местом для сообщений ([_sceneMessages]). Сообщения —
+  /// слоем над сценой, сквозь который проходят касания: снекбар 4 с не
+  /// ловит пол под собой (кнопок в нём нет, TalkBack его по-прежнему читает).
+  Widget _messagesOver(Widget scene) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          scene,
+          IgnorePointer(
+            child: ScaffoldMessenger(
+              key: _sceneMessages,
+              child: const Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -846,9 +879,11 @@ class _RoomScreenState extends State<RoomScreen>
         // (Денис 29.09: весь интерфейс ≤ 20–30 % высоты).
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(
+          // Со второй строкой (причина) поля тоньше: кнопка не растёт выше
+          // бюджета интерфейса (room_ui_budget_test, шрифт ×1,3).
+          padding: EdgeInsets.symmetric(
             horizontal: Gap.md,
-            vertical: Gap.xs,
+            vertical: next.why == null ? Gap.xs : 1,
           ),
         ),
         onPressed: next.onTap,
@@ -856,13 +891,31 @@ class _RoomScreenState extends State<RoomScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Flexible(
-              child: Text(
-                'Сейчас: ${next.button}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Сейчас: ${next.button}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (next.why != null)
+                    Text(
+                      next.why!,
+                      key: const ValueKey<String>('room:now:why'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.0,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
               ),
             ),
             const Icon(Icons.chevron_right_rounded, size: 26),
@@ -982,7 +1035,9 @@ class _RoomScreenState extends State<RoomScreen>
                 children: <Widget>[
                   // Сцена — на всю высоту экрана (29.09): разделы, «Сейчас» и
                   // цель — в боковом столбце, не полосой под комнатой.
-                  Expanded(child: sceneArea(withStick: true, withGoal: false)),
+                  Expanded(
+                      child: _messagesOver(
+                          sceneArea(withStick: true, withGoal: false))),
                   Material(
                     key: const ValueKey<String>('room:side'),
                     color: WorldColors.panel,
@@ -1013,8 +1068,8 @@ class _RoomScreenState extends State<RoomScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(
-                child: sceneArea(withStick: true, withGoal: goalOverScene),
-              ),
+                  child: _messagesOver(
+                      sceneArea(withStick: true, withGoal: goalOverScene))),
               Material(
                 key: const ValueKey<String>('room:dock'),
                 color: WorldColors.panel,

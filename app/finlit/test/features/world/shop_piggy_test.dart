@@ -5,6 +5,7 @@ import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,7 +75,7 @@ void main() {
       await _pump(tester, const PiggyScreen(), w);
       final Finder f = find.byKey(const ValueKey<String>('perk:tech_laptop'));
       await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
-      expect(tester.widget<Text>(f).data,
+      expect(tester.widget<PicText>(f).text,
           allOf(contains('Программист'), contains('Окупится примерно за')));
       expect(tester.takeException(), isNull);
     });
@@ -323,6 +324,25 @@ void main() {
       await _tap(tester, 'confirm:yes');
       expect(w.snapshot.goal, saved - 50);
       expect(w.snapshot.free, 50);
+    });
+
+    // Ловит (проход демо 16.10): ползунок для TalkBack говорит «50» при
+    // сумме 0 — читает проценты шкалы, а не монеты.
+    testWidgets('ползунок для TalkBack называет сумму, а не проценты',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PiggyScreen(), w);
+      String said() => tester
+          .getSemantics(find.byKey(const ValueKey<String>('withdraw:slider')))
+          .getSemanticsData()
+          .value;
+      expect(said(), '0 ${Phrases.coinWord(0)}');
+      for (int i = 0; i < 3; i++) {
+        await _tap(tester, 'withdraw:plus');
+      }
+      expect(said(), '30 ${Phrases.coinWord(30)}');
+      sem.dispose();
     });
 
     // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.

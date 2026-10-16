@@ -115,6 +115,15 @@ Future<void> _playGardenerCalm(WidgetTester tester,
         await _tap(tester, 'gardener:bed:$i');
       }
     }
+    // Ловит (проход демо 16.10): подсказка хода зовёт «Дальше», а кнопка
+    // на последнем ходу — «Закончить».
+    final String button = tester
+        .widget<Text>(find.descendant(
+            of: find.byKey(const ValueKey<String>('gardener:next')),
+            matching: find.byType(Text)))
+        .data!;
+    expect(_textIn(tester, 'gardener:turn'), contains('«$button»'),
+        reason: 'ход ${turn + 1}');
     await _tap(tester, 'gardener:next');
   }
 }

@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/goal_eta.dart';
+import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -430,6 +431,12 @@ class _MovePanel extends StatelessWidget {
                     max: max.toDouble(),
                     divisions: math.max(1, max ~/ step),
                     label: '$value',
+                    // TalkBack по умолчанию читает проценты шкалы («50%» при
+                    // половине) — называем монеты (проход демо 16.10).
+                    semanticFormatterCallback: (double v) {
+                      final int n = v.round();
+                      return '$n ${Phrases.coinWord(n)}';
+                    },
                     onChanged: (double v) =>
                         onChanged(v >= max ? max : ((v / step).round() * step)),
                   ),
@@ -495,41 +502,55 @@ class _GoalRow extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            // Картинка цели (ноутбук, велосипед, питомец…), если есть арт.
-            if (picture case final String p)
-              ItemPicture(p, width: 48, height: 48),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            // Картинка цели и описание — одной группой: иначе на широком
+            // экране (веб 1440) Wrap разносил их по краям, текст уезжал
+            // вправо от картинки.
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(e.title,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: WorldColors.text)),
-                PriceLine(e.price),
-                Text(weekly, style: kitSoft),
-                // Инструмент — вложение: что открывает и за сколько смен
-                // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
-                if (e.category == WorldCatalogCategory.tech ||
-                    e.category == WorldCatalogCategory.transport ||
-                    e.category == WorldCatalogCategory.home)
-                  if (owned && snapshot.toolPayback.containsKey(e.id))
-                    Text(
-                        snapshot.toolPayback[e.id]! >= e.price
-                            ? 'Окупился: принёс ${snapshot.toolPayback[e.id]} '
-                                'сверх работы без него'
-                            : 'Окупилось ${snapshot.toolPayback[e.id]} из '
-                                '${e.price}',
-                        key: ValueKey<String>('payback:${e.id}'),
-                        style: kitSoft)
-                  else if (e.perk case final String perk)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Text(perk,
-                          key: ValueKey<String>('perk:${e.id}'),
-                          style: kitSoft),
-                    ),
+                // Картинка цели (ноутбук, велосипед, питомец…), если есть арт.
+                if (picture case final String p) ...<Widget>[
+                  ItemPicture(p, width: 48, height: 48),
+                  const SizedBox(width: Gap.sm),
+                ],
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(e.title,
+                          style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: WorldColors.text)),
+                      PriceLine(e.price),
+                      Text(weekly, style: kitSoft),
+                      // Инструмент — вложение: что открывает и за сколько смен
+                      // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
+                      if (e.category == WorldCatalogCategory.tech ||
+                          e.category == WorldCatalogCategory.transport ||
+                          e.category == WorldCatalogCategory.home)
+                        if (owned && snapshot.toolPayback.containsKey(e.id))
+                          Text(
+                              snapshot.toolPayback[e.id]! >= e.price
+                                  ? 'Окупился: принёс ${snapshot.toolPayback[e.id]} '
+                                      'сверх работы без него'
+                                  : 'Окупилось ${snapshot.toolPayback[e.id]} из '
+                                      '${e.price}',
+                              key: ValueKey<String>('payback:${e.id}'),
+                              style: kitSoft)
+                        else if (e.perk case final String perk)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 420),
+                            // PicText: «смены на ⚡ легче» — значок приложения, а
+                            // не пустое место там, где в шрифте нет эмодзи.
+                            child: PicText(perk,
+                                key: ValueKey<String>('perk:${e.id}'),
+                                style: kitSoft),
+                          ),
+                    ],
+                  ),
+                ),
               ],
             ),
             if (owned)
