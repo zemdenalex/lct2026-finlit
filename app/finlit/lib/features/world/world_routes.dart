@@ -8,6 +8,7 @@ import '../glossary/glossary_screen.dart';
 import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
 import 'demo/world_demo_screen.dart';
+import 'daily/daily_layer.dart';
 import 'dev/sprite_test_screen.dart';
 import 'event/event_screen.dart';
 import 'history/history_screen.dart';
@@ -64,7 +65,8 @@ class JobPlayArgs {
 final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.onboarding: (_) =>
       const WorldTheme(child: WorldOnboardingScreen()),
-  WorldRoutes.room: (_) => const WorldTheme(child: RoomScreen()),
+  WorldRoutes.room: (_) =>
+      const WorldTheme(child: DailyLayer(child: RoomScreen())),
   WorldRoutes.city: (_) => const WorldTheme(child: CityScreen()),
   WorldRoutes.shop: (_) => const WorldTheme(child: WorldShopScreen()),
   WorldRoutes.petShop: (_) => const WorldTheme(child: PetShopScreen()),
