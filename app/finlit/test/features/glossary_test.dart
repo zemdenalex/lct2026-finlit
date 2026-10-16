@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Список доступен целиком: и открытые термины, и ещё не встреченные.
-    expect(find.text('Конверт'), findsOneWidget);
+    expect(find.text('Три части'), findsOneWidget);
     expect(find.text('Бюджет'), findsOneWidget);
     expect(find.text('Подушка безопасности'), findsOneWidget);
     expect(find.text('откроется, когда встретится в игре'), findsWidgets);

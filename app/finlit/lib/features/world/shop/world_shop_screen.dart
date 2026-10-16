@@ -62,11 +62,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       context,
       title: '${food.title} — съесть сейчас?',
       lines: <String>[
-        'Цена: ${food.price} — обязательная трата, из конверта НУЖНО '
+        'Цена: ${food.price} — обязательная трата, из части «Нужное» '
             '(не хватит — из заработка).',
         s.need >= food.price
-            ? 'В НУЖНО сейчас ${s.need}, останется ${s.need - food.price}.'
-            : 'В НУЖНО сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+            ? 'В части «Нужное» сейчас ${s.need}, останется ${s.need - food.price}.'
+            : 'В части «Нужное» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
                 'заработка.',
         if (effectText(food) case final String fx) fx,
         if (full) '⚡ почти полная — лишняя польза не сохранится.',
@@ -207,7 +207,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       title: '${food.title} — есть дома?',
       lines: <String>[
         'Приёмы, которые ты не выберешь сам, Финни съест дома: '
-            '${food.price} за раз, из конверта НУЖНО в конце недели.',
+            '${food.price} за раз, из части «Нужное» в конце недели.',
         if (effectText(food) case final String fx) fx,
         'Польза дома придёт на следующую неделю.',
       ],
@@ -226,7 +226,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ? null
         : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
     return _list(<Widget>[
-      _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+      _intro(PayFrom.want, intro, 'В «Хочу» ${s.want}, в заработке ${s.free}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final WorldCatalogItem e in items) _itemCard(w, e),
@@ -274,14 +274,14 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         snapshot: s,
         helpTitle: 'Магазин',
         result: _last,
-        help: 'Еда — обязательная трата: её оплачивает конверт НУЖНО. Финни '
+        help: 'Еда — обязательная трата: её оплачивает часть «Нужное». Финни '
             'ест несколько раз в неделю, и что съесть — выбираешь ты. У '
             'каждого блюда три стороны: цена, польза (⚡ сразу) и вкус (😊). '
             'Вкусное бывает дорогим и не очень полезным, дешёвое — не очень '
             'вкусным. Лучшего блюда нет — есть то, что нужно сейчас.\n\n'
             'Не выберешь — Финни поест дома простой едой в конце недели: она '
             'уже в счёте недели, а её ⚡ перейдёт на следующую неделю.\n\n'
-            '«Хочу» и одежда — необязательные покупки: платим из ХОЧУ, потом '
+            '«Хочу» и одежда — необязательные покупки: платим из части «Хочу», потом '
             'из заработка. Перед покупкой видно цену, что она даёт и каким '
             'будет счёт недели.\n\n'
             'Не хватает монет — ничего не спишется, Финни подскажет, что '

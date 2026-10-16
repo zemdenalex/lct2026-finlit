@@ -1404,7 +1404,7 @@ class WorldGame implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1458,7 +1458,7 @@ class WorldGame implements World {
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
       nextStep:
-          'Счёт недели от ${_state.weeklyBill} — разложи монеты по конвертам',
+          'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
       goal: gift + rec.goal,
       energy: energy,
@@ -1472,7 +1472,7 @@ class WorldGame implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int have = _state.unallocated;
     final int total = needs + wants + goal;

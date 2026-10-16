@@ -1133,8 +1133,8 @@ class FakeWorld implements World {
       'want_cafe_empty_want',
       'planning',
       'cinema',
-      'В ХОЧУ пусто, а хочется в кафе',
-      'Друзья зовут в кафе, но конверт ХОЧУ уже пустой. В копилке кое-что '
+      'В «Хочу» пусто, а хочется в кафе',
+      'Друзья зовут в кафе, но в «Хочу» уже пусто. В копилке кое-что '
           'есть.',
       2,
       <_FakeChoice>[
@@ -1145,14 +1145,14 @@ class FakeWorld implements World {
                 'видно, на сколько.',
             leisure: 'cafe',
             payFromGoal: true,
-            nextStep: 'В следующем плане можно положить в ХОЧУ побольше.'),
+            nextStep: 'В следующем плане можно положить в «Хочу» побольше.'),
         _FakeChoice('park_free', 'Позвать в парк — там бесплатно',
             '{nick}, в парке тоже нормально потусили! И копилка целая.',
             leisure: 'park'),
         _FakeChoice(
             'next_week',
             'Подождать до новых карманных',
-            'Окей, {nick}, на следующей неделе положим в ХОЧУ побольше — и в '
+            'Окей, {nick}, на следующей неделе положим в «Хочу» побольше — и в '
                 'кафе!',
             flag: 'want_bigger_next_plan'),
       ],
@@ -1169,7 +1169,7 @@ class FakeWorld implements World {
         _FakeChoice(
             'cheap_one',
             'Купить простой рюкзак',
-            '{nick}, новый рюкзак есть, и недорого. Минус из НУЖНО — значит, '
+            '{nick}, новый рюкзак есть, и недорого. Минус из части «Нужное» — значит, '
                 'план немного поменялся.',
             billX: 0.4),
         _FakeChoice('good_from_savings', 'Купить хороший из копилки',
@@ -1232,7 +1232,7 @@ class FakeWorld implements World {
             'later',
             'Сходить на следующей неделе',
             'Ладно, {nick}, запланируем кино на следующую неделю. Отложим на '
-                'билет в ХОЧУ?',
+                'билет в «Хочу»?',
             happiness: -2,
             flag: 'cinema_planned'),
       ],
@@ -1250,7 +1250,7 @@ class FakeWorld implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1306,7 +1306,7 @@ class FakeWorld implements World {
           ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
               '${config.startGift} уже в копилке.'
           : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
-      nextStep: 'Счёт недели от $_weeklyBill — разложи монеты по конвертам',
+      nextStep: 'Счёт недели от $_weeklyBill — раздели монеты на три части',
       coins: _pocketMoney,
       goal: goalDelta,
       energy: _energy,
@@ -1320,7 +1320,7 @@ class FakeWorld implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int total = needs + wants + goal;
     if (total > _unallocated) {
