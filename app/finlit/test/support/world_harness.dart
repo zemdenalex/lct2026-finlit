@@ -45,6 +45,27 @@ final WorldContent shippedContent = WorldContent.parse(
 
 final WorldConfig contentConfig = worldConfigFromContent(shippedContent);
 
+/// Числа сборки **как есть**: день по энергии включён (`day_cycle`), как в
+/// релизе. Для экранных тестов на дневном мире: `contentDayWorld()` или
+/// `WorldKind.day` в `forEachDayWorld`.
+final WorldContent shippedDayContent = WorldContent.parse(
+  economy: _readContent('economy.json'),
+  jobs: _readContent('jobs.json'),
+  events: _readContent('events.json'),
+);
+
+final WorldConfig contentDayConfig = worldConfigFromContent(shippedDayContent);
+
+/// Настоящий движок на числах сборки с днями — как в релизе.
+WorldGame contentDayWorld({
+  OnboardingProgress onboarding = const OnboardingProgress(),
+  OnboardingSave? saveOnboarding,
+}) =>
+    WorldGame(
+        config: contentDayConfig,
+        onboarding: onboarding,
+        saveOnboarding: saveOnboarding);
+
 /// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
 final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData,
     university: shippedContent.university);

@@ -207,6 +207,8 @@ class ResourceSnapshot {
     this.dayInWeek = 1,
     this.daysPerWeek = 1,
     this.satiety,
+    this.satietyHungryAt = 25,
+    this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
     this.achievements = const <AchievementView>[],
   });
@@ -225,6 +227,17 @@ class ResourceSnapshot {
 
   /// Сытость 0–100; `null` — шкалы нет (прежняя неделя).
   final int? satiety;
+
+  /// Пороги сытости из `day_cycle` — чтобы экран не копировал числа:
+  /// ниже [satietyHungryAt] утром голод (−⚡, −😊), от [satietyFullAt] — +⚡.
+  final int satietyHungryAt;
+  final int satietyFullAt;
+
+  /// Финни голоден: утром будет −⚡ и −😊, если не поест. `false` без дней.
+  bool get hungry => satiety != null && satiety! < satietyHungryAt;
+
+  /// Финни сыт: утром +⚡. `false` без дней.
+  bool get full => satiety != null && satiety! >= satietyFullAt;
 
   /// Номер игровой недели, с 1. До первой недели — 0.
   final int weekNo;

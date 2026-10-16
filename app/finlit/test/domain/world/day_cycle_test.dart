@@ -57,6 +57,8 @@ void main() {
     expect(w.snapshot.dayInWeek, 1);
     expect(w.snapshot.daysPerWeek, shipped.daysPerWeek);
     expect(w.snapshot.satiety, shipped.satietyStart);
+    expect(w.snapshot.hungry, isFalse);
+    expect(w.snapshot.full, shipped.satietyStart >= shipped.dayCycle.fullAt);
   });
 
   test('«Спать» в первый день — новое утро той же недели, не итоги', () {
@@ -105,6 +107,9 @@ void main() {
     final int happy = w.snapshot.happiness;
     ok(w.sleep());
     expect(w.snapshot.satiety, 0, reason: 'ночь тратит сытость, не ниже 0');
+    expect(w.snapshot.hungry, isTrue, reason: 'признак для экрана');
+    expect(w.snapshot.satietyHungryAt, c.dayCycle.hungryAt);
+    expect(w.snapshot.satietyFullAt, c.dayCycle.fullAt);
     expect(w.snapshot.energy, closeTo(4 - 1, 1e-9), reason: 'голод: −1 ⚡');
     expect(w.snapshot.happiness, lessThan(happy), reason: 'голод: −😊');
     final int before = w.snapshot.satiety!;

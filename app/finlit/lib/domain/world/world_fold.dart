@@ -306,6 +306,8 @@ class WorldState {
         dayInWeek: dayInWeek,
         daysPerWeek: config.daysPerWeek,
         satiety: config.dayCycle.enabled ? satiety : null,
+        satietyHungryAt: config.dayCycle.hungryAt,
+        satietyFullAt: config.dayCycle.fullAt,
         fridge: Map<String, int>.unmodifiable(fridge),
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
