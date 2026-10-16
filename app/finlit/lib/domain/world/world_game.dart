@@ -1399,8 +1399,13 @@ class WorldGame implements World {
     if (_state.mealsLeft == 0) {
       return BlockReason(
           'eat.limit',
-          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
-              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          // Режим дней: лимит недельный, а сытость — отдельная шкала дня;
+          // «он сыт» здесь неправда, если Финни проголодался к вечеру.
+          config.daysPerWeek > 1
+              ? 'Еда на эту неделю кончилась: Финни уже поел '
+                  '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
+              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+                  '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
     if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
@@ -1681,8 +1686,7 @@ class WorldGame implements World {
   /// на одно действие (`economy.json → week._note`). Ровно 0 — тоже сюда.
   String _afterEnergySpent() {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
-    if (config.dayCycle.enabled &&
-        _state.dayInWeek < config.daysPerWeek) {
+    if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
       final WorldResult r = _endDay('day.energy_out');
       return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
     }
