@@ -252,7 +252,7 @@ class _RoomScreenState extends State<RoomScreen>
   void _say(String text) {
     final ScaffoldMessengerState m = ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(content: Text(text)));
+    m.showSnackBar(SnackBar(content: PicText(text)));
   }
 
   void _sayResult(WorldResult r) =>
@@ -354,7 +354,7 @@ class _RoomScreenState extends State<RoomScreen>
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Спокойной ночи'),
-        content: Text(
+        content: PicText(
             r.nextStep == null ? r.reason : '${r.reason}\n\n${r.nextStep}'),
         actions: <Widget>[
           TextButton(

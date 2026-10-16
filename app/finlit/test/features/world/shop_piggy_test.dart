@@ -6,6 +6,7 @@ import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -61,7 +62,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
 String _text(WidgetTester tester, String key) => tester
     .widgetList<Text>(find.descendant(
         of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text)))
-    .map((Text t) => t.data)
+    .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
     .join(' ');
 
 void main() {
@@ -123,9 +124,10 @@ void main() {
       // «Почему» — в итоге действия (§2 п. 6).
       expect(
           tester
-              .widget<Text>(find.byKey(const ValueKey<String>('result:reason'),
+              .widget<PicText>(find.byKey(
+                  const ValueKey<String>('result:reason'),
                   skipOffstage: false))
-              .data,
+              .text,
           contains('полезная'));
       expect(tester.takeException(), isNull);
     });

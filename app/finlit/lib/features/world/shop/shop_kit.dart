@@ -351,9 +351,9 @@ class BlockNote extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(block.text, style: kitBody(context)),
+                PicText(block.text, style: kitBody(context)),
                 if (showNext && block.nextStep != null)
-                  Text('Что можно: ${block.nextStep}', style: kitSoft),
+                  PicText('Что можно: ${block.nextStep}', style: kitSoft),
               ],
             ),
           ),
@@ -502,7 +502,7 @@ class ResultCard extends StatelessWidget {
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: WorldColors.text)),
-                Text(result.reason,
+                PicText(result.reason,
                     key: const ValueKey<String>('result:reason'),
                     style: kitText),
                 if (result.nextStep != null)

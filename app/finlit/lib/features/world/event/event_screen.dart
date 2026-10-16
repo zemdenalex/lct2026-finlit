@@ -101,7 +101,7 @@ class _EventScreenState extends State<EventScreen> {
             if (refusal != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.sm),
-                child: Text(
+                child: PicText(
                     refusal.nextStep == null
                         ? refusal.reason
                         : '${refusal.reason} ${refusal.nextStep}',
@@ -329,7 +329,7 @@ class _ChoiceButton extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 15, color: WorldColors.textSoft)),
                 if (block != null)
-                  Text(
+                  PicText(
                       block.nextStep == null
                           ? block.text
                           : '${block.text} ${block.nextStep}',
@@ -438,17 +438,17 @@ class _Outcome extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Gap.sm),
-                Text('$finni: «${result.reason}»',
+                PicText('$finni: «${result.reason}»',
                     key: const ValueKey<String>('event:finni'),
                     style: const TextStyle(fontSize: 16)),
                 const SizedBox(height: Gap.sm),
-                Text('Что изменилось: $_changes',
+                PicText('Что изменилось: $_changes',
                     key: const ValueKey<String>('event:changes'),
                     style: const TextStyle(
                         fontSize: 16, color: WorldColors.textSoft)),
                 if (result.nextStep != null) ...<Widget>[
                   const SizedBox(height: Gap.sm),
-                  Text('Что дальше: ${result.nextStep}',
+                  PicText('Что дальше: ${result.nextStep}',
                       key: const ValueKey<String>('event:next'),
                       style: const TextStyle(fontSize: 16)),
                 ],
