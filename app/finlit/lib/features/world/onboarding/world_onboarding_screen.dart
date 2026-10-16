@@ -388,7 +388,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   Widget _backButton() => IconButton(
         tooltip: _ui.t('back'),
         iconSize: 28,
-        icon: const Icon(Icons.arrow_back),
+        // Та же стрелка, что на остальных экранах (аудит доступности 16.10).
+        icon: const Icon(Icons.arrow_back_rounded),
         onPressed: _back,
       );
 
