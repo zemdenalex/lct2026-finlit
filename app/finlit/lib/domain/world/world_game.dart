@@ -481,6 +481,14 @@ class WorldGame implements World {
               : 'На этой неделе смен здесь больше нет.',
           nextStep: 'Попробуй другую работу или отдохни');
     }
+    final int? perDay = config.dayCycle.maxShiftsPerDay;
+    if (config.dayCycle.enabled &&
+        perDay != null &&
+        _state.shiftsToday >= perDay) {
+      return const BlockReason('job.day_limit',
+          'Сегодня Финни уже поработал — следующая смена завтра.',
+          nextStep: 'Отдохни или ложись спать — утром снова можно работать');
+    }
     if (_state.energy + _eps < energyCost) {
       return BlockReason(
           'job.energy', energyShortText(energyCost, _state.energy),

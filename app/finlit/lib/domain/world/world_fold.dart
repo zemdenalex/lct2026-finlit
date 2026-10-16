@@ -124,6 +124,9 @@ class WorldState {
   /// Приёмов еды сегодня (день по энергии: не больше [mealsPerDay]).
   int mealsToday = 0;
 
+  /// Смен сегодня (правило `day_cycle.max_shifts_per_day`).
+  int shiftsToday = 0;
+
   /// Холодильник: блюдо → порций.
   final Map<String, int> fridge = <String, int>{};
 
@@ -395,6 +398,7 @@ class WorldState {
       dayAtWeekStart = day;
       dayInWeek = 1;
       mealsToday = 0;
+      shiftsToday = 0;
       doneToday.clear();
       familyHelpThisWeek = false;
     } else if (k == LedgerKind.pocketMoney) {
@@ -408,6 +412,7 @@ class WorldState {
       if (a['good'] as bool? ?? true) experience++;
       shiftsTotal++;
       shiftsThisWeek++;
+      shiftsToday++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
       incomeThisWeek += e.free;
@@ -529,6 +534,7 @@ class WorldState {
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
       mealsToday = 0;
+      shiftsToday = 0;
       doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;

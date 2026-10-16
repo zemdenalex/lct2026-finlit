@@ -284,6 +284,7 @@ class DayCycle {
     this.mealPerEnergy = 15,
     this.dailyActivities = false,
     this.homeMealDaily = false,
+    this.maxShiftsPerDay,
     this.shopEnergy = 1,
     this.restEnergy = 1,
     this.restHappiness = 2,
@@ -297,6 +298,10 @@ class DayCycle {
   /// «Приёмы, которые ты не выберешь сам, Финни съест дома»): вечером
   /// +сытость блюда. Монеты не списываются — домашняя еда уже в счёте недели.
   final bool homeMealDaily;
+
+  /// Не больше стольких смен за день (DEN-18, «короткий день»); `null` — без
+  /// ограничения: смены держат только силы и недельный лимит.
+  final int? maxShiftsPerDay;
 
   /// ⚡ похода в магазин за едой для холодильника.
   final double shopEnergy;

@@ -144,6 +144,46 @@ void main() {
         reason: 'домашняя еда не списывает монеты сейчас');
   });
 
+  // Защищает правило «не больше N смен в день» (DEN-18, включается строкой
+  // `day_cycle.max_shifts_per_day`): вторая смена дня отказывает с причиной на
+  // доске и в вызове, утром снова можно; без строки — как раньше. Уронит:
+  // флаг не ограничивает, ограничивает без флага или не сбрасывается утром.
+  test('max_shifts_per_day: вторая смена дня — завтра', () {
+    String cheapest(WorldGame w) => (w.jobBoard
+            .where((JobOffer o) => o.blockReason == null)
+            .toList()
+          ..sort(
+              (JobOffer a, JobOffer b) => a.energyCost.compareTo(b.energyCost)))
+        .first
+        .jobId;
+    final WorldConfig c =
+        configWith(<String, Object?>{'max_shifts_per_day': 1});
+    expect(c.dayCycle.maxShiftsPerDay, 1);
+    final WorldGame w = living(c);
+    ok(w.completeJob(cheapest(w), score: 1));
+    final JobOffer next = w.jobBoard.first;
+    expect(
+        w.canDo(WorldAction.job, id: next.jobId, variant: next.variant)?.code,
+        'job.day_limit');
+    expect(
+        w.completeJob(next.jobId, variant: next.variant, score: 1).reasonCode,
+        'job.day_limit');
+    ok(w.sleep());
+    expect(
+        w.jobBoard.any((JobOffer o) => o.blockReason?.code == 'job.day_limit'),
+        isFalse,
+        reason: 'утром — снова можно');
+
+    expect(shipped.dayCycle.maxShiftsPerDay, isNull,
+        reason: 'по умолчанию нет');
+    final WorldGame free = living(shipped);
+    ok(free.completeJob(cheapest(free), score: 1));
+    expect(
+        free.jobBoard
+            .any((JobOffer o) => o.blockReason?.code == 'job.day_limit'),
+        isFalse);
+  });
+
   test('последний день недели: «Спать» заканчивает неделю, как раньше', () {
     final WorldGame w = living(shipped);
     for (int d = 1; d < shipped.daysPerWeek; d++) {
