@@ -180,7 +180,10 @@ class MoodOnFinni extends StatelessWidget {
 }
 
 /// Значок «Прогресс» с числом новых наград (D3). В приложении — как есть.
-Widget progressIcon(Widget icon) => hudLook == HudLook.asIs
+/// Новых наград на кнопке «Прогресс» (рендер вариантов; домен — у Мастера).
+int progressNew = 0;
+
+Widget progressIcon(Widget icon) => hudLook == HudLook.asIs && progressNew == 0
     ? icon
     : Stack(
         clipBehavior: Clip.none,
@@ -196,7 +199,7 @@ Widget progressIcon(Widget icon) => hudLook == HudLook.asIs
                 color: WorldColors.gold,
                 borderRadius: BorderRadius.circular(WorldRadii.tag),
               ),
-              child: Text('2',
+              child: Text('${progressNew > 0 ? progressNew : 2}',
                   style: AppType.number(11, color: WorldColors.onGold)),
             ),
           ),
