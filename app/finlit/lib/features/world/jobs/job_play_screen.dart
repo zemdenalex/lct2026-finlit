@@ -272,6 +272,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                         child: stage,
                       )
                     : SingleChildScrollView(
+                        // Свой ключ у каждого этапа: прокрутка игры не
+                        // переходит на итог (путь ребёнка 16.10: итог
+                        // открывался внизу, урок — под шапкой).
+                        key: ValueKey<_Stage>(_stage),
                         padding: const EdgeInsets.fromLTRB(
                             Gap.md, Gap.sm, Gap.md, Gap.lg),
                         child: stage,

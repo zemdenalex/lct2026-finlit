@@ -211,6 +211,24 @@ class _ConsultantGameState extends State<ConsultantGame> {
 
   bool get _pickedRight => _picked == _set.customer.bestFit;
 
+  /// Вопрос покупателя и ответ на выбор: к ним прокручивается экран смены.
+  /// Путь ребёнка 16.10: после сканера экран оставался внизу и вопроса не
+  /// было видно, а ответ на выбор появлялся ниже края — «нажал, и ничего».
+  final GlobalKey _customerAnchor = GlobalKey();
+  final GlobalKey _outcomeAnchor = GlobalKey();
+
+  void _reveal(GlobalKey key, {required bool top}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? c = key.currentContext;
+      if (c == null || !mounted) return;
+      Scrollable.ensureVisible(c,
+          duration: context.motion(Motion.state),
+          alignmentPolicy: top
+              ? ScrollPositionAlignmentPolicy.explicit
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
   void _put(ConsultantItem item, int tier) => setState(() {
         _shelf[item.id] = tier;
         _wrong.remove(item.id);
@@ -228,7 +246,10 @@ class _ConsultantGameState extends State<ConsultantGame> {
       _mistakes += _wrong.length;
       if (_wrong.isEmpty) _sorted = true;
     });
-    if (_wrong.isEmpty) context.cue(Cue.done);
+    if (_wrong.isEmpty) {
+      context.cue(Cue.done);
+      _reveal(_customerAnchor, top: true);
+    }
   }
 
   void _pick(ConsultantItem item) {
@@ -237,6 +258,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       _picked = item.id;
       if (!_pickedRight) _mistakes++;
     });
+    _reveal(_outcomeAnchor, top: false);
     if (_pickedRight) context.cue(Cue.done);
   }
 
@@ -393,6 +415,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       ),
     );
     final Widget customer = _Card(
+      key: _customerAnchor,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -461,6 +484,8 @@ class _ConsultantGameState extends State<ConsultantGame> {
           label: const Text('Закончить смену'),
         ),
       ],
+      // Якорь под ответом и кнопкой: прокрутка к нему показывает их целиком.
+      if (_picked != null) SizedBox(key: _outcomeAnchor, height: 1),
     ];
     if (land) {
       // Альбомная: покупатель и ответ слева, товары справа.

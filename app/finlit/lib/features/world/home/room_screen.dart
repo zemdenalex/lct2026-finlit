@@ -51,13 +51,18 @@ class RoomScreen extends StatefulWidget {
 
 /// Ближайший шаг — главная кнопка «Сейчас: …» (ТЗ 3.6.2).
 class _NextStep {
-  const _NextStep(this.text, this.button, this.onTap);
+  const _NextStep(this.text, this.button, this.onTap, {this.why});
 
   /// Подсказка целиком — для TalkBack и для кровати вне недели.
   final String text;
 
   /// Короткое действие на кнопке: «Сейчас: в город».
   final String button;
+
+  /// Почему этот шаг — второй строкой на кнопке. Без неё «Сейчас: на
+  /// смену» выглядит приказом без причины (путь ребёнка 16.10, дефект 3):
+  /// причина раньше была только в тексте для TalkBack.
+  final String? why;
   final VoidCallback onTap;
 }
 
@@ -613,11 +618,13 @@ class _RoomScreenState extends State<RoomScreen>
           'Сил на дела не осталось — пора спать',
           'спать',
           _sleep,
+          why: 'сил на дела не осталось',
         ),
       WeekPhase.living when money < snap.weeklyBill => _NextStep(
           'На счета не хватает ${snap.weeklyBill - money} — возьми смену',
           'на смену',
           () => _go(WorldRoutes.jobs),
+          why: 'на счета не хватает ${snap.weeklyBill - money}',
         ),
       WeekPhase.living => _NextStep(
           'Сходи в город: работа, покупки, отдых',
@@ -862,9 +869,11 @@ class _RoomScreenState extends State<RoomScreen>
         // (Денис 29.09: весь интерфейс ≤ 20–30 % высоты).
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(
+          // Со второй строкой (причина) поля тоньше: кнопка не растёт выше
+          // бюджета интерфейса (room_ui_budget_test, шрифт ×1,3).
+          padding: EdgeInsets.symmetric(
             horizontal: Gap.md,
-            vertical: Gap.xs,
+            vertical: next.why == null ? Gap.xs : 1,
           ),
         ),
         onPressed: next.onTap,
@@ -872,13 +881,31 @@ class _RoomScreenState extends State<RoomScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Flexible(
-              child: Text(
-                'Сейчас: ${next.button}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Сейчас: ${next.button}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (next.why != null)
+                    Text(
+                      next.why!,
+                      key: const ValueKey<String>('room:now:why'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.0,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
               ),
             ),
             const Icon(Icons.chevron_right_rounded, size: 26),
