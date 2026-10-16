@@ -136,7 +136,19 @@ class WorldGame implements World {
     );
     _journal.add(e);
     _state.apply(e);
+    if (kind != WorldLedgerKind.achievementEarned) _awardAchievements();
     onJournalChanged?.call();
+  }
+
+  /// Награды (D3): цель достигнута, записи ещё нет — пишем одну. Повторно не
+  /// пишется: полученные берутся из журнала.
+  void _awardAchievements() {
+    for (final AchievementDef d in config.achievements) {
+      if (_state.achievementsEarned.containsKey(d.id)) continue;
+      if (_state.achievementProgress(d.metric) < d.target) continue;
+      _write(WorldLedgerKind.achievementEarned, 'achievement.earned',
+          args: <String, Object?>{'id': d.id, 'title': d.title});
+    }
   }
 
   /// Изменение 😊, которое реально случится с учётом границ 0–100.
@@ -150,9 +162,167 @@ class WorldGame implements World {
   /// ребёнка, даже если событие пишет несколько записей. На нуле 😊 — ничего.
   void _dayPassed() {
     final int dh = _happinessDelta(-config.happinessDayDrain);
-    if (dh == 0) return;
+    final DayCycle dc = config.dayCycle;
+    if (dh == 0 && !dc.enabled) return;
     _write(WorldLedgerKind.dayPassed, 'day.passed',
-        happiness: dh, args: <String, Object?>{'day': _state.day + 1});
+        happiness: dh,
+        args: <String, Object?>{
+          'day': _state.day + 1,
+          if (dc.enabled) 'satiety': _satietyDelta(-dc.satietyPerAction),
+        });
+  }
+
+  /// Перемена сытости, которая реально случится в границах 0–100.
+  int _satietyDelta(int raw) =>
+      (_state.satiety + raw).clamp(0, 100) - _state.satiety;
+
+  /// Утро дня по энергии: ночь тратит сытость, сон даёт ⚡ «до уровня» плюс
+  /// перенос остатка не больше `carryMax`, сытость добавляет ⚡, голод отнимает
+  /// ⚡ и 😊. [home] — бонус жилья (только в первое утро недели).
+  ({double energy, int happiness, int satiety, bool hungry}) _morning(
+      {double home = 0, bool night = true}) {
+    final DayCycle dc = config.dayCycle;
+    final int sat = night ? _satietyDelta(-dc.satietyNight) : 0;
+    final int after = _state.satiety + sat;
+    final double carry = math.min(math.max(0.0, _state.energy), dc.carryMax);
+    double e = dc.sleepLevel + carry + home;
+    int dh = 0;
+    final bool hungry = after < dc.hungryAt;
+    if (after >= dc.fullAt) e += dc.fullBonus;
+    if (hungry) {
+      e -= dc.hungryMalus;
+      dh = _happinessDelta(dc.hungryHappiness);
+    }
+    e = roundEnergy(math.max(0.0, math.min(config.energyMax, e)));
+    return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
+  }
+
+  static const WorldResult _activitiesOff =
+      WorldResult.refused('feature.off', 'Скоро: это дело ещё не открыто.');
+
+  @override
+  WorldResult stockFridge(String foodId, int count) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
+    if (_state.phase != WeekPhase.living) return _phaseBlock('eat').refusal;
+    final WorldFood? f = config.food(foodId);
+    if (f == null || count <= 0) {
+      return WorldResult.refused('food.unknown', 'Такой еды нет: $foodId.');
+    }
+    final int price = f.price * count;
+    if (_state.pockets < price) {
+      return WorldResult.refused(
+          'fridge.short', 'Не хватает ${price - _state.pockets}.');
+    }
+    final double cost = roundEnergy(dc.shopEnergy);
+    if (_state.energy + _eps < cost) {
+      return WorldResult.refused(
+          'fridge.energy', energyShortText(cost, _state.energy));
+    }
+    _dayPassed();
+    int left = price;
+    final int fromNeed = math.min(_state.need, left);
+    left -= fromNeed;
+    final int fromFree = math.min(_state.free, left);
+    left -= fromFree;
+    _write(WorldLedgerKind.fridgeStocked, 'fridge.stocked',
+        need: -fromNeed,
+        free: -fromFree,
+        want: -left,
+        energy: -cost,
+        args: <String, Object?>{
+          'foodId': f.id,
+          'count': count,
+          'price': price,
+        });
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'fridge.stocked',
+      reason: '${f.title} × $count в холодильнике: Финни будет есть сам по '
+          'утрам.$tail',
+      coins: -price,
+      energy: -cost,
+    );
+  }
+
+  @override
+  WorldResult restAtHome() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.dailyActivities) return _activitiesOff;
+    if (_state.phase != WeekPhase.living) {
+      return _phaseBlock('leisure').refusal;
+    }
+    final double cost = roundEnergy(dc.restEnergy);
+    if (_state.energy + _eps < cost) {
+      return WorldResult.refused(
+          'rest.energy', energyShortText(cost, _state.energy));
+    }
+    _dayPassed();
+    final int dh = _happinessDelta(dc.restHappiness);
+    _write(WorldLedgerKind.restAtHome, 'rest.done',
+        energy: -cost, happiness: dh);
+    final String tail = _afterEnergySpent();
+    return WorldResult(
+      ok: true,
+      reasonCode: 'rest.done',
+      reason: 'Финни отдохнул дома — настроение лучше.$tail',
+      energy: -cost,
+      happiness: dh,
+    );
+  }
+
+  /// Утро с холодильником: Финни ест сам, если сегодня ещё можно и есть что.
+  void _breakfastFromFridge() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.dailyActivities || _state.fridge.isEmpty) return;
+    if (_state.mealsLeft == 0 || _state.mealsToday >= _state.mealsPerDay) {
+      return;
+    }
+    final WorldFood? f = config.food(_state.fridge.keys.first);
+    if (f == null) return;
+    final double gain = roundEnergy(math.max(
+        0.0,
+        math.min(config.energyMax, _state.energy + f.energyNow) -
+            _state.energy));
+    _write(WorldLedgerKind.mealEaten, 'meal.fridge',
+        energy: gain,
+        happiness: _happinessDelta(f.happiness),
+        args: <String, Object?>{
+          'foodId': f.id,
+          'price': 0,
+          'energyNow': f.energyNow,
+          'fromFridge': true,
+          'satiety': _satietyDelta(
+              dc.mealBase + (dc.mealPerEnergy * f.energyNow).round()),
+        });
+  }
+
+  /// День кончился, неделя идёт: новое утро той же недели.
+  WorldResult _endDay(String code) {
+    final int next = _state.dayInWeek + 1;
+    final ({double energy, int happiness, int satiety, bool hungry}) m =
+        _morning();
+    final double de = roundEnergy(m.energy - _state.energy);
+    _write(WorldLedgerKind.dayEnded, code,
+        energy: de,
+        happiness: m.happiness,
+        args: <String, Object?>{
+          'dayInWeek': next,
+          'satiety': m.satiety,
+          'morningEnergy': m.energy,
+        });
+    _breakfastFromFridge();
+    final String hungry =
+        m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
+    return WorldResult(
+      ok: true,
+      reasonCode: 'day.next',
+      reason: 'Наступило утро — день $next из ${config.daysPerWeek}. '
+          'Финни выспался: ⚡ ${energyShown(m.energy)}.$hungry',
+      energy: de,
+      happiness: m.happiness,
+    );
   }
 
   // ─────────────────────────────── чтение ───────────────────────────────
@@ -1181,6 +1351,11 @@ class WorldGame implements World {
               '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
+    if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
+      return const BlockReason(
+          'eat.day_limit', 'Сегодня Финни уже поел — следующий приём завтра.',
+          nextStep: 'Утром снова можно поесть');
+    }
     final int pockets = _state.pockets;
     if (pockets < f.price) {
       WorldFood? cheaper;
@@ -1243,12 +1418,27 @@ class WorldGame implements World {
     final bool first = p == WeekPhase.onboarding;
     final int weekNo = _state.weekNo + 1;
     final double homeEnergy = config.home(_state.homeId)?.energyPerWeek ?? 0;
-    final double energy = roundEnergy(math.min(config.energyMax,
+    double energy = roundEnergy(math.min(config.energyMax,
         config.energyBasePerWeek + homeEnergy + _state.carryNextWeek));
+    int morningJoy = 0;
+    int satiety = 0;
+    if (config.dayCycle.enabled) {
+      // День по энергии: неделя начинается обычным утром (ночь, сон «до
+      // уровня», сытость), плюс бонус жилья; в первую неделю ночи не было.
+      final ({double energy, int happiness, int satiety, bool hungry}) m =
+          _morning(home: homeEnergy, night: !first);
+      energy = m.energy;
+      morningJoy = m.happiness;
+      satiety = m.satiety;
+    }
     _write(WorldLedgerKind.weekStarted, first ? 'week.first' : 'week.start',
         weekNo: weekNo,
         energy: roundEnergy(energy - _state.energy),
-        args: <String, Object?>{'energyStart': energy});
+        happiness: morningJoy,
+        args: <String, Object?>{
+          'energyStart': energy,
+          if (satiety != 0) 'satiety': satiety,
+        });
     _write(LedgerKind.pocketMoney, 'week.pocket_money',
         unallocated: config.pocketMoney,
         args: <String, Object?>{'amount': config.pocketMoney});
@@ -1416,6 +1606,11 @@ class WorldGame implements World {
   /// на одно действие (`economy.json → week._note`). Ровно 0 — тоже сюда.
   String _afterEnergySpent() {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
+    if (config.dayCycle.enabled &&
+        _state.dayInWeek < config.daysPerWeek) {
+      final WorldResult r = _endDay('day.energy_out');
+      return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
+    }
     _write(WorldLedgerKind.energyOut, 'week.energy_out',
         happiness: _happinessDelta(config.exhaustedHappiness));
     return ' Силы кончились — Финни устал и лёг спать.';
@@ -1600,6 +1795,9 @@ class WorldGame implements World {
           'foodId': f.id,
           'price': f.price,
           'energyNow': f.energyNow,
+          if (config.dayCycle.enabled)
+            'satiety': _satietyDelta(config.dayCycle.mealBase +
+                (config.dayCycle.mealPerEnergy * f.energyNow).round()),
         });
     _maybeShowEvent(weekOpening: false);
     final int mealsLeft = _state.mealsLeft;
@@ -1827,6 +2025,9 @@ class WorldGame implements World {
   WorldResult sleep() {
     final BlockReason? block = canDo(WorldAction.sleep);
     if (block != null) return block.refusal;
+    if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
+      return _endDay('day.sleep');
+    }
     final bool bonus = _state.energy + _eps >= config.sleepMinLeftForBonus;
     int gain = 0;
     double carry = 0;

@@ -10,6 +10,7 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'achievements.dart';
 import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
@@ -263,8 +264,77 @@ class WorldJob {
 }
 
 /// Все числа нового мира.
+/// День по энергии (Денис 15.10, D1/D2/D7): неделя делится на дни, у дня своя
+/// ⚡ от сна «до уровня», рядом отдельная шкала сытости. [daysPerWeek] = 1 —
+/// прежняя неделя без дней (запасной флаг): сон кончает неделю, сытости нет.
+class DayCycle {
+  const DayCycle({
+    this.daysPerWeek = 1,
+    this.sleepLevel = 4,
+    this.carryMax = 1,
+    this.satietyStart = 70,
+    this.satietyPerAction = 10,
+    this.satietyNight = 20,
+    this.fullAt = 60,
+    this.fullBonus = 1,
+    this.hungryAt = 25,
+    this.hungryMalus = 1,
+    this.hungryHappiness = -2,
+    this.mealBase = 30,
+    this.mealPerEnergy = 15,
+    this.dailyActivities = false,
+    this.shopEnergy = 1,
+    this.restEnergy = 1,
+    this.restHappiness = 2,
+  });
+
+  /// Ежедневные дела (контракт §4): холодильник и «отдохнуть дома». Выключено,
+  /// пока Денис не решил; выключено — `stockFridge`/`restAtHome` отказывают.
+  final bool dailyActivities;
+
+  /// ⚡ похода в магазин за едой для холодильника.
+  final double shopEnergy;
+
+  /// «Отдохнуть дома»: ⚡ и 😊.
+  final double restEnergy;
+  final int restHappiness;
+
+  /// Дней в игровой неделе. 1 — дней нет, неделя как сдано.
+  final int daysPerWeek;
+
+  /// ⚡ утром от сна: «до уровня», а не «плюс N».
+  final double sleepLevel;
+
+  /// Сколько ⚡ вечера переходит в утро, не больше.
+  final double carryMax;
+
+  /// Сытость 0–100 на старте игры.
+  final int satietyStart;
+
+  /// Сытость: −за каждое дело (игровой день в журнале) и −за ночь.
+  final int satietyPerAction;
+  final int satietyNight;
+
+  /// Утро: сытость ≥ [fullAt] — +[fullBonus] ⚡ (сытость → энергия, не наоборот).
+  final int fullAt;
+  final double fullBonus;
+
+  /// Утро: сытость < [hungryAt] — голод: −[hungryMalus] ⚡ и [hungryHappiness] 😊.
+  final int hungryAt;
+  final double hungryMalus;
+  final int hungryHappiness;
+
+  /// Сытость блюда = [mealBase] + [mealPerEnergy] × ⚡ блюда.
+  final int mealBase;
+  final int mealPerEnergy;
+
+  bool get enabled => daysPerWeek > 1;
+}
+
 class WorldConfig {
   const WorldConfig({
+    this.dayCycle = const DayCycle(),
+    this.achievements = const <AchievementDef>[],
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -400,6 +470,13 @@ class WorldConfig {
   final int petsHappinessCap;
   final int petTapHappiness;
 
+  /// День по энергии и сытость; `daysPerWeek == 1` — прежняя неделя.
+  final DayCycle dayCycle;
+
+  /// Награды и прогресс (`economy.json → achievements`).
+  final List<AchievementDef> achievements;
+  int get daysPerWeek => dayCycle.daysPerWeek;
+  int get satietyStart => dayCycle.satietyStart;
   /// `happiness.finni_pet`: 😊 за первое касание Финни в игровой день.
   final int finniPetHappiness;
 

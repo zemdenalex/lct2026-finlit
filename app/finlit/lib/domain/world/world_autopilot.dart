@@ -335,18 +335,30 @@ class WorldAutopilot {
     final double budget = s.energy - _reserve(s);
     JobOffer? best;
     double bestRate = 0;
+    double topRate = 0;
     for (final JobOffer o in world.jobBoard) {
       if (o.blocked) continue;
       final double cost = o.energyCost + o.goodEnergyExtra;
-      if (cost > budget + _eps) continue;
       final double rate = o.pay / cost;
+      if (rate > topRate) topRate = rate;
+      if (cost > budget + _eps) continue;
       if (best == null || rate > bestRate + _eps) {
         best = o;
         bestRate = rate;
       }
     }
+    // День по энергии: до последнего дня недели не размениваться на дешёвую
+    // работу — лучше лечь и взять выгодную смену утром.
+    if (best != null &&
+        s.dayInWeek < s.daysPerWeek &&
+        bestRate + _eps < topRate * dayRateFloor) {
+      return null;
+    }
     return best;
   }
+
+  /// Какая доля лучшей ставки (монет за ⚡) годится до последнего дня недели.
+  static const double dayRateFloor = 0.9;
 
   /// Вариант события: не берёт из копилки, не добавляет к счёту, не тратит
   /// монеты мимо копилки и оставляет ⚡ на досуг и сон. Из подходящих —

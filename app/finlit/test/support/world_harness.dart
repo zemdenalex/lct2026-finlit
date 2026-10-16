@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:finlit/app_state.dart';
@@ -30,8 +31,14 @@ const Map<String, Size> bothOrientations = <String, Size>{
 /// Числа мира из `assets/content/world/*.json` — те же файлы, что едут в
 /// сборку. Читаются синхронно и один раз: так конфиг доступен и в теле
 /// `testWidgets`, где настоящий асинхронный ввод-вывод не завершается.
+///
+/// 🔴 День по энергии (`day_cycle`) в сборке включён, но эти числа — **режим
+/// «неделя»** (`days_per_week: 1`, запасной флаг): тесты экранов и правил
+/// недели проверяют цикл «одна ночь — итоги», и он не менялся. Дни и
+/// сытость проверяет `test/domain/world/day_cycle_test.dart` на настоящих
+/// числах `day_cycle`.
 final WorldContent shippedContent = WorldContent.parse(
-  economy: _readContent('economy.json'),
+  economy: weekMode(_readContent('economy.json')),
   jobs: _readContent('jobs.json'),
   events: _readContent('events.json'),
 );
@@ -45,6 +52,17 @@ final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData,
 /// Сценки знакомства из того же `onboarding.json`, что едет в сборку.
 final OnboardingScript contentScript =
     OnboardingScript.parse(File(OnboardingScript.path).readAsStringSync());
+
+/// `economy.json` с выключенными днями: `day_cycle.days_per_week = 1`.
+String weekMode(String economyJson) {
+  final Map<String, Object?> eco =
+      jsonDecode(economyJson) as Map<String, Object?>;
+  final Object? dc = eco['day_cycle'];
+  if (dc is Map<String, Object?>) {
+    eco['day_cycle'] = <String, Object?>{...dc, 'days_per_week': 1};
+  }
+  return jsonEncode(eco);
+}
 
 String _readContent(String file) =>
     File('${WorldContentLoader.base}/$file').readAsStringSync();

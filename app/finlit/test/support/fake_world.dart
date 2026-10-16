@@ -1716,6 +1716,15 @@ class FakeWorld implements World {
     );
   }
 
+  // Ежедневные дела модели дней — в фейке нет (прежняя неделя).
+  @override
+  WorldResult stockFridge(String foodId, int count) => const WorldResult.refused(
+      'feature.off', 'Скоро: это дело ещё не открыто.');
+
+  @override
+  WorldResult restAtHome() => const WorldResult.refused(
+      'feature.off', 'Скоро: это дело ещё не открыто.');
+
   @override
   WorldResult petFinni() {
     if (_lastFinniPetDay == _day) {

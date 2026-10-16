@@ -347,14 +347,16 @@ class _RoomScreenState extends State<RoomScreen>
     final WorldState s = _state;
     final ResourceSnapshot snap = s.snapshot;
     final int short = snap.weeklyBill - (snap.need + snap.want + snap.free);
+    // День по энергии: «Спать» не в последний день недели — новое утро.
+    final bool lastDay = snap.dayInWeek >= snap.daysPerWeek;
     final bool? yes = await showDialog<bool>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Лечь спать?'),
         content: PicText(<String>[
-          'Неделя закончится сейчас. '
+          '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
               '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
-          if (short > 0)
+          if (short > 0 && lastDay)
             '${s.finniName}: «На счета не хватает $short. '
                 'Может, сначала возьмём смену?»',
         ].join('\n\n')),
@@ -372,6 +374,11 @@ class _RoomScreenState extends State<RoomScreen>
     if (yes != true || !mounted) return;
     final WorldResult r = s.act((World w) => w.sleep());
     if (!r.ok) return _sayResult(r);
+    if (r.reasonCode == 'day.next') {
+      // Утро той же недели: итогов нет, остаёмся в комнате.
+      if (mounted) _sayResult(r);
+      return;
+    }
     await showDialog<void>(
       context: context,
       builder: (BuildContext c) => AlertDialog(

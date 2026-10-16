@@ -117,6 +117,60 @@ class WorldState {
 
   /// Игровой день = число действий, тративших ⚡, за всю игру (T7).
   int day = 0;
+
+  /// День по энергии: день недели (с 1) и сытость 0–100 (`day_cycle`).
+  int dayInWeek = 1;
+
+  /// Приёмов еды сегодня (день по энергии: не больше [mealsPerDay]).
+  int mealsToday = 0;
+
+  /// Холодильник: блюдо → порций.
+  final Map<String, int> fridge = <String, int>{};
+
+  // ── награды (D3) ──
+  int shiftsTotal = 0;
+  int goalsBoughtTotal = 0;
+  int petsOwnedTotal = 0;
+  int lessonsDone = 0;
+  int weeksNoFamilyHelp = 0;
+  int noFamilyStreak = 0;
+  bool familyHelpThisWeek = false;
+  int goalSavedMax = 0;
+
+  /// Полученные награды: id → неделя получения.
+  final Map<String, int> achievementsEarned = <String, int>{};
+
+  int achievementProgress(AchievementMetric m) => switch (m) {
+        AchievementMetric.shifts => shiftsTotal,
+        AchievementMetric.goodShifts => experience,
+        AchievementMetric.goalsBought => goalsBoughtTotal,
+        AchievementMetric.weeksNoFamilyHelp => weeksNoFamilyHelp,
+        AchievementMetric.noFamilyStreak => noFamilyStreak,
+        AchievementMetric.goalSavedMax => goalSavedMax,
+        AchievementMetric.lessonsDone => lessonsDone,
+        AchievementMetric.petsOwned => petsOwnedTotal,
+        AchievementMetric.stage => stage.index,
+      };
+
+  List<AchievementView> get achievementViews => <AchievementView>[
+        for (final AchievementDef d in config.achievements)
+          _view(d, achievementProgress(d.metric)),
+      ];
+
+  AchievementView _view(AchievementDef d, int p) {
+    final int? week = achievementsEarned[d.id];
+    return AchievementView(
+      def: d,
+      progress: week != null ? d.target : (p > d.target ? d.target : p),
+      status: week != null
+          ? AchievementStatus.earned
+          : p > 0
+              ? AchievementStatus.inProgress
+              : AchievementStatus.locked,
+      earnedWeek: week,
+    );
+  }
+  late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
   /// Игровой день последнего +😊 за касание Финни.
@@ -206,6 +260,11 @@ class WorldState {
       feedingPets.fold<int>(0, (int a, WorldPet p) => a + p.foodPerWeek);
 
   /// Приёмов пищи до конца недели: их Финни съест дома в итогах.
+  /// День по энергии: приёмы недели делятся на дни — неделю не съесть за утро.
+  int get mealsPerDay => config.dayCycle.enabled
+      ? (config.mealsPerWeek / config.daysPerWeek).ceil()
+      : config.mealsPerWeek;
+
   int get mealsLeft => config.mealsPerWeek > mealsThisWeek
       ? config.mealsPerWeek - mealsThisWeek
       : 0;
@@ -244,6 +303,11 @@ class WorldState {
         ),
         foodId: foodId,
         daysThisWeek: day - dayAtWeekStart,
+        dayInWeek: dayInWeek,
+        daysPerWeek: config.daysPerWeek,
+        satiety: config.dayCycle.enabled ? satiety : null,
+        fridge: Map<String, int>.unmodifiable(fridge),
+        achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
@@ -267,6 +331,9 @@ class WorldState {
     free += e.free;
     unallocated += e.unallocated;
     energy = roundEnergy(energy + e.energy);
+    if (goal > goalSavedMax) goalSavedMax = goal;
+    final Object? sat = e.args['satiety'];
+    if (sat is num) satiety = (satiety + sat.round()).clamp(0, 100);
     happiness += e.happiness;
 
     final Enum k = e.kind;
@@ -311,6 +378,9 @@ class WorldState {
       eventsShownThisWeek = 0;
       extraBill = 0;
       dayAtWeekStart = day;
+      dayInWeek = 1;
+      mealsToday = 0;
+      familyHelpThisWeek = false;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
     } else if (k == LedgerKind.planConfirmed) {
@@ -320,6 +390,7 @@ class WorldState {
       // P1: опыт — только за хорошо сделанную смену. Записи до 27.09 без
       // флага `good` считаются как раньше (каждая смена — опыт).
       if (a['good'] as bool? ?? true) experience++;
+      shiftsTotal++;
       shiftsThisWeek++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
@@ -383,11 +454,22 @@ class WorldState {
     } else if (k == LedgerKind.purchase) {
       if (a['itemId'] == config.snackId) snacksThisWeek++;
     } else if (k == WorldLedgerKind.lessonChoice) {
+      lessonsDone++;
       lessonJobId = null;
       depositsThisWeek += e.goal;
     } else if (k == WorldLedgerKind.mealEaten) {
       // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
       mealsThisWeek++;
+      mealsToday++;
+      if (a['fromFridge'] == true) {
+        final String id = a['foodId']! as String;
+        final int left = (fridge[id] ?? 0) - 1;
+        if (left > 0) {
+          fridge[id] = left;
+        } else {
+          fridge.remove(id);
+        }
+      }
     } else if (k == WorldLedgerKind.petBought ||
         k == WorldLedgerKind.transportBought ||
         k == WorldLedgerKind.homeBought ||
@@ -395,7 +477,11 @@ class WorldState {
         k == WorldLedgerKind.itemOwned) {
       final String id = a['itemId']! as String;
       owned[id] = e.weekNo;
-      if (k != WorldLedgerKind.itemOwned) goalsBoughtThisWeek++;
+      if (k != WorldLedgerKind.itemOwned) {
+        goalsBoughtThisWeek++;
+        goalsBoughtTotal++;
+      }
+      if (k == WorldLedgerKind.petBought) petsOwnedTotal++;
       if (k == WorldLedgerKind.petBought) activePetId ??= id;
       if (k == WorldLedgerKind.homeBought) homeId = id;
       if (activeGoalId == id) activeGoalId = null;
@@ -417,6 +503,16 @@ class WorldState {
       phase = WeekPhase.review;
       endedBy = WeekEnd.sleep;
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
+    } else if (k == WorldLedgerKind.achievementEarned) {
+      achievementsEarned[a['id']! as String] = e.weekNo;
+    } else if (k == WorldLedgerKind.familyHelp) {
+      familyHelpThisWeek = true;
+    } else if (k == WorldLedgerKind.fridgeStocked) {
+      final String id = a['foodId']! as String;
+      fridge[id] = (fridge[id] ?? 0) + (a['count']! as int);
+    } else if (k == WorldLedgerKind.dayEnded) {
+      dayInWeek = a['dayInWeek']! as int;
+      mealsToday = 0;
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.energyOut;
@@ -426,6 +522,12 @@ class WorldState {
       final Object? growth = a['growth'];
       if (growth == weekGrowthFlat) flatWeeks++;
       if (growth == weekGrowthUp) flatWeeks = 0;
+      if (familyHelpThisWeek) {
+        noFamilyStreak = 0;
+      } else {
+        weeksNoFamilyHelp++;
+        noFamilyStreak++;
+      }
       carryNextWeek += (a['foodEnergyNext'] as num? ?? 0).toDouble();
     }
   }
