@@ -43,6 +43,10 @@ class _TutorialGateState extends State<TutorialGate>
   Element? _targetElement;
   Rect? _target;
 
+  /// Кадр, на котором цель последний раз искали по дереву: цели нет на
+  /// экране — ищем раз в 15 кадров, а не обходим дерево каждый кадр.
+  int _frame = 0, _lookedAt = -1000;
+
   TutorialLook get _look => widget.look ?? tutorialLook;
   List<TutorialStep> get _steps => widget.steps ?? tutorialSteps;
 
@@ -73,8 +77,11 @@ class _TutorialGateState extends State<TutorialGate>
   void _track(Duration _) {
     if (!mounted || !_on) return;
     final TutorialStep step = _steps[_index];
+    _frame++;
     Element? e = _targetElement;
-    if (e == null || !e.mounted) {
+    if (e != null && !e.mounted) e = _targetElement = null;
+    if (e == null && _frame - _lookedAt >= 15) {
+      _lookedAt = _frame;
       for (final String k in step.targets) {
         e = _find(k);
         if (e != null) break;
@@ -123,6 +130,7 @@ class _TutorialGateState extends State<TutorialGate>
       _index++;
       _targetElement = null;
       _target = null;
+      _lookedAt = -1000;
     });
   }
 
