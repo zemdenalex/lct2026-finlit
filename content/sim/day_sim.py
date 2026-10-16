@@ -35,6 +35,7 @@ COMMON = {
     "hungry_at": 25, "hungry_malus": 1, "hungry_happiness": -2,
     "satiety_start": 70, "satiety_per_action": 10, "satiety_night": 20,
     "satiety_per_meal": {"base": 30, "per_energy": 15},  # dish satiety = base + per_energy × energy_now
+    "pet_mode": "action",  # petting Finni: "action" (domain: once per game day = per action) · "day" · "none"
 }
 VARIANTS = {
     "A": {**COMMON, "label": "A · неделя = 3 дня",
@@ -197,7 +198,10 @@ def simulate_days(eco: sim.Economy, style_id: str, weeks: int, v: dict, verbose:
             # --- pet touch and petting Finni: once per game day (actions)
             if st.pets:
                 hap_week += eco.raw["pets"]["daily_touch_happiness"] * actions
-            hap_week += eco.hap.get("finni_pet", 0) * actions
+            # petting Finni: the domain gives it once per game day = once per action ("action"); "day" = once
+            # per day of the week whatever was done; "none" = never petted
+            pet_mode = v.get("pet_mode", "action")
+            hap_week += eco.hap.get("finni_pet", 0) * (actions if pet_mode == "action" else 1 if pet_mode == "day" else 0)
             satiety = max(0.0, satiety - v["satiety_per_action"] * actions - v["satiety_night"])
             left = max(0.0, energy)
             actions_per_day.append(actions)
@@ -388,7 +392,7 @@ def main() -> int:
         v = dict(VARIANTS[key])
         for kv in args.set:
             k, _, val = kv.partition("=")
-            v[k] = float(val) if "." in val else int(val)
+            v[k] = float(val) if "." in val else int(val) if val.lstrip("-").isdigit() else val
         problems, res = evaluate(raw, v, args.weeks)
         print(f"\n{v['label']}: {'🟢 проблем нет' if not problems else f'🔴 проблем {len(problems)}'}")
         print(f"  {'стиль':<10}{'действий/день':>14}{'голодных дней':>15}{'пустых дней':>12}{'смен/нед':>9}{'питомец':>8}{'большая':>8}"
