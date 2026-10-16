@@ -1125,6 +1125,10 @@ class _CityMapState extends State<_CityMap>
           }
           final Widget map = GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // Для TalkBack каждое здание — своя кнопка с названием; касание
+            // карты — только для пальца. Иначе вся карта читалась кнопкой
+            // без подписи (аудит доступности 16.10).
+            excludeFromSemantics: true,
             onTapUp: (TapUpDetails d) {
               final CityBuilding? b = _hit(d.localPosition / k);
               if (b != null) _walkTo(b);
