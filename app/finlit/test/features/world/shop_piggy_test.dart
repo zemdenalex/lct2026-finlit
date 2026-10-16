@@ -7,7 +7,6 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
-import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
