@@ -49,9 +49,27 @@ class PicText extends StatelessWidget {
         _ => (Pic.star, WorldColors.gold, 'звёзд'),
       };
 
-  /// Та же строка словами — для TalkBack.
-  String get spoken =>
-      text.replaceAllMapped(_marks, (Match m) => _of(m.group(1)!).$3).trim();
+  /// Та же строка словами — для TalkBack. Слово значка не звучит, если то
+  /// же слово стоит в трёх словах от него («🐷 В копилке», «Своих монет
+  /// было 420 💰»): иначе TalkBack читает «копилка В копилке».
+  String get spoken => text
+      .replaceAllMapped(_marks, (Match m) {
+        final String word = _of(m.group(1)!).$3;
+        if (word.isEmpty) return '';
+        final String first = word.split(' ').first;
+        final String stem = first.length > 6 ? first.substring(0, 6) : first;
+        bool near(Iterable<String> words) =>
+            words.take(3).any((String w) => w.toLowerCase().contains(stem));
+        final List<String> before = _words(text.substring(0, m.start));
+        return near(before.reversed) || near(_words(text.substring(m.end)))
+            ? ''
+            : word;
+      })
+      .replaceAll(RegExp(r' {2,}'), ' ')
+      .trim();
+
+  static List<String> _words(String s) =>
+      s.split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).toList();
 
   @override
   Widget build(BuildContext context) {
