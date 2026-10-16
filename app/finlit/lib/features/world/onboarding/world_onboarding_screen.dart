@@ -608,6 +608,10 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     VoidCallback? on(String object) => sc?.focus == object ? next : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // Для TalkBack «Дальше» — кнопка под репликой, Финни и предмет — свои
+      // кнопки; касание всей комнаты — только для пальца. Иначе комната
+      // читалась кнопкой без подписи (аудит доступности 16.10).
+      excludeFromSemantics: true,
       onTap: next,
       child: _SceneRoom(
         profile: _profile.copyWith(finniName: _finniName),
