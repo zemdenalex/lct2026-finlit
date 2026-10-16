@@ -19,6 +19,7 @@ import 'plan_sheet.dart';
 import 'day_energy_looks.dart';
 import 'finni_reaction.dart';
 import 'room_scene.dart';
+import 'room_skins.dart';
 import 'hud_strip.dart';
 import 'hud_chips.dart';
 import 'world_hud.dart';
@@ -671,15 +672,19 @@ class _RoomScreenState extends State<RoomScreen>
     final ResourceSnapshot snap = s.snapshot;
     final WorldProfile profile = s.profile;
     final _NextStep next = _nextStep(s);
-    final List<String> decor = decorToShow(snap.owned);
+    // Скины: выбранный из купленных вариант встаёт последним — на своём месте
+    // показывается он.
+    final Map<String, String> skins = equippedSkins(snap.owned, s.chosenSkins);
+    final List<String> decor = decorToShow(<String>[
+      ...snap.owned.where((String id) => !skins.containsValue(id)),
+      ...skins.values,
+    ]);
     _watchWorld(s, snap);
     final FinniReaction worldStatus = finniStatus(
       snap,
       living: s.phase == WeekPhase.living,
       tiredBelow: s.world.cheapestActionEnergy,
     );
-    // Варианты дня: моковая сытость ниже трети — строка о голоде
-    // (страница hud-day-energy; домена сытости ещё нет).
     final DayView day = DayView.of(snap);
     // Голод (сытость ниже порога) — строка над Финни; без дней — как сдано.
     final FinniReaction status = day.look != HudLook.asIs && day.hungry
@@ -765,6 +770,7 @@ class _RoomScreenState extends State<RoomScreen>
             petId: snap.activePetId,
             petAwake: _petAwake,
             decorIds: decor,
+            furnitureSkins: furnitureSkins(skins),
             onFinniTap: _tapFinni,
             finniPose: pose,
             finniKey: _finniKey,

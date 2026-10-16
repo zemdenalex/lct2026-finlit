@@ -9,6 +9,7 @@ import 'package:finlit/domain/world/week_history.dart';
 import 'package:finlit/domain/world/world_catalog.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_mood.dart';
+import 'package:finlit/domain/world/skin_id.dart';
 
 /// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
 ///
@@ -174,6 +175,7 @@ class FakeWorld implements World {
 
   /// Что куплено и на какой неделе.
   final Map<String, int> _owned = <String, int>{};
+  final Map<String, String> _chosenSkins = <String, String>{};
 
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
@@ -388,6 +390,7 @@ class FakeWorld implements World {
         snacksThisWeek: _snacksThisWeek,
         mealsThisWeek: _mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        chosenSkins: Map<String, String>.unmodifiable(_chosenSkins),
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -1394,6 +1397,21 @@ class FakeWorld implements World {
   }
 
   @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_owned.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    _chosenSkins[object] = itemId;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
+    );
+  }
+
+  @override
   LessonOffer? get pendingLesson {
     final String? job = _lessonJobId;
     final WorldLesson? l = job == null ? null : config.lesson(job);
@@ -1725,8 +1743,9 @@ class FakeWorld implements World {
 
   // Ежедневные дела модели дней — в фейке нет (прежняя неделя).
   @override
-  WorldResult stockFridge(String foodId, int count) => const WorldResult.refused(
-      'feature.off', 'Скоро: это дело ещё не открыто.');
+  WorldResult stockFridge(String foodId, int count) =>
+      const WorldResult.refused(
+          'feature.off', 'Скоро: это дело ещё не открыто.');
 
   @override
   WorldResult restAtHome() => const WorldResult.refused(
