@@ -48,9 +48,17 @@ WorldGame _world() {
 void main() {
   setUpAll(loadAppFonts);
   setUp(rootBundle.clear);
-  for (final String name in <String>['1-card', '2-sheet']) {
+  for (final String name in <String>[
+    '1-card',
+    '2-sheet',
+    '3-card-landscape',
+    '4-done-landscape-1.3',
+  ]) {
     testWidgets(name, (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(360, 640) * 2;
+      tester.view.physicalSize = (name.contains('landscape')
+              ? const Size(640, 360)
+              : const Size(360, 640)) *
+          2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final GlobalKey key = GlobalKey();
@@ -65,6 +73,12 @@ void main() {
                 debugShowCheckedModeBanner: false,
                 theme: buildAppTheme(),
                 routes: worldRoutes,
+                builder: (BuildContext c, Widget? child) => MediaQuery(
+                  data: MediaQuery.of(c).copyWith(
+                      textScaler:
+                          TextScaler.linear(name.endsWith('1.3') ? 1.3 : 1.0)),
+                  child: child!,
+                ),
                 home: const WorldTheme(child: DailyLayer(child: RoomScreen())),
               ),
             ),
@@ -73,6 +87,13 @@ void main() {
         for (int i = 0; i < 12; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 40));
           await tester.pump(const Duration(milliseconds: 50));
+        }
+        if (name.startsWith('4-')) {
+          await tester.tap(find.byKey(const ValueKey<String>('daily:rest')));
+          for (int i = 0; i < 8; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await tester.pump(const Duration(milliseconds: 100));
+          }
         }
         if (name == '2-sheet') {
           await tester.tap(find.byKey(const ValueKey<String>('daily:shop')));

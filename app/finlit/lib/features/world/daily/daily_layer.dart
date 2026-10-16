@@ -20,6 +20,13 @@ class DailyLayer extends StatefulWidget {
   /// Ключ кнопки, к которой прижата карточка.
   static const String anchor = 'room:now';
 
+  /// Строка цели: если она прямо под «Сейчас» (альбомная), карточка — под ней.
+  static const String below = 'room:goal';
+
+  /// Нижние разделы: в альбомной карточка не заходит на них (при шрифте 1,3
+  /// и строке «Сегодня сделано» она закрывала «Неделя · Город · Прогресс»).
+  static const String floor = 'room:nav:progress';
+
   @override
   State<DailyLayer> createState() => _DailyLayerState();
 }
@@ -27,13 +34,29 @@ class DailyLayer extends StatefulWidget {
 class _DailyLayerState extends State<DailyLayer> {
   final GlobalKey _childKey = GlobalKey();
   Rect? _anchor;
+  Rect? _floor;
 
   /// После каждого кадра — где «Сейчас» (раскладка меняется с размером
   /// экрана и фазой недели). Сходится за кадр: перерисовка только при сдвиге.
   void _measure(Duration _) {
     if (!mounted) return;
-    final Rect? r = _rectOf(DailyLayer.anchor);
-    if (r != _anchor) setState(() => _anchor = r);
+    Rect? r = _rectOf(DailyLayer.anchor);
+    // В альбомной под «Сейчас» стоит строка цели (`room:goal`) — карточка
+    // её закрывала. Тогда прижимаем карточку под цель: та же ширина столбца.
+    final Rect? goal = _rectOf(DailyLayer.below);
+    if (r != null &&
+        goal != null &&
+        goal.top >= r.bottom &&
+        (goal.left - r.left).abs() < 1) {
+      r = Rect.fromLTRB(r.left, r.top, r.right, goal.bottom);
+    }
+    final Rect? f = _rectOf(DailyLayer.floor);
+    if (r != _anchor || f != _floor) {
+      setState(() {
+        _anchor = r;
+        _floor = f;
+      });
+    }
   }
 
   Rect? _rectOf(String key) {
@@ -65,10 +88,15 @@ class _DailyLayerState extends State<DailyLayer> {
     if (rules == null || ws.phase != WeekPhase.living) return child;
     WidgetsBinding.instance.addPostFrameCallback(_measure);
     final Rect? a = _anchor;
+    final Rect? f = _floor;
     return LayoutBuilder(
       builder: (BuildContext c, BoxConstraints box) {
         final double h = box.maxHeight;
         final bool above = a != null && a.center.dy > h / 2;
+        // Под «Сейчас» (альбомная) и разделы ниже — высота ограничена ими,
+        // лишнее прокручивается внутри карточки.
+        final bool capped =
+            a != null && !above && f != null && f.top > a.bottom;
         return Stack(
           children: <Widget>[
             child,
@@ -77,8 +105,18 @@ class _DailyLayerState extends State<DailyLayer> {
                 left: a.left,
                 width: a.width,
                 top: above ? null : a.bottom + Gap.xs,
-                bottom: above ? h - a.top + Gap.xs : null,
-                child: DailyCard(rules: rules),
+                bottom: above
+                    ? h - a.top + Gap.xs
+                    : (capped ? h - f.top + Gap.xs : null),
+                child: capped
+                    ? Align(
+                        alignment: Alignment.topCenter,
+                        child: SingleChildScrollView(
+                          key: const ValueKey<String>('daily:scroll'),
+                          child: DailyCard(rules: rules),
+                        ),
+                      )
+                    : DailyCard(rules: rules),
               ),
           ],
         );
