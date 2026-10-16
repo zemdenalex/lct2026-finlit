@@ -20,8 +20,11 @@ int _shown(WidgetTester tester, String name) {
   return int.parse(s.properties.label!.substring(name.length + 2));
 }
 
-(int, int, int) _plan(WidgetTester tester) =>
-    (_shown(tester, 'Нужное'), _shown(tester, 'Хочу'), _shown(tester, 'Копилка'));
+(int, int, int) _plan(WidgetTester tester) => (
+      _shown(tester, 'Нужное'),
+      _shown(tester, 'Хочу'),
+      _shown(tester, 'Копилка')
+    );
 
 Future<void> _press(WidgetTester tester, String tooltip) async {
   await tester.tap(find.byTooltip(tooltip));
@@ -154,7 +157,7 @@ void main() {
     final World w = worldKinds.last.make();
     ok(w.startWeek());
     ok(w.plan(needs: w.snapshot.unallocated - 50, wants: 0, goal: 50));
-    ok(w.sleep());
+    ok(sleepWeek(w));
     ok(w.payBills());
     ok(w.startWeek());
     final int saved = w.snapshot.saved;

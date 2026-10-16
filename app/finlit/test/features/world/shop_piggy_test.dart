@@ -184,7 +184,7 @@ void main() {
       // На этой неделе рыбка ещё не ест.
       expect(w.snapshot.weeklyBill, int.parse(m[1]!));
 
-      expect(w.sleep().ok, isTrue);
+      expect(sleepWeek(w).ok, isTrue);
       expect(w.payBills().ok, isTrue);
       expect(w.startWeek().ok, isTrue);
       expect(w.snapshot.weeklyBill, promised);

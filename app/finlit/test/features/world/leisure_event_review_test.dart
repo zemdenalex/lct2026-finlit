@@ -226,7 +226,7 @@ void main() {
       testWidgets('спать → счета → новая неделя: неделя +1 и план',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         expect(w.phase, WeekPhase.review);
         final int week = w.snapshot.weekNo;
         await pumpReview(tester, w);
@@ -253,7 +253,7 @@ void main() {
       testWidgets('после счетов: план против факта по НУЖНО / ХОЧУ / ЦЕЛЬ',
           (WidgetTester tester) async {
         final World w = livingWorld(); // план: 250 / 0 / 0
-        ok(w.sleep());
+        ok(sleepWeek(w));
         await pumpReview(tester, w);
         await tap(tester, 'review:pay');
 
@@ -284,7 +284,7 @@ void main() {
       testWidgets('открыты после оплаты — сразу итог, без кнопок оплаты',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         ok(w.payBills());
         await pumpReview(tester, w);
         expect(find.byKey(const ValueKey<String>('review:pay')), findsNothing);
@@ -299,7 +299,7 @@ void main() {
       testWidgets('из копилки — с подтверждением, баланс не в минусе',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         final int saved = w.snapshot.goal;
         expect(saved, greaterThan(0));
         await pumpReview(tester, w);
@@ -334,7 +334,7 @@ void main() {
           'альбомная 640 × 360, шрифт 1,3: спать → счета → новая неделя',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         final int week = w.snapshot.weekNo;
         await pumpReview(tester, w, size: landscape, textScale: 1.3);
         expect(tester.takeException(), isNull);
@@ -382,7 +382,7 @@ void main() {
       testWidgets('счёт для TalkBack: «монет» один раз на число',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         await pumpReview(tester, w);
         final String spoken = tester
             .widget<PicText>(find.descendant(
@@ -406,7 +406,7 @@ void main() {
         final int need = price - w.snapshot.goal;
         ok(w.plan(needs: w.snapshot.unallocated - need, wants: 0, goal: need));
         ok(w.buy('pet_fish'));
-        ok(w.sleep());
+        ok(sleepWeek(w));
         await pumpReview(tester, w);
         await tap(tester, 'review:pay');
         final List<String> lines = tester
@@ -424,7 +424,7 @@ void main() {
       testWidgets('влезает в 360 × 640 при шрифте 1,3',
           (WidgetTester tester) async {
         final World w = livingWorld();
-        ok(w.sleep());
+        ok(sleepWeek(w));
         await pumpReview(tester, w, textScale: 1.3);
         await tap(tester, 'review:pay');
         await tester.ensureVisible(
@@ -464,7 +464,7 @@ void main() {
                   x.preview.goal.compareTo(y.preview.goal));
             ok(w.resolveEvent(open.first.id));
           }
-          if (w.phase == WeekPhase.living) ok(w.sleep());
+          if (w.phase == WeekPhase.living) ok(sleepWeek(w));
           w.payBills();
           ok(w.startWeek());
           ok(w.plan(

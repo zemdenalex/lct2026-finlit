@@ -289,7 +289,7 @@ void main() {
     testWidgets('итоги недели показывают причину настроения',
         (WidgetTester tester) async {
       final World world = _livingWorld(kind);
-      ok(world.sleep());
+      ok(sleepWeek(world));
       await pumpWorldScreen(tester, const WeekReviewScreen(),
           world: world, size: landscape);
       final Finder pay = find.byKey(const ValueKey<String>('review:pay'));
@@ -514,7 +514,7 @@ void main() {
       ok(world.plan(needs: 0, wants: 0, goal: 200));
       ok(world.chooseGoal('pet_fish'));
       ok(world.buy('pet_fish'));
-      ok(world.sleep());
+      ok(sleepWeek(world));
       ok(world.payBills());
       ok(world.startWeek()); // неделя 2: рыбка, купленная в неделе 1, ест
       final String food =
@@ -533,7 +533,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey<String>('plan:confirm')));
       await _step(tester);
-      ok(world.sleep());
+      ok(sleepWeek(world));
       await pumpWorldScreen(tester, const WeekReviewScreen(),
           world: world, size: landscape);
       await tester.pump();
