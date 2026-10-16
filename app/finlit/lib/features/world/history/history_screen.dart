@@ -109,8 +109,9 @@ class HistoryScreen extends StatelessWidget {
     final Widget content = OrientationSplit(
       landscape: (BuildContext context) => LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
-          final double side =
-              (box.maxWidth * 0.36).clamp(220.0, 300.0).toDouble();
+          final double side = (box.maxWidth * 0.36)
+              .clamp(220.0, 300.0)
+              .toDouble();
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -197,8 +198,8 @@ class _Summary extends StatelessWidget {
     final String goalLine = g == null
         ? '🐷 Цель не выбрана · в копилке ${now.saved}'
         : g.price > 0
-            ? '🐷 ${g.title}: ${now.saved} из ${g.price}'
-            : '🐷 ${g.title}: накоплено ${now.saved}';
+        ? '🐷 ${g.title}: ${now.saved} из ${g.price}'
+        : '🐷 ${g.title}: накоплено ${now.saved}';
     return _Panel(
       key: const ValueKey<String>('history:summary'),
       children: <Widget>[
@@ -245,8 +246,8 @@ class _WeekCard extends StatelessWidget {
     final String goalLine = w.goalTitle == null
         ? '🐷 В копилке: ${w.savedAtEnd}'
         : (w.goalPrice ?? 0) > 0
-            ? '🐷 Цель «${w.goalTitle}»: ${w.savedAtEnd} из ${w.goalPrice}'
-            : '🐷 Цель «${w.goalTitle}»: накоплено ${w.savedAtEnd}';
+        ? '🐷 Цель «${w.goalTitle}»: ${w.savedAtEnd} из ${w.goalPrice}'
+        : '🐷 Цель «${w.goalTitle}»: накоплено ${w.savedAtEnd}';
     final List<Widget> details = <Widget>[
       _line(
         w.shifts.isEmpty
@@ -307,23 +308,23 @@ class _WeekCard extends StatelessWidget {
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) =>
               box.maxWidth >= 560
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(child: plan),
-                        const SizedBox(width: Gap.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: details,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[plan, ...details],
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: plan),
+                    const SizedBox(width: Gap.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: details,
+                      ),
                     ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[plan, ...details],
+                ),
         ),
       ],
     );
@@ -331,12 +332,12 @@ class _WeekCard extends StatelessWidget {
 }
 
 Widget _line(String text) => Padding(
-      padding: const EdgeInsets.only(top: Gap.xs),
-      child: PicText(
-        text,
-        style: const TextStyle(fontSize: 16, color: WorldColors.text),
-      ),
-    );
+  padding: const EdgeInsets.only(top: Gap.xs),
+  child: PicText(
+    text,
+    style: const TextStyle(fontSize: 16, color: WorldColors.text),
+  ),
+);
 
 /// Панель на тёмном фоне: текст никогда не лежит на картинке.
 class _Panel extends StatelessWidget {
@@ -346,15 +347,15 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(Gap.sm + Gap.xs),
-        decoration: BoxDecoration(
-          color: WorldColors.panel,
-          borderRadius: BorderRadius.circular(WorldRadii.tile),
-          border: Border.all(color: WorldColors.line, width: 1.5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      );
+    padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+    decoration: BoxDecoration(
+      color: WorldColors.panel,
+      borderRadius: BorderRadius.circular(WorldRadii.tile),
+      border: Border.all(color: WorldColors.line, width: 1.5),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
 }
