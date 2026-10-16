@@ -120,6 +120,9 @@ class WorldState {
 
   /// День по энергии: день недели (с 1) и сытость 0–100 (`day_cycle`).
   int dayInWeek = 1;
+
+  /// Приёмов еды сегодня (день по энергии: не больше [mealsPerDay]).
+  int mealsToday = 0;
   late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
@@ -210,6 +213,11 @@ class WorldState {
       feedingPets.fold<int>(0, (int a, WorldPet p) => a + p.foodPerWeek);
 
   /// Приёмов пищи до конца недели: их Финни съест дома в итогах.
+  /// День по энергии: приёмы недели делятся на дни — неделю не съесть за утро.
+  int get mealsPerDay => config.dayCycle.enabled
+      ? (config.mealsPerWeek / config.daysPerWeek).ceil()
+      : config.mealsPerWeek;
+
   int get mealsLeft => config.mealsPerWeek > mealsThisWeek
       ? config.mealsPerWeek - mealsThisWeek
       : 0;
@@ -321,6 +329,7 @@ class WorldState {
       extraBill = 0;
       dayAtWeekStart = day;
       dayInWeek = 1;
+      mealsToday = 0;
     } else if (k == LedgerKind.pocketMoney) {
       incomeThisWeek += e.unallocated;
     } else if (k == LedgerKind.planConfirmed) {
@@ -398,6 +407,7 @@ class WorldState {
     } else if (k == WorldLedgerKind.mealEaten) {
       // Не игровой день: `day` не растёт (Денис 938: «кушаем не так часто»).
       mealsThisWeek++;
+      mealsToday++;
     } else if (k == WorldLedgerKind.petBought ||
         k == WorldLedgerKind.transportBought ||
         k == WorldLedgerKind.homeBought ||
@@ -429,6 +439,7 @@ class WorldState {
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
+      mealsToday = 0;
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
       endedBy = WeekEnd.energyOut;

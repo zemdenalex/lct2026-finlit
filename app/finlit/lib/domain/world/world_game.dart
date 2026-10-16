@@ -1237,6 +1237,11 @@ class WorldGame implements World {
               '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
+    if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
+      return const BlockReason(
+          'eat.day_limit', 'Сегодня Финни уже поел — следующий приём завтра.',
+          nextStep: 'Утром снова можно поесть');
+    }
     final int pockets = _state.pockets;
     if (pockets < f.price) {
       WorldFood? cheaper;
