@@ -184,6 +184,39 @@ void main() {
         isFalse);
   });
 
+  // Защищает правило «не больше N событий в день» (DEN-23): после выбора в
+  // событии в тот же день новое не приходит (было: slot_machine_sim →
+  // сразу tired_but_good_shift, прогон front3 16.10); без строки — как раньше.
+  test('max_events_per_day: после события в тот же день — без нового', () {
+    WorldGame firstEvent(WorldConfig c) {
+      final WorldGame w = living(c);
+      expect(w.pendingEvent?.id, 'slot_machine_sim',
+          reason: 'неделя открывается событием');
+      final PendingEventChoice ch = w.pendingEvent!.choices
+          .firstWhere((PendingEventChoice x) => x.available);
+      ok(w.resolveEvent(ch.id));
+      return w;
+    }
+
+    expect(firstEvent(shipped).pendingEvent?.id, 'tired_but_good_shift',
+        reason: 'без правила второе событие приходит в тот же день');
+    final WorldConfig c =
+        configWith(<String, Object?>{'max_events_per_day': 1});
+    final WorldGame w = firstEvent(c);
+    expect(w.snapshot.dayInWeek, 1);
+    expect(w.pendingEvent, isNull, reason: 'одно событие в день');
+  });
+
+  // Защищает помощник тестов: на дневном мире один вызов доводит до итогов
+  // (на нём стоят экранные тесты front3); на недельном — один сон, как было.
+  test('sleepWeek: до итогов недели в обоих режимах', () {
+    for (final WorldConfig c in <WorldConfig>[shipped, contentConfig]) {
+      final WorldGame w = living(c);
+      expect(sleepWeek(w).ok, isTrue);
+      expect(w.phase, WeekPhase.review, reason: 'дней ${c.daysPerWeek}');
+    }
+  });
+
   test('последний день недели: «Спать» заканчивает неделю, как раньше', () {
     final WorldGame w = living(shipped);
     for (int d = 1; d < shipped.daysPerWeek; d++) {
