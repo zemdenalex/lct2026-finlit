@@ -134,7 +134,11 @@ void main() {
     expect(r.pendingLesson?.jobId, 'cashier');
     final int len = r.journal.length;
     ok(r.resolveLesson('trust'));
-    final List<WorldEntry> added = r.journal.sublist(len);
+    // Награда «Первый урок» (D3) — отдельная запись следом; здесь — сам урок.
+    final List<WorldEntry> added = r.journal
+        .sublist(len)
+        .where((WorldEntry e) => e.kind != WorldLedgerKind.achievementEarned)
+        .toList();
     expect(added.single.kind, WorldLedgerKind.lessonChoice);
     expect(added.single.reasonCode, 'lesson.choice');
     expect(added.single.args['choiceId'], 'trust');

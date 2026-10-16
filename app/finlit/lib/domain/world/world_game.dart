@@ -136,7 +136,19 @@ class WorldGame implements World {
     );
     _journal.add(e);
     _state.apply(e);
+    if (kind != WorldLedgerKind.achievementEarned) _awardAchievements();
     onJournalChanged?.call();
+  }
+
+  /// Награды (D3): цель достигнута, записи ещё нет — пишем одну. Повторно не
+  /// пишется: полученные берутся из журнала.
+  void _awardAchievements() {
+    for (final AchievementDef d in config.achievements) {
+      if (_state.achievementsEarned.containsKey(d.id)) continue;
+      if (_state.achievementProgress(d.metric) < d.target) continue;
+      _write(WorldLedgerKind.achievementEarned, 'achievement.earned',
+          args: <String, Object?>{'id': d.id, 'title': d.title});
+    }
   }
 
   /// Изменение 😊, которое реально случится с учётом границ 0–100.

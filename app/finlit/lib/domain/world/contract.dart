@@ -10,6 +10,10 @@
 /// Чистый Dart — проверяется `test/domain/layering_test.dart`.
 library;
 
+import 'achievements.dart';
+
+export 'achievements.dart';
+
 /// Стадия роста = где живёт Финни (open-questions T3: деревня → пригород →
 /// Москва). 🟡 Названия на экране ещё обсуждаются командой — в коде только id.
 ///
@@ -165,6 +169,10 @@ enum WorldLedgerKind {
 
   /// «Отдохнуть дома» (ежедневные дела): −⚡, +😊, игровой день.
   restAtHome,
+
+  /// Получена награда (D3): `args.id`, `args.title`. Одна запись на награду —
+  /// повторно не пишется, переживает перезапуск.
+  achievementEarned,
 }
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
@@ -200,7 +208,11 @@ class ResourceSnapshot {
     this.daysPerWeek = 1,
     this.satiety,
     this.fridge = const <String, int>{},
+    this.achievements = const <AchievementView>[],
   });
+
+  /// Награды: правило, прогресс n/target, статус (D3).
+  final List<AchievementView> achievements;
 
   /// Холодильник: блюдо → порций (ежедневные дела; иначе пусто).
   final Map<String, int> fridge;

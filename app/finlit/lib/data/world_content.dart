@@ -408,6 +408,7 @@ class EconomyContent {
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
+    this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
     required this.transport,
@@ -490,6 +491,9 @@ class EconomyContent {
 
   /// `day_cycle` (необязательный раздел): день по энергии и сытость.
   final DayCycle dayCycle;
+
+  /// `achievements` (необязательный): награды и прогресс.
+  final List<AchievementDef> achievements;
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
   final List<PetOption> pets;
@@ -962,6 +966,7 @@ EconomyContent _parseEconomy(_Node r) {
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     dayCycle: _dayCycle(r.opt('day_cycle')),
+    achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
     transport: transport,
@@ -1418,4 +1423,23 @@ DayCycle _dayCycle(_Node? n) {
     restEnergy: x('rest_energy', d.restEnergy),
     restHappiness: i('rest_happiness', d.restHappiness),
   );
+}
+
+/// `achievements`: нет раздела — наград нет. Неизвестная метрика — ошибка
+/// контента, а не молчаливо пропущенная награда.
+List<AchievementDef> _achievements(_Node? n) {
+  if (n == null) return const <AchievementDef>[];
+  return <AchievementDef>[
+    for (final _Node a in n.items)
+      AchievementDef(
+        id: a['id'].string,
+        title: a['title'].string,
+        topic: a['topic'].string,
+        hint: a['hint'].string,
+        metric: AchievementMetric.byKey(a['metric'].string) ??
+            (throw FormatException(
+                'achievements: метрика ${a['metric'].string} не известна')),
+        target: a['target'].integer,
+      ),
+  ];
 }

@@ -10,6 +10,7 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'achievements.dart';
 import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
@@ -333,6 +334,7 @@ class DayCycle {
 class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
+    this.achievements = const <AchievementDef>[],
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -470,6 +472,9 @@ class WorldConfig {
 
   /// День по энергии и сытость; `daysPerWeek == 1` — прежняя неделя.
   final DayCycle dayCycle;
+
+  /// Награды и прогресс (`economy.json → achievements`).
+  final List<AchievementDef> achievements;
   int get daysPerWeek => dayCycle.daysPerWeek;
   int get satietyStart => dayCycle.satietyStart;
   /// `happiness.finni_pet`: 😊 за первое касание Финни в игровой день.
