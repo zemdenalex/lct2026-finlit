@@ -5,6 +5,7 @@ import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,6 +96,7 @@ void main() {
       'satiety_full_bonus': 0,
       'sleep_level': 4,
       'carry_max': 0,
+      'home_meal_daily': false,
     });
     final WorldGame w = living(c);
     expect(w.snapshot.satiety, 30);
@@ -109,6 +111,32 @@ void main() {
     final WorldResult meal = w.eat(c.foods.first.id);
     expect(meal.ok, isTrue);
     expect(w.snapshot.satiety, greaterThan(before), reason: 'еда насыщает');
+  });
+
+  // Защищает: день без своей еды Финни ест дома (как обещает магазин:
+  // «Приёмы, которые ты не выберешь сам, Финни съест дома») — сданный
+  // демо-путь не голодает к утру 3-го дня без видимой причины; счёт недели
+  // тот же (домашняя еда в нём уже есть). Уронит: голод на демо-пути
+  // (проход 16.10, day-energy-model §6а п. 2) или домашняя еда за деньги дважды.
+  test('день без своей еды — Финни ест дома: утро 3-го дня не голодное', () {
+    expect(shipped.dayCycle.homeMealDaily, isTrue);
+    final WorldGame w = living(shipped);
+    final int bill = w.snapshot.weeklyBill;
+    final int coins = w.snapshot.available;
+    ok(w.leisure('park'));
+    ok(w.sleep());
+    ok(w.sleep());
+    expect(w.snapshot.dayInWeek, 3);
+    expect(w.snapshot.satiety, greaterThanOrEqualTo(shipped.dayCycle.hungryAt),
+        reason: 'сытость держит домашняя еда');
+    expect(
+        w.journal.where((WorldEntry e) =>
+            e.kind == WorldLedgerKind.dayEnded && e.args['homeMeal'] == true),
+        hasLength(2),
+        reason: 'два вечера без своей еды — два домашних ужина');
+    expect(w.snapshot.weeklyBill, bill, reason: 'счёт недели не меняется');
+    expect(w.snapshot.available, coins - (w.catalogItem('park')?.price ?? 0),
+        reason: 'домашняя еда не списывает монеты сейчас');
   });
 
   test('последний день недели: «Спать» заканчивает неделю, как раньше', () {

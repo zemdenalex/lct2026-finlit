@@ -180,10 +180,13 @@ class WorldGame implements World {
   /// перенос остатка не больше `carryMax`, сытость добавляет ⚡, голод отнимает
   /// ⚡ и 😊. [home] — бонус жилья (только в первое утро недели).
   ({double energy, int happiness, int satiety, bool hungry}) _morning(
-      {double home = 0, bool night = true}) {
+      {double home = 0, bool night = true, int pre = 0}) {
     final DayCycle dc = config.dayCycle;
-    final int sat = night ? _satietyDelta(-dc.satietyNight) : 0;
-    final int after = _state.satiety + sat;
+    // [pre] — сытость вечера до ночи (домашний ужин), в границах 0–100.
+    final int evening = (_state.satiety + pre).clamp(0, 100);
+    final int after =
+        night ? (evening - dc.satietyNight).clamp(0, 100) : evening;
+    final int sat = after - _state.satiety;
     final double carry = math.min(math.max(0.0, _state.energy), dc.carryMax);
     double e = dc.sleepLevel + carry + home;
     int dh = 0;
@@ -298,11 +301,23 @@ class WorldGame implements World {
         });
   }
 
+  /// Домашний ужин: день прошёл без своей еды, а приёмы недели ещё есть —
+  /// Финни ест меню недели дома ([DayCycle.homeMealDaily]). Сытость, не монеты.
+  int _homeMealSatiety() {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.homeMealDaily) return 0;
+    if (_state.mealsToday > 0 || _state.mealsLeft == 0) return 0;
+    final WorldFood? f = config.food(_state.foodId);
+    if (f == null) return 0;
+    return dc.mealBase + (dc.mealPerEnergy * f.energyNow).round();
+  }
+
   /// День кончился, неделя идёт: новое утро той же недели.
   WorldResult _endDay(String code) {
     final int next = _state.dayInWeek + 1;
+    final int homeMeal = _homeMealSatiety();
     final ({double energy, int happiness, int satiety, bool hungry}) m =
-        _morning();
+        _morning(pre: homeMeal);
     final double de = roundEnergy(m.energy - _state.energy);
     _write(WorldLedgerKind.dayEnded, code,
         energy: de,
@@ -310,6 +325,7 @@ class WorldGame implements World {
         args: <String, Object?>{
           'dayInWeek': next,
           'satiety': m.satiety,
+          if (homeMeal > 0) 'homeMeal': true,
           'morningEnergy': m.energy,
         });
     _breakfastFromFridge();
@@ -1426,7 +1442,10 @@ class WorldGame implements World {
       // День по энергии: неделя начинается обычным утром (ночь, сон «до
       // уровня», сытость), плюс бонус жилья; в первую неделю ночи не было.
       final ({double energy, int happiness, int satiety, bool hungry}) m =
-          _morning(home: homeEnergy, night: !first);
+          _morning(
+              home: homeEnergy,
+              night: !first,
+              pre: first ? 0 : _homeMealSatiety());
       energy = m.energy;
       morningJoy = m.happiness;
       satiety = m.satiety;
