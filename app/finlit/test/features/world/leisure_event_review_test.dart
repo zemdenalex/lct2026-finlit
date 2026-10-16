@@ -377,6 +377,50 @@ void main() {
         expect(find.text('room probe'), findsOneWidget);
       });
 
+      // Ловит (проход демо 16.10): TalkBack читает «Своих монет было 420
+      // монет» — 💰 и так звучит словом «монет», а слово стояло и в тексте.
+      testWidgets('счёт для TalkBack: «монет» один раз на число',
+          (WidgetTester tester) async {
+        final World w = livingWorld();
+        ok(w.sleep());
+        await pumpReview(tester, w);
+        final String spoken = tester
+            .widget<PicText>(find.descendant(
+                of: find.byKey(const ValueKey<String>('review:bills')),
+                matching: find.byType(PicText)))
+            .spoken;
+        final int money = WeekReviewScreen.money(w.snapshot);
+        expect(spoken, contains('было $money монет'));
+        expect(spoken, isNot(matches(RegExp(r'монет\s+было\s+\d+\s+монет'))));
+      });
+
+      // Ловит (проход демо 16.10): после покупки цели итоги говорят
+      // «Копилка: было 0 → стало 0» — копилку опустошила покупка до итогов,
+      // а экран об этом молчит.
+      testWidgets('цель куплена на неделе: копилка без «0 → 0», с покупкой',
+          (WidgetTester tester) async {
+        final World w = kind.make();
+        ok(w.startWeek());
+        ok(w.chooseGoal('pet_fish'));
+        final int price = w.catalogItem('pet_fish')!.price;
+        final int need = price - w.snapshot.goal;
+        ok(w.plan(needs: w.snapshot.unallocated - need, wants: 0, goal: need));
+        ok(w.buy('pet_fish'));
+        ok(w.sleep());
+        await pumpReview(tester, w);
+        await tap(tester, 'review:pay');
+        final List<String> lines = tester
+            .widgetList<PicText>(find.descendant(
+                of: find.byKey(const ValueKey<String>('review:fact')),
+                matching: find.byType(PicText)))
+            .map((PicText p) => p.text)
+            .toList();
+        final String piggy = lines.firstWhere((String l) => l.startsWith('🐷'));
+        expect(piggy, isNot(contains('было 0 → стало 0')));
+        expect(piggy, contains('Рыбка'));
+        expect(piggy, contains('$price'));
+      });
+
       testWidgets('влезает в 360 × 640 при шрифте 1,3',
           (WidgetTester tester) async {
         final World w = livingWorld();

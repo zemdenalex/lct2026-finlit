@@ -34,6 +34,10 @@ class JobPlayScreen extends StatefulWidget {
 
 enum _Stage { offer, play, result }
 
+/// Подсказка, когда урок ждёт ответа, а ребёнок хочет уйти.
+const String lessonFirstText =
+    'Сначала выбери вариант в уроке выше — потом можно уйти.';
+
 class _JobPlayScreenState extends State<JobPlayScreen> {
   _Stage _stage = _Stage.offer;
 
@@ -46,6 +50,26 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   /// Итог урока после смены (критерии ночи §4).
   WorldResult? _lesson;
+
+  /// Начало урока на итоге смены: к нему прокручивают кнопки выхода, пока
+  /// урок ждёт ответа.
+  final GlobalKey _lessonAnchor = GlobalKey();
+
+  /// Урок ждёт ответа, а ребёнок жмёт «Назад», «К доске работ» или «Домой»:
+  /// раньше кнопки были погашены, и это читалось как «не работают, только
+  /// перезапуск» (баг-репорт из чата задачи, 15.10). Теперь кнопка ведёт к
+  /// уроку; что сделать, написано над кнопками ([lessonFirstText]). Без
+  /// всплывающей строки: она ложилась на эти же кнопки.
+  void _toLesson() {
+    final BuildContext? c = _lessonAnchor.currentContext;
+    if (c != null) {
+      // Низ вариантов — у низа экрана: видны все варианты (и над ними —
+      // сколько поместится от вопроса).
+      Scrollable.ensureVisible(c,
+          duration: context.motion(Motion.state), alignment: 1);
+    }
+  }
+
   int _round = 0;
 
   JobPlayArgs? get _args {
@@ -133,20 +157,32 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           key: const ValueKey<String>('lesson:situation'),
           style: gameText(context)),
       const SizedBox(height: Gap.sm),
-      for (final LessonChoiceView c in l.choices) ...<Widget>[
-        OutlinedButton(
-          key: ValueKey<String>('lesson:${c.id}'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.min),
-              alignment: Alignment.centerLeft,
-              side: const BorderSide(color: WorldColors.needs, width: 2)),
-          onPressed: c.available ? () => _chooseLesson(c.id) : null,
-          child: PicText(
-              c.preview.isEmpty ? c.label : '${c.label} (${c.preview.text})',
-              style: const TextStyle(fontSize: 16)),
+      // Варианты — одним блоком: к нему прокручивают кнопки выхода, и
+      // на экране оказываются все варианты, а не только заголовок.
+      KeyedSubtree(
+        key: _lessonAnchor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final LessonChoiceView c in l.choices) ...<Widget>[
+              OutlinedButton(
+                key: ValueKey<String>('lesson:${c.id}'),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min),
+                    alignment: Alignment.centerLeft,
+                    side: const BorderSide(color: WorldColors.needs, width: 2)),
+                onPressed: c.available ? () => _chooseLesson(c.id) : null,
+                child: PicText(
+                    c.preview.isEmpty
+                        ? c.label
+                        : '${c.label} (${c.preview.text})',
+                    style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: Gap.xs),
+            ],
+          ],
         ),
-        const SizedBox(height: Gap.xs),
-      ],
+      ),
       const SizedBox(height: Gap.sm),
     ];
   }
@@ -166,8 +202,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final bool land = WorldLayout.isLandscape(context);
     // Итог смены с уроком без ответа: ни «Назад», ни системная кнопка не
     // уводят — сначала выбор (урок обязателен, Денис 29.09).
-    final bool lessonLock =
-        _stage == _Stage.result && ws.world.pendingLesson != null;
+    // Только урок этой смены: урок другой работы здесь не показан, и
+    // запирать им экран — тупик без выхода.
+    final bool lessonLock = _stage == _Stage.result &&
+        ws.world.pendingLesson != null &&
+        ws.world.pendingLesson!.jobId == args?.jobId;
     final Widget stage = AnimatedSwitcher(
       duration: context.motion(Motion.state),
       child: KeyedSubtree(
@@ -190,6 +229,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     );
     return PopScope(
       canPop: !lessonLock,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop && lessonLock) _toLesson();
+      },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -202,7 +244,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             iconSize: 28,
             constraints: const BoxConstraints(
                 minWidth: TapSize.min, minHeight: TapSize.min),
-            onPressed: lessonLock ? null : _back,
+            onPressed: lessonLock ? _toLesson : _back,
           ),
           title: Text(title),
           actions: <Widget>[
@@ -341,12 +383,19 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final int mood = r.happiness + lessonMood;
     // Урок после смены обязателен (Денис 29.09): уйти можно, только
     // выбрав ответ.
-    final bool mustAnswer = ws.world.pendingLesson != null;
+    final bool mustAnswer = ws.world.pendingLesson != null &&
+        ws.world.pendingLesson!.jobId == _args?.jobId;
     final List<Widget> leave = <Widget>[
+      if (mustAnswer) ...<Widget>[
+        Text(lessonFirstText,
+            key: const ValueKey<String>('job:lessonFirst'),
+            style: gameText(context)),
+        const SizedBox(height: Gap.sm),
+      ],
       FilledButton.icon(
         key: const ValueKey<String>('job:toBoard'),
         style: FilledButton.styleFrom(minimumSize: wide),
-        onPressed: mustAnswer ? null : _back,
+        onPressed: mustAnswer ? _toLesson : _back,
         icon: const Icon(Icons.work_rounded),
         label: const Text('К доске работ'),
       ),
@@ -354,7 +403,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       OutlinedButton.icon(
         key: const ValueKey<String>('job:toRoom'),
         style: OutlinedButton.styleFrom(minimumSize: wide),
-        onPressed: mustAnswer ? null : _toRoom,
+        onPressed: mustAnswer ? _toLesson : _toRoom,
         icon: const Icon(Icons.home_rounded),
         label: const Text('Домой'),
       ),

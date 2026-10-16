@@ -430,6 +430,12 @@ class _MovePanel extends StatelessWidget {
                     max: max.toDouble(),
                     divisions: math.max(1, max ~/ step),
                     label: '$value',
+                    // TalkBack по умолчанию читает проценты шкалы («50%» при
+                    // половине) — называем монеты (проход демо 16.10).
+                    semanticFormatterCallback: (double v) {
+                      final int n = v.round();
+                      return '$n ${Phrases.coinWord(n)}';
+                    },
                     onChanged: (double v) =>
                         onChanged(v >= max ? max : ((v / step).round() * step)),
                   ),
