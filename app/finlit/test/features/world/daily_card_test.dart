@@ -92,6 +92,9 @@ void main() {
     expect(after.energy, closeTo(before.energy - dc.restEnergy, 1e-9));
     // 😊 отдыха минус день, который это дело заняло (−1 😊 за день, P7).
     expect(after.happiness, greaterThan(before.happiness));
+    // Сделанное сегодня — из снимка мира (doneToday), переживёт перезапуск.
+    expect(after.doneToday, contains('rest'));
+    expect(_text(tester, 'daily:done'), contains('отдых'));
   });
 
   testWidgets('«Магазин»: порции в холодильнике, строка карточки о них',

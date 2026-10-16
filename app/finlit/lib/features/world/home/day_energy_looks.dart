@@ -4,7 +4,6 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
-import '../../../domain/world/world_config.dart' show DayCycle;
 
 /// Варианты HUD для модели «день по энергии» (созвон 15.10: D1 сытость рядом
 /// с энергией, D2/D7 день и вечер, D3 прогресс и ачивки) при правиле «в HUD не
@@ -58,29 +57,29 @@ DayMock? dayMock;
 /// Что показывает HUD дня: сытость, день, дней в неделе — из снимка мира
 /// (`docs/final/day-energy-contract.md` §1), в рендере — из [dayMock].
 class DayView {
-  const DayView({
-    this.fed,
-    this.day = 1,
-    this.days = 1,
-    this.time = DayTime.day,
-  });
+  const DayView(
+      {this.fed,
+      this.day = 1,
+      this.days = 1,
+      this.time = DayTime.day,
+      this.hungry = false});
 
   factory DayView.of(ResourceSnapshot s) {
     final DayMock? m = dayMock;
     if (m != null) {
       return DayView(
-        fed: m.fed,
-        day: m.day,
-        days: s.daysPerWeek > 1 ? s.daysPerWeek : 3,
-        time: m.time,
-      );
+          fed: m.fed,
+          day: m.day,
+          days: s.daysPerWeek > 1 ? s.daysPerWeek : 3,
+          time: m.time,
+          hungry: m.fed * 100 < s.satietyHungryAt);
     }
     final int? sat = s.satiety;
     return DayView(
-      fed: sat == null ? null : sat / 100,
-      day: s.dayInWeek,
-      days: s.daysPerWeek,
-    );
+        fed: sat == null ? null : sat / 100,
+        day: s.dayInWeek,
+        days: s.daysPerWeek,
+        hungry: s.hungry);
   }
 
   /// Сытость 0..1; null — дней нет (флаг `days_per_week: 1`).
@@ -100,10 +99,8 @@ class DayView {
       look == HudLook.moodOnFinni ||
       (look == HudLook.fedWhenLow && (fed ?? 1) < 0.3);
 
-  /// Голоден: ниже порога голода. 🟡 Порог — значение по умолчанию
-  /// [DayCycle.hungryAt] (25): `World` конфиг не отдаёт; если контент
-  /// поменяет `satiety_hungry_at`, нужен признак в снимке (вопрос back).
-  bool get hungry => fed != null && fed! * 100 < const DayCycle().hungryAt;
+  /// Голоден: сытость ниже порога мира (`snapshot.hungry`, контракт §1).
+  final bool hungry;
 }
 
 /// 🟡 Цвет сытости — временный, из текущей палитры (`wants`): Денис палитру
@@ -111,10 +108,10 @@ class DayView {
 const Color fedColor = WorldColors.wants;
 
 String dayTimeWord(DayTime t) => switch (t) {
-  DayTime.day => 'день',
-  DayTime.evening => 'вечер',
-  DayTime.night => 'ночь',
-};
+      DayTime.day => 'день',
+      DayTime.evening => 'вечер',
+      DayTime.night => 'ночь',
+    };
 
 /// Тонировка комнаты по времени суток. ⚠ Ассета нет: у каждой стадии одна
 /// картинка с одним временем суток (Москва — день, город — ночь, деревня —
@@ -147,20 +144,20 @@ class DayTimeChip extends StatelessWidget {
         children: <Widget>[
           switch (m.time) {
             DayTime.day => const Icon(
-              Icons.wb_sunny_rounded,
-              size: 18,
-              color: WorldColors.gold,
-            ),
+                Icons.wb_sunny_rounded,
+                size: 18,
+                color: WorldColors.gold,
+              ),
             DayTime.evening => const Icon(
-              Icons.wb_twilight_rounded,
-              size: 18,
-              color: WorldColors.gold,
-            ),
+                Icons.wb_twilight_rounded,
+                size: 18,
+                color: WorldColors.gold,
+              ),
             DayTime.night => const Pictogram(
-              Pic.moon,
-              size: 18,
-              color: WorldColors.gold,
-            ),
+                Pic.moon,
+                size: 18,
+                color: WorldColors.gold,
+              ),
           },
           const SizedBox(width: 4),
           Text(
@@ -194,14 +191,14 @@ class ValueBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(3),
-    child: LinearProgressIndicator(
-      value: value.clamp(0.0, 1.0),
-      minHeight: height,
-      color: color,
-      backgroundColor: const Color(0x40FFFFFF),
-    ),
-  );
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0),
+          minHeight: height,
+          color: color,
+          backgroundColor: const Color(0x40FFFFFF),
+        ),
+      );
 }
 
 /// Сытость у Финни (вариант A): значок миски и полоска — слева от строки
@@ -214,20 +211,20 @@ class FedOnFinni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Сытость ${(fed * 100).round()} из 100',
-    excludeSemantics: true,
-    child: SizedBox(
-      key: const ValueKey<String>('finni:fed'),
-      width: 44,
-      child: Row(
-        children: <Widget>[
-          const Pictogram(Pic.bowl, size: 18, color: fedColor),
-          const SizedBox(width: 4),
-          Expanded(child: ValueBar(fed, fedColor, height: 6)),
-        ],
-      ),
-    ),
-  );
+        label: 'Сытость ${(fed * 100).round()} из 100',
+        excludeSemantics: true,
+        child: SizedBox(
+          key: const ValueKey<String>('finni:fed'),
+          width: 44,
+          child: Row(
+            children: <Widget>[
+              const Pictogram(Pic.bowl, size: 18, color: fedColor),
+              const SizedBox(width: 4),
+              Expanded(child: ValueBar(fed, fedColor, height: 6)),
+            ],
+          ),
+        ),
+      );
 }
 
 /// Настроение у Финни (вариант C): смайлик и число слева от строки.
@@ -238,18 +235,18 @@ class MoodOnFinni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Настроение $mood из 100',
-    excludeSemantics: true,
-    child: Row(
-      key: const ValueKey<String>('finni:mood'),
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        const Pictogram(Pic.smile, size: 18, color: WorldColors.mood),
-        const SizedBox(width: 3),
-        Text('$mood', style: AppType.number(15, color: WorldColors.text)),
-      ],
-    ),
-  );
+        label: 'Настроение $mood из 100',
+        excludeSemantics: true,
+        child: Row(
+          key: const ValueKey<String>('finni:mood'),
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Pictogram(Pic.smile, size: 18, color: WorldColors.mood),
+            const SizedBox(width: 3),
+            Text('$mood', style: AppType.number(15, color: WorldColors.text)),
+          ],
+        ),
+      );
 }
 
 /// Значок «Прогресс» с числом новых наград (D3). В приложении — как есть.
