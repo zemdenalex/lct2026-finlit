@@ -420,6 +420,7 @@ class EconomyContent {
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
     this.shiftChoicesUi = false,
+    this.tutorialUi = false,
     this.backgroundMusic = true,
     this.achievements = const <AchievementDef>[],
     this.achievementsDays = false,
@@ -511,6 +512,10 @@ class EconomyContent {
   /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
   /// задаёт и без него. Нет ключа — false (экран как раньше).
   final bool shiftChoicesUi;
+
+  /// Обучалка первого захода (C4, `day_cycle.tutorial_ui`); вид при
+  /// включённом — T1 ([tutorialLookFor]). Нет ключа — false, как сдано.
+  final bool tutorialUi;
 
   /// `audio.background_music`: фоновая мелодия есть в игре (DEN-34). false —
   /// плеер не создаётся, «Музыки» нет ни в настройках, ни в меню комнаты;
@@ -1078,6 +1083,7 @@ EconomyContent _parseEconomy(_Node r) {
     dayCycle: _dayCycle(r.opt('day_cycle')),
     shiftChoicesUi:
         r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
+    tutorialUi: r.opt('day_cycle')?.opt('tutorial_ui')?.boolean ?? false,
     backgroundMusic: r.opt('audio')?.opt('background_music')?.boolean ?? true,
     achievements: _achievements(r.opt('achievements')),
     achievementsDays: r.opt('achievements_days')?.boolean ?? false,

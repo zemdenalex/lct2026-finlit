@@ -13,6 +13,8 @@ import 'data/storage.dart';
 import 'data/world_save.dart';
 import 'features/world/jobs/job_games.dart';
 import 'features/world/onboarding/onboarding_script.dart';
+import 'features/world/tutorial/tutorial_steps.dart'
+    show tutorialLook, tutorialLookFor;
 import 'features/world/world_explain.dart';
 import 'features/world/world_state.dart';
 
@@ -35,6 +37,8 @@ Future<void> main() async {
   final JobGames jobGames = JobGames.fromData(saved.content.jobData,
       university: saved.content.university,
       shiftChoicesUi: saved.content.economy.shiftChoicesUi);
+  // Обучалка первого захода — флаг `day_cycle.tutorial_ui` (C4).
+  tutorialLook = tutorialLookFor(tutorialUi: saved.content.economy.tutorialUi);
   // Реплики сценок знакомства (`onboarding.json`) — тоже до первого кадра:
   // первый запуск идёт прямо в знакомство.
   // Битый файл не останавливает запуск — будет знакомство без реплик.
