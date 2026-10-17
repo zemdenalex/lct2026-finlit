@@ -269,9 +269,12 @@ void main() {
       expect(find.byKey(const ValueKey<String>('piggy:block')), findsNothing);
     });
 
-    // Ловит (ТЗ 2.5.7.4): срока до цели на S9 нет, он показан до первого
-    // взноса или не появляется сразу после взноса по плану.
-    testWidgets('срок до цели: до взноса — объяснение, после — по среднему',
+    // Ловит (ТЗ 2.5.7.4, вариант A 17.10): срока до цели на S9 нет, он
+    // показан до первого взноса или до конца недели с взносом, или не
+    // появляется после итогов этой недели.
+    testWidgets(
+        'срок до цели: до законченной недели с взносом — объяснение, '
+        'после — по среднему',
         (WidgetTester tester) async {
       final World w = kind.make();
       ok(w.startWeek());
@@ -293,6 +296,14 @@ void main() {
       await _pump(tester, const PiggyScreen(), w2);
       expect(w2.weekHistory.last.goal.actual, 100,
           reason: 'настройка: в этой неделе отложено ровно 100');
+      expect(eta(), isNot(contains('примерно')),
+          reason: 'неделя идёт — среднего ещё нет');
+
+      ok(sleepWeek(w2));
+      ok(w2.payBills());
+      await _pump(tester, const PiggyScreen(), w2);
+      expect(w2.weekHistory.last.billsPaid, isTrue,
+          reason: 'настройка: неделя с взносом закончена');
       final int left = w2.catalogItem('pet_dog')!.price - w2.snapshot.goal;
       expect(left, greaterThan(100),
           reason: 'настройка: копить не одну неделю');

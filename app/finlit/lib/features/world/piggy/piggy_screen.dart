@@ -353,7 +353,9 @@ String _etaLine(GoalEta e) {
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
   return switch (e.reason!) {
-    GoalEtaGap.noDeposit =>
+    // TODO(front): своя строка для weekNotOver — взнос уже есть, ждём
+    // конца недели. Пока общая, чтобы не показывать число.
+    GoalEtaGap.noDeposit || GoalEtaGap.weekNotOver =>
       'Срок посчитаем после первого взноса в копилку — по тому, сколько '
           'получается откладывать.',
   };
