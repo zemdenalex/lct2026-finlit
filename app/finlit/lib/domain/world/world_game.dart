@@ -187,8 +187,14 @@ class WorldGame implements World {
     final int after =
         night ? (evening - dc.satietyNight).clamp(0, 100) : evening;
     final int sat = after - _state.satiety;
-    final double carry = math.min(math.max(0.0, _state.energy), dc.carryMax);
-    double e = dc.sleepLevel + carry + home;
+    final SleepRule? rule = dc.sleepRule;
+    // Сон по таблице (DEN-26) — от ⚡ до сна; иначе «до уровня» + перенос.
+    // Сытость, голод и бонус жилья — поверх сна в обоих случаях.
+    double e = rule != null
+        ? rule.after(math.max(0.0, _state.energy)) + home
+        : dc.sleepLevel +
+            math.min(math.max(0.0, _state.energy), dc.carryMax) +
+            home;
     int dh = 0;
     final bool hungry = after < dc.hungryAt;
     if (after >= dc.fullAt) e += dc.fullBonus;
@@ -1662,8 +1668,7 @@ class WorldGame implements World {
   /// на одно действие (`economy.json → week._note`). Ровно 0 — тоже сюда.
   String _afterEnergySpent() {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
-    if (config.dayCycle.enabled &&
-        _state.dayInWeek < config.daysPerWeek) {
+    if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
       final WorldResult r = _endDay('day.energy_out');
       return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
     }

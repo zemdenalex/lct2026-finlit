@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
-    show DayCycle, WorldLesson, WorldLessonChoice;
+    show DayCycle, SleepRule, WorldLesson, WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -494,6 +494,7 @@ class EconomyContent {
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
+
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
   final List<PetOption> pets;
@@ -1425,6 +1426,15 @@ DayCycle _dayCycle(_Node? n) {
     shopEnergy: x('shop_energy', d.shopEnergy),
     restEnergy: x('rest_energy', d.restEnergy),
     restHappiness: i('rest_happiness', d.restHappiness),
+    sleepRule: switch (n.opt('sleep_rule')) {
+      null => null,
+      final _Node s => SleepRule(
+          floor: s.opt('floor')?.number ?? 10,
+          cap: s.opt('cap')?.number ?? 20,
+          fraction: s.opt('fraction')?.number ?? 0.2,
+        ),
+    },
+    energyMax: n.opt('energy_max')?.number,
   );
 }
 

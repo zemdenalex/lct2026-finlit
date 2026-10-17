@@ -114,7 +114,10 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     pocketMoney: e.pocketMoney,
     startGift: e.startGiftAmount,
     energyBasePerWeek: e.energyBasePerWeek,
-    energyMax: e.energyMaxPerWeek,
+    // Режим дней со своим пределом ⚡ (DEN-18): 20 вместо недельных 14.
+    energyMax: e.dayCycle.enabled && e.dayCycle.energyMax != null
+        ? e.dayCycle.energyMax!
+        : e.energyMaxPerWeek,
     livingDrainPerAction: e.livingDrainPerAction,
     sleepMinLeftForBonus: e.sleepMinLeftForBonus,
     sleepCarryNextWeek: e.sleepCarryNextWeek,

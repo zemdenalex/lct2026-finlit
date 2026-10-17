@@ -267,6 +267,30 @@ class WorldJob {
 /// День по энергии (Денис 15.10, D1/D2/D7): неделя делится на дни, у дня своя
 /// ⚡ от сна «до уровня», рядом отдельная шкала сытости. [daysPerWeek] = 1 —
 /// прежняя неделя без дней (запасной флаг): сон кончает неделю, сытости нет.
+/// Сон по таблице Дениса (DEN-20, прочтение pm — карточка DEN-26, ждёт «да»):
+/// после сна = max([floor], x + ⌈([cap] − x) × [fraction]⌉), не больше [cap].
+/// x — ⚡ до сна. При [floor] 10, [cap] 20, [fraction] 1/5: x ≤ 7 → 10,
+/// 8 → 11, 9 → 12, 10–14 → +2, 15–19 → +1, 20 → 20. Сон поощряет тратить
+/// силы, но копить можно: много сил — сон добавляет чуть-чуть.
+class SleepRule {
+  const SleepRule({this.floor = 10, this.cap = 20, this.fraction = 0.2});
+
+  final double floor;
+  final double cap;
+  final double fraction;
+
+  /// ⚡ после сна при [before] до сна.
+  double after(double before) {
+    final double x = before.clamp(0, cap).toDouble();
+    // Без ε: при долях 0,1…0,35 и шаге ⚡ 0,5 произведение не выходит
+    // «чуть больше целого» (проверено перебором), ⌈⌉ точен.
+    final double add = ((cap - x) * fraction).ceilToDouble();
+    final double y = x + (add < 0 ? 0 : add);
+    if (y < floor) return floor;
+    return y > cap ? cap : y;
+  }
+}
+
 class DayCycle {
   const DayCycle({
     this.daysPerWeek = 1,
@@ -289,7 +313,16 @@ class DayCycle {
     this.shopEnergy = 1,
     this.restEnergy = 1,
     this.restHappiness = 2,
+    this.sleepRule,
+    this.energyMax,
   });
+
+  /// Сон по таблице ([SleepRule]); `null` — прежний сон «до [sleepLevel]
+  /// плюс перенос не больше [carryMax]».
+  final SleepRule? sleepRule;
+
+  /// Предел ⚡ в режиме дней (DEN-18: 20); `null` — общий `energy.max_per_week`.
+  final double? energyMax;
 
   /// Ежедневные дела (контракт §4): холодильник и «отдохнуть дома». Выключено,
   /// пока Денис не решил; выключено — `stockFridge`/`restAtHome` отказывают.
@@ -494,6 +527,7 @@ class WorldConfig {
   final List<AchievementDef> achievements;
   int get daysPerWeek => dayCycle.daysPerWeek;
   int get satietyStart => dayCycle.satietyStart;
+
   /// `happiness.finni_pet`: 😊 за первое касание Финни в игровой день.
   final int finniPetHappiness;
 
@@ -908,7 +942,8 @@ class WorldConfig {
         id: 'light_star',
         title: 'Ночник-звезда',
         price: 400,
-        happinessByWeek: <int>[3]),    WorldItem(
+        happinessByWeek: <int>[3]),
+    WorldItem(
         id: 'decor_globe',
         title: 'Глобус',
         price: 450,
