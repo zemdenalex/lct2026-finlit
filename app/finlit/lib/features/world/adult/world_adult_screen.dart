@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/build_info.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
@@ -504,6 +505,11 @@ class _Content extends StatelessWidget {
             Text(sources,
                 key: const ValueKey<String>('adult:sources'), style: kitSoft),
           ],
+          // Какая сборка открыта — для взрослого и команды (кэш веб-демо уже
+          // выдавал старую); на экране ребёнка её нет (правило 8, C10).
+          const SizedBox(height: Gap.sm),
+          const Text('Сборка $buildSha',
+              key: ValueKey<String>('adult:build'), style: kitSoft),
         ],
       ),
     ];

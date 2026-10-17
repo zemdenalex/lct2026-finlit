@@ -428,6 +428,7 @@ class DayCycle {
   /// C6 / DEN-36, вариант A (`mood_pay_daily`): оплата и ⚡ смены — от
   /// настроения утра **этого дня**, а не начала недели. Выключен — как было.
   final bool moodPayDaily;
+
   /// C2 / DEN-35, вариант A (`xp_stages`): ступени сложности работ от опыта.
   /// Ступень = сколько порогов [xpStageMin] опыт достиг (≥), наибольшая
   /// открытая — сама; только для работ [xpStageJobs]. Выключен — как было.
@@ -1497,22 +1498,22 @@ class WorldConfig {
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34a',
-        title: 'Глобус',
+        title: 'Глобус простой',
         price: 80,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34b',
-        title: 'Глобус',
+        title: 'Глобус простой',
         price: 80,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34v',
-        title: 'Глобус',
+        title: 'Глобус простой',
         price: 80,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34g',
-        title: 'Глобус',
+        title: 'Глобус простой',
         price: 80,
         happinessByWeek: <int>[3]),
     WorldItem(
