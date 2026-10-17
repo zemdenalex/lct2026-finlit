@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/world_theme.dart';
 import '../glossary/glossary_screen.dart';
 
+import 'achievements/achievements_screen.dart';
 import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
 import 'demo/world_demo_screen.dart';
@@ -43,6 +44,7 @@ abstract final class WorldRoutes {
   static const String review = '/w/review'; // S11 · B8
   static const String history = '/w/history'; // S12
   static const String sprites = '/w/dev/sprites'; // B0
+  static const String achievements = '/w/achievements'; // S12 · награды
   static const String adult = '/w/adult'; // S14 · B9
   static const String demo = '/w/demo'; // S16 · B9
 
@@ -78,6 +80,8 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   // Отладочный экран — только в debug-сборке, в релизе маршрута нет.
   if (kDebugMode)
     WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
+  WorldRoutes.achievements: (_) =>
+      const WorldTheme(child: AchievementsScreen()),
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),

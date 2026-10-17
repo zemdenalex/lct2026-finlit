@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/theme.dart';
+import '../../../core/world_theme.dart';
+import '../../../domain/world/contract.dart';
+import '../home/world_hud.dart';
+import '../pic_text.dart';
+import '../world_layout.dart';
+import '../world_state.dart';
+
+/// Экран наград открывается из «Прогресса» только с этим флагом
+/// (`--dart-define=ACHIEVEMENTS_SCREEN=true`); по умолчанию выключен.
+const bool achievementsScreenEnabled = bool.fromEnvironment(
+  'ACHIEVEMENTS_SCREEN',
+);
+
+/// Награды списком (вариант A, DEN-6): какие получены, какие ещё нет, что
+/// сделать и когда выдана. Данные только [ResourceSnapshot.achievements]:
+/// правила и получение живут в журнале, у экрана своего хранилища нет.
+class AchievementsScreen extends StatelessWidget {
+  const AchievementsScreen({super.key});
+
+  /// Строка про условие: что сделать и сколько уже набрано.
+  static String conditionLine(AchievementView v) => switch (v.status) {
+        AchievementStatus.earned => v.def.hint,
+        _ => '${v.def.hint} · ${v.progress} из ${v.target}',
+      };
+
+  /// Строка про выдачу; у невыданной награды её нет.
+  static String? earnedLine(AchievementView v) {
+    final int? week = v.earnedWeek;
+    return week == null ? null : 'Получено на неделе $week';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ResourceSnapshot now = context.watch<WorldState>().snapshot;
+    final List<AchievementView> all = now.achievements;
+    final int earned = all
+        .where((AchievementView v) => v.status == AchievementStatus.earned)
+        .length;
+    return Scaffold(
+      backgroundColor: WorldColors.night,
+      appBar: AppBar(
+        toolbarHeight: WorldLayout.isLandscape(context) ? 48 : null,
+        leading: IconButton(
+          key: const ValueKey<String>('achievements:back'),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Назад',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        automaticallyImplyLeading: false,
+        title: const Text('Награды'),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            WorldHud(snapshot: now),
+            Expanded(
+              child: ListView(
+                key: const ValueKey<String>('achievements:list'),
+                padding: const EdgeInsets.all(Gap.md),
+                children: <Widget>[
+                  Text(
+                    key: const ValueKey<String>('achievements:count'),
+                    'Получено $earned из ${all.length}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: WorldColors.text,
+                    ),
+                  ),
+                  for (final AchievementView v in all) ...<Widget>[
+                    const SizedBox(height: Gap.sm),
+                    _AchievementTile(view: v),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AchievementTile extends StatelessWidget {
+  const _AchievementTile({required this.view});
+
+  final AchievementView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final AchievementView v = view;
+    final bool got = v.status == AchievementStatus.earned;
+    final String? when = AchievementsScreen.earnedLine(v);
+    return Semantics(
+      container: true,
+      child: Container(
+        key: ValueKey<String>('achievements:${v.def.id}'),
+        padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+        decoration: BoxDecoration(
+          color: WorldColors.panel,
+          borderRadius: BorderRadius.circular(WorldRadii.tile),
+          border: Border.all(
+            color: got ? WorldColors.goal : WorldColors.line,
+            width: 1.5,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            PicText(
+              got ? '🏆 ${v.def.title}' : '🔒 ${v.def.title}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: WorldColors.text,
+              ),
+            ),
+            const SizedBox(height: Gap.xs),
+            Text(
+              AchievementsScreen.conditionLine(v),
+              style: const TextStyle(fontSize: 16, color: WorldColors.textSoft),
+            ),
+            if (when != null) ...<Widget>[
+              const SizedBox(height: Gap.xs),
+              Text(
+                when,
+                style: const TextStyle(fontSize: 16, color: WorldColors.text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
