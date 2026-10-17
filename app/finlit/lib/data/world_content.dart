@@ -1576,6 +1576,20 @@ DayCycle _dayCycle(_Node? n) {
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
+    xpStages: n.opt('xp_stages')?.boolean ?? d.xpStages,
+    xpStageMin: switch (n.opt('xp_stage_min')) {
+      null => d.xpStageMin,
+      final _Node m => () {
+          final List<int> v = m.integers;
+          for (int k = 0; k < v.length; k++) {
+            if (k == 0 ? v[k] != 0 : v[k] <= v[k - 1]) {
+              m.fail('пороги ступеней: с 0 и строго по возрастанию');
+            }
+          }
+          return v;
+        }(),
+    },
+    xpStageJobs: n.opt('xp_stage_jobs')?.strings ?? d.xpStageJobs,
     payScale: x('pay_scale', d.payScale),
     homeMealShare: x('home_meal_satiety_share', d.homeMealShare),
     eventMoneyBase: n.opt('event_money_base')?.integer,

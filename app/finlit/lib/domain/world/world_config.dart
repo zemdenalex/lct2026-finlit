@@ -387,6 +387,14 @@ class DayCycle {
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
+    this.xpStages = false,
+    this.xpStageMin = const <int>[0, 2, 5],
+    this.xpStageJobs = const <String>[
+      'cashier',
+      'consultant',
+      'accountant',
+      'gardener'
+    ],
     this.payScale = 1,
     this.homeMealShare = 1,
     this.eventMoneyBase,
@@ -415,6 +423,13 @@ class DayCycle {
   /// ключа — выключено. Домен читает его в одном месте: при включённом
   /// флаге строку везения показывает экран, и в `reason` она не дублируется.
   final bool explainUi;
+
+  /// C2 / DEN-35, вариант A (`xp_stages`): ступени сложности работ от опыта.
+  /// Ступень = сколько порогов [xpStageMin] опыт достиг (≥), наибольшая
+  /// открытая — сама; только для работ [xpStageJobs]. Выключен — как было.
+  final bool xpStages;
+  final List<int> xpStageMin;
+  final List<String> xpStageJobs;
 
   /// Масштаб оплаты смен в режиме дней (профиль баланса): база смены ×
   /// [payScale], вверх до десятка — смен в 7 днях вдвое-втрое больше.
