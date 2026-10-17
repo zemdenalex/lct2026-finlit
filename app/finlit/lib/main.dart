@@ -63,8 +63,11 @@ Future<void> main() async {
                 ),
               ),
             ],
+            // Флаг `audio.background_music` (DEN-34): false — плеера нет,
+            // «Музыка» скрыта в настройках и в меню комнаты.
             child: BackgroundMusic(
-              sink: AudioplayersSink(),
+              enabled: saved.content.economy.backgroundMusic,
+              createSink: AudioplayersSink.new,
               child: const FinniApp(),
             ),
           ),
