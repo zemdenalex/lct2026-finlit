@@ -64,6 +64,7 @@ class WorldHud extends StatelessWidget {
       double? fill,
       Color color = WorldColors.gold,
       String? reason,
+      String? extra,
       required String fallbackTitle}) async {
     Map<String, Object?> e = const <String, Object?>{};
     try {
@@ -83,6 +84,7 @@ class WorldHud extends StatelessWidget {
     final String text = <String>[
       if (reason != null && reason.isNotEmpty) reason,
       fill_(e['text']),
+      if (extra != null && extra.isNotEmpty) extra,
     ].where((String t) => t.isNotEmpty).join('\n\n');
     if (!context.mounted) return;
     await showDialog<void>(
@@ -135,8 +137,15 @@ class WorldHud extends StatelessWidget {
       explain(context, 'saved',
           value: saved == null ? '' : '$saved', fallbackTitle: 'Копилка');
 
-  static void hintEnergy(BuildContext context, {double? energy}) =>
+  /// [satiety] — сытость 0–100, когда она в HUD второй полоской под силами
+  /// (вариант B HUD дня): подсказка говорит, что это за полоска.
+  static void hintEnergy(BuildContext context,
+          {double? energy, int? satiety}) =>
       explain(context, 'energy',
+          extra: satiety == null
+              ? null
+              : 'Нижняя полоска — сытость: $satiety из 100. Еда её наполняет; '
+                  'голодному Финни утром сил меньше.',
           value: energy == null ? '' : energyText(energy),
           max: energyText(energyMaxIn(context)),
           fill: energy == null ? null : energy / energyMaxIn(context),
