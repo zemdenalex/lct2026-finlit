@@ -111,7 +111,8 @@ void main() {
       ));
     }
 
-    testWidgets('есть подсказка — она под подписью вместо значков',
+    // Ревью front-choices (finni 17.10): слова не заменяют числа.
+    testWidgets('есть подсказка — под подписью слова и значки',
         (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await pump(
@@ -124,9 +125,10 @@ void main() {
               of: take, matching: find.text('больше монет, но меньше сил')),
           findsOneWidget);
       expect(find.descendant(of: take, matching: find.byType(PicText)),
-          findsNothing);
-      expect(tester.getSemantics(take).label,
-          'Взять заказ. больше монет, но меньше сил');
+          findsOneWidget);
+      final String said = tester.getSemantics(take).label;
+      expect(said, startsWith('Взять заказ. больше монет, но меньше сил.'));
+      expect(said, contains('Монеты +'));
       // У варианта без подсказки — значки.
       expect(
           find.descendant(
