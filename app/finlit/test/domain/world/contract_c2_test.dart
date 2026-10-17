@@ -143,7 +143,8 @@ void _contractC2(NewWorld newWorld) {
     w.startWeek();
     w.plan(needs: 0, wants: 0, goal: 0);
     final WorldResult r = w.sleep();
-    expect(r.reason, contains('⚡'));
+    expect(r.reason, contains('сил'),
+        reason: 'силы словом, без ⚡ посреди фразы');
     expect(r.reason, isNot(contains(RegExp(r'\d\.\d'))), reason: r.reason);
   });
 

@@ -676,7 +676,7 @@ class _Row extends StatelessWidget {
             Pictogram(icon, size: 24, color: WorldColors.text),
             const SizedBox(width: Gap.sm),
             Expanded(
-              child: Text(label, style: gameText(context)),
+              child: _WholeWords(label, style: gameText(context)),
             ),
             const SizedBox(width: Gap.sm),
             Text(
@@ -764,5 +764,53 @@ class _Note extends StatelessWidget {
             ],
           ),
         ),
+      );
+}
+
+/// Подпись строки, где слова не рвутся посреди: при крупном шрифте самое
+/// длинное слово («эффективность» рядом с «до 30») не влезало в ширину и
+/// переносилось по буквам (путь ребёнка, rc-7d, n1). Тогда шрифт подписи
+/// уменьшается ровно настолько, чтобы слово встало целиком, но не мельче
+/// 14 sp (ТЗ, `text_size_test`); остальное — как у обычного [Text].
+class _WholeWords extends StatelessWidget {
+  const _WholeWords(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static const double minSp = 14;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints c) {
+          final TextScaler scaler = MediaQuery.textScalerOf(context);
+          // Мерить тем же шрифтом, что нарисует Text: стиль темы + свой.
+          final TextStyle full =
+              DefaultTextStyle.of(context).style.merge(style);
+          final double size = full.fontSize ?? 14;
+          final double shown = scaler.scale(size);
+          double widest = 0;
+          for (final String w in text.split(RegExp(r'\s+'))) {
+            final TextPainter p = TextPainter(
+              text: TextSpan(text: w, style: full),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            if (p.width > widest) widest = p.width;
+            p.dispose();
+          }
+          if (!c.hasBoundedWidth || widest <= c.maxWidth || shown <= minSp) {
+            return Text(text, style: style);
+          }
+          // С запасом на округление ширины глифов при другом кегле.
+          final double fit = shown * c.maxWidth / widest * 0.98;
+          final double target = fit < minSp ? minSp : fit;
+          return Text(
+            text,
+            style: style,
+            textScaler: TextScaler.linear(target / size),
+          );
+        },
       );
 }

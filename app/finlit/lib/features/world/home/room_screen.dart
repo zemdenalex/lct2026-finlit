@@ -1025,7 +1025,12 @@ class _RoomScreenState extends State<RoomScreen>
           stacked: stacked,
           bare: bare,
           name: profile.finniName,
-          title: goalId == null ? 'цель не выбрана' : (goal?.title ?? goalId),
+          // В один ряд с «День N из 7» и «в копилке N» на 360 dp полная
+          // фраза резалась до «цель не в…» (путь ребёнка rc-7d, n2);
+          // TalkBack читает «Цель: не выбрана» из [said].
+          title: goalId == null
+              ? (stacked ? 'цель не выбрана' : 'без цели')
+              : (goal?.title ?? goalId),
           count: goalId == null
               ? 'в копилке ${snap.saved}'
               : priced

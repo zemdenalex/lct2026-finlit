@@ -1544,8 +1544,8 @@ class FakeWorld implements World {
       final int before = _happiness;
       _happiness = (_happiness + _exhaustedHappiness).clamp(0, 100);
       _moodCause('week.energy_out', _happiness - before, always: true);
-      _write(WorldLedgerKind.energyOut, 'Силы кончились — Финни лёг спать');
-      return ' Силы кончились — Финни устал и лёг спать.';
+      _write(WorldLedgerKind.energyOut, 'Силы кончились — пора спать');
+      return ' Силы кончились — пора спать.';
     }
     return '';
   }
@@ -1897,8 +1897,8 @@ class FakeWorld implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$gain 😊 и +${energyShown(_carryEnergy)} ⚡ на следующую неделю.'
-          : 'Финни лёг спать.',
+          ? 'Сон помог: настроение +$gain, и утром ещё +${energyShown(_carryEnergy)} сил.'
+          : 'Ночь прошла.',
       nextStep: money < _weeklyBill
           ? 'На счета не хватает ${_weeklyBill - money} — посмотрим, что можно сделать'
           : null,

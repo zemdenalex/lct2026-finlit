@@ -354,7 +354,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('sleep:confirm')));
       await _step(tester);
       expect(world.phase, WeekPhase.review);
-      expect(find.textContaining('Финни'), findsWidgets);
+      expect(
+          find.textContaining(RegExp('Ночь прошла|Сон помог')), findsWidgets);
       await tester.tap(find.byKey(const ValueKey<String>('sleep:next')));
       await _step(tester);
       expect(find.byType(RoomScreen), findsNothing);

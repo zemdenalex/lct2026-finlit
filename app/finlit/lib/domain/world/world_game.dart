@@ -370,12 +370,12 @@ class WorldGame implements World {
     // DEN-23: событие — до одного в день, каждое утро (если есть подходящее).
     if (config.dayCycle.eventEachMorning) _maybeShowEvent(weekOpening: true);
     final String hungry =
-        m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
+        m.hungry ? ' От голода сил меньше — еда поможет.' : '';
     return WorldResult(
       ok: true,
       reasonCode: 'day.next',
       reason: 'Наступило утро — день $next из ${config.daysPerWeek}. '
-          'Финни выспался: ⚡ ${energyShown(m.energy)}.$hungry',
+          'Силы после сна: ${energyShown(m.energy)}.$hungry',
       energy: de,
       happiness: m.happiness,
     );
@@ -1813,11 +1813,11 @@ class WorldGame implements World {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
     if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
       final WorldResult r = _endDay('day.energy_out');
-      return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
+      return ' Силы кончились — наступил вечер, пора спать. ${r.reason}';
     }
     _write(WorldLedgerKind.energyOut, 'week.energy_out',
         happiness: _happinessDelta(config.exhaustedHappiness));
-    return ' Силы кончились — Финни устал и лёг спать.';
+    return ' Силы кончились — пора спать.';
   }
 
   @override
@@ -2367,8 +2367,8 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$dh 😊 и +${energyShown(carry)} ⚡ на следующую неделю.'
-          : 'Финни лёг спать.',
+          ? 'Сон помог: настроение +$dh, и утром ещё +${energyShown(carry)} сил.'
+          : 'Ночь прошла.',
       nextStep: money < bill
           ? 'На счета не хватает ${bill - money} — посмотрим, что можно сделать'
           : null,

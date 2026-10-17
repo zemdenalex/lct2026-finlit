@@ -424,8 +424,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             key: ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,
             tone: _Tone.info,
-            title: 'Финни лёг спать',
-            text: 'Неделя закончилась. Если ⚡ осталось, Финни выспался.'),
+            title: 'Ночь прошла',
+            text: 'Неделя закончилась. Если силы остались, сон был ещё лучше.'),
         null => const _Box(
             key: ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,

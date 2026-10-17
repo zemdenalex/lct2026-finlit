@@ -131,8 +131,15 @@ class WorldExplain {
 
   String? _text(String id) => enabled ? texts[id] : null;
 
-  /// Почему меняется настроение после смены.
-  String? get moodWhy => _text('mood_why');
+  /// Почему меняется настроение после смены и (`mood_effect`, если есть)
+  /// что оно меняет в работе: оплату и цену в силах по настроению на начало
+  /// недели (`economy.json → happiness`).
+  String? get moodWhy {
+    final String? why = _text('mood_why');
+    final String? effect = _text('mood_effect');
+    if (why == null) return null;
+    return effect == null || effect.trim().isEmpty ? why : '$why\n\n$effect';
+  }
 
   /// Опыт одной строкой (карточка смены) и подробно (кнопка).
   String? get xpShort => _text('xp_short');

@@ -33,8 +33,8 @@ MoodReason moodReasonFor({
     final bool changed = causeDelta != 0;
     final MoodReason? cause = switch (causeCode) {
       // Называются всегда.
-      'week.energy_out' =>
-        const MoodReason('mood.tired', 'Силы кончились — Финни устал.'),
+      'week.energy_out' => const MoodReason(
+          'mood.tired', 'Силы кончились — от усталости настроение ниже.'),
       'bills.family_help' => const MoodReason('mood.family_help',
           'Семье пришлось помочь со счетами — Финни неловко.'),
       'bills.from_goal' => const MoodReason('mood.shortfall_goal',
@@ -85,7 +85,7 @@ MoodReason moodReasonFor({
           'Дни идут — радость понемногу тратится, как силы. Отдых, питомец '
               'или обновка её вернут.'),
       'sleep.bonus' =>
-        const MoodReason('mood.slept', 'Финни выспался — настроение лучше.'),
+        const MoodReason('mood.slept', 'Хороший сон — настроение лучше.'),
       'job.payout' => up
           ? null
           : const MoodReason(
