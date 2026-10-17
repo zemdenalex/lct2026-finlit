@@ -1297,6 +1297,14 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
         if (grid.length != 2 || grid[0] * grid[1] != j['beds'].integer) {
           j['grid'].fail('нужно [столбцы, строки], и их произведение = beds');
         }
+        // Поля по сменам (C3): у каждого свои грядки и сетка.
+        for (final _Node f in j.opt('fields')?.items ?? const <_Node>[]) {
+          f['id'].string;
+          final List<int> fg = f['grid'].integers;
+          if (fg.length != 2 || fg[0] * fg[1] != f['beds'].integer) {
+            f['grid'].fail('нужно [столбцы, строки], и их произведение = beds');
+          }
+        }
         j['taps_to_water'].integer;
         j['max_dry_at_once'].integer;
         j['great_share'].number;

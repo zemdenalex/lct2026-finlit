@@ -34,7 +34,8 @@ import 'package:provider/provider.dart';
 
 import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 
-import '../test/support/world_harness.dart' show contentScript, contentWorld;
+import '../test/support/world_harness.dart'
+    show contentDayWorld, contentScript, contentWorld;
 import 'test_fonts.dart';
 
 /// Стенд экранов нового мира в обеих ориентациях:
@@ -78,6 +79,22 @@ World _scenes() {
   w.startWeek();
   return w;
 }
+
+/// Сценки знакомства в мире с днями, как в релизе: на неделю 820, счета 740
+/// (план — «Как советует Финни», Денис 17.10, чат 1898).
+World _scenesDay() {
+  final World w = contentDayWorld(
+      onboarding: const OnboardingProgress(
+          step: OnboardingProgress.stepMoney,
+          nickname: 'Звёздочка',
+          finniSpecies: 'finni-a2',
+          finniLook: 3));
+  w.startWeek();
+  return w;
+}
+
+/// План недели из комнаты в мире с днями.
+World _planningDay() => contentDayWorld()..startWeek();
 
 /// Знакомство: план подтверждён, сценка первой цели.
 World _scenesGoal() {
@@ -178,6 +195,10 @@ final Map<String, (Widget, World Function())> _screens =
   's00-scene-fridge': (const WorldOnboardingScreen(), _scenes),
   's00-scene-door': (const WorldOnboardingScreen(), _scenes),
   's00-scene-plan': (const WorldOnboardingScreen(), _scenes),
+  's00-scene-plan-day': (const WorldOnboardingScreen(), _scenesDay),
+  's00-scene-plan-advice': (const WorldOnboardingScreen(), _scenesDay),
+  's01-plan-sheet': (const RoomScreen(), _planningDay),
+  's01-plan-sheet-advice': (const RoomScreen(), _planningDay),
   's00-scene-goal': (const WorldOnboardingScreen(), _scenesGoal),
   's01-room': (const RoomScreen(), _living),
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
@@ -246,6 +267,10 @@ final Map<String, List<String>> _taps = <String, List<String>>{
     for (int i = 0; i < 5; i++) 'onboarding-next',
   ],
   's00-scene-plan': <String>['onboarding:skip'],
+  's00-scene-plan-day': <String>['onboarding:skip'],
+  's00-scene-plan-advice': <String>['onboarding:skip', 'plan:advice'],
+  's01-plan-sheet': <String>['room:now'],
+  's01-plan-sheet-advice': <String>['room:now', 'plan:advice'],
 };
 
 /// Экраны, которым нужен профиль старой игры (AppState): настройки, словарик.

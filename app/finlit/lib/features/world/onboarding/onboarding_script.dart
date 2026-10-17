@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../domain/world/contract.dart' show FinniGender;
+import '../home/plan_amount.dart' show PlanAdvice;
 
 /// Сценки знакомства в комнате — `assets/content/world/onboarding.json`
 /// (исходник `content/onboarding.json`).
@@ -21,6 +22,7 @@ class OnboardingScript {
     required this.species,
     required this.envelopesShort,
     required this.planStep,
+    this.planAdvice = const PlanAdvice(),
     this.cityHint,
     this.cityEvent = const <String, String>{},
     this.citySmoothWalk = false,
@@ -73,6 +75,7 @@ class OnboardingScript {
     final Object? short = root['envelopes_short'];
     final Object? step = root['plan_step'];
     final Object? city = root['city'];
+    final Object? advice = root['plan_advice'];
     if (env is! Map<String, Object?>) {
       throw const FormatException('onboarding.json → envelopes: ждали объект');
     }
@@ -98,6 +101,23 @@ class OnboardingScript {
     if (step is! int || step <= 0) {
       throw const FormatException(
           'onboarding.json → plan_step: ждали целое больше нуля');
+    }
+    // Совет Финни (необязательный раздел): «Хочу» + «Копилка» = 100 %.
+    PlanAdvice planAdvice = const PlanAdvice();
+    if (advice != null) {
+      final Object? want =
+          advice is Map<String, Object?> ? advice['want_percent'] : null;
+      final Object? goal =
+          advice is Map<String, Object?> ? advice['goal_percent'] : null;
+      if (want is! int ||
+          goal is! int ||
+          want < 0 ||
+          goal < 0 ||
+          want + goal != 100) {
+        throw const FormatException('onboarding.json → plan_advice: ждали '
+            'want_percent и goal_percent — целые, в сумме 100');
+      }
+      planAdvice = PlanAdvice(wantPercent: want);
     }
     final List<OnboardingScene> list = <OnboardingScene>[
       for (int i = 0; i < scenes.length; i++)
@@ -130,6 +150,7 @@ class OnboardingScript {
         goal: text(short['goal'], 'envelopes_short.goal'),
       ),
       planStep: step,
+      planAdvice: planAdvice,
       cityHint: city is Map<String, Object?> && city['hint'] is String
           ? city['hint']! as String
           : null,
@@ -166,6 +187,9 @@ class OnboardingScript {
 
   /// Шаг кнопок «−» и «+» в плане знакомства.
   final int planStep;
+
+  /// Доли совета Финни в плане (`plan_advice`); нет раздела — 30 / 70.
+  final PlanAdvice planAdvice;
 
   /// Подсказка над картой города (`city.hint`); нет — запасная в коде.
   final String? cityHint;
