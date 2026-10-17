@@ -124,10 +124,9 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ? null
         : _phaseNote(w.canDo(WorldAction.buyRoomItem, id: items.first.id));
     return _list(<Widget>[
-      _intro(
-          PayFrom.want,
-          'необязательно: вещи, которые можно поставить в комнате',
-          'В «Хочу» ${s.want}, в заработке ${s.free}.'),
+      _intro(PayFrom.want,
+          'необязательно: вещи, которые можно поставить в комнате', null),
+      _spendable(s),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final RoomItemSpec it in items) _roomCard(w, it),
@@ -292,7 +291,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       );
 
   /// Строка над карточками: конверт, пояснение и сколько сейчас.
-  Widget _intro(PayFrom from, String what, String now) => Padding(
+  Widget _intro(PayFrom from, String what, String? now) => Padding(
         padding: const EdgeInsets.only(bottom: Gap.sm),
         child: Wrap(
           spacing: Gap.sm,
@@ -301,10 +300,43 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
           children: <Widget>[
             PayFromTag(from),
             Text(what, style: kitSoft),
-            Text(now, style: kitText),
+            if (now != null) Text(now, style: kitText),
           ],
         ),
       );
+
+  /// Сколько можно потратить на покупки — крупно, и куда делись остальные
+  /// монеты из шапки. Было (путь ребёнка rc-7d, D1): в шапке «760 монет»,
+  /// плакат за 200 — «Не хватает 180»: покупки идут только из «Хочу» и
+  /// заработка, а 740 лежат в «Нужном» на еду и счета, и экран этого не
+  /// говорил. Что считается тратой, не меняется — только объяснение.
+  Widget _spendable(ResourceSnapshot s) {
+    final int can = s.want + s.free;
+    final int rest = s.available - can;
+    return Padding(
+      key: const ValueKey<String>('shop:spendable'),
+      padding: const EdgeInsets.only(bottom: Gap.sm),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Можно потратить: $can', style: kitTitle),
+            Text('Это «Хочу» ${s.want} и заработок со смен ${s.free}.',
+                style: kitText),
+            if (rest > 0)
+              Text(
+                  s.unallocated > 0
+                      ? 'Остальные $rest из ${s.available} ещё не разложены '
+                          'по плану — сначала план недели.'
+                      : 'Остальные $rest из ${s.available} лежат в «Нужном» — '
+                          'на еду и счета. На покупки их не тратят.',
+                  key: const ValueKey<String>('shop:spendable:rest'),
+                  style: kitSoft),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Отказ этапа недели — один раз над карточками.
   Widget? _phaseNote(BlockReason? b) => isPhaseBlock(b)
@@ -460,12 +492,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ? null
         : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
     return _list(<Widget>[
-      _intro(
-          from,
-          intro,
-          from == PayFrom.goal
-              ? 'В копилке ${s.goal}.'
-              : 'В «Хочу» ${s.want}, в заработке ${s.free}.'),
+      _intro(from, intro, from == PayFrom.goal ? 'В копилке ${s.goal}.' : null),
+      if (from != PayFrom.goal) _spendable(s),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final List<WorldCatalogItem> f in _families(items))
