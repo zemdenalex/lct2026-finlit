@@ -251,7 +251,15 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                 minWidth: TapSize.min, minHeight: TapSize.min),
             onPressed: lessonLock ? _toLesson : _back,
           ),
-          title: Text(title),
+          // Название работы целиком: «Продавец-консультант» на 360 dp
+          // обрезалось до «Продавец-конс…» (путь ребёнка 16.10, дефект 18).
+          // Ужимается в одну строку, не мельче 14 sp (text_size_test).
+          title: FittedBox(
+            key: const ValueKey<String>('job:title'),
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(title, maxLines: 1),
+          ),
           actions: <Widget>[
             HelpButton(
               key: const ValueKey<String>('job:help'),
@@ -463,9 +471,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             valueKey: 'job:result:bonus'),
         _Row(
             icon: Pic.bolt,
-            label: good
-                ? 'Сил потрачено (с хорошей сменой)'
-                : 'Сил потрачено',
+            label: good ? 'Сил потрачено (с хорошей сменой)' : 'Сил потрачено',
             value: WorldHud.energyText(-r.energy),
             valueKey: 'job:result:energy'),
         // Смена и урок вместе: иначе строка «−2», а 😊 в шапке уже на 1

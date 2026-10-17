@@ -418,6 +418,46 @@ void main() {
       expect(tester.getSemantics(bar).label, 'Шаг 3 из $_steps');
     });
 
+    // Путь ребёнка 16.10, дефект 11: при выборе цели не было срока.
+    // Уронит: срок пропал или посчитан не тем темпом; до первого взноса
+    // вместо срока нет объяснения.
+    testWidgets('цель: срок до каждой цели по тому, что отложено в плане',
+        (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      await _talkToPlan(tester);
+      final Finder plusGoal = find.byKey(const ValueKey<String>('plus:goal'));
+      await tester.ensureVisible(plusGoal);
+      for (int i = 0; i < 5; i++) {
+        await tester.tap(plusGoal); // в копилку 50
+        await tester.pump();
+      }
+      await _confirmPlan(tester);
+      final int left = 400 - ws.snapshot.goal; // Рыбка 400
+      final int weeks = (left + 49) ~/ 50;
+      final Finder eta =
+          find.byKey(const ValueKey<String>('goal:eta:pet_fish'));
+      await tester.ensureVisible(eta);
+      expect(tester.widget<Text>(eta).data, startsWith('примерно $weeks '));
+      expect(find.byKey(const ValueKey<String>('goal:eta:none')), findsNothing);
+    });
+
+    testWidgets('цель: без взноса в копилку — объяснение вместо срока',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      await _talkToPlan(tester);
+      await _fillNeeds(tester); // всё в «Нужное», в копилку ничего
+      await _confirmPlan(tester);
+      expect(
+          find.byKey(const ValueKey<String>('goal:eta:none')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('goal:eta:pet_fish')),
+          findsNothing);
+    });
+
     testWidgets('план и цель тоже сохраняются: шаг цели, потом «готово»',
         (WidgetTester tester) async {
       final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
