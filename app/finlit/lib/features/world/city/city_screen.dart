@@ -1636,7 +1636,8 @@ class _NameLabel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: WorldColors.panel.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(Radii.chip),
+            borderRadius: BorderRadius.circular(
+                cityLabelScale ? Radii.label : Radii.chip),
             border: Border.all(
                 color: target ? WorldColors.gold : WorldColors.line,
                 width: target ? 2 : 1.5),

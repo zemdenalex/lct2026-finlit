@@ -8,6 +8,12 @@ import '../leisure/leisure_screen.dart';
 /// `--dart-define=city.guide=false` — город становится как на 145a127.
 const bool cityGuideOn = bool.fromEnvironment('city.guide', defaultValue: true);
 
+/// DEN-30, вариант A: подписи зданий — радиус шкалы [Radii.label], не
+/// «пилюля». Флаг сборки `--dart-define=city.label_scale=true`; по умолчанию
+/// выключен — как сдано. Не `const`: тесты переключают его сами.
+bool cityLabelScale =
+    const bool.fromEnvironment('city.label_scale', defaultValue: false);
+
 /// Куда идти сейчас: здание и короткая причина.
 @immutable
 class CityGuide {
