@@ -28,12 +28,14 @@ class JobGames {
     required this.courier,
     required this.programmer,
     this.university = UniversityContent.empty,
+    this.shiftChoicesUi = false,
   });
 
   /// [jobs] — `jobs.json → jobs` по id профессии; [university] —
   /// `jobs.json → university` (карточки вуза на доске).
   factory JobGames.fromData(Map<String, Map<String, Object?>> jobs,
-      {UniversityContent university = UniversityContent.empty}) {
+      {UniversityContent university = UniversityContent.empty,
+      bool shiftChoicesUi = false}) {
     Map<String, Object?> of(String id) {
       final Map<String, Object?>? d = jobs[id];
       if (d == null) throw StateError('jobs.json: нет мини-игры «$id»');
@@ -48,11 +50,16 @@ class JobGames {
       courier: CourierContent.fromData(of('courier')),
       programmer: ProgrammerContent.fromData(of('programmer')),
       university: university,
+      shiftChoicesUi: shiftChoicesUi,
     );
   }
 
   /// Вуз Финни: почему открыты финансовые работы и советы с источниками.
   final UniversityContent university;
+
+  /// Показывать ли на экране смены мини-решение (`economy.json →
+  /// day_cycle.shift_choices_ui`; нет ключа — false, экран как раньше).
+  final bool shiftChoicesUi;
 
   final CashierContent cashier;
   final ConsultantContent consultant;
