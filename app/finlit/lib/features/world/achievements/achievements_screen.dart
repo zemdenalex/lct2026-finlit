@@ -15,7 +15,7 @@ const bool achievementsScreenEnabled = bool.fromEnvironment(
   'ACHIEVEMENTS_SCREEN',
 );
 
-/// Награды списком (вариант A): какие получены, какие ещё нет, что
+/// Награды списком:какие получены, какие ещё нет, что
 /// сделать и когда выдана. Данные только [ResourceSnapshot.achievements]:
 /// правила и получение живут в журнале, у экрана своего хранилища нет.
 class AchievementsScreen extends StatelessWidget {
