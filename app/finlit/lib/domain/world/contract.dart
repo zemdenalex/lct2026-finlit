@@ -528,6 +528,7 @@ class ShiftChoiceOption {
     this.payX = 1,
     this.energy = 0,
     this.happiness = 0,
+    this.effectHint,
   });
 
   final String id;
@@ -535,6 +536,10 @@ class ShiftChoiceOption {
   final double payX;
   final double energy;
   final int happiness;
+
+  /// Последствие словами до выбора («больше монет, но меньше сил»):
+  /// строка под кнопкой варианта. null — подсказки нет.
+  final String? effectHint;
 }
 
 /// Мини-решение внутри смены (finni 17.10): вопрос и 2–3 варианта

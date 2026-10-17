@@ -88,14 +88,32 @@ void main() {
     };
     expect(jobs, hasLength(7));
     for (final String job in jobs) {
-      expect(dc.shiftChoices.where((ShiftChoice q) => q.work == job),
-          hasLength(3),
+      expect(
+          dc.shiftChoices.where((ShiftChoice q) => q.work == job), hasLength(3),
           reason: job);
     }
     final ShiftChoice courier =
         dc.shiftChoices.firstWhere((ShiftChoice q) => q.id == 'courier_extra');
     expect(courier.option('take')!.payX, 1.25);
     expect(courier.option('take')!.energy, 3, reason: '1,5 × energy_scale 2');
+  });
+
+  // Уронит: парсер не читает effect_hint — подсказка-последствие не дойдёт
+  // до кнопки варианта (finni 17.10: показываем до выбора).
+  test('сборка: у каждого варианта есть effect_hint, без поля — null', () {
+    for (final ShiftChoice q in contentDayConfig.dayCycle.shiftChoices) {
+      for (final ShiftChoiceOption o in q.options) {
+        expect(o.effectHint, isNotNull, reason: '${q.id}.${o.id}');
+        expect(o.effectHint!.trim(), isNotEmpty, reason: '${q.id}.${o.id}');
+      }
+    }
+    final ShiftChoice courier = contentDayConfig.dayCycle.shiftChoices
+        .firstWhere((ShiftChoice q) => q.id == 'courier_extra');
+    expect(courier.option('take')!.effectHint,
+        'намного больше монет, сил намного меньше');
+    final ShiftChoice test =
+        _withChoices(_takeOrder).dayCycle.shiftChoices.single;
+    expect(test.option('take')!.effectHint, isNull);
   });
 
   test('«неделя»: вопросов нет', () {
@@ -143,8 +161,7 @@ void main() {
       jobs: _read('jobs.json'),
       events: _read('events.json'),
     )));
-    final WorldResult r =
-        w.completeJob('consultant', score: 0, choice: 'take');
+    final WorldResult r = w.completeJob('consultant', score: 0, choice: 'take');
     expect(r.coins, 175);
     expect(r.reason, isNot(contains('Взять заказ')));
     expect(_payout(w).args['choice'], 'test_extra');
@@ -166,7 +183,8 @@ void main() {
     final WorldResult r =
         w.completeJob('consultant', score: 0, choice: 'heavy');
     ok(r);
-    expect(-r.energy, closeTo(before, 1e-9), reason: 'всё, что было, не больше');
+    expect(-r.energy, closeTo(before, 1e-9),
+        reason: 'всё, что было, не больше');
   });
 
   test('чужой id — отказ job.choice_unknown, ничего не списано', () {
@@ -174,8 +192,7 @@ void main() {
     final int len = w.journal.length;
     final int free = w.snapshot.free;
     final double energy = w.snapshot.energy;
-    final WorldResult r =
-        w.completeJob('consultant', score: 0, choice: 'nope');
+    final WorldResult r = w.completeJob('consultant', score: 0, choice: 'nope');
     expect(r.ok, isFalse);
     expect(r.reasonCode, 'job.choice_unknown');
     expect(w.journal.length, len);
@@ -216,8 +233,7 @@ void main() {
       'items': (_takeOrder['items']! as List<Object?>),
     }));
     expect(w.offer('consultant')!.choice, isNull);
-    final WorldResult r =
-        w.completeJob('consultant', score: 0, choice: 'take');
+    final WorldResult r = w.completeJob('consultant', score: 0, choice: 'take');
     ok(r);
     expect(r.coins, 140);
     expect(_payout(w).args.containsKey('choice'), isFalse);
@@ -270,9 +286,7 @@ void main() {
           all++;
           if (o.choice != null) hit++;
           ok(w.completeJob(o.jobId,
-              variant: o.variant,
-              score: 0,
-              choice: o.choice?.options.last.id));
+              variant: o.variant, score: 0, choice: o.choice?.options.last.id));
         }
         ok(w.sleep());
         if (w.pendingEvent case final PendingEvent e) {

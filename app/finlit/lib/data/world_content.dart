@@ -1547,6 +1547,7 @@ ShiftChoice _shiftChoice(_Node q, double energyScale) {
         payX: o.opt('pay_x')?.number ?? 1,
         energy: (o.opt('energy')?.number ?? 0) * energyScale,
         happiness: o.opt('happiness')?.integer ?? 0,
+        effectHint: o.opt('effect_hint')?.string,
       ),
   ];
   if (options.map((ShiftChoiceOption o) => o.id).toSet().length !=
