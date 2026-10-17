@@ -143,7 +143,9 @@ class FinniBadge extends StatelessWidget {
       key: ValueKey<String>(
         r == null ? 'finni:status' : 'finni:reaction:${r.line}',
       ),
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      // С именем строка шире: имя до 12 знаков — целиком (DEN-25).
+      constraints: BoxConstraints(
+          maxWidth: maxWidth + (r == null && name != null ? 90 : 0)),
       padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 4),
       decoration: BoxDecoration(
         color: WorldColors.panel.withValues(alpha: r == null ? 0.78 : 0.94),
@@ -355,13 +357,15 @@ class _FinniBadgeLayerState extends State<FinniBadgeLayer>
   }
 }
 
-/// «Имя · состояние»: имя одной строкой, длинное — «…»; состояние рядом.
+/// «Имя · состояние»: имя одной строкой по своей ширине (до 170 px, дальше
+/// «…»), состояние — в остатке строки.
 Widget _withName(String? name, Widget status) => name == null
     ? status
     : Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Flexible(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
             child: Text(
               name,
               key: const ValueKey<String>('finni:name'),

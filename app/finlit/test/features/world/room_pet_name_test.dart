@@ -7,8 +7,10 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/test_fonts.dart';
 import '../../support/world_harness.dart';
 
 /// DEN-25, вариант A (ТЗ 2.5.2.2 «имя видно на главном»), за флагом
@@ -54,6 +56,9 @@ Future<void> _settle(WidgetTester tester) async {
 final Finder _name = find.byKey(const ValueKey<String>('finni:name'));
 
 void main() {
+  // Ширина имени меряется настоящим шрифтом приложения, не подстановочным.
+  setUpAll(loadAppFonts);
+
   test('сборка: флаг выключен', () {
     final Map<String, Object?> e =
         jsonDecode(_read('economy.json')) as Map<String, Object?>;
@@ -98,6 +103,10 @@ void main() {
       expect(t.data, 'Константинка');
       expect(t.maxLines, 1);
       expect(t.overflow, TextOverflow.ellipsis);
+      // Имя до 12 знаков — целиком, без «…».
+      expect(tester.renderObject<RenderParagraph>(_name).didExceedMaxLines,
+          isFalse,
+          reason: 'имя в 12 знаков обрезано');
       // Строка состояния рядом не пропала.
       expect(
           find.byKey(const ValueKey<String>('finni:status')), findsOneWidget);
