@@ -422,6 +422,8 @@ class EconomyContent {
     this.shiftChoicesUi = false,
     this.backgroundMusic = true,
     this.achievements = const <AchievementDef>[],
+    this.achievementsDays = false,
+    this.achievementsDaysItems = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
     required this.transport,
@@ -517,6 +519,11 @@ class EconomyContent {
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
+
+  /// C7 (`achievements_days`): в режиме дней к [achievements] добавляются
+  /// [achievementsDaysItems] — награды под 7 дней и работы.
+  final bool achievementsDays;
+  final List<AchievementDef> achievementsDaysItems;
 
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
@@ -1073,6 +1080,8 @@ EconomyContent _parseEconomy(_Node r) {
         r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
     backgroundMusic: r.opt('audio')?.opt('background_music')?.boolean ?? true,
     achievements: _achievements(r.opt('achievements')),
+    achievementsDays: r.opt('achievements_days')?.boolean ?? false,
+    achievementsDaysItems: _achievements(r.opt('achievements_days_items')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
     transport: transport,
