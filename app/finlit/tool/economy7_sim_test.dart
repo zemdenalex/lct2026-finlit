@@ -8,6 +8,8 @@
 //     смена без ответа, как до 663be31; random — случайный вариант, как ребёнок
 //   SIM_SEED_FROM=0 — первое зерно (порции: 0 и 100 при SIM_SEEDS=100)
 //   SIM_MERGE=a.json,b.json — склеить порции (поле raw) в SIM_OUT, без прогона
+//   SIM_DOG_PRICE=4800 — цена собаки (pet_dog) поверх economy.json, только
+//     в прогоне; «дней до собаки» считается до этой цены
 // Зерно задаёт случайность игрока (оценка смены, выбор работы); случайность
 // мира (события, везение) детерминирована журналом.
 import 'dart:convert';
@@ -27,13 +29,27 @@ String _read(String f) =>
     File('${WorldContentLoader.base}/$f').readAsStringSync();
 int _envInt(String k, int d) => int.parse(Platform.environment[k] ?? '$d');
 
-/// SIM_PROFILE=soft|mid|strict — профиль баланса поверх файла.
+/// Цена собаки: SIM_DOG_PRICE или цена pet_dog из economy.json.
+int get _dogPrice =>
+    _envInt('SIM_DOG_PRICE', _petDog(_economyRaw())['price']! as int);
+
+Map<String, Object?> _economyRaw() =>
+    jsonDecode(_read('economy.json')) as Map<String, Object?>;
+
+Map<String, Object?> _petDog(Map<String, Object?> e) =>
+    ((e['pets']! as Map<String, Object?>)['roster']! as List<Object?>)
+        .cast<Map<String, Object?>>()
+        .singleWhere((Map<String, Object?> p) => p['id'] == 'pet_dog');
+
+/// SIM_PROFILE=soft|mid|strict — профиль баланса поверх файла;
+/// SIM_DOG_PRICE — цена собаки поверх файла (продовые данные не меняются).
 String _economy() {
   final String? p = Platform.environment['SIM_PROFILE'];
-  if (p == null) return _read('economy.json');
-  final Map<String, Object?> e =
-      jsonDecode(_read('economy.json')) as Map<String, Object?>;
-  e['balance_profile'] = p;
+  final String? dog = Platform.environment['SIM_DOG_PRICE'];
+  if (p == null && dog == null) return _read('economy.json');
+  final Map<String, Object?> e = _economyRaw();
+  if (p != null) e['balance_profile'] = p;
+  if (dog != null) _petDog(e)['price'] = int.parse(dog);
   return jsonEncode(e);
 }
 
@@ -162,7 +178,7 @@ class Stats {
   final List<int> bills = <int>[];
   double bedEnergySum = 0;
   int bedN = 0;
-  // По прогону: день, когда «можно купить» рыбку (400) и собаку (3200) —
+  // По прогону: день, когда «можно купить» рыбку (400) и собаку (_dogPrice) —
   // копилка + кошелёк дошли до цены или питомец уже куплен.
   int runDay = 0;
   int? reachFish;
@@ -283,12 +299,14 @@ class Stats {
         'shift_choice_share': shifts == 0 ? 0 : _r(choiceShifts / shifts),
         'choice_money_per_week': weeks == 0 ? 0 : _r(choicePay / weeks),
         'days_to_fish_400': _median(daysFish),
-        'days_to_dog_3200': _median(daysDog),
+        'days_to_dog': _median(daysDog),
         'bill_avg': bills.isEmpty
             ? 0
             : _r(bills.reduce((int a, int b) => a + b) / bills.length),
       };
 }
+
+final int _dog = _dogPrice;
 
 void _morningStats(WorldGame w, Stats st, int prevHappy) {
   final ResourceSnapshot s = w.snapshot;
@@ -297,7 +315,7 @@ void _morningStats(WorldGame w, Stats st, int prevHappy) {
   if (st.reachFish == null && (worth >= 400 || s.owned.contains('pet_fish'))) {
     st.reachFish = st.runDay;
   }
-  if (st.reachDog == null && (worth >= 3200 || s.owned.contains('pet_dog'))) {
+  if (st.reachDog == null && (worth >= _dog || s.owned.contains('pet_dog'))) {
     st.reachDog = st.runDay;
   }
   if (s.hungry) st.hungryMornings++;
@@ -445,6 +463,8 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
 void main() {
   test('economy 7d sim', () {
     final WorldConfig cfg = _config();
+    // Переопределение цены дошло до движка, а не только до порога.
+    expect(cfg.pets.singleWhere((WorldPet p) => p.id == 'pet_dog').price, _dog);
     final int seeds = _envInt('SIM_SEEDS', 10);
     final int from = _envInt('SIM_SEED_FROM', 0);
     final int weeks = _envInt('SIM_WEEKS', 10);
@@ -462,6 +482,7 @@ void main() {
         'energy_max': cfg.energyMax,
         'pocket': cfg.pocketMoney,
         'profile': Platform.environment['SIM_PROFILE'],
+        'dog_price': _dog,
         'choice': _choiceRandom ? 'random' : 'none',
         'seeds': seeds,
         'seed_from': from,
