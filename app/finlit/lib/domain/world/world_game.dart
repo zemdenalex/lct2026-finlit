@@ -400,19 +400,23 @@ class WorldGame implements World {
   @override
   WeekPhase get phase => _state.phase;
 
-  /// Множитель цены в ⚡ — по 😊 на начало недели (P7).
+  /// 😊, от которого считаются оплата и ⚡ смены: начало недели (P7) или,
+  /// при `day_cycle.mood_pay_daily` в режиме дней, утро этого дня (C6, A).
+  int get _payMood => config.dayCycle.enabled && config.dayCycle.moodPayDaily
+      ? _state.happinessAtDayStart
+      : _state.happinessAtWeekStart;
+
+  /// Множитель цены в ⚡ — по 😊 на начало недели (P7) или утра дня (C6).
   double get _energyMult {
     final double m = 1 -
-        config.energyCostMultPerPoint *
-            (_state.happinessAtWeekStart - config.happinessNeutral);
+        config.energyCostMultPerPoint * (_payMood - config.happinessNeutral);
     return m.clamp(config.energyCostMultMin, config.energyCostMultMax);
   }
 
-  /// Множитель оплаты — по 😊 на начало недели (P7).
+  /// Множитель оплаты — по 😊 на начало недели (P7) или утра дня (C6).
   double get _payMult {
-    final double m = 1 +
-        config.payMultPerPoint *
-            (_state.happinessAtWeekStart - config.happinessNeutral);
+    final double m =
+        1 + config.payMultPerPoint * (_payMood - config.happinessNeutral);
     return m.clamp(config.payMultMin, config.payMultMax);
   }
 

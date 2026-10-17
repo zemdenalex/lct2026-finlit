@@ -387,6 +387,7 @@ class DayCycle {
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
+    this.moodPayDaily = false,
     this.payScale = 1,
     this.homeMealShare = 1,
     this.eventMoneyBase,
@@ -415,6 +416,10 @@ class DayCycle {
   /// ключа — выключено. Домен читает его в одном месте: при включённом
   /// флаге строку везения показывает экран, и в `reason` она не дублируется.
   final bool explainUi;
+
+  /// C6 / DEN-36, вариант A (`mood_pay_daily`): оплата и ⚡ смены — от
+  /// настроения утра **этого дня**, а не начала недели. Выключен — как было.
+  final bool moodPayDaily;
 
   /// Масштаб оплаты смен в режиме дней (профиль баланса): база смены ×
   /// [payScale], вверх до десятка — смен в 7 днях вдвое-втрое больше.

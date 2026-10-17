@@ -30,6 +30,7 @@ class WorldState {
   WorldState._(this.config)
       : happiness = config.happinessStart,
         happinessAtWeekStart = config.happinessStart,
+        happinessAtDayStart = config.happinessStart,
         foodId = config.startFoodId,
         homeId = config.startHomeId,
         rentHomeId = config.startHomeId;
@@ -50,6 +51,10 @@ class WorldState {
   double energy = 0;
   int happiness;
   int happinessAtWeekStart;
+
+  /// 😊 на утро текущего дня (после ночного возврата к нейтральному) —
+  /// для оплаты и ⚡ смены при `day_cycle.mood_pay_daily` (C6, вариант A).
+  int happinessAtDayStart;
 
   // ── рост ──
   int growthPoints = 0;
@@ -416,6 +421,7 @@ class WorldState {
       phase = WeekPhase.planning;
       rentHomeId = homeId;
       happinessAtWeekStart = happiness;
+      happinessAtDayStart = happiness;
       endedBy = null;
       billsPaid = false;
       shiftsThisWeek = 0;
@@ -584,6 +590,8 @@ class WorldState {
       fridge[id] = (fridge[id] ?? 0) + (a['count']! as int);
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
+      // Утро нового дня: 😊 уже с ночным возвратом (запись несёт его сдвиг).
+      happinessAtDayStart = happiness;
       mealsToday = 0;
       shiftsToday = 0;
       eventsShownToday = 0;
