@@ -3,7 +3,13 @@ import 'dart:convert';
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
-    show DayCycle, MoodKind, SleepRule, WorldLesson, WorldLessonChoice;
+    show
+        DayCycle,
+        MoodKind,
+        ShiftLuck,
+        SleepRule,
+        WorldLesson,
+        WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -1462,6 +1468,24 @@ DayCycle _dayCycle(_Node? n) {
             ),
     },
     moodRevert: x('mood_revert', d.moodRevert),
+    luckChance: n.opt('shift_luck')?.opt('chance')?.number ?? 0,
+    luck: <ShiftLuck>[
+      if (n.opt('shift_luck')?.opt('scenarios') case final _Node list)
+        for (final _Node s in list.items)
+          ShiftLuck(
+            id: s['id'].string,
+            job: s['work'].string,
+            good: s['kind'].string == 'good',
+            text: s['text'].string,
+            weight: s.opt('weight')?.number ?? 1,
+            payX: s.opt('pay_x')?.number ?? 1,
+            // ⚡ — до масштаба: × energy_scale.
+            energyBack:
+                (s.opt('energy_back')?.number ?? 0) * x('energy_scale', 1),
+          ),
+    ],
+    eventsPerWeek: n.opt('events_per_week')?.integer,
+    eventEachMorning: n.opt('event_each_morning')?.boolean ?? false,
   );
 }
 
