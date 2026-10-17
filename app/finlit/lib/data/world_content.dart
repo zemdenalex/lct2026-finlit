@@ -1439,6 +1439,7 @@ DayCycle _dayCycle(_Node? n) {
     mealBase: i('satiety_meal_base', d.mealBase),
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
+    explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
     homeMealDaily: n.opt('home_meal_daily')?.boolean ?? d.homeMealDaily,
     maxShiftsPerDay: n.opt('max_shifts_per_day')?.integer,
     maxEventsPerDay: n.opt('max_events_per_day')?.integer,
