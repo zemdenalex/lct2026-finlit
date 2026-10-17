@@ -14,6 +14,7 @@ import 'package:finlit/features/world/world_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/tap_target_guideline.dart';
 import '../../support/world_harness.dart';
 
 /// Объяснения модели «7 дней» (Денис 17.10, `ekonomika-7-dnej-raskladka.md`
@@ -340,6 +341,48 @@ void main() {
       await openSleep(tester, explain: WorldExplain.off);
       expect(find.byKey(const ValueKey<String>('sleep:short')), findsNothing);
       expect(find.byKey(const ValueKey<String>('sleep:more')), findsNothing);
+    });
+  });
+
+  // Защищает: новые кнопки и строки объяснений проходят те же правила
+  // доступности, что остальные экраны (цели 48 dp, подписи у касаемого).
+  // Контраст здесь не проверяется: textContrastGuideline на этих экранах
+  // пропустил бледный текст (проверено мутацией 17.10). Общие тесты доступности гоняют режим «неделя», где
+  // объяснений нет, поэтому здесь — дни. Уронит: кнопка без подписи, цель
+  // меньше 48 dp.
+  group('доступность объяснений', () {
+    /// Правила проверяют только видимое: сначала прокрутить к [key].
+    Future<void> guidelines(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey<String>(key)));
+      await tester.pumpAndSettle();
+      final SemanticsHandle h = tester.ensureSemantics();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(edgeTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      h.dispose();
+    }
+
+    testWidgets('карточка смены с опытом', (WidgetTester tester) async {
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: _dayWorld(luck: <String>[]), textScale: 1.3);
+      expect(find.byKey(const ValueKey<String>('job:offer:xpHow')),
+          findsOneWidget);
+      await guidelines(tester, 'job:offer:xpHow');
+    });
+
+    testWidgets('итог смены с везением и «?» настроения',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: _dayWorld(luck: <String>['cashier_bad_till']),
+          textScale: 1.3);
+      await _playCashier(tester);
+      expect(find.byKey(const ValueKey<String>('job:result:luck')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('job:result:moodWhy')),
+          findsOneWidget);
+      await guidelines(tester, 'job:result:moodWhy');
     });
   });
 }
