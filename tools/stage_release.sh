@@ -137,7 +137,8 @@ OUT="${FINNI_STAGE_ROOT:-stage}/$SHA"
 rm -rf "$OUT"
 mkdir -p "$OUT/demo" "$OUT/eksperty/files"
 
-( cd "$APP" && flutter build web --release --base-href /demo/ --no-wasm-dry-run ) || die "web build failed"
+# MSYS_NO_PATHCONV: Git Bash would turn "/demo/" into "C:/Program Files/Git/demo/" for flutter.bat
+( cd "$APP" && MSYS_NO_PATHCONV=1 flutter build web --release --base-href /demo/ --no-wasm-dry-run ) || die "web build failed"
 cp -r "$APP/build/web/." "$OUT/demo/"
 check_web "$OUT/demo"
 hash_tree "$OUT/demo" > "$OUT/demo.sha256sums"
