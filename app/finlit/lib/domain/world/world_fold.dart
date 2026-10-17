@@ -587,6 +587,10 @@ class WorldState {
       mealsToday = 0;
       shiftsToday = 0;
       eventsShownToday = 0;
+      // Событие без ответа живёт до конца своего дня: утро приносит новое
+      // (DEN-23 «до 1 в день»). Иначе одно непосещённое «!» держало очередь
+      // всю неделю. Повтор не раньше `eventRepeatWeeks` — как у показанного.
+      pendingEventId = null;
       doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
