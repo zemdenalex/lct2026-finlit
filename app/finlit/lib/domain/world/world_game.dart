@@ -1643,7 +1643,9 @@ class WorldGame implements World {
               ? 'Финни переехал! Стипендия за учёбу — ${config.pocketMoney}'
                   '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
-          (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
+          (rec.goal > 0
+              ? ' По игре «Копилка» в копилку ушло ${rec.goal}.'
+              : ''),
       nextStep:
           'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
