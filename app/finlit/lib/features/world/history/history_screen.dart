@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../achievements/achievements_screen.dart';
 import '../home/world_hud.dart';
@@ -252,6 +253,15 @@ class _WeekCard extends StatelessWidget {
   final WeekPlanFact week;
   final int? pendingBill;
 
+  /// Бонус взрослого в неделе (BG-02): монеты при `adult.weekly_bonus`,
+  /// иначе дополнительная смена.
+  static String _parentLine(BuildContext context) {
+    final int coins = context.read<WorldState>().world.parentBonusCoins;
+    return coins > 0
+        ? '💼 от взрослого: +$coins ${Phrases.coinWord(coins)}'
+        : '💼 от взрослого: дополнительная смена';
+  }
+
   @override
   Widget build(BuildContext context) {
     final WeekPlanFact w = week;
@@ -278,7 +288,7 @@ class _WeekCard extends StatelessWidget {
             ? '❗ Событий не было'
             : '❗ События: ${w.events.join(', ')}',
       ),
-      if (w.parentBonus) _line('💼 от взрослого: дополнительная смена'),
+      if (w.parentBonus) _line(_parentLine(context)),
       if (w.goalsReached.isNotEmpty)
         _line('🎉 Цель достигнута: ${w.goalsReached.join(', ')}'),
       _line(goalLine),

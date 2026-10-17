@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/build_info.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../adult/parent_questions.dart' show ChildQuestion, ChildQuestions;
 import '../demo/world_checklist.dart';
@@ -144,6 +145,15 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
     }
   }
 
+  /// Что даёт бонус взрослого (BG-02): монеты при `adult.weekly_bonus`,
+  /// иначе дополнительная смена.
+  static String _bonusWhat(BuildContext context) {
+    final int coins = context.read<WorldState>().world.parentBonusCoins;
+    return coins > 0
+        ? '$coins ${Phrases.coinWord(coins)}'
+        : 'дополнительная смена';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: WorldColors.night,
@@ -166,7 +176,7 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
                   'Раздел для взрослого',
                   'Здесь нет игры: чему учит приложение, общий прогресс без '
                       'оценок, вопросы для разговора дома, бонус — '
-                      'дополнительная смена раз в неделю — и управление '
+                      '${_bonusWhat(context)} раз в неделю — и управление '
                       'данными.\n\nВход — через пример на умножение, чтобы '
                       'ребёнок случайно не сбросил игру.'),
             ),
