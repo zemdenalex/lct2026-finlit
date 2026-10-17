@@ -69,8 +69,8 @@ flutter:
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
     - assets/content/world/
-    # Фоновая мелодия — авторская музыка Насти (lib/core/music.dart).
-    - assets/audio/
+    # Фоновой мелодии в сборке нет (DEN-34, коммит music-off): строка
+    # «- assets/audio/» убрана, флаг audio.background_music = false.
     # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
     # распространять её вместе со шрифтом. Показываются на экране лицензий.
     - assets/fonts/OFL-Onest.txt

@@ -53,9 +53,8 @@ Future<AppState> _booted(WidgetTester tester) async {
 void main() {
   setUp(rootBundle.clear);
 
-  test('сборка: флаг включён; false в json — выключен; нет ключа — включён',
-      () {
-    expect(shippedDayContent.economy.backgroundMusic, isTrue);
+  test('сборка music-off: флаг выключен; нет ключа — включён', () {
+    expect(shippedDayContent.economy.backgroundMusic, isFalse);
     final Map<String, Object?> eco =
         jsonDecode(_read('economy.json')) as Map<String, Object?>;
     eco['audio'] = <String, Object?>{'background_music': false};
