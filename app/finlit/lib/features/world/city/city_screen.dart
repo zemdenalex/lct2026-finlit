@@ -26,6 +26,7 @@ import '../../../core/world_theme.dart';
 import 'city_filler.dart';
 import 'city_geometry.dart';
 import 'city_guide.dart';
+import 'city_walk.dart';
 
 export 'city_geometry.dart' show CityVariant, cityVariant;
 
@@ -83,7 +84,10 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
 /// Москва-Сити ([citySkyline]). Деревня и город — те же семь зданий.
 class CityScreen extends StatefulWidget {
   const CityScreen(
-      {super.key, this.variant = cityVariant, this.guide = cityGuideOn});
+      {super.key,
+      this.variant = cityVariant,
+      this.guide = cityGuideOn,
+      this.smoothWalk});
 
   /// Раскладка карты: A — вертикально, B — как Clash of Clans.
   final CityVariant variant;
@@ -91,6 +95,10 @@ class CityScreen extends StatefulWidget {
   /// Подсказки города ([cityGuideOn], флаг `city.guide`): «Куда идти»,
   /// подписи зданий, зачем здание и почему закрыто, «?» в три фразы.
   final bool guide;
+
+  /// Ходьба с флагом `city.smooth_walk` ([CityWalk]); null — из
+  /// `onboarding.json → city.smooth_walk`.
+  final bool? smoothWalk;
 
   /// Размер карты при 1× варианта по умолчанию: сетка, коробка здания,
   /// место над картой для значков и «!».
@@ -311,8 +319,14 @@ class _CityScreenState extends State<CityScreen> {
     );
   }
 
+  bool get _smooth =>
+      widget.smoothWalk ??
+      context.read<OnboardingScript?>()?.citySmoothWalk ??
+      false;
+
   Widget _map(CityBuilding? ev) => _CityMap(
         geo: _geo,
+        smooth: _smooth,
         focus: _focus,
         go: _go,
         labels: widget.guide,
@@ -618,7 +632,12 @@ class _CityMap extends StatefulWidget {
     this.labels = false,
     this.guideId,
     this.closed = const <String, String?>{},
+    this.smooth = false,
   });
+
+  /// Флаг `city.smooth_walk`: дома — препятствие, скольжение вдоль кромок,
+  /// путь касания в обход домов ([CityWalk]).
+  final bool smooth;
 
   /// «Куда идти» нажата: Финни идёт к зданию (true — потом в событие).
   final ValueListenable<(CityBuilding, bool, int)?> go;
@@ -684,6 +703,14 @@ class _CityMapState extends State<_CityMap>
       reg?.building(id, variant: widget.stage.name);
 
   CityGeometry get _geo => widget.geo;
+
+  /// Ходьба с флагом `city.smooth_walk` — на ту же геометрию.
+  CityWalk? _cwFor;
+  CityWalk get _cw =>
+      identical(_cwFor?.geo, _geo) ? _cwFor! : (_cwFor = CityWalk(_geo));
+
+  /// Точки поворота текущего пути (px карты при 1×), без последней.
+  List<Offset> _via = const <Offset>[];
 
   /// У какого здания стоит Финни: выходит из дома, потом — где был.
   CityBuilding _at = cityBuildings.first;
@@ -875,9 +902,12 @@ class _CityMapState extends State<_CityMap>
     final Offset from = _free ?? _stand(_at);
     final Offset d = dir * (_speed * seconds);
     Offset to = from + d;
-    // Стоит у края земли (у крайнего здания) — ходить можно, лишь бы шаг
-    // вёл на землю или вдоль неё; вне земли шаг не делается.
-    if (_geo.onGround(from)) {
+    if (widget.smooth) {
+      // Мимо домов, вдоль косых кромок; шаг не длиннее CityWalk.maxStep.
+      to = _cw.step(from, d);
+    } else if (_geo.onGround(from)) {
+      // Стоит у края земли (у крайнего здания) — ходить можно, лишь бы шаг
+      // вёл на землю или вдоль неё; вне земли шаг не делается.
       if (!_geo.onGround(to)) to = from + Offset(d.dx, 0);
       if (!_geo.onGround(to)) to = from + Offset(0, d.dy);
       if (!_geo.onGround(to)) to = from;
@@ -915,7 +945,58 @@ class _CityMapState extends State<_CityMap>
 
   /// Где Финни стоит у здания (ноги, px карты при 1×): на улице справа от
   /// его переднего угла, чуть ближе к зрителю — перед зданием, не за ним.
-  Offset _stand(CityBuilding b) => _anchor(b) + Offset(_geo.tileW * 0.26, 2);
+  /// С флагом `city.smooth_walk` — дверь [CityWalk.door]: всегда на земле
+  /// (у Магазина — слева от угла).
+  Offset _stand(CityBuilding b) => widget.smooth
+      ? _cw.door(b.id)
+      : _anchor(b) + Offset(_geo.tileW * 0.26, 2);
+
+  /// Время пути длиной [length] px — в тех же пределах, что от здания к
+  /// зданию.
+  Duration _walkTimeFor(double length) {
+    final double t = length / _geo.base.width;
+    return Duration(
+        milliseconds:
+            (_walkMinMs + (_walkMaxMs - _walkMinMs) * t.clamp(0.0, 1.0))
+                .round());
+  }
+
+  /// Тап по зданию с флагом: от того места, где Финни стоит на самом деле,
+  /// по пути в обход домов к двери; уже у двери — сразу экран.
+  Future<void> _walkSmooth(CityBuilding b, void Function() arrive) async {
+    final Offset from = _free ?? _stand(_at);
+    final Offset door = _stand(b);
+    final List<Offset> path = _cw.route(from, door);
+    final Duration walk =
+        context.motion(_walkTimeFor(CityWalk.length(from, path)));
+    if (_free != null) widget.onNear(null);
+    if ((door - from).distance < 1 || walk == Duration.zero) {
+      setState(() {
+        _free = null;
+        _at = b;
+        _walk = Duration.zero;
+        _via = const <Offset>[];
+      });
+      return arrive();
+    }
+    setState(() {
+      _free = null;
+      _at = b;
+      _walk = walk;
+      _via = path.sublist(0, path.length - 1);
+      _walking = true;
+    });
+    _follow(door, animate: true);
+    await Future<void>.delayed(walk);
+    if (!mounted) return;
+    setState(() {
+      _walking = false;
+      _walk = Duration.zero;
+      _via = const <Offset>[];
+    });
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    arrive();
+  }
 
   /// Тап по зданию на карте: Финни идёт туда, потом экран здания ([event]
   /// — экран события этого здания). «Анимации» выкл. или Финни уже там —
@@ -923,6 +1004,7 @@ class _CityMapState extends State<_CityMap>
   Future<void> _walkTo(CityBuilding b, {bool event = false}) async {
     void arrive() => event ? widget.onEvent(b) : widget.onOpen(b);
     if (_walking) return;
+    if (widget.smooth) return _walkSmooth(b, arrive);
     final Duration walk = context.motion(_walkTime(_at, b));
     if (_free != null) {
       // Водили джойстиком — от этой точки Финни идёт к зданию.
@@ -1127,6 +1209,9 @@ class _CityMapState extends State<_CityMap>
               key: const ValueKey<String>('city:finni'),
               at: feet * k,
               duration: _free != null ? Duration.zero : _walk,
+              via: _free != null || _via.isEmpty
+                  ? const <Offset>[]
+                  : <Offset>[for (final Offset p in _via) p * k],
               bob: 2.0 * k,
               builder: (bool walking) => IgnorePointer(
                 child: ExcludeSemantics(
