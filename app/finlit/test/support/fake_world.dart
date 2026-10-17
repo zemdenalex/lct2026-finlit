@@ -174,6 +174,11 @@ class FakeWorld implements World {
   /// Что куплено и на какой неделе.
   final Map<String, int> _owned = <String, int>{};
 
+  /// Вещи комнаты и их места на сетке — правила у домена те же
+  /// ([roomPlaceBlock]).
+  final Set<String> _roomOwned = <String>{};
+  final Map<String, RoomCell> _roomPlaced = <String, RoomCell>{};
+
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
   final Map<String, int> _shiftsByJob = <String, int>{};
@@ -386,6 +391,8 @@ class FakeWorld implements World {
         snacksThisWeek: _snacksThisWeek,
         mealsThisWeek: _mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        roomOwned: Set<String>.unmodifiable(_roomOwned),
+        roomPlaced: Map<String, RoomCell>.unmodifiable(_roomPlaced),
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -721,6 +728,21 @@ class FakeWorld implements World {
         return _offerFor(job).blockReason;
       case WorldAction.buy:
         return _buyBlock(key);
+      case WorldAction.buyRoomItem:
+        if (_phase != WeekPhase.living) return _phaseBlock('buy');
+        final RoomItemSpec? it = config.room.item(key);
+        if (it == null) {
+          return BlockReason('buy.unknown', 'Такого в магазине нет: $key.');
+        }
+        if (_roomOwned.contains(key)) {
+          return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        }
+        if (_want + _free < it.price) {
+          return BlockReason(
+              'buy.short', 'Не хватает ${it.price - _want - _free}.',
+              nextStep: 'Смена на работе или подождать неделю');
+        }
+        return null;
       case WorldAction.leisure:
         return _leisureBlock(key);
       case WorldAction.sleep:
@@ -1693,6 +1715,61 @@ class FakeWorld implements World {
   }
 
   @override
+  RoomCatalog get room => config.room;
+
+  @override
+  WorldResult buyRoomItem(String itemId) {
+    final BlockReason? block = canDo(WorldAction.buyRoomItem, id: itemId);
+    if (block != null) return block.refusal;
+    final RoomItemSpec it = config.room.item(itemId)!;
+    _payFromWantThenFree(it.price);
+    _week?.purchases
+        .add(WeekItem(id: itemId, title: it.name, amount: it.price));
+    _roomOwned.add(itemId);
+    final int before = _happiness;
+    _happiness = (_happiness + config.room.happinessOnce).clamp(0, 100);
+    _write(WorldLedgerKind.roomItemBought, '${it.name} за ${it.price}');
+    return WorldResult(
+      ok: true,
+      reasonCode: 'buy.room_item',
+      reason: 'Куплено: ${it.name}. Поставить вещь можно в комнате.',
+      coins: -it.price,
+      happiness: _happiness - before,
+    );
+  }
+
+  @override
+  BlockReason? canPlaceRoomItem(String itemId, int x, int y) =>
+      roomPlaceBlock(config.room, itemId, x, y,
+          owned: _roomOwned, placed: _roomPlaced);
+
+  @override
+  WorldResult placeRoomItem(String itemId, int x, int y) {
+    final BlockReason? block = canPlaceRoomItem(itemId, x, y);
+    if (block != null) return block.refusal;
+    _roomPlaced[itemId] = (x: x, y: y);
+    _write(WorldLedgerKind.roomItemPlaced, '$itemId → $x, $y');
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.placed',
+        reason: '${config.room.item(itemId)!.name} — на новом месте.');
+  }
+
+  @override
+  WorldResult removeRoomItem(String itemId) {
+    if (_roomPlaced.remove(itemId) == null) {
+      return const WorldResult.refused(
+          'room.not_placed', 'Эта вещь сейчас не стоит в комнате.');
+    }
+    _write(WorldLedgerKind.roomItemRemoved, itemId);
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.removed',
+        reason: 'Вещь убрана: ${config.room.item(itemId)?.name ?? itemId}. '
+            'Её можно поставить снова.');
+  }
+
+  @override
   WorldResult leisure(String kind) {
     final BlockReason? block = canDo(WorldAction.leisure, id: kind);
     if (block != null) return block.refusal;
@@ -1722,8 +1799,9 @@ class FakeWorld implements World {
 
   // Ежедневные дела модели дней — в фейке нет (прежняя неделя).
   @override
-  WorldResult stockFridge(String foodId, int count) => const WorldResult.refused(
-      'feature.off', 'Скоро: это дело ещё не открыто.');
+  WorldResult stockFridge(String foodId, int count) =>
+      const WorldResult.refused(
+          'feature.off', 'Скоро: это дело ещё не открыто.');
 
   @override
   WorldResult restAtHome() => const WorldResult.refused(

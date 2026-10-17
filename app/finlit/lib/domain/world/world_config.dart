@@ -13,6 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'achievements.dart';
+import 'room_grid.dart';
 import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
@@ -490,6 +491,7 @@ class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
     this.achievements = const <AchievementDef>[],
+    this.room = RoomCatalog.empty,
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -630,6 +632,9 @@ class WorldConfig {
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;
+
+  /// Вещи и сетка комнаты (`room_items.json`) и флаг `room.customize`.
+  final RoomCatalog room;
   int get daysPerWeek => dayCycle.daysPerWeek;
   int get satietyStart => dayCycle.satietyStart;
 

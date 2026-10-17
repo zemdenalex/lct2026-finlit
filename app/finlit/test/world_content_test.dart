@@ -354,6 +354,7 @@ const List<String> _files = <String>[
   'economy.json',
   'jobs.json',
   'events.json',
+  'room_items.json',
 ];
 
 const Object _remove = Object();

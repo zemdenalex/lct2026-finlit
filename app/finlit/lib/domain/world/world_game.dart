@@ -1384,6 +1384,8 @@ class WorldGame implements World {
         return _offerFor(job).blockReason;
       case WorldAction.buy:
         return _buyBlock(key);
+      case WorldAction.buyRoomItem:
+        return _roomBuyBlock(key);
       case WorldAction.leisure:
         return _leisureBlock(key);
       case WorldAction.sleep:
@@ -1451,12 +1453,28 @@ class WorldGame implements World {
     if (_state.owned.containsKey(itemId)) {
       return const BlockReason('buy.owned', 'Это у Финни уже есть.');
     }
-    if (_fromWantThenFree(price) == null) {
-      return BlockReason(
+    return _wantShortBlock(price);
+  }
+
+  /// Вещь не по карману из ХОЧУ и заработка — общее у вещей, декора и
+  /// вещей комнаты.
+  BlockReason? _wantShortBlock(int price) => _fromWantThenFree(price) == null
+      ? BlockReason(
           'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
-          nextStep: 'Смена на работе или подождать неделю');
+          nextStep: 'Смена на работе или подождать неделю')
+      : null;
+
+  /// Вещь комнаты: те же фаза, «уже есть» и «не хватает», что у [buy].
+  BlockReason? _roomBuyBlock(String itemId) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('buy');
+    final RoomItemSpec? it = config.room.item(itemId);
+    if (it == null) {
+      return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
-    return null;
+    if (_state.roomOwned.containsKey(itemId)) {
+      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+    }
+    return _wantShortBlock(it.price);
   }
 
   /// Почему сейчас нельзя поесть [foodId]: фаза → блюдо → приёмы недели →
@@ -1996,6 +2014,7 @@ class WorldGame implements World {
       config.home(id)?.title ??
       config.cloth(id)?.title ??
       config.decorItem(id)?.title ??
+      config.room.item(id)?.name ??
       (id == config.snackId ? 'Перекус' : id);
 
   int _priceOf(String id) =>
@@ -2005,6 +2024,7 @@ class WorldGame implements World {
       config.home(id)?.price ??
       config.cloth(id)?.price ??
       config.decorItem(id)?.price ??
+      config.room.item(id)?.price ??
       (id == config.snackId ? config.snackPrice : 0);
 
   /// Разбивка цены на ХОЧУ, затем заработок. null — не хватает.
@@ -2097,6 +2117,63 @@ class WorldGame implements World {
       coins: -price,
       happiness: dh,
     );
+  }
+
+  @override
+  RoomCatalog get room => config.room;
+
+  @override
+  WorldResult buyRoomItem(String itemId) {
+    final BlockReason? block = canDo(WorldAction.buyRoomItem, id: itemId);
+    if (block != null) return block.refusal;
+    final RoomItemSpec it = config.room.item(itemId)!;
+    final ({int want, int free}) pay = _fromWantThenFree(it.price)!;
+    final int dh = _happinessDelta(config.room.happinessOnce);
+    _write(WorldLedgerKind.roomItemBought, 'buy.room_item',
+        want: -pay.want,
+        free: -pay.free,
+        happiness: dh,
+        args: <String, Object?>{'itemId': itemId, 'price': it.price});
+    return WorldResult(
+      ok: true,
+      reasonCode: 'buy.room_item',
+      reason: 'Куплено: ${it.name}. Поставить вещь можно в комнате.',
+      coins: -it.price,
+      happiness: dh,
+    );
+  }
+
+  @override
+  BlockReason? canPlaceRoomItem(String itemId, int x, int y) =>
+      roomPlaceBlock(config.room, itemId, x, y,
+          owned: _state.roomOwned.keys, placed: _state.roomPlaced);
+
+  @override
+  WorldResult placeRoomItem(String itemId, int x, int y) {
+    final BlockReason? block = canPlaceRoomItem(itemId, x, y);
+    if (block != null) return block.refusal;
+    if (_state.roomPlaced[itemId] != (x: x, y: y)) {
+      _write(WorldLedgerKind.roomItemPlaced, 'room.placed',
+          args: <String, Object?>{'itemId': itemId, 'x': x, 'y': y});
+    }
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.placed',
+        reason: '${config.room.item(itemId)!.name} — на новом месте.');
+  }
+
+  @override
+  WorldResult removeRoomItem(String itemId) {
+    if (!_state.roomPlaced.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'room.not_placed', 'Эта вещь сейчас не стоит в комнате.');
+    }
+    _write(WorldLedgerKind.roomItemRemoved, 'room.removed',
+        args: <String, Object?>{'itemId': itemId});
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.removed',
+        reason: 'Вещь убрана: ${_titleOf(itemId)}. Её можно поставить снова.');
   }
 
   @override

@@ -133,7 +133,9 @@ List<WeekPlanFact> foldWeekHistory(
       if (foodId is String && names.treat(foodId)) t.treats += price;
     } else if (k == LedgerKind.periodClosed) {
       t.billsPaid = true;
-    } else if (k == LedgerKind.purchase || k == WorldLedgerKind.itemOwned) {
+    } else if (k == LedgerKind.purchase ||
+        k == WorldLedgerKind.itemOwned ||
+        k == WorldLedgerKind.roomItemBought) {
       t.wantSpent += out;
       final String id = a['itemId']! as String;
       t.purchases.add(WeekItem(

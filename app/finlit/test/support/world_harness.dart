@@ -41,6 +41,7 @@ final WorldContent shippedContent = WorldContent.parse(
   economy: weekMode(_readContent('economy.json')),
   jobs: _readContent('jobs.json'),
   events: _readContent('events.json'),
+  roomItems: _readContent('room_items.json'),
 );
 
 final WorldConfig contentConfig = worldConfigFromContent(shippedContent);
@@ -52,6 +53,7 @@ final WorldContent shippedDayContent = WorldContent.parse(
   economy: _readContent('economy.json'),
   jobs: _readContent('jobs.json'),
   events: _readContent('events.json'),
+  roomItems: _readContent('room_items.json'),
 );
 
 final WorldConfig contentDayConfig = worldConfigFromContent(shippedDayContent);

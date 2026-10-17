@@ -634,6 +634,11 @@ class RoomScene extends StatelessWidget {
     this.petId,
     this.petAwake = false,
     this.decorIds = const <String>[],
+    this.room = RoomCatalog.empty,
+    this.roomPlaced = const <String, RoomCell>{},
+    this.gridEdit = false,
+    this.gridOk = const <RoomCell>{},
+    this.onCellTap,
     this.onFinniTap,
     this.onPetTap,
     this.onBedTap,
@@ -670,6 +675,23 @@ class RoomScene extends StatelessWidget {
   /// Декор в комнате ([decorToShow]): картинка из реестра, нет арта —
   /// значок-заглушка на подоконнике.
   final List<String> decorIds;
+
+  /// Кастомизация комнаты (`room_items.json`): сетка и вещи. Флаг
+  /// выключен — ни вещей на сетке, ни сетки.
+  final RoomCatalog room;
+
+  /// Где стоят вещи комнаты: id → левый верхний угол на сетке.
+  final Map<String, RoomCell> roomPlaced;
+
+  /// Режим «Расставить»: поверх комнаты видна сетка, клетки нажимаются.
+  final bool gridEdit;
+
+  /// Клетки, куда выбранную вещь можно поставить (левым верхним углом) —
+  /// подсвечены.
+  final Set<RoomCell> gridOk;
+
+  /// Нажата клетка сетки ([gridEdit]).
+  final void Function(int x, int y)? onCellTap;
   final VoidCallback? onFinniTap;
   final VoidCallback? onPetTap;
 
@@ -1204,6 +1226,11 @@ class RoomScene extends StatelessWidget {
                 ),
               for (final String id in decorIds)
                 _decor(id, slots, k, at, reg?.item(id), onScreen),
+              // Вещи комнаты на сетке (кастомизация, флаг room.customize).
+              if (room.enabled)
+                for (final MapEntry<String, RoomCell> e in roomPlaced.entries)
+                  if (room.item(e.key) case final RoomItemSpec it)
+                    _roomItem(it, e.value, room.grid, slots, onScreen),
               // Раскладка: каждый предмет с действием — зона касания; порядок
               // слотов — от младшего к старшему (копилка поверх тумбы).
               if (lay != null) ...<Widget>[
@@ -1288,6 +1315,22 @@ class RoomScene extends StatelessWidget {
               // комнаты. TalkBack его не читает второй раз: имя уже в
               // подписи самого Финни.
               if (showName && !camera) namePlate,
+              // Сетка режима «Расставить» — поверх всего: Финни в этом
+              // режиме не ходит, касание получает клетка.
+              if (room.enabled && gridEdit)
+                for (int y = 0; y < room.grid.rows; y++)
+                  for (int x = 0; x < room.grid.cols; x++)
+                    if (room.grid.typeAt(x, y) case final RoomSlotType t)
+                      _GridCell(
+                        key: ValueKey<String>('room:cell:$x:$y'),
+                        rect: onScreen(roomCellRect(room.grid, slots, x, y)),
+                        x: x,
+                        y: y,
+                        type: t,
+                        ok: gridOk.contains((x: x, y: y)),
+                        busy: roomBusy(room, roomPlaced).contains((x: x, y: y)),
+                        onTap: onCellTap,
+                      ),
             ],
           ),
         ),
@@ -1497,6 +1540,116 @@ class _NamePlate extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Клетка ([x], [y]) сетки комнаты в px фона.
+Rect roomCellRect(RoomGrid g, RoomSlots slots, int x, int y) {
+  final double sw = slots.size.width, sh = slots.size.height;
+  return Rect.fromLTWH((g.originX + x * g.cell) * sw,
+      (g.originY + y * g.cell) * sh, g.cell * sw, g.cell * sh);
+}
+
+/// Клетки, занятые поставленными вещами.
+Set<RoomCell> roomBusy(RoomCatalog room, Map<String, RoomCell> placed) =>
+    <RoomCell>{
+      for (final MapEntry<String, RoomCell> e in placed.entries)
+        if (room.item(e.key) case final RoomItemSpec it)
+          ...room.grid.footprint(e.value.x, e.value.y, it.w, it.h),
+    };
+
+/// Вещь комнаты на сетке: картинка по низу своих клеток. Вещь на полу
+/// может быть выше клеток (на полклетки вверх) — шкаф стоит, а не лежит.
+Widget _roomItem(RoomItemSpec it, RoomCell at, RoomGrid g, RoomSlots slots,
+    Rect Function(Rect) onScreen) {
+  final Rect a = roomCellRect(g, slots, at.x, at.y);
+  final Rect b = roomCellRect(g, slots, at.x + it.w - 1, at.y + it.h - 1);
+  Rect r = a.expandToInclude(b);
+  if (it.slot == RoomSlotType.floor) {
+    r = Rect.fromLTRB(r.left, r.top - a.height / 2, r.right, r.bottom);
+  }
+  return Positioned.fromRect(
+    key: ValueKey<String>('room:item:${it.id}'),
+    rect: onScreen(r).deflate(2),
+    child: IgnorePointer(
+      child: ExcludeSemantics(
+        child: Image.asset(
+          it.sprite,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Клетка сетки в режиме «Расставить»: можно поставить выбранную вещь —
+/// зелёная с галочкой; занята — штриховой рамкой; прочие — тонкой рамкой.
+/// Не только цвет: у подходящей клетки значок, у TalkBack — слова.
+class _GridCell extends StatelessWidget {
+  const _GridCell({
+    super.key,
+    required this.rect,
+    required this.x,
+    required this.y,
+    required this.type,
+    required this.ok,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final Rect rect;
+  final int x, y;
+  final RoomSlotType type;
+  final bool ok;
+  final bool busy;
+  final void Function(int x, int y)? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final String kind = switch (type) {
+      RoomSlotType.floor => 'пол',
+      RoomSlotType.wall => 'стена',
+      RoomSlotType.table => 'стол',
+    };
+    final String state = ok
+        ? 'можно поставить'
+        : busy
+            ? 'занято'
+            : 'сюда нельзя';
+    return Positioned.fromRect(
+      rect: rect.deflate(1),
+      child: Semantics(
+        button: true,
+        label: 'Клетка, ряд ${y + 1}, место ${x + 1}: $kind, $state',
+        excludeSemantics: true,
+        onTap: onTap == null ? null : () => onTap!(x, y),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap == null ? null : () => onTap!(x, y),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ok
+                  ? const Color(0x5546C27A)
+                  : busy
+                      ? const Color(0x22000000)
+                      : const Color(0x14FFFFFF),
+              border: Border.all(
+                  color: ok ? const Color(0xFF46C27A) : const Color(0x99FFFFFF),
+                  width: ok ? 3 : 1),
+              borderRadius: BorderRadius.circular(Radii.chip),
+            ),
+            child: ok
+                ? const Center(
+                    child: Icon(Icons.add_rounded,
+                        size: 24, color: Color(0xFFFFFFFF)))
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Вещь на своём месте: картинка в коробке по долям высоты фона.
