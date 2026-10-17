@@ -1,4 +1,5 @@
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
@@ -74,5 +75,37 @@ void main() {
     expect(find.byKey(const ValueKey<String>('hud:daytime')), findsNothing);
     expect(find.byKey(const ValueKey<String>('finni:fed')), findsNothing);
     expect(find.byKey(const ValueKey<String>('hud:happiness')), findsOneWidget);
+  });
+
+  // Защищает: после дела, которое двигает настроение (смена, еда, отдых),
+  // у числа в HUD на 3 с видно «+N / −N» (модель 7 дней, Денис 17.10).
+  // Уронит: HUD без значка (обёртку убрали), значок с неверным знаком или
+  // не исчезает.
+  testWidgets('настроение ±: значок сдвига у числа и через 3 с пропадает',
+      (WidgetTester tester) async {
+    final WorldGame w = contentDayWorld()..startWeek();
+    ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+    late WorldState ws;
+    await tester.runAsync(() async {
+      ws = await pumpWorldScreen(tester, const RoomScreen(), world: w);
+    });
+    await _settle(tester);
+    const ValueKey<String> badge = ValueKey<String>('hud:happiness:delta');
+    expect(find.byKey(badge), findsNothing, reason: 'при входе значка нет');
+    final WorldFood tasty =
+        w.config.foods.firstWhere((WorldFood f) => f.happiness > 0);
+    final int before = w.snapshot.happiness;
+    ok(ws.act((World x) => x.eat(tasty.id)));
+    await tester.pump();
+    final int d = w.snapshot.happiness - before;
+    expect(d, greaterThan(0));
+    expect(
+        tester
+            .widget<Text>(find.descendant(
+                of: find.byKey(badge), matching: find.byType(Text)))
+            .data,
+        '+$d');
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(badge), findsNothing);
   });
 }

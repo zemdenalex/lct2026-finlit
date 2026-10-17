@@ -108,7 +108,8 @@ class _PlanSheetState extends State<_PlanSheet> {
                 (int v) => need = v),
             row(Pic.heart, 'Хочу', WorldColors.wants, want,
                 (int v) => want = v),
-            row(Pic.jar, 'Копилка', WorldColors.goal, goal, (int v) => goal = v),
+            row(Pic.jar, 'Копилка', WorldColors.goal, goal,
+                (int v) => goal = v),
             const SizedBox(height: Gap.xs),
             Text(
               rest > 0

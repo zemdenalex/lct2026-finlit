@@ -7,6 +7,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import 'day_energy_looks.dart';
 import 'hud_chips.dart';
+import 'hud_delta.dart';
 import 'world_hud.dart';
 
 /// Верхняя плашка комнаты (Денис 29.09: «объединение 2 и 3, одна плашка, но с
@@ -148,18 +149,24 @@ class HudStrip extends StatelessWidget {
                       Expanded(
                         // «настроение» — самое длинное слово полосы.
                         flex: 5,
-                        child: _StripValue(
-                          key: const ValueKey<String>('hud:happiness'),
-                          icon: _icon('hud_smile', Pic.smile, WorldColors.mood),
-                          value: '${s.happiness}',
-                          word: 'настроение',
-                          fill: s.happiness / 100,
-                          color: WorldColors.mood,
-                          semantic: 'Настроение: ${s.happiness} из 100',
-                          onTap: () => WorldHud.hintMood(
-                            context,
-                            mood: s.happiness,
-                            reason: s.moodReason.text,
+                        // Сдвиг настроения «+2 / −3» на 3 с (модель 7 дней).
+                        child: HudDelta(
+                          value: s.happiness,
+                          deltaKey: 'hud:happiness:delta',
+                          child: _StripValue(
+                            key: const ValueKey<String>('hud:happiness'),
+                            icon:
+                                _icon('hud_smile', Pic.smile, WorldColors.mood),
+                            value: '${s.happiness}',
+                            word: 'настроение',
+                            fill: s.happiness / 100,
+                            color: WorldColors.mood,
+                            semantic: 'Настроение: ${s.happiness} из 100',
+                            onTap: () => WorldHud.hintMood(
+                              context,
+                              mood: s.happiness,
+                              reason: s.moodReason.text,
+                            ),
                           ),
                         ),
                       ),

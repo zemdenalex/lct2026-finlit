@@ -12,6 +12,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/world_game.dart';
 import '../world_layout.dart';
+import 'hud_delta.dart';
 import '../world_state.dart';
 
 /// Верхняя строка ресурсов нового мира: 💰 доступно · 🐷 накоплено ·
@@ -189,6 +190,11 @@ class WorldHud extends StatelessWidget {
       semantic: 'Настроение: ${s.happiness} из 100',
       onTap: () => hintMood(context, mood: s.happiness),
     );
+    // Сдвиг настроения «+2 / −3» на 3 с — виден на итоге смены (7 дней).
+    final Widget mood = HudDelta(
+        value: s.happiness,
+        deltaKey: 'hud:happiness:delta',
+        child: happinessMeter);
     // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
     // осталась высота. Портрет — две строки, как раньше.
     final Widget content = WorldLayout.isLandscape(context)
@@ -200,7 +206,7 @@ class WorldHud extends StatelessWidget {
               Expanded(flex: 4, child: coins),
               Expanded(flex: 3, child: energyMeter),
               const SizedBox(width: Gap.sm),
-              Expanded(flex: 3, child: happinessMeter),
+              Expanded(flex: 3, child: mood),
               if (trailing != null) trailing!,
             ],
           )
@@ -217,7 +223,7 @@ class WorldHud extends StatelessWidget {
                 children: <Widget>[
                   Expanded(child: energyMeter),
                   const SizedBox(width: Gap.sm),
-                  Expanded(child: happinessMeter),
+                  Expanded(child: mood),
                 ],
               ),
             ],
