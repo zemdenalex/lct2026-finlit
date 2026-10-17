@@ -37,7 +37,7 @@ void main() {
       final String base = '${look.name}-${sz.key}';
       if (only.isNotEmpty && !base.contains(only)) continue;
       testWidgets(base, (WidgetTester tester) async {
-        final WorldGame w = contentWorld(
+        final WorldGame w = contentDayWorld(
             onboarding:
                 const OnboardingProgress(step: OnboardingProgress.stepDone));
         if (w.phase != WeekPhase.living) ok(w.startWeek());
