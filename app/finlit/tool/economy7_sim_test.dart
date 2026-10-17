@@ -3,7 +3,11 @@
 // Запуск (из app/finlit): flutter test tool/economy7_sim_test.dart
 //   SIM_SEEDS=200  зёрен на стратегию (по умолчанию 10 — быстро)
 //   SIM_WEEKS=10   недель
-//   SIM_OUT=путь.json — сводка в файл
+//   SIM_OUT=путь.json — сводка в файл (пишется после каждой стратегии)
+//   SIM_CHOICE=none|random — мини-решения в смене: none (по умолчанию) —
+//     смена без ответа, как до 663be31; random — случайный вариант, как ребёнок
+//   SIM_SEED_FROM=0 — первое зерно (порции: 0 и 100 при SIM_SEEDS=100)
+//   SIM_MERGE=a.json,b.json — склеить порции (поле raw) в SIM_OUT, без прогона
 // Зерно задаёт случайность игрока (оценка смены, выбор работы); случайность
 // мира (события, везение) детерминирована журналом.
 import 'dart:convert';
@@ -38,6 +42,27 @@ WorldConfig _config() => worldConfigFromContent(WorldContent.parse(
       jobs: _read('jobs.json'),
       events: _read('events.json'),
     ));
+
+/// Мини-решение в смене (SIM_CHOICE=random): ответ — случайный вариант.
+/// Перехватывает и смены автопилота («правильный» не передаёт choice).
+bool get _choiceRandom => Platform.environment['SIM_CHOICE'] == 'random';
+math.Random _choiceRng = math.Random(0);
+
+class _ChildWorld extends WorldGame {
+  _ChildWorld({required super.config});
+
+  @override
+  WorldResult completeJob(String jobId,
+      {String? variant, required double score, String? choice}) {
+    String? c = choice;
+    if (c == null && _choiceRandom) {
+      // offer() не пишет в журнал — тот же вопрос, что возьмёт completeJob.
+      final ShiftChoice? q = offer(jobId, variant: variant)?.choice;
+      if (q != null) c = q.options[_choiceRng.nextInt(q.options.length)].id;
+    }
+    return super.completeJob(jobId, variant: variant, score: score, choice: c);
+  }
+}
 
 /// Что стратегия делает в течение одного дня (до «Спать»).
 typedef DayPlan = void Function(WorldGame w, math.Random rng);
@@ -147,6 +172,76 @@ class Stats {
   int shiftIncome = 0;
   int eventMoney = 0;
   int familyMoney = 0;
+  int shifts = 0;
+  int choiceShifts = 0;
+  int choicePay = 0;
+
+  /// Всё, из чего считается сводка, — чтобы порции склеивались точно
+  /// (медиану из медиан не получить).
+  Map<String, Object?> toRaw() => <String, Object?>{
+        'shiftsPerDay': <String, int>{
+          for (final MapEntry<int, int> e in shiftsPerDay.entries)
+            '${e.key}': e.value,
+        },
+        'days': days,
+        'hungryMornings': hungryMornings,
+        'weeks': weeks,
+        'familyWeeks': familyWeeks,
+        'minHappy': minHappy,
+        'maxHappy': maxHappy,
+        'swingSum': swingSum,
+        'swingN': swingN,
+        'finalSavings': finalSavings,
+        'finalStage': finalStage,
+        'runs': runs,
+        'week1Earned': week1Earned,
+        'bills': bills,
+        'bedEnergySum': bedEnergySum,
+        'bedN': bedN,
+        'daysFish': daysFish,
+        'daysDog': daysDog,
+        'shiftIncome': shiftIncome,
+        'eventMoney': eventMoney,
+        'familyMoney': familyMoney,
+        'shifts': shifts,
+        'choiceShifts': choiceShifts,
+        'choicePay': choicePay,
+      };
+
+  void addRaw(Map<String, Object?> r) {
+    int i(String k) => (r[k]! as num).toInt();
+    double d(String k) => (r[k]! as num).toDouble();
+    List<int?> l(String k) => (r[k]! as List<Object?>)
+        .map((Object? x) => (x as num?)?.toInt())
+        .toList();
+    (r['shiftsPerDay']! as Map<String, Object?>).forEach((String k, Object? v) {
+      final int n = int.parse(k);
+      shiftsPerDay[n] = (shiftsPerDay[n] ?? 0) + (v! as num).toInt();
+    });
+    days += i('days');
+    hungryMornings += i('hungryMornings');
+    weeks += i('weeks');
+    familyWeeks += i('familyWeeks');
+    minHappy = math.min(minHappy, i('minHappy'));
+    maxHappy = math.max(maxHappy, i('maxHappy'));
+    swingSum += d('swingSum');
+    swingN += i('swingN');
+    finalSavings += i('finalSavings');
+    finalStage += i('finalStage');
+    runs += i('runs');
+    week1Earned.addAll(l('week1Earned').whereType<int>());
+    bills.addAll(l('bills').whereType<int>());
+    bedEnergySum += d('bedEnergySum');
+    bedN += i('bedN');
+    daysFish.addAll(l('daysFish'));
+    daysDog.addAll(l('daysDog'));
+    shiftIncome += i('shiftIncome');
+    eventMoney += i('eventMoney');
+    familyMoney += i('familyMoney');
+    shifts += i('shifts');
+    choiceShifts += i('choiceShifts');
+    choicePay += i('choicePay');
+  }
 
   static Object? _median(List<int?> xs) {
     final List<int> got = xs.whereType<int>().toList()..sort();
@@ -156,35 +251,42 @@ class Stats {
     };
   }
 
+  // Округление до 1e-4: суммы double в порциях складываются в другом
+  // порядке — без него склейка отличалась бы в 15-м знаке.
+  static double _r(num x) => (x * 10000).roundToDouble() / 10000;
+
   Map<String, Object?> toJson() => <String, Object?>{
         'runs': runs,
         'days': days,
         'shifts_per_day': <String, double>{
           for (final int k in (shiftsPerDay.keys.toList()..sort()))
-            '$k': shiftsPerDay[k]! / days,
+            '$k': _r(shiftsPerDay[k]! / days),
         },
-        'avg_shifts_per_day': shiftsPerDay.entries
+        'avg_shifts_per_day': _r(shiftsPerDay.entries
                 .fold(0, (int a, MapEntry<int, int> e) => a + e.key * e.value) /
-            days,
-        'hungry_morning_share': hungryMornings / days,
-        'family_help_week_share': familyWeeks / weeks,
+            days),
+        'hungry_morning_share': _r(hungryMornings / days),
+        'family_help_week_share': _r(familyWeeks / weeks),
         'happiness_min': minHappy,
         'happiness_max': maxHappy,
-        'happiness_daily_swing_avg': swingN == 0 ? 0 : swingSum / swingN,
-        'bed_energy_avg': bedN == 0 ? 0 : bedEnergySum / bedN,
-        'avg_final_savings': finalSavings / runs,
-        'avg_final_stage': finalStage / runs,
+        'happiness_daily_swing_avg': swingN == 0 ? 0 : _r(swingSum / swingN),
+        'bed_energy_avg': bedN == 0 ? 0 : _r(bedEnergySum / bedN),
+        'avg_final_savings': _r(finalSavings / runs),
+        'avg_final_stage': _r(finalStage / runs),
         'week1_earned_avg': week1Earned.isEmpty
             ? 0
-            : week1Earned.reduce((int a, int b) => a + b) / week1Earned.length,
-        'shift_income_per_week': weeks == 0 ? 0 : shiftIncome / weeks,
-        'event_money_per_week': weeks == 0 ? 0 : eventMoney / weeks,
-        'family_money_per_week': weeks == 0 ? 0 : familyMoney / weeks,
+            : _r(week1Earned.reduce((int a, int b) => a + b) /
+                week1Earned.length),
+        'shift_income_per_week': weeks == 0 ? 0 : _r(shiftIncome / weeks),
+        'event_money_per_week': weeks == 0 ? 0 : _r(eventMoney / weeks),
+        'family_money_per_week': weeks == 0 ? 0 : _r(familyMoney / weeks),
+        'shift_choice_share': shifts == 0 ? 0 : _r(choiceShifts / shifts),
+        'choice_money_per_week': weeks == 0 ? 0 : _r(choicePay / weeks),
         'days_to_fish_400': _median(daysFish),
         'days_to_dog_3200': _median(daysDog),
         'bill_avg': bills.isEmpty
             ? 0
-            : bills.reduce((int a, int b) => a + b) / bills.length,
+            : _r(bills.reduce((int a, int b) => a + b) / bills.length),
       };
 }
 
@@ -208,7 +310,8 @@ void _morningStats(WorldGame w, Stats st, int prevHappy) {
 void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   final math.Random rng = math.Random(seed);
   _eventRng = math.Random(seed * 31 + 7);
-  final WorldGame w = WorldGame(config: cfg);
+  _choiceRng = math.Random(seed * 53 + 11);
+  final WorldGame w = _ChildWorld(config: cfg);
   st.runs++;
   st.runDay = 0;
   st.reachFish = null;
@@ -314,7 +417,12 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   st.daysFish.add(st.reachFish);
   st.daysDog.add(st.reachDog);
   for (final WorldEntry e in w.journal) {
-    if (e.kind == WorldLedgerKind.jobPayout) st.shiftIncome += e.free;
+    if (e.kind == WorldLedgerKind.jobPayout) {
+      st.shiftIncome += e.free;
+      st.shifts++;
+      if (e.args['choice'] != null) st.choiceShifts++;
+      st.choicePay += (e.args['choicePay'] as num?)?.toInt() ?? 0;
+    }
     if (e.kind == WorldLedgerKind.eventChoice) {
       st.eventMoney += e.need + e.want + e.goal + e.free;
     }
@@ -338,34 +446,73 @@ void main() {
   test('economy 7d sim', () {
     final WorldConfig cfg = _config();
     final int seeds = _envInt('SIM_SEEDS', 10);
+    final int from = _envInt('SIM_SEED_FROM', 0);
     final int weeks = _envInt('SIM_WEEKS', 10);
+    final String? path = Platform.environment['SIM_OUT'];
+    final String? merge = Platform.environment['SIM_MERGE'];
+    const List<String> names = <String>[
+      'correct',
+      'spender',
+      'hoarder',
+      'lazy'
+    ];
     final Map<String, Object?> out = <String, Object?>{
       'params': <String, Object?>{
         'days': cfg.daysPerWeek,
         'energy_max': cfg.energyMax,
         'pocket': cfg.pocketMoney,
         'profile': Platform.environment['SIM_PROFILE'],
+        'choice': _choiceRandom ? 'random' : 'none',
         'seeds': seeds,
+        'seed_from': from,
         'weeks': weeks,
       },
     };
-    for (final String name in <String>[
-      'correct',
-      'spender',
-      'hoarder',
-      'lazy'
-    ]) {
+    final Map<String, Object?> raw = <String, Object?>{};
+    void write() {
+      out['raw'] = raw;
+      if (path != null) {
+        File(path)
+            .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(out));
+      }
+    }
+
+    if (merge != null) {
+      // Склейка порций: params — первой порции, зёрна — сумма.
+      final List<Map<String, Object?>> parts = <Map<String, Object?>>[
+        for (final String f in merge.split(','))
+          jsonDecode(File(f).readAsStringSync()) as Map<String, Object?>,
+      ];
+      int total = 0;
+      for (final Map<String, Object?> p in parts) {
+        total += (p['params']! as Map<String, Object?>)['seeds']! as int;
+      }
+      out['params'] = <String, Object?>{
+        ...parts.first['params']! as Map<String, Object?>,
+        'seeds': total,
+        'merged': merge.split(','),
+      };
+      for (final String name in names) {
+        final Stats st = Stats();
+        for (final Map<String, Object?> p in parts) {
+          st.addRaw((p['raw']! as Map<String, Object?>)[name]!
+              as Map<String, Object?>);
+        }
+        out[name] = st.toJson();
+        raw[name] = st.toRaw();
+      }
+      write();
+      return;
+    }
+    for (final String name in names) {
       final Stats st = Stats();
-      for (int s = 0; s < seeds; s++) {
+      for (int s = from; s < from + seeds; s++) {
         runStrategy(cfg, name, s, weeks, st);
       }
       out[name] = st.toJson();
+      raw[name] = st.toRaw();
       stdout.writeln('$name: ${jsonEncode(st.toJson())}');
-    }
-    final String? path = Platform.environment['SIM_OUT'];
-    if (path != null) {
-      File(path)
-          .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(out));
+      write();
     }
   }, timeout: Timeout.none);
 }
