@@ -525,6 +525,10 @@ class FakeWorld implements World {
   @override
   bool get parentBonusThisWeek => _parentBonusThisWeek;
 
+  /// Тестовый мир — бонус прежний, «+1 смена».
+  @override
+  int get parentBonusCoins => 0;
+
   @override
   WorldResult parentExtraShift() {
     final BlockReason? block = canDo(WorldAction.parentBonus);

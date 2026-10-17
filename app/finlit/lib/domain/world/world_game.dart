@@ -541,6 +541,10 @@ class WorldGame implements World {
   bool get parentBonusThisWeek => _state.parentBonusThisWeek;
 
   @override
+  int get parentBonusCoins =>
+      config.adultWeeklyBonus ? config.adultWeeklyBonusCoins : 0;
+
+  @override
   WorldResult parentExtraShift() {
     final BlockReason? block = canDo(WorldAction.parentBonus);
     if (block != null) return block.refusal;
