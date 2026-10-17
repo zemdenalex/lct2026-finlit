@@ -37,6 +37,21 @@ const ShiftChoice _gift = ShiftChoice(
   ],
 );
 
+const ShiftChoice _hinted = ShiftChoice(
+  id: 'test_hinted',
+  work: 'dog_walker',
+  question: 'Соседка просит выгулять и её собаку.',
+  options: <ShiftChoiceOption>[
+    ShiftChoiceOption(
+        id: 'two',
+        label: 'Взять вторую собаку',
+        effectHint: 'больше монет, меньше сил',
+        payX: 1.5,
+        energy: 2),
+    ShiftChoiceOption(id: 'no', label: 'Отказаться', effectHint: 'как обычно'),
+  ],
+);
+
 const ShiftChoice _rain = ShiftChoice(
   id: 'test_rain',
   work: 'dog_walker',
@@ -230,7 +245,34 @@ void main() {
       expect(find.byKey(const ValueKey<String>('game:placeholder:do')),
           findsNothing);
       expect(_texts(tester, 'job:choice:question'), _rain.question);
+      expect(_texts(tester, 'job:choice:changed'), 'Вопрос изменился');
       expect(w.sent, isEmpty);
+    });
+
+    // Ревью front-choices (finni 17.10): подсказка словами не заменяет
+    // числа — на кнопке и то и другое, TalkBack читает подпись, слова и
+    // последствия словами. Уронит: подсказка снова вместо значков или
+    // TalkBack без чисел.
+    testWidgets('подсказка словами и значки вместе; TalkBack — всё словами',
+        (WidgetTester tester) async {
+      final _AskingWorld w = _askingWorld()..question = _hinted;
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      expect(
+          tester
+              .widget<Text>(find.descendant(
+                  of: find.byKey(const ValueKey<String>('job:choice:two')),
+                  matching:
+                      find.byKey(const ValueKey<String>('job:choice:hint'))))
+              .data,
+          'больше монет, меньше сил');
+      expect(_picText(tester, 'job:choice:two'), contains('−2 ⚡'));
+      final String said = tester
+          .getSemantics(find.byKey(const ValueKey<String>('job:choice:two')))
+          .label;
+      expect(
+          said, startsWith('Взять вторую собаку. больше монет, меньше сил.'));
+      expect(said, contains('силы −2'));
+      expect(said, isNot(contains('⚡')));
     });
 
     testWidgets('вопрос сменился во время игры — смена без ответа, без отказа',

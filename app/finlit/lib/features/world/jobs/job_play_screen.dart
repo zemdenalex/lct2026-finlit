@@ -61,6 +61,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// Мини-решение, показанное на карточке, и выбранный вариант (null —
   /// вопроса не было). Ответ уходит в `completeJob(choice:)`.
   ShiftChoice? _shownChoice;
+
+  /// Нажали вариант старого вопроса — мир его уже сменил: над новым
+  /// вопросом одна строка, почему кнопки другие (ревью front-choices).
+  bool _choiceChanged = false;
   ShiftChoiceOption? _chosen;
 
   /// Итог урока после смены (критерии ночи §4).
@@ -129,7 +133,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // начинать: ответ на старый вопрос мир бы не принял.
     if (question != null &&
         (args == null || _liveChoice(ws, args)?.id != question.id)) {
-      setState(() {});
+      setState(() => _choiceChanged = true);
       return;
     }
     setState(() {
@@ -428,6 +432,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           _Note(icon: Icons.lock_rounded, text: why),
         ],
         if (!termsLeft) const SizedBox(height: Gap.md),
+        if (question != null && _choiceChanged) ...<Widget>[
+          const Text('Вопрос изменился',
+              key: ValueKey<String>('job:choice:changed'),
+              style: TextStyle(fontSize: 16, color: WorldColors.gold)),
+          const SizedBox(height: Gap.xs),
+        ],
         if (question != null)
           ShiftChoiceBlock(
             offer: offer,

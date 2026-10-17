@@ -13,7 +13,8 @@ import 'mini_games.dart' show gameText;
 /// [JobOffer.pay]; ответ уходит в `completeJob(choice:)`.
 
 /// Заголовок блока вопроса.
-const String shiftChoiceHeading = 'По пути';
+// Нейтрально для любой работы и без рода (ревью front-choices, finni 17.10).
+const String shiftChoiceHeading = 'Что сделаешь?';
 
 /// Строка под вопросом: выбор и есть начало смены.
 const String shiftChoicePrompt = 'Выбери — и смена начнётся.';
@@ -40,6 +41,19 @@ String shiftChoiceEffects(JobOffer offer, ShiftChoiceOption option) {
   ].join(' · ');
 }
 
+/// Последствия только значками со знаком, без чисел: «+💰 · −⚡ · +😊» —
+/// для альбомной при крупном шрифте, где числа рядом со словами не влезают
+/// без прокрутки (ревью front-choices: значки не убирать совсем).
+String shiftChoiceSigns(JobOffer offer, ShiftChoiceOption option) {
+  final int coins = shiftChoicePayDelta(offer, option);
+  final double e = option.energy;
+  return <String>[
+    if (coins != 0) '${coins > 0 ? '+' : '−'}💰',
+    if (energyShown(e.abs()) != '0') '${e < 0 ? '+' : '−'}⚡',
+    if (option.happiness != 0) '${option.happiness > 0 ? '+' : '−'}😊',
+  ].join(' ');
+}
+
 /// Те же последствия словами для TalkBack (правило 4А Насти: «монеты»,
 /// «силы»; именительный падеж — без согласования с числом).
 String shiftChoiceSpoken(JobOffer offer, ShiftChoiceOption option) {
@@ -58,11 +72,9 @@ String shiftChoiceSpoken(JobOffer offer, ShiftChoiceOption option) {
   return '${s[0].toUpperCase()}${s.substring(1)}.';
 }
 
-/// Подсказка варианта словами («больше монет, но меньше сил») — поле
-/// `effectHint` вносит front2 (ветка `final/texts-choices`). До слияния его
-/// в домене нет: здесь null, и кнопка показывает последствия числами.
-/// После слияния — вернуть `option.effectHint`.
-String? shiftChoiceHint(ShiftChoiceOption option) => null;
+/// Подсказка варианта словами («больше монет, но меньше сил») — из
+/// контента (`effect_hint`, ветка texts-choices); нет — null.
+String? shiftChoiceHint(ShiftChoiceOption option) => option.effectHint;
 
 /// Блок вопроса на карточке смены: заголовок, вопрос и кнопки вариантов.
 /// Нажатие на вариант начинает смену ([onPick]).
@@ -125,7 +137,12 @@ class ShiftChoiceBlock extends StatelessWidget {
             key: ValueKey<String>('job:choice:${o.id}'),
             label: o.label,
             hint: hintOf(o),
-            effects: shiftChoiceEffects(offer, o),
+            // Альбомная со словами: значки без чисел — в одну строку со
+            // словами; числа читает TalkBack и показывает портрет.
+            effects: land && hintOf(o) != null
+                ? shiftChoiceSigns(offer, o)
+                : shiftChoiceEffects(offer, o),
+            inline: land,
             spoken: shiftChoiceSpoken(offer, o),
             minHeight: land ? 48 : TapSize.min,
             onPressed: () => onPick(o),
@@ -137,9 +154,10 @@ class ShiftChoiceBlock extends StatelessWidget {
   }
 }
 
-/// Кнопка варианта: подпись и под ней мелко подсказка словами ([hint]) или,
-/// если её нет, последствия значками ([effects]). TalkBack читает подпись и
-/// подсказку или последствия словами ([spoken]).
+/// Кнопка варианта: подпись, под ней подсказка словами ([hint]) и
+/// последствия значками ([effects]) — слова не заменяют точных чисел
+/// (ревью front-choices). TalkBack читает подпись, подсказку и последствия
+/// словами ([spoken]).
 class ShiftChoiceButton extends StatelessWidget {
   const ShiftChoiceButton({
     super.key,
@@ -149,7 +167,11 @@ class ShiftChoiceButton extends StatelessWidget {
     required this.onPressed,
     this.hint,
     this.minHeight = TapSize.min,
+    this.inline = false,
   });
+
+  /// Подсказка и значки одной строкой (альбомная: высота дороже).
+  final bool inline;
 
   /// Высота не меньше: 56 dp, в альбомной — 48 (минимум ТЗ).
   final double minHeight;
@@ -163,20 +185,34 @@ class ShiftChoiceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? h = hint == null || hint!.trim().isEmpty ? null : hint;
-    final String sub = h ?? effects;
-    final String said = h ?? spoken;
-    const TextStyle subStyle = TextStyle(
-      fontSize: 16,
-      height: 1.25,
+    final String said = <String>[
+      if (h != null) h.endsWith('.') ? h : '$h.',
+      if (spoken.isNotEmpty) spoken,
+    ].join(' ');
+    final Widget labelText = Text(
+      label,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: WorldColors.text,
+      ),
+    );
+    // Альбомная: подсказка словами и значки в 14 sp (порог текста) —
+    // иначе при шрифте 1,3 варианты уходят под край без прокрутки.
+    final TextStyle subStyle = TextStyle(
+      fontSize: inline ? 14 : 16,
+      height: inline ? 1.15 : 1.25,
       color: WorldColors.textSoft,
     );
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: Size.fromHeight(minHeight),
         alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(
+        // Альбомная: поля тоньше — три варианта с подсказками без
+        // прокрутки при шрифте 1,3 (высота 48 dp остаётся минимумом).
+        padding: EdgeInsets.symmetric(
           horizontal: Gap.md,
-          vertical: Gap.xs,
+          vertical: inline ? 2 : Gap.xs,
         ),
         side: const BorderSide(color: WorldColors.needs, width: 2),
       ),
@@ -188,22 +224,36 @@ class ShiftChoiceButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: WorldColors.text,
-              ),
-            ),
-            if (sub.isNotEmpty)
-              h != null
-                  ? Text(
-                      h,
-                      key: const ValueKey<String>('job:choice:hint'),
-                      style: subStyle,
-                    )
-                  : PicText(sub, style: subStyle),
+            if (inline && h != null && effects.isNotEmpty)
+              // Альбомная: значки — справа в строке подписи, подсказка —
+              // строкой ниже: высота как у кнопки без значков.
+              Row(
+                children: <Widget>[
+                  Flexible(child: labelText),
+                  const SizedBox(width: Gap.sm),
+                  PicText(effects,
+                      key: const ValueKey<String>('job:choice:effects'),
+                      style: subStyle),
+                ],
+              )
+            else
+              labelText,
+            if (inline && h != null)
+              Text(h,
+                  key: const ValueKey<String>('job:choice:hint'),
+                  style: subStyle)
+            else ...<Widget>[
+              if (h != null)
+                Text(
+                  h,
+                  key: const ValueKey<String>('job:choice:hint'),
+                  style: subStyle,
+                ),
+              if (effects.isNotEmpty)
+                PicText(effects,
+                    key: const ValueKey<String>('job:choice:effects'),
+                    style: subStyle),
+            ],
           ],
         ),
       ),
