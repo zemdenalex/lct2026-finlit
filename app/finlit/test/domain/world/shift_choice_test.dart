@@ -125,6 +125,32 @@ void main() {
     expect(_payout(plain).args.containsKey('choice'), isFalse);
   });
 
+  // Экран с explain_ui сам рисует строку ответа по args.choice (front3): в
+  // reason её нет, иначе фраза читается дважды. Уронит: подпись варианта
+  // снова в reason или пропали id в журнале.
+  test('explain_ui: ответа нет в reason, id вопроса и варианта — в журнале',
+      () {
+    final Map<String, Object?> eco =
+        jsonDecode(_read('economy.json')) as Map<String, Object?>;
+    eco['day_cycle'] = <String, Object?>{
+      ...(eco['day_cycle']! as Map<String, Object?>),
+      'shift_luck': <String, Object?>{'chance': 0, 'scenarios': <Object?>[]},
+      'shift_choices': _takeOrder,
+      'explain_ui': true,
+    };
+    final WorldGame w = _living(worldConfigFromContent(WorldContent.parse(
+      economy: jsonEncode(eco),
+      jobs: _read('jobs.json'),
+      events: _read('events.json'),
+    )));
+    final WorldResult r =
+        w.completeJob('consultant', score: 0, choice: 'take');
+    expect(r.coins, 175);
+    expect(r.reason, isNot(contains('Взять заказ')));
+    expect(_payout(w).args['choice'], 'test_extra');
+    expect(_payout(w).args['choiceOption'], 'take');
+  });
+
   test('⚡ варианта — не больше, чем осталось после смены', () {
     final WorldConfig c = _withChoices(<String, Object?>{
       'chance': 1,
