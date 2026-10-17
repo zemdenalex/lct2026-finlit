@@ -365,6 +365,8 @@ class WorldGame implements World {
           'morningEnergy': m.energy,
         });
     _breakfastFromFridge();
+    // DEN-23: событие — до одного в день, каждое утро (если есть подходящее).
+    if (config.dayCycle.eventEachMorning) _maybeShowEvent(weekOpening: true);
     final String hungry =
         m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
     return WorldResult(
@@ -763,7 +765,13 @@ class WorldGame implements World {
     final List<WorldEventSpec> all = config.events;
     final int n = all.length;
     if (n == 0) return const <WorldEventSpec>[];
-    final int start = (math.max(1, _state.weekNo) - 1) % n;
+    // Дни: круг сдвигается каждый день, а не раз в неделю.
+    final int slot = config.dayCycle.enabled
+        ? (math.max(1, _state.weekNo) - 1) * config.daysPerWeek +
+            _state.dayInWeek -
+            1
+        : math.max(1, _state.weekNo) - 1;
+    final int start = slot % n;
     final List<WorldEventSpec> ring = <WorldEventSpec>[
       for (int i = 0; i < n; i++) all[(start + i) % n],
     ];
@@ -800,6 +808,41 @@ class WorldGame implements World {
   }
 
   int _pocketShare(double x) => (config.pocketMoney * x).round();
+
+  /// Перемешивание зерна (финализатор murmur3): соседние номера записей
+  /// дают несвязанные зёрна.
+  static int _mix32(int v) {
+    int x = (v + 0x9e3779b9) & 0xffffffff;
+    x ^= x >> 16;
+    x = (x * 0x85ebca6b) & 0xffffffff;
+    x ^= x >> 13;
+    x = (x * 0xc2b2ae35) & 0xffffffff;
+    x ^= x >> 16;
+    return x & 0x7fffffff;
+  }
+
+  /// Сценарий везения смены [jobId] или null. Детерминирован: зерно — номер
+  /// записи журнала, как у симуляций событий; перезапуск из журнала даёт тот
+  /// же итог (эффект записан в `jobPayout`).
+  ShiftLuck? _shiftLuck(String jobId) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || dc.luckChance <= 0) return null;
+    final List<ShiftLuck> pool =
+        dc.luck.where((ShiftLuck l) => l.job == jobId).toList();
+    if (pool.isEmpty) return null;
+    // Перемешать зерно: у math.Random с соседними малыми зёрнами первые
+    // значения коррелируют (доля сценариев выходила 0,21 вместо 0,35).
+    final math.Random rng = math.Random(_mix32(_journal.length));
+    if (rng.nextDouble() >= dc.luckChance) return null;
+    final double total =
+        pool.fold(0.0, (double a, ShiftLuck l) => a + l.weight);
+    double r = rng.nextDouble() * total;
+    for (final ShiftLuck l in pool) {
+      r -= l.weight;
+      if (r < 0) return l;
+    }
+    return pool.last;
+  }
 
   int _eventBuyPrice(EventEffects f) =>
       (_priceOf(f.buy!) * (1 - f.discount)).round();
@@ -1734,12 +1777,16 @@ class WorldGame implements World {
     final double s = score.clamp(0.0, 1.0);
     final bool good = o.isGoodScore(s);
     final int bonus = o.bonusFor(s);
-    final int pay = o.pay + bonus;
     final double extra = good
         ? math.max(
             0.0, math.min(o.goodEnergyExtra, _state.energy - o.energyCost))
         : 0.0;
-    final double spent = roundEnergy(o.energyCost + extra);
+    final ShiftLuck? luck = _shiftLuck(jobId);
+    // Везение: оплата × pay_x вверх до монеты, ⚡ назад — не больше потраченного.
+    final int luckPay = luck == null ? 0 : ceilPay(o.pay * luck.payX) - o.pay;
+    final int pay = o.pay + bonus + luckPay;
+    final double spent = roundEnergy(
+        math.max(0.0, o.energyCost + extra - (luck?.energyBack ?? 0)));
     final WorldJob job = config.job(jobId, variant)!;
     // Тип работы (DEN-18): финансы Финни нравятся — интересная финансовая
     // радует, нудная огорчает, нудная без финансов — сильно.
@@ -1768,6 +1815,8 @@ class WorldGame implements World {
           'score': score,
           'good': good,
           if (mood != null) 'mood': job.moodKind,
+          if (luck != null) 'luck': luck.id,
+          if (luckPay != 0) 'luckPay': luckPay,
           if (credit != null) 'tool': credit.tool,
           if (credit != null) 'premium': credit.premium,
         });
@@ -1780,8 +1829,13 @@ class WorldGame implements World {
             '$now сверх работы без него — больше, чем он стоил ($price).';
       }
     }
-    final String tail =
-        (mood == null ? '' : ' ${mood.text}') + paidBack + _afterEnergySpent();
+    final String lucky = luck == null
+        ? ''
+        : ' ${luck.text}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
+    final String tail = lucky +
+        (mood == null ? '' : ' ${mood.text}') +
+        paidBack +
+        _afterEnergySpent();
     _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,

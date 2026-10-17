@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
+import '../achievements/achievements_screen.dart';
 import '../home/world_hud.dart';
 import '../review/plan_fact_view.dart';
 import '../review/week_review_screen.dart';
@@ -24,7 +25,13 @@ import 'parent_share.dart';
 ///
 /// Альбомная: прогресс слева узкой колонкой, недели справа списком.
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({
+    super.key,
+    this.showAchievements = achievementsScreenEnabled,
+  });
+
+  /// Кнопка «Награды» (экран наград за флагом).
+  final bool showAchievements;
 
   void _back(BuildContext context) {
     final NavigatorState nav = Navigator.of(context);
@@ -73,6 +80,18 @@ class HistoryScreen extends StatelessWidget {
           catalog: ws.world.catalog,
         ),
         const SizedBox(height: Gap.sm),
+        if (showAchievements) ...<Widget>[
+          OutlinedButton(
+            key: const ValueKey<String>('history:achievements'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const WorldTheme(child: AchievementsScreen()),
+              ),
+            ),
+            child: const PicText('🏆 Награды'),
+          ),
+          const SizedBox(height: Gap.sm),
+        ],
         LearnedPanel(learning: ws.world.learning),
       ],
     );

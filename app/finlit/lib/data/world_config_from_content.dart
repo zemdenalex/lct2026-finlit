@@ -148,6 +148,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     goalReachedBonus: e.goalReachedBonus,
     petsHappinessCap: e.petsHappinessTotalCap,
     dayCycle: e.dayCycle,
+    eventsPerWeekMax: dc.enabled ? dc.eventsPerWeek ?? 2 : 2,
     achievements: e.achievements,
     petTapHappiness: e.petDailyTouchHappiness,
     finniPetHappiness: e.finniPetHappiness,

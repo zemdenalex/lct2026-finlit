@@ -313,6 +313,30 @@ double experiencePayMult(
 /// каждый пункт опыта был виден сразу.
 int ceilPay(double pay) => (pay - 1e-9).ceil();
 
+/// Везение или невезение на смене (Денис, DEN-23, 17.10): «плохой клиент»,
+/// «чистый код», «отпустили пораньше». Сценарий выпадает с вероятностью
+/// [DayCycle.luckChance], среди сценариев работы — по [weight]. Оплата ×
+/// [payX] (вверх до монеты), [energyBack] ⚡ возвращается. Текст — front2.
+class ShiftLuck {
+  const ShiftLuck({
+    required this.id,
+    required this.job,
+    required this.good,
+    required this.text,
+    this.weight = 1,
+    this.payX = 1,
+    this.energyBack = 0,
+  });
+
+  final String id;
+  final String job;
+  final bool good;
+  final String text;
+  final double weight;
+  final double payX;
+  final double energyBack;
+}
+
 /// Настроение от типа работы (DEN-18): сдвиг 😊 за смену и строка итога.
 class MoodKind {
   const MoodKind({required this.happiness, required this.text});
@@ -351,7 +375,24 @@ class DayCycle {
     this.maxShiftsPerJobPerWeek,
     this.moodKinds = const <String, MoodKind>{},
     this.moodRevert = 0,
+    this.luckChance = 0,
+    this.luck = const <ShiftLuck>[],
+    this.eventsPerWeek,
+    this.eventEachMorning = false,
   });
+
+  /// Вероятность сценария везения/невезения на смене; 0 — выключено.
+  /// Возврат ⚡ в [luck] — уже в единицах цен (× `energy_scale` при разборе).
+  final double luckChance;
+  final List<ShiftLuck> luck;
+
+  /// Событий за неделю не больше (режим дней; DEN-23 «побольше»); `null` —
+  /// общий предел [WorldConfig.eventsPerWeekMax].
+  final int? eventsPerWeek;
+
+  /// Каждое утро — попытка показать событие (до 1 в день с
+  /// [maxEventsPerDay]); иначе — только в начале недели и реактивные.
+  final bool eventEachMorning;
 
   /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
   final Map<String, MoodKind> moodKinds;
