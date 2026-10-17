@@ -534,6 +534,17 @@ class WorldGame implements World {
   @override
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
 
+  @override
+  int? xpStage(String jobId) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.xpStages || !dc.xpStageJobs.contains(jobId)) {
+      return null;
+    }
+    final int open =
+        dc.xpStageMin.where((int m) => _state.experience >= m).length;
+    return math.max(1, open);
+  }
+
   /// Бонус взрослого (ТЗ 2.5.12.3): 1 на неделе, когда он открыт, иначе 0.
   int get _parentExtra => _state.parentBonusThisWeek ? 1 : 0;
 
@@ -1904,6 +1915,7 @@ class WorldGame implements World {
           if (opt != null) 'choiceOption': opt.id,
           if (choicePay != 0) 'choicePay': choicePay,
           if (credit != null) 'tool': credit.tool,
+          if (xpStage(jobId) case final int stage) 'stage': stage,
           if (credit != null) 'premium': credit.premium,
         });
     String paidBack = '';

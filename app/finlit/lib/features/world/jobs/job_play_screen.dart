@@ -91,6 +91,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   int _round = 0;
 
+  /// Ступень сложности на начало смены (C2, `day_cycle.xp_stages`); null —
+  /// у работы ступеней нет.
+  int? _xpStage;
+
   JobPlayArgs? get _args {
     if (widget.args != null) return widget.args;
     final Object? a = ModalRoute.of(context)?.settings.arguments;
@@ -141,6 +145,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       _shownChoice = question;
       _chosen = option;
       _round = JobPlayScreen.roundFor(ws.snapshot);
+      _xpStage = args == null ? null : ws.world.xpStage(args.jobId);
       _stage = _Stage.play;
     });
   }
@@ -264,7 +269,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               context,
               MiniGameArgs(
                 jobId: args!.jobId,
-                games: context.read<JobGames>(),
+                games: context.read<JobGames>().forStage(_xpStage),
                 variant: args.variant,
                 round: _round,
                 onDone: (double s) => _finish(args, s),
@@ -419,6 +424,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             value: '${offer.shiftsLeft}',
           ),
         ..._xpExplain(context),
+        ..._xpStageLine(context, ws, args),
         if (termsLeft) ...<Widget>[
           const SizedBox(height: Gap.sm),
           terms,
@@ -456,6 +462,25 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           ),
       ],
     );
+  }
+
+  /// «Ступень 2: …» (C2): какая ступень сложности откроется в смене. Текст —
+  /// `explain.json → explain.xp_stage_title` (заглушка, пишет front), `{n}` —
+  /// номер ступени.
+  List<Widget> _xpStageLine(
+      BuildContext context, WorldState ws, JobPlayArgs? args) {
+    final int? stage = args == null ? null : ws.world.xpStage(args.jobId);
+    if (stage == null) return const <Widget>[];
+    final String title =
+        WorldExplain.of(context).texts['xp_stage_title'] ?? 'Ступень {n}';
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: Gap.xs),
+        child: Text(title.replaceAll('{n}', '$stage'),
+            key: const ValueKey<String>('job:offer:stage'),
+            style: gameText(context)),
+      ),
+    ];
   }
 
   /// Опыт одной строкой и «Как это считается» (модель 7 дней, флаг

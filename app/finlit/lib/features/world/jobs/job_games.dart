@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../data/world_content.dart' show UniversityContent;
+import '../../../data/world_content.dart' show UniversityContent, mergeJobStage;
 
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
@@ -29,7 +29,8 @@ class JobGames {
     required this.programmer,
     this.university = UniversityContent.empty,
     this.shiftChoicesUi = false,
-  });
+    Map<String, Map<String, Object?>>? raw,
+  }) : _raw = raw;
 
   /// [jobs] — `jobs.json → jobs` по id профессии; [university] —
   /// `jobs.json → university` (карточки вуза на доске).
@@ -51,7 +52,27 @@ class JobGames {
       programmer: ProgrammerContent.fromData(of('programmer')),
       university: university,
       shiftChoicesUi: shiftChoicesUi,
+      raw: jobs,
     );
+  }
+
+  /// Поля `jobs.json → jobs` как пришли — из них [forStage] собирает ступени.
+  final Map<String, Map<String, Object?>>? _raw;
+
+  /// Содержание игр на ступени [stage] (C2): у работ с `stages` поля
+  /// `stages[stage − 1]` ложатся поверх базовых; ступень 1 и null — базовое
+  /// содержание как есть. Ступеней в файле меньше — берётся последняя.
+  JobGames forStage(int? stage) {
+    final Map<String, Map<String, Object?>>? raw = _raw;
+    if (stage == null || stage <= 1 || raw == null) return this;
+    return JobGames.fromData(<String, Map<String, Object?>>{
+      for (final MapEntry<String, Map<String, Object?>> e in raw.entries)
+        e.key: switch (e.value['stages']) {
+          final List<Object?> s when s.isNotEmpty => mergeJobStage(e.value,
+              s[(stage - 1).clamp(0, s.length - 1)]! as Map<String, Object?>),
+          _ => e.value,
+        },
+    }, university: university, shiftChoicesUi: shiftChoicesUi);
   }
 
   /// Вуз Финни: почему открыты финансовые работы и советы с источниками.
