@@ -18,7 +18,8 @@ import '../../support/world_harness.dart' show weekMode;
 /// (флаг ничего не меняет), берётся до ночного возврата, флаг действует в
 /// «неделе» или включён в сборке. Почему не ловят прежние: тесты P7 считают
 /// множитель от начала недели, а `mood_kind_test` — только сдвиг 😊.
-Future<WorldGame> _world({bool daily = true, bool week = false}) =>
+Future<WorldGame> _world(
+        {bool daily = true, bool week = false, double? revert}) =>
     openWorldGame(
         read: (String p) async {
           final String s = await File(p).readAsString();
@@ -27,6 +28,7 @@ Future<WorldGame> _world({bool daily = true, bool week = false}) =>
           e['day_cycle'] = <String, Object?>{
             ...(e['day_cycle']! as Map<String, Object?>),
             'mood_pay_daily': daily,
+            if (revert != null) 'mood_revert': revert,
           };
           final String out = jsonEncode(e);
           return week ? weekMode(out) : out;
@@ -34,8 +36,9 @@ Future<WorldGame> _world({bool daily = true, bool week = false}) =>
         storage: MemoryStorage());
 
 /// День нудной работы: садовник дважды с оценкой 0 (без опыта), затем сон.
-Future<WorldGame> _afterDullDay({bool daily = true, bool week = false}) async {
-  final WorldGame w = await _world(daily: daily, week: week);
+Future<WorldGame> _afterDullDay(
+    {bool daily = true, bool week = false, double? revert}) async {
+  final WorldGame w = await _world(daily: daily, week: week, revert: revert);
   expect(w.startWeek().ok, isTrue);
   expect(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0).ok, isTrue);
   for (int i = 0; i < 2; i++) {
@@ -73,6 +76,19 @@ void main() {
     expect(on.offer('consultant')!.pay, lessThan(off.offer('consultant')!.pay));
     expect(on.offer('consultant')!.energyCost,
         greaterThan(off.offer('consultant')!.energyCost));
+  });
+
+  // Уронит: берётся настроение вечера (до ночного возврата к 50): тогда
+  // утро с возвратом и без возврата платило бы одинаково.
+  test('утро — после ночного возврата: с возвратом платят больше, чем без',
+      () async {
+    final WorldGame back = await _afterDullDay(revert: 0.5);
+    final WorldGame none = await _afterDullDay(revert: 0);
+    expect(back.sleep().ok, isTrue);
+    expect(none.sleep().ok, isTrue);
+    expect(back.snapshot.happiness, greaterThan(none.snapshot.happiness));
+    expect(back.offer('consultant')!.pay,
+        greaterThan(none.offer('consultant')!.pay));
   });
 
   test('без флага: оплата следующего дня — как в первый (начало недели)',
