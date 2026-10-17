@@ -106,6 +106,13 @@ int _luckPay(WorldGame w) => w.journal
     .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout)
     .args['luckPay']! as int;
 
+/// Комната анимирована без конца: pumpAndSettle не дождётся — кадр и
+/// время на переход диалога.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
 /// Кнопка [key] — не меньше 48×48 dp, у неё есть подпись для TalkBack
 /// [label], касание открывает подсказку с [text]; «Понятно» её закрывает.
 Future<void> _helpOpens(WidgetTester tester, String key,
@@ -113,7 +120,7 @@ Future<void> _helpOpens(WidgetTester tester, String key,
   final Finder b = find.byKey(ValueKey<String>(key));
   expect(b, findsOneWidget, reason: key);
   await tester.ensureVisible(b);
-  await tester.pumpAndSettle();
+  await _settle(tester);
   final Size sz = tester.getSize(b);
   expect(sz.width, greaterThanOrEqualTo(48), reason: '$key: ширина');
   expect(sz.height, greaterThanOrEqualTo(48), reason: '$key: высота');
@@ -125,11 +132,11 @@ Future<void> _helpOpens(WidgetTester tester, String key,
       reason: '$key: подпись TalkBack');
   h.dispose();
   await tester.tap(b);
-  await tester.pumpAndSettle();
+  await _settle(tester);
   expect(find.textContaining(text), findsOneWidget, reason: '$key: текст');
   expect(tester.takeException(), isNull);
   await tester.tap(find.text('Понятно'));
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 void main() {

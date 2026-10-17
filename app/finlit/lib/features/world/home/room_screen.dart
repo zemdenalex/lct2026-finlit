@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../joystick.dart';
+import '../world_explain.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
@@ -320,17 +321,46 @@ class _RoomScreenState extends State<RoomScreen>
     final int short = snap.weeklyBill - (snap.need + snap.want + snap.free);
     // День по энергии: «Спать» не в последний день недели — новое утро.
     final bool lastDay = snap.dayInWeek >= snap.daysPerWeek;
+    final WorldExplain explain = WorldExplain.of(context);
+    final String? sleepShort = explain.sleepShort;
+    final String? sleepDetail = explain.sleepDetail;
     final bool? yes = await showDialog<bool>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
         title: const Text('Лечь спать?'),
-        content: PicText(<String>[
-          '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
-              '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
-          if (short > 0 && lastDay)
-            '${s.finniName}: «На счета не хватает $short. '
-                'Может, сначала возьмём смену?»',
-        ].join('\n\n')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              PicText(<String>[
+                '${lastDay ? 'Неделя' : 'День'} закончится сейчас. '
+                    '⚡ осталось ${WorldHud.energyText(snap.energy)}.',
+                if (short > 0 && lastDay)
+                  '${s.finniName}: «На счета не хватает $short. '
+                      'Может, сначала возьмём смену?»',
+              ].join('\n\n')),
+              // Как сон возвращает силы (модель 7 дней, флаг explain_ui).
+              // «Подробнее» — в содержимом, а не третьей кнопкой внизу: на
+              // 360 dp при шрифте 1,3 три кнопки в ряд не помещаются.
+              if ((sleepShort, sleepDetail)
+                  case (final String line, final String detail)) ...<Widget>[
+                const SizedBox(height: Gap.sm),
+                Text(line, key: const ValueKey<String>('sleep:short')),
+                TextButton.icon(
+                  key: const ValueKey<String>('sleep:more'),
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: Gap.xs)),
+                  onPressed: () => showHelp(c, 'Как работает сон', detail),
+                  icon: const Pictogram(Pic.question,
+                      size: 22, color: WorldColors.gold),
+                  label: const Text('Подробнее'),
+                ),
+              ],
+            ],
+          ),
+        ),
         actions: <Widget>[
           TextButton(
               onPressed: () => Navigator.of(c).pop(false),
