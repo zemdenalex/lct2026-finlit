@@ -923,6 +923,8 @@ class _RoomScreenState extends State<RoomScreen>
             finniPose: pose,
             finniKey: _finniKey,
             aboveFinni: FinniBadge(
+              // DEN-25 A (флаг `room.pet_name`): имя ребёнка над Финни.
+              name: s.world.room.petName ? profile.finniName : null,
               status: status,
               reaction: reaction,
               hearts: _hearts,
