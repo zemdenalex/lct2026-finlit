@@ -393,8 +393,16 @@ void main() {
       expect(
           find.descendant(
               of: find.byType(AlertDialog),
-              matching: find.textContaining('Счета недели — $bill, а в НУЖНО')),
+              matching:
+                  find.textContaining('Счета недели — $bill, а в «Нужном»')),
           findsOneWidget);
+      // Правило формулировок 1А: части бюджета — «Нужное», «Хочу», «Копилка»
+      // обычными буквами (капс озвучка читает по буквам).
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining(RegExp('НУЖНО|ХОЧУ|ЦЕЛЬ'))),
+          findsNothing);
       expect(ws.phase, WeekPhase.planning, reason: 'план ещё не отдан миру');
       await tester.tap(find.byKey(const ValueKey<String>('confirm:no')));
       await _settle(tester);
