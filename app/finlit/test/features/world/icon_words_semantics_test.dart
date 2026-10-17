@@ -44,7 +44,10 @@ void main() {
       final JobOffer o = w.jobBoard.firstWhere((JobOffer o) => !o.blocked);
       ok(w.completeJob(o.jobId, variant: o.variant, score: 0));
       if (w.pendingLesson case final LessonOffer l) {
-        ok(w.resolveLesson(l.choices.first.id));
+        // Доступный вариант: в 7 днях первый («купить») бывает не по
+        // карману — тогда урок отказывает, а тест не про урок.
+        ok(w.resolveLesson(
+            l.choices.firstWhere((LessonChoiceView c) => c.available).id));
       }
     }
     await pumpWorldScreen(tester, const JobBoardScreen(), world: w);
