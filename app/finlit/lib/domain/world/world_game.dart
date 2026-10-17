@@ -2303,8 +2303,13 @@ class WorldGame implements World {
           'fromGoal': withdrawn,
           'fromFamily': family,
           'downgraded': bills.downgraded,
-          'foodEnergyNext':
-              roundEnergy((bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
+          // Режим дней: домашняя еда уже съедена вечерами (сытость), а ⚡
+          // утра даёт сон по таблице — польза не переносится на неделю
+          // вперёд (иначе до +7 ⚡ в первое утро; front2 17.10).
+          'foodEnergyNext': config.dayCycle.enabled
+              ? 0.0
+              : roundEnergy(
+                  (bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
         });
     final bool grew = _state.stage != stageBefore;
     if (grew) {
