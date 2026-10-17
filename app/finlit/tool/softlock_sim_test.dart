@@ -2,7 +2,8 @@
 //
 // Запуск (из app/finlit):
 //   flutter test tool/softlock_sim_test.dart
-// Параметры — переменные окружения:
+// Без переменных — числа сборки как есть (economy.json). Каждая переменная
+// меняет только своё число:
 //   SIM_DAYS=3            дней в неделе (day_cycle.days_per_week)
 //   SIM_POCKET=460        карманные (pocket_money.base)
 //   SIM_SLEEP=4           сон «до уровня» (day_cycle.sleep_level)
@@ -38,28 +39,34 @@ int _envInt(String k, int d) => int.parse(_env(k, '$d'));
 String _read(String f) =>
     File('${WorldContentLoader.base}/$f').readAsStringSync();
 
+/// Числа сборки как есть (17.10: 7 дней, сон по таблице, ⚡ 20); каждая
+/// переменная SIM_* меняет только своё число.
 WorldConfig buildConfig() {
   final Map<String, Object?> eco =
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
+  final Map<String, String> env = Platform.environment;
   final Map<String, Object?> dc = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
-    'days_per_week': _envInt('SIM_DAYS', 3),
-    'sleep_level': _envInt('SIM_SLEEP', 4),
-    'carry_max': _envInt('SIM_CARRY', 1),
-    if (Platform.environment['SIM_NIGHT'] != null)
-      'satiety_night': _envInt('SIM_NIGHT', 20),
+    if (env['SIM_DAYS'] != null) 'days_per_week': _envInt('SIM_DAYS', 7),
+    if (env['SIM_SLEEP'] != null) 'sleep_level': _envInt('SIM_SLEEP', 4),
+    if (env['SIM_CARRY'] != null) 'carry_max': _envInt('SIM_CARRY', 1),
+    if (env['SIM_NIGHT'] != null) 'satiety_night': _envInt('SIM_NIGHT', 20),
   };
-  final int perDay = _envInt('SIM_SHIFTS_DAY', 1);
-  if (perDay > 0) {
-    dc['max_shifts_per_day'] = perDay;
-  } else {
-    dc.remove('max_shifts_per_day');
+  if (env['SIM_SHIFTS_DAY'] != null) {
+    final int perDay = _envInt('SIM_SHIFTS_DAY', 0);
+    if (perDay > 0) {
+      dc['max_shifts_per_day'] = perDay;
+    } else {
+      dc.remove('max_shifts_per_day');
+    }
   }
   eco['day_cycle'] = dc;
-  eco['pocket_money'] = <String, Object?>{
-    ...(eco['pocket_money']! as Map<String, Object?>),
-    'base': _envInt('SIM_POCKET', 460),
-  };
+  if (env['SIM_POCKET'] != null) {
+    eco['pocket_money'] = <String, Object?>{
+      ...(eco['pocket_money']! as Map<String, Object?>),
+      'base': _envInt('SIM_POCKET', 400),
+    };
+  }
   return worldConfigFromContent(WorldContent.parse(
     economy: jsonEncode(eco),
     jobs: _read('jobs.json'),
@@ -485,9 +492,9 @@ void main() {
       'params': <String, Object?>{
         'days': cfg.daysPerWeek,
         'pocket': cfg.pocketMoney,
-        'sleep_level': _envInt('SIM_SLEEP', 4),
-        'carry_max': _envInt('SIM_CARRY', 1),
-        'shifts_per_day': _envInt('SIM_SHIFTS_DAY', 1),
+        'sleep_rule': cfg.dayCycle.sleepRule != null,
+        'energy_max': cfg.energyMax,
+        'shifts_per_day': cfg.dayCycle.maxShiftsPerDay,
         'seeds': one == null ? seeds : 1,
         'weeks': weeks,
       },
