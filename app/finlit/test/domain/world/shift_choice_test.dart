@@ -30,6 +30,9 @@ WorldConfig _withChoices(Map<String, Object?> choices) {
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
   eco['day_cycle'] = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
+    // Без объяснений экрана: строка ответа в `reason` (в сборке RC флаг
+    // explain_ui включён — его случай проверяет отдельный тест ниже).
+    'explain_ui': false,
     'shift_luck': <String, Object?>{'chance': 0, 'scenarios': <Object?>[]},
     'shift_choices': choices,
   };
