@@ -431,10 +431,18 @@ class JobOffer {
     this.variant,
     this.lockedReason,
     this.blockReason,
+    this.choice,
   });
 
   /// id работы из `economy.json → jobs`.
   final String jobId;
+
+  /// Мини-решение этой смены ([ShiftChoice]) или null — вопроса нет.
+  /// Ответ — `completeJob(..., choice: option.id)`. 🔴 Вопрос зависит от
+  /// длины журнала: любое действие, которое пишет в журнал (тап по питомцу,
+  /// еда, взнос), может сменить его — читать `offer(jobId).choice` заново
+  /// прямо перед вопросом, а не из сохранённой доски.
+  final ShiftChoice? choice;
 
   /// Уровень у курьера и программиста (`tiers[].id`), иначе null.
   final String? variant;
@@ -507,6 +515,52 @@ class JobOffer {
   int bonusFor(double score) {
     final double s = score.clamp(0.0, 1.0);
     return isGoodScore(s) ? roundTens(efficiencyBonusMax * s) : 0;
+  }
+}
+
+/// Вариант ответа в мини-решении смены ([ShiftChoice]): оплата × [payX]
+/// (вверх до монеты), ⚡ [energy] сверх цены смены (не больше, чем осталось;
+/// уже × `energy_scale`), 😊 [happiness].
+class ShiftChoiceOption {
+  const ShiftChoiceOption({
+    required this.id,
+    required this.label,
+    this.payX = 1,
+    this.energy = 0,
+    this.happiness = 0,
+  });
+
+  final String id;
+  final String label;
+  final double payX;
+  final double energy;
+  final int happiness;
+}
+
+/// Мини-решение внутри смены (finni 17.10): вопрос и 2–3 варианта
+/// (`economy.json → day_cycle.shift_choices`). Выпадает с вероятностью
+/// [DayCycle.shiftChoiceChance] в режиме дней; тексты — front2.
+class ShiftChoice {
+  const ShiftChoice({
+    required this.id,
+    required this.work,
+    required this.question,
+    required this.options,
+  });
+
+  final String id;
+
+  /// id работы (`economy.json → jobs`).
+  final String work;
+  final String question;
+  final List<ShiftChoiceOption> options;
+
+  /// Вариант по id или null.
+  ShiftChoiceOption? option(String id) {
+    for (final ShiftChoiceOption o in options) {
+      if (o.id == id) return o;
+    }
+    return null;
   }
 }
 
@@ -1244,8 +1298,13 @@ abstract class World {
   /// [JobOffer.bonusFor], +1 опыт, сверх цены [JobOffer.goodEnergyExtra] ⚡ и
   /// [JobOffer.goodHappiness] 😊. ⚡ списывается только здесь: вышел из
   /// игры — ничего не потрачено.
+  ///
+  /// [choice] — id варианта мини-решения [JobOffer.choice]: оплата, ⚡ и 😊
+  /// варианта ложатся на смену. Вопроса нет — [choice] не учитывается; id
+  /// не из вопроса — отказ `job.choice_unknown`, ничего не списано; null при
+  /// вопросе — смена как без него.
   WorldResult completeJob(String jobId,
-      {String? variant, required double score});
+      {String? variant, required double score, String? choice});
 
   /// Ползунок «на цель» после смены: из кошелька заработка в ЦЕЛЬ.
   WorldResult depositToGoal(int amount);

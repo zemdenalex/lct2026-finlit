@@ -13,7 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'achievements.dart';
-import 'contract.dart' show WorldStage;
+import 'contract.dart' show ShiftChoice, WorldStage;
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -377,6 +377,8 @@ class DayCycle {
     this.moodRevert = 0,
     this.luckChance = 0,
     this.luck = const <ShiftLuck>[],
+    this.shiftChoiceChance = 0,
+    this.shiftChoices = const <ShiftChoice>[],
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
@@ -389,6 +391,11 @@ class DayCycle {
   /// Возврат ⚡ в [luck] — уже в единицах цен (× `energy_scale` при разборе).
   final double luckChance;
   final List<ShiftLuck> luck;
+
+  /// Вероятность мини-решения на смене ([ShiftChoice]); 0 — выключено.
+  /// ⚡ вариантов — уже в единицах цен (× `energy_scale` при разборе).
+  final double shiftChoiceChance;
+  final List<ShiftChoice> shiftChoices;
 
   /// Событий за неделю не больше (режим дней; DEN-23 «побольше»); `null` —
   /// общий предел [WorldConfig.eventsPerWeekMax].
