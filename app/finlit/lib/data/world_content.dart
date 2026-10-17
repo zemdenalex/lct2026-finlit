@@ -420,6 +420,7 @@ class EconomyContent {
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
     this.shiftChoicesUi = false,
+    this.backgroundMusic = true,
     this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
@@ -508,6 +509,11 @@ class EconomyContent {
   /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
   /// задаёт и без него. Нет ключа — false (экран как раньше).
   final bool shiftChoicesUi;
+
+  /// `audio.background_music`: фоновая мелодия есть в игре (DEN-34). false —
+  /// плеер не создаётся, «Музыки» нет ни в настройках, ни в меню комнаты;
+  /// звуки и вибрация не меняются. Нет ключа — true (как до флага).
+  final bool backgroundMusic;
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
@@ -1065,6 +1071,7 @@ EconomyContent _parseEconomy(_Node r) {
     dayCycle: _dayCycle(r.opt('day_cycle')),
     shiftChoicesUi:
         r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
+    backgroundMusic: r.opt('audio')?.opt('background_music')?.boolean ?? true,
     achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
