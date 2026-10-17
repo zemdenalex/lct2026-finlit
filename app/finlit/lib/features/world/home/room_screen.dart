@@ -973,7 +973,10 @@ class _RoomScreenState extends State<RoomScreen>
                       next.why!,
                       key: const ValueKey<String>('room:now:why'),
                       textAlign: TextAlign.center,
-                      maxLines: 1,
+                      // Альбомная: кнопка в узком боковом столбце, высоты
+                      // хватает — причина в две строки, а не «на счета не
+                      // хв…» (проход RC 17.10). Портрет — одна, бюджет высоты.
+                      maxLines: WorldLayout.isLandscape(context) ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 14,

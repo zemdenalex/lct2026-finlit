@@ -500,31 +500,38 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             ],
           ),
         ),
-        body: TabBarView(
-          children: <Widget>[
-            _foodTab(w),
-            _itemsTab(
-              w,
-              <WorldCatalogItem>[
-                ...catalogOf(w, WorldCatalogCategory.snack),
-                ...decor.where((WorldCatalogItem i) => !furniture(i)),
-              ],
-              'необязательно: перекус и вещи для комнаты',
-            ),
-            _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
-                'необязательно: радость от обновки со временем угасает'),
-            _itemsTab(w, decor.where(furniture).toList(),
-                'необязательно: купленный вид сразу встаёт в комнату'),
-            _itemsTab(
+        body: _OnTabChange(
+          // Итог покупки — про отдел, где купили: на другой вкладке он
+          // закрывал список (проход RC 17.10, находка 8).
+          onChange: () {
+            if (_last != null) setState(() => _last = null);
+          },
+          child: TabBarView(
+            children: <Widget>[
+              _foodTab(w),
+              _itemsTab(
                 w,
                 <WorldCatalogItem>[
-                  ...catalogOf(w, WorldCatalogCategory.tech),
-                  ...catalogOf(w, WorldCatalogCategory.transport),
+                  ...catalogOf(w, WorldCatalogCategory.snack),
+                  ...decor.where((WorldCatalogItem i) => !furniture(i)),
                 ],
-                'цель накопления: открывает новую работу',
-                from: PayFrom.goal),
-            _petsTab(),
-          ],
+                'необязательно: перекус и вещи для комнаты',
+              ),
+              _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
+                  'необязательно: радость от обновки со временем угасает'),
+              _itemsTab(w, decor.where(furniture).toList(),
+                  'необязательно: купленный вид сразу встаёт в комнату'),
+              _itemsTab(
+                  w,
+                  <WorldCatalogItem>[
+                    ...catalogOf(w, WorldCatalogCategory.tech),
+                    ...catalogOf(w, WorldCatalogCategory.transport),
+                  ],
+                  'цель накопления: открывает новую работу',
+                  from: PayFrom.goal),
+              _petsTab(),
+            ],
+          ),
         ),
       ),
     );
@@ -618,59 +625,108 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: Gap.sm),
-        child: Panel(
-          padding: const EdgeInsets.all(Gap.sm),
-          // В сетке карточки ряда одной высоты: описание сверху, кнопка —
-          // по низу карточки.
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _head(context),
-                  if (scales != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: scales,
-                    )
-                  else if (effectText(entry) case final String fx)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: PicText(fx, style: kitBody(context)),
-                    ),
-                  if (locked != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: MarkLine(Icons.lock_rounded, locked!,
-                          color: WorldColors.textSoft),
-                    ),
-                  if (block != null)
-                    Padding(
-                      key: ValueKey<String>('block:${entry.id}'),
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: BlockNote(block!),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: Gap.xs),
-                child: Wrap(
-                  spacing: Gap.sm,
-                  runSpacing: Gap.xs,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+        // Своя ветка TalkBack у каждой карточки: без неё тексты всех
+        // карточек отдела сливались в одну подпись в 1000+ знаков
+        // (проход RC 17.10, находка 9) — блюдо нельзя было пройти по одному.
+        child: Semantics(
+          container: true,
+          child: Panel(
+            padding: const EdgeInsets.all(Gap.sm),
+            // В сетке карточки ряда одной высоты: описание сверху, кнопка —
+            // по низу карточки.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    if (mark != null) mark!,
-                    if (action != null) action!,
-                    if (WorldLayout.isLandscape(context))
-                      if (_picture(context) case final Widget pic) pic,
+                    _head(context),
+                    if (scales != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: scales,
+                      )
+                    else if (effectText(entry) case final String fx)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: PicText(fx, style: kitBody(context)),
+                      ),
+                    if (locked != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: MarkLine(Icons.lock_rounded, locked!,
+                            color: WorldColors.textSoft),
+                      ),
+                    if (block != null)
+                      Padding(
+                        key: ValueKey<String>('block:${entry.id}'),
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: BlockNote(block!),
+                      ),
                   ],
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.xs),
+                  child: Wrap(
+                    spacing: Gap.sm,
+                    runSpacing: Gap.xs,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      if (mark != null) mark!,
+                      if (action != null) action!,
+                      if (WorldLayout.isLandscape(context))
+                        if (_picture(context) case final Widget pic) pic,
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
+}
+
+/// Зовёт [onChange], когда в [DefaultTabController] над ним меняется вкладка
+/// (нажатием на ярлык или смахиванием).
+class _OnTabChange extends StatefulWidget {
+  const _OnTabChange({required this.onChange, required this.child});
+
+  final VoidCallback onChange;
+  final Widget child;
+
+  @override
+  State<_OnTabChange> createState() => _OnTabChangeState();
+}
+
+class _OnTabChangeState extends State<_OnTabChange> {
+  TabController? _tabs;
+  int? _index;
+
+  void _changed() {
+    final TabController? t = _tabs;
+    if (t == null || t.index == _index) return;
+    _index = t.index;
+    widget.onChange();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final TabController t = DefaultTabController.of(context);
+    if (t == _tabs) return;
+    _tabs?.removeListener(_changed);
+    _tabs = t..addListener(_changed);
+    _index = t.index;
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

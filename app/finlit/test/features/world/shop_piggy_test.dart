@@ -424,6 +424,29 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      // Ловит (проход RC 17.10, находка 8): итог покупки оставался над
+      // списком и на другой вкладке, закрывая ~120 px чужого отдела.
+      testWidgets('итог покупки уходит при смене вкладки',
+          (WidgetTester tester) async {
+        final World w = kind.make();
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+        await _pump(tester, const WorldShopScreen(), w);
+        final String food = w.catalog
+            .firstWhere(
+                (WorldCatalogItem i) => i.category == WorldCatalogCategory.food)
+            .id;
+        await _tap(tester, 'eat:$food');
+        await _tap(tester, 'confirm:yes');
+        expect(
+            find.byKey(const ValueKey<String>('result:card')), findsOneWidget);
+        // Как смахивание: вкладку меняет контроллер.
+        DefaultTabController.of(tester.element(find.byType(TabBarView)))
+            .animateTo(2);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('result:card')), findsNothing);
+      });
+
       testWidgets('зоомагазин: питомцы по два в ряд, покупка работает',
           (WidgetTester tester) async {
         final World w = _savedWorld(kind);
