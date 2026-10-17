@@ -379,6 +379,7 @@ class DayCycle {
     this.luck = const <ShiftLuck>[],
     this.eventsPerWeek,
     this.eventEachMorning = false,
+    this.explainUi = false,
   });
 
   /// Вероятность сценария везения/невезения на смене; 0 — выключено.
@@ -393,6 +394,11 @@ class DayCycle {
   /// Каждое утро — попытка показать событие (до 1 в день с
   /// [maxEventsPerDay]); иначе — только в начале недели и реактивные.
   final bool eventEachMorning;
+
+  /// Объяснения модели «7 дней» на экранах (везение на смене, почему
+  /// меняется настроение, как считаются опыт и сон) — `explain_ui`. Нет
+  /// ключа — выключено. Домен его не читает: флаг интерфейса.
+  final bool explainUi;
 
   /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
   final Map<String, MoodKind> moodKinds;

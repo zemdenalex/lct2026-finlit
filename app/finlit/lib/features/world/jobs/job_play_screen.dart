@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../pic_text.dart';
+import '../world_explain.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -49,6 +50,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// Карточка, показанная перед игрой: ставка с неё и на итоге.
   JobOffer? _shownOffer;
   WorldResult? _result;
+
+  /// Везение этой смены (`job.payout.luck`), если объяснения включены.
+  ShiftLuckLine? _luck;
 
   /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
   double _score = 0;
@@ -118,8 +122,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final double s = score.clamp(0.0, 1.0);
     final WorldResult r = ws.act((World w) =>
         w.completeJob(args.jobId, variant: args.variant, score: s));
+    final ShiftLuckLine? luck =
+        r.ok ? WorldExplain.of(context).lastShiftLuck(ws.world) : null;
     setState(() {
       _result = r;
+      _luck = luck;
       _score = s;
       _lesson = null;
       _stage = _Stage.result;
@@ -358,6 +365,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'Смен на неделе осталось',
             value: '${offer.shiftsLeft}',
           ),
+        ..._xpExplain(context),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
@@ -384,6 +392,44 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ),
       ],
     );
+  }
+
+  /// Опыт одной строкой и «Как это считается» (модель 7 дней, флаг
+  /// `explain_ui`): за что дают опыт и почему с ним платят больше.
+  List<Widget> _xpExplain(BuildContext context) {
+    final WorldExplain ex = WorldExplain.of(context);
+    final String? short = ex.xpShort;
+    final String? detail = ex.xpDetail;
+    if (short == null || detail == null) return const <Widget>[];
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: Gap.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Pictogram(Pic.chart, size: 24, color: WorldColors.text),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text(short,
+                  key: const ValueKey<String>('job:offer:xp'),
+                  style: gameText(context)),
+            ),
+          ],
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey<String>('job:offer:xpHow'),
+          style: TextButton.styleFrom(
+              minimumSize: const Size(TapSize.min, TapSize.min)),
+          onPressed: () => showHelp(context, 'Как считается опыт', detail),
+          icon:
+              const Pictogram(Pic.question, size: 22, color: WorldColors.gold),
+          label: const Text('Как это считается'),
+        ),
+      ),
+    ];
   }
 
   Widget _resultCard(BuildContext context, WorldState ws) {
@@ -451,6 +497,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // Бывший ползунок «Сколько отложить на цель?» убран: решение о деньгах
     // теперь в уроке. Отложить руками — в копилке, пока урок не ждёт.
     final bool piggy = !lessonWaits && ws.snapshot.free > 0;
+    final String? moodWhy = WorldExplain.of(context).moodWhy;
     return _split(
       context,
       const ValueKey<String>('job:result'),
@@ -470,6 +517,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'За эффективность',
             value: '+$bonus',
             valueKey: 'job:result:bonus'),
+        if (_luck case final ShiftLuckLine luck) _LuckRow(luck: luck),
         _Row(
             icon: Pic.bolt,
             label: good ? 'Сил потрачено (с хорошей сменой)' : 'Сил потрачено',
@@ -482,7 +530,14 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               icon: Pic.smile,
               label: lessonMood != 0 ? 'Настроение (с уроком)' : 'Настроение',
               value: mood > 0 ? '+$mood' : '−${-mood}',
-              valueKey: 'job:result:happiness'),
+              valueKey: 'job:result:happiness',
+              help: moodWhy == null
+                  ? null
+                  : HelpButton(
+                      key: const ValueKey<String>('job:result:moodWhy'),
+                      tooltip: 'Почему меняется настроение',
+                      onPressed: () => showHelp(
+                          context, 'Почему меняется настроение', moodWhy))),
         if (good)
           const _Row(
               icon: Pic.chart,
@@ -517,12 +572,16 @@ class _Row extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueKey,
+    this.help,
   });
 
   final Pic icon;
   final String label;
   final String value;
   final String? valueKey;
+
+  /// «?» после числа — объяснение строки (модель 7 дней).
+  final Widget? help;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -540,9 +599,58 @@ class _Row extends StatelessWidget {
               key: valueKey == null ? null : ValueKey<String>(valueKey!),
               style: AppType.number(20, color: WorldColors.text),
             ),
+            if (help case final Widget h) h,
           ],
         ),
       );
+}
+
+/// Везение на смене (модель 7 дней): «Сегодня повезло: …» / «Не повезло:
+/// …», под ней — что это дало, справа — монеты сверху или меньше. Так
+/// строки итога складываются в то, что пришло в монеты.
+class _LuckRow extends StatelessWidget {
+  const _LuckRow({required this.luck});
+
+  final ShiftLuckLine luck;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle style = gameText(context);
+    final int pay = luck.pay;
+    return MergeSemantics(
+      child: Padding(
+        key: const ValueKey<String>('job:result:luck'),
+        padding: const EdgeInsets.symmetric(vertical: Gap.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Pictogram(luck.good ? Pic.spark : Pic.info,
+                size: 24, color: WorldColors.text),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(luck.line, style: style),
+                  if (luck.hint.isNotEmpty)
+                    Text(luck.hint,
+                        style: style.copyWith(color: WorldColors.textSoft)),
+                ],
+              ),
+            ),
+            if (pay != 0) ...<Widget>[
+              const SizedBox(width: Gap.sm),
+              Text(
+                pay > 0 ? '+$pay' : '−${-pay}',
+                key: const ValueKey<String>('job:result:luck:pay'),
+                style: AppType.number(20, color: WorldColors.text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Note extends StatelessWidget {
