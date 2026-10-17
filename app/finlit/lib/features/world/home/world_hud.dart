@@ -194,6 +194,9 @@ class WorldHud extends StatelessWidget {
     final Widget mood = HudDelta(
         value: s.happiness,
         deltaKey: 'hud:happiness:delta',
+        // Число — у правого края ряда: значок над ним, не поверх.
+        top: -22,
+        right: 0,
         child: happinessMeter);
     // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
     // осталась высота. Портрет — две строки, как раньше.

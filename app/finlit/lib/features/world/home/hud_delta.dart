@@ -17,7 +17,14 @@ class HudDelta extends StatefulWidget {
     required this.value,
     required this.child,
     this.deltaKey = 'hud:delta',
+    this.top = 0,
+    this.right = -4,
   });
+
+  /// Где значок относительно ячейки. В полосе комнаты — рядом с числом;
+  /// в компактном HUD экранов число у правого края — значок над ним.
+  final double top;
+  final double right;
 
   final int value;
   final Widget child;
@@ -64,8 +71,8 @@ class _HudDeltaState extends State<HudDelta> {
         if (d != null)
           Positioned(
             // Внутри ячейки: над рамкой HUD значок обрезался краем экрана.
-            top: 0,
-            right: -4,
+            top: widget.top,
+            right: widget.right,
             child: ExcludeSemantics(
               child: IgnorePointer(
                 child: Container(

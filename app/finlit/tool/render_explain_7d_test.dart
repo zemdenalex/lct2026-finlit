@@ -69,18 +69,30 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await _frames(tester);
 }
 
+/// Кассир без ошибок: сдачу считаем по тексту покупки на экране — порядок
+/// покупателей зависит от раунда и контента (как в explain_7d_test).
 Future<void> _playCashier(WidgetTester tester) async {
   await _tap(tester, 'job:start');
-  for (final int c in <int>[2, 1]) {
-    await _tap(tester, 'cashier:coin:$c');
+  for (int i = 0; i < 2; i++) {
+    final String deal = tester
+        .widgetList<Text>(find.descendant(
+            of: find.byKey(const ValueKey<String>('cashier:purchase')),
+            matching: find.byType(Text),
+            matchRoot: true))
+        .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+        .join(' ');
+    final RegExpMatch m =
+        RegExp(r'стоит (\d+)\. Покупатель даёт (\d+)').firstMatch(deal)!;
+    int change = int.parse(m.group(2)!) - int.parse(m.group(1)!);
+    for (final int c in <int>[10, 5, 2, 1]) {
+      while (change >= c) {
+        await _tap(tester, 'cashier:coin:$c');
+        change -= c;
+      }
+    }
+    await _tap(tester, 'cashier:give');
+    await _tap(tester, 'cashier:next');
   }
-  await _tap(tester, 'cashier:give');
-  await _tap(tester, 'cashier:next');
-  for (final int c in <int>[10, 10, 10, 5, 2, 1]) {
-    await _tap(tester, 'cashier:coin:$c');
-  }
-  await _tap(tester, 'cashier:give');
-  await _tap(tester, 'cashier:next');
 }
 
 /// Прокрутить так, чтобы [key] стоял на доле [at] высоты видимого.
