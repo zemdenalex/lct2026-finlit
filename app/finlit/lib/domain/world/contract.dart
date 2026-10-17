@@ -959,8 +959,15 @@ class EffectPreview {
       return '${v > 0 ? '+' : '−'}$n';
     }
 
+    // Перевод в копилку — не трата: «−60 💰 · +60 в копилку» читалось как
+    // «отдал 60 и ещё 60 отложил» (путь ребёнка rc-7d, D8). Монеты, ушедшие
+    // в копилку, — одной частью «+60 в копилку»; минус остаётся только у
+    // потраченного сверх перевода.
+    final int moved =
+        coins < 0 && goal > 0 ? (-coins < goal ? -coins : goal) : 0;
+    final int spent = coins + moved;
     return <String>[
-      if (coins != 0) '${signed(coins)} 💰',
+      if (spent != 0) '${signed(spent)} 💰',
       if (goal > 0) '+$goal в копилку',
       if (goal < 0) '−${-goal} из копилки',
       if (weeklyBill != 0) '${signed(weeklyBill)} к счёту недели',
@@ -1522,6 +1529,7 @@ abstract class World {
   /// `day_cycle.xp_stages`): 1, 2, 3…; null — у работы ступеней нет (флаг
   /// выключен, режим «неделя», курьер и программист со своими уровнями).
   int? xpStage(String jobId);
+
   /// Бонус взрослого монетами (DEN-27, вариант A, флаг `adult.weekly_bonus`):
   /// сколько монет даёт [parentExtraShift] раз в неделю; 0 — бонус прежний,
   /// «+1 смена».
