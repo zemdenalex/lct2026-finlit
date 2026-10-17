@@ -23,6 +23,7 @@ class OnboardingScript {
     required this.planStep,
     this.cityHint,
     this.cityEvent = const <String, String>{},
+    this.citySmoothWalk = false,
   });
 
   /// Подписи знакомства, которые должны быть в `ui` (регистрация, кнопки,
@@ -139,6 +140,8 @@ class OnboardingScript {
               in (city['event']! as Map<String, Object?>).entries)
             if (e.value is String) e.key: e.value! as String,
       },
+      citySmoothWalk:
+          city is Map<String, Object?> && city['smooth_walk'] == true,
     );
   }
 
@@ -170,6 +173,11 @@ class OnboardingScript {
   /// Подсказка, когда у здания «!»: по id здания (`city.event`).
   final Map<String, String> cityEvent;
 
+  /// Флаг `city.smooth_walk` (`docs/final/gorod-dvizhenie.md`, H004): дома —
+  /// препятствие, скольжение вдоль кромок, путь касания в обход домов.
+  /// Нет ключа или не true — ходьба как на 068ed67.
+  final bool citySmoothWalk;
+
   /// Подпись [key] с подстановками [values] (`{n}`, `{left}`, …).
   String t(String key,
           [Map<String, String> values = const <String, String>{}]) =>
@@ -184,7 +192,8 @@ class OnboardingScript {
           id: 'plan',
           kind: SceneKind.plan,
           lines: <String>['Раздели монеты недели на три части.'],
-          help: '«Нужное» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
+          help:
+              '«Нужное» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
       OnboardingScene(
           id: 'goal',
           kind: SceneKind.goal,
