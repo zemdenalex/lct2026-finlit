@@ -42,7 +42,15 @@ void main() {
           (w.icon as Icon).icon == Icons.arrow_back_rounded);
       expect(back, findsWidgets, reason: 'кнопка «назад» есть');
       for (final Element e in back.evaluate()) {
-        expect((e.widget as IconButton).tooltip, 'Назад');
+        final IconButton b = e.widget as IconButton;
+        // Исключение одно: стрелка города с подсказкой «Куда идти»
+        // (флаг city.guide, front-city) ведёт в комнату и так и говорит —
+        // «Домой» (её проверяет city_guide_test). Остальные — «Назад».
+        expect(
+            b.tooltip,
+            b.key == const ValueKey<String>('city:back')
+                ? anyOf('Назад', 'Домой')
+                : 'Назад');
       }
     });
   }
