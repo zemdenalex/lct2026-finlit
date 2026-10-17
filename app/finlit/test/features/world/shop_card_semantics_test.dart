@@ -47,4 +47,27 @@ void main() {
     expect(first, isNot(contains(foods[1].title)));
     h.dispose();
   });
+
+  // Ловит (ревью front2, 17.10): точки цвета мебели — цель касания 40×40,
+  // меньше 48 dp ТЗ. Уронит: цель снова меньше 48.
+  testWidgets('магазин, «Мебель»: точки цвета — цели касания ≥ 48 dp',
+      (WidgetTester tester) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    final World w = worldKinds.last.make();
+    ok(w.startWeek());
+    ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const WorldShopScreen(initialTab: 3),
+          world: w);
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        find.byWidgetPredicate((Widget x) =>
+            x.key is ValueKey<String> &&
+            (x.key! as ValueKey<String>).value.startsWith('color:')),
+        findsWidgets,
+        reason: 'вкладка «Мебель» с цветами');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    h.dispose();
+  });
 }

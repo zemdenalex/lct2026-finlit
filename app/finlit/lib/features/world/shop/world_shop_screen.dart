@@ -202,9 +202,9 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final bool worn =
         object != null && equippedSkins(owned, st.chosenSkins)[object] == e.id;
     final BlockReason? block = have ? null : w.canDo(WorldAction.buy, id: e.id);
+    // Цель касания 48 dp (ТЗ, androidTapTargetGuideline; ревью front2
+    // 17.10: было 40), точка та же — 26 dp; отступ между целями не нужен.
     final Widget dots = Wrap(
-      spacing: Gap.xs,
-      runSpacing: Gap.xs,
       children: <Widget>[
         for (final WorldCatalogItem v in fam)
           Semantics(
@@ -216,8 +216,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               customBorder: const CircleBorder(),
               onTap: () => setState(() => _pick[key] = v.id),
               child: SizedBox(
-                width: 40,
-                height: 40,
+                width: 48,
+                height: 48,
                 child: Center(
                   child: Container(
                     width: 26,
