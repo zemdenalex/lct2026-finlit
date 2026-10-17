@@ -30,7 +30,11 @@ class AchievementsScreen extends StatelessWidget {
   /// Строка про выдачу; у невыданной награды её нет.
   static String? earnedLine(AchievementView v) {
     final int? week = v.earnedWeek;
-    return week == null ? null : 'Получено на неделе $week';
+    if (week == null) return null;
+    final int? day = v.earnedDay;
+    return day == null
+        ? 'Получено на неделе $week'
+        : 'Получено: день $day недели $week';
   }
 
   @override

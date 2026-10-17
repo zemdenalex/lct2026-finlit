@@ -1,4 +1,5 @@
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/achievements/achievements_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/world_routes.dart';
@@ -44,6 +45,21 @@ void main() {
         'Получено на неделе ${done.earnedWeek}',
       );
       expect(AchievementsScreen.earnedLine(view(w, 'own_pet')), isNull);
+    });
+
+    test('в режиме дней в подписи день и неделя', () {
+      final WorldGame d = contentDayWorld();
+      ok(d.startWeek());
+      ok(d.plan(needs: 0, wants: 0, goal: 0));
+      ok(d.sleep());
+      final JobOffer o = d.jobBoard.firstWhere((JobOffer j) => !j.blocked);
+      ok(d.completeJob(o.jobId, variant: o.variant, score: 1));
+      final AchievementView done = view(d, 'first_shift');
+      expect(done.earnedDay, 2);
+      expect(
+        AchievementsScreen.earnedLine(done),
+        'Получено: день 2 недели ${done.earnedWeek}',
+      );
     });
   });
 
