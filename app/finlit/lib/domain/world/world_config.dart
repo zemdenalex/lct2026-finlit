@@ -380,6 +380,9 @@ class DayCycle {
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
+    this.payScale = 1,
+    this.homeMealShare = 1,
+    this.eventMoneyBase,
   });
 
   /// Вероятность сценария везения/невезения на смене; 0 — выключено.
@@ -400,6 +403,19 @@ class DayCycle {
   /// ключа — выключено. Домен читает его в одном месте: при включённом
   /// флаге строку везения показывает экран, и в `reason` она не дублируется.
   final bool explainUi;
+
+  /// Масштаб оплаты смен в режиме дней (профиль баланса): база смены ×
+  /// [payScale], вверх до десятка — смен в 7 днях вдвое-втрое больше.
+  final double payScale;
+
+  /// Какую долю сытости блюда даёт вечерняя еда дома (1 — всю; в строгом
+  /// профиле меньше — голод достижим, если не есть самому).
+  final double homeMealShare;
+
+  /// База денежных эффектов событий (доли «карманных» в events.json) в
+  /// режиме дней; `null` — сами карманные. Профиль баланса меняет карманные,
+  /// а суммы событий остаются такими, как их писали (400).
+  final int? eventMoneyBase;
 
   /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
   final Map<String, MoodKind> moodKinds;

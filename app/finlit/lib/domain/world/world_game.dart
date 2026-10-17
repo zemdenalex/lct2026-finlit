@@ -344,7 +344,9 @@ class WorldGame implements World {
     if (_state.mealsToday > 0 || _state.mealsLeft == 0) return 0;
     final WorldFood? f = config.food(_state.foodId);
     if (f == null) return 0;
-    return dc.mealBase + (dc.mealPerEnergy * f.energyNow).round();
+    return ((dc.mealBase + (dc.mealPerEnergy * f.energyNow).round()) *
+            dc.homeMealShare)
+        .round();
   }
 
   /// День кончился, неделя идёт: новое утро той же недели.
@@ -806,7 +808,11 @@ class WorldGame implements World {
     }
   }
 
-  int _pocketShare(double x) => (config.pocketMoney * x).round();
+  int _pocketShare(double x) => ((config.dayCycle.enabled
+              ? config.dayCycle.eventMoneyBase ?? config.pocketMoney
+              : config.pocketMoney) *
+          x)
+      .round();
 
   /// Перемешивание зерна (финализатор murmur3): соседние номера записей
   /// дают несвязанные зёрна.

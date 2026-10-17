@@ -88,6 +88,13 @@
     {"id": "move_town", "title": "Переезд", "topic": "finni", "hint": "Переехать в город", "metric": "stage", "target": 1},
     {"id": "move_moscow", "title": "Москва", "topic": "finni", "hint": "Дорасти до квартиры в Москве", "metric": "stage", "target": 2}
   ],
+  "_balance_note": "Профили баланса 7 дней (finni 17.10, по решению Дениса «продумать экономику заново»): balance_profile выбирает один из balance_profiles; его значения ложатся поверх файла при загрузке (словари сливаются, числа заменяются). Рычаги: карманные, pay_scale (оплата смен × доля, вверх до десятка), satiety_night, home_meal_satiety_share (доля сытости вечерней еды дома). Числа и прогоны — docs/final/ekonomika-7-dnej-varianty.md.",
+  "balance_profile": "mid",
+  "balance_profiles": {
+    "soft": { "pocket_money": { "base": 900 }, "day_cycle": { "pay_scale": 0.5, "satiety_night": 20, "home_meal_satiety_share": 1 } },
+    "mid": { "pocket_money": { "base": 820 }, "day_cycle": { "pay_scale": 0.45, "satiety_night": 20, "home_meal_satiety_share": 0.8 } },
+    "strict": { "pocket_money": { "base": 480 }, "day_cycle": { "pay_scale": 0.45, "satiety_night": 25, "home_meal_satiety_share": 0.5 } }
+  },
   "day_cycle": {
     "_note": "День по энергии (решения Дениса D1, D2, D7, 15.10): неделя делится на days_per_week дней; утро — сон «до уровня» sleep_level + перенос остатка не больше carry_max; отдельная сытость 0–100: еда наполняет (meal_base + meal_per_energy × ⚡ блюда), каждое дело и ночь тратят; утром сытость ≥ full_at даёт +⚡, ниже hungry_at — голод (−⚡, −😊). days_per_week = 1 — прежняя неделя без дней (запасной флаг). Числа — вариант A из docs/final/day-energy-model.md, не финал.",
     "_7d_note": "Неделя 7 дней (Денис, DEN-1, чат 1861, 17.10). ⚡: предел 20, смена 6 (DEN-18) — energy_scale 2 умножает все цены и прибавки ⚡ из economy.json и events.json при загрузке (смена 2 + 1 «на жизнь» = 3 → 6; уровни курьера и программиста сохраняют соотношение). Сон — по таблице sleep_rule (DEN-20, прочтение A карточки DEN-26, ждёт «да»): max(floor, x + ⌈(cap − x) × fraction⌉), потолок cap; sleep_level и carry_max при sleep_rule не используются. Еда: 1 приём в день (meals_per_week 7). Смен за неделю — без лимита (см. _shift_caps_note).",
@@ -144,6 +151,8 @@
     },
     "events_per_week": 7,
     "event_each_morning": true,
+    "_event_money_base_note": "Суммы событий — доли этой базы, а не карманных: профиль баланса меняет карманные, а события остаются такими, как написаны (при 400).",
+    "event_money_base": 400,
     "mood_revert": 0.2,
     "mood_kinds": {
       "fin_fun": { "happiness": 4, "text": "Работа с ценами и монетами — Финни интересно, настроение выше." },
