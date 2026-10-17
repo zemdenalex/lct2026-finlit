@@ -1,3 +1,4 @@
+import '../domain/world/achievements.dart' show AchievementDef;
 import '../domain/world/world_config.dart';
 import '../domain/world/world_events.dart';
 import 'world_content.dart';
@@ -155,7 +156,10 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     dayCycle: e.dayCycle,
     room: content.room,
     eventsPerWeekMax: dc.enabled ? dc.eventsPerWeek ?? 2 : 2,
-    achievements: e.achievements,
+    achievements: <AchievementDef>[
+      ...e.achievements,
+      if (dc.enabled && e.achievementsDays) ...e.achievementsDaysItems,
+    ],
     petTapHappiness: e.petDailyTouchHappiness,
     finniPetHappiness: e.finniPetHappiness,
     familyHelpHappiness: familyHelp,

@@ -54,6 +54,9 @@ class HudStrip extends StatelessWidget {
   /// Высота ряда показателей (палец — 48 dp).
   static const double rowHeight = 48;
 
+  /// Ряд «День N из 7 · сытость» (вид E HUD дня).
+  static const double dayRowHeight = 24;
+
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
@@ -120,8 +123,11 @@ class HudStrip extends StatelessWidget {
                             ? 'Сил: $energy из ${WorldHud.energyText(top)}. Сытость: '
                                 '${(fed * 100).round()} из 100'
                             : 'Сил: $energy из ${WorldHud.energyText(top)}',
-                        onTap: () =>
-                            WorldHud.hintEnergy(context, energy: s.energy),
+                        onTap: () => WorldHud.hintEnergy(context,
+                            energy: s.energy,
+                            satiety: day.look == HudLook.doubleBar
+                                ? (fed * 100).round()
+                                : null),
                       ),
                     ),
                     sep(),
@@ -175,8 +181,31 @@ class HudStrip extends StatelessWidget {
                   ],
                 ),
               ),
+              // Вид E: «День N из 7» и сытость — своим рядом, цель — под
+              // ними (в один ряд на 360 dp цель резалась до «бе…»).
+              if (day.look == HudLook.fedRow) ...<Widget>[
+                SizedBox(
+                  height: dayRowHeight,
+                  child: Row(
+                    children: <Widget>[
+                      DayTimeChip(day),
+                      const SizedBox(width: Gap.md),
+                      // С настоящим шрифтом влезает целиком; узкое окно или
+                      // другой шрифт — ужимается, а не вылезает за край.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: FedChip(fed),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (goal case final Widget g) g,
+              ]
               // Варианты дня: метка времени перед строкой цели.
-              if (day.look != HudLook.asIs)
+              else if (day.look != HudLook.asIs)
                 Row(
                   children: <Widget>[
                     DayTimeChip(day),
@@ -282,27 +311,29 @@ class _StripValue extends StatelessWidget {
                         color: Color(0xE6FFFFFF),
                         shadows: HudStrip.textShadow)),
               ),
+              // Вариант B HUD дня: под силами вторая полоска — сытость. Обе
+              // тоньше (3 dp, зазор 1), чтобы ячейка не вылезала из ряда
+              // 48 dp с настоящими значками (Денис, чат 1900).
               if (fill case final double f) ...<Widget>[
-                const SizedBox(height: 2),
+                SizedBox(height: fill2 == null ? 2 : 1),
                 FractionallySizedBox(
                   widthFactor: 0.7,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(3),
                     child: LinearProgressIndicator(
                       value: f.clamp(0.0, 1.0),
-                      minHeight: 4,
+                      minHeight: fill2 == null ? 4 : 3,
                       color: color,
                       backgroundColor: const Color(0x40FFFFFF),
                     ),
                   ),
                 ),
               ],
-              // Вариант B HUD дня: вторая полоска — сытость.
               if (fill2 case final double f2) ...<Widget>[
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 FractionallySizedBox(
                   widthFactor: 0.7,
-                  child: ValueBar(f2, fedColor, height: 4),
+                  child: ValueBar(f2, fedColor, height: 3),
                 ),
               ],
             ],

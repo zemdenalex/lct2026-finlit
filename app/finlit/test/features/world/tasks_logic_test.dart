@@ -90,20 +90,21 @@ void main() {
   });
 
   // Уронит: первая смена кассира снова начинается со сдачи с 50 (50 − 12);
-  // самые трудные покупки (с сотни) — не в конце списка.
+  // самые трудные покупки (с сотни) — не в конце списка. С C3 (20 покупок)
+  // сдача с сотни — последний блок, а не последние две покупки.
   test('кассир: первая смена — сдача с 10, сдача с 100 — в конце', () {
     final CashierContent c = contentJobGames.cashier;
     for (final CashierPurchase p in c.purchasesFor(0)) {
       expect(p.paidWith, 10, reason: '${p.item}: на входе только «до 10»');
     }
-    final int last =
-        c.purchases.lastIndexWhere((CashierPurchase p) => p.paidWith == 100);
-    expect(
-        last, greaterThanOrEqualTo(c.purchases.length - c.customersPerShift));
     final int first =
         c.purchases.indexWhere((CashierPurchase p) => p.paidWith == 100);
-    expect(
-        first, greaterThanOrEqualTo(c.purchases.length - c.customersPerShift));
+    expect(first, greaterThan(0), reason: 'сдача с сотни есть');
+    for (int i = first; i < c.purchases.length; i++) {
+      expect(c.purchases[i].paidWith, 100,
+          reason: '${c.purchases[i].item}: после первой сотни — только сотни');
+    }
+    expect(c.purchases.last.paidWith, 100);
   });
 
   // Уронит: кнопка урока говорит «треть», а откладывается 0,3 (с 180 — 50,

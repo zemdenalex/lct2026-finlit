@@ -38,7 +38,7 @@ void main() {
     final _Sink sink = _Sink();
     await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
       value: again,
-      child: BackgroundMusic(sink: sink, child: const SizedBox()),
+      child: BackgroundMusic(createSink: () => sink, child: const SizedBox()),
     ));
     expect(sink.calls, isNot(contains('play')));
 

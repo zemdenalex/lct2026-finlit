@@ -207,7 +207,9 @@ class AssetRegistry {
           yield* walk(v);
         }
       } else if (node is String &&
-          (node.endsWith('.png') || node.endsWith('.json')) &&
+          (node.endsWith('.png') ||
+              node.endsWith('.webp') ||
+              node.endsWith('.json')) &&
           !node.startsWith('gen-test')) {
         yield '$base$node';
       }

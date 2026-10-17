@@ -183,7 +183,16 @@ String _payback(WorldConfig c, int price, List<WorldJob> opened) {
   final int shifts = (price + gain - 1) ~/ gain;
   // В неделях — чтобы срок был виден на шкале игры: одну работу берут не
   // чаще `max_shifts_per_job_per_week` раз в неделю (ревью 2b58bdb §3.4).
-  final int cap = math.max(1, c.maxShiftsPerJobPerWeek);
+  // Режим дней: лимита смен может не быть (kNoShiftLimit) — тогда срок
+  // вырождался в «за 1 неделю». Берём меньшее из лимитов и смен в день ×
+  // дни; без лимита в день — одна смена в день (не обещать раньше, чем
+  // получится: ⚡ на большее хватает редко).
+  final int cap = c.dayCycle.enabled
+      ? math.max(
+          1,
+          math.min(math.min(c.maxShiftsPerJobPerWeek, c.maxShiftsPerWeek),
+              (c.dayCycle.maxShiftsPerDay ?? 1) * c.daysPerWeek))
+      : math.max(1, c.maxShiftsPerJobPerWeek);
   final int weeks = (shifts + cap - 1) ~/ cap;
   // Словами, не «≈»: в Onest нет U+2248 (font_glyphs_test).
   return 'Окупится примерно за $shifts ${_shiftWord(shifts)}, то есть '

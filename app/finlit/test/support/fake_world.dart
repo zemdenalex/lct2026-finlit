@@ -525,6 +525,10 @@ class FakeWorld implements World {
   @override
   bool get parentBonusThisWeek => _parentBonusThisWeek;
 
+  /// Тестовый мир — без ступеней сложности.
+  @override
+  int? xpStage(String jobId) => null;
+
   @override
   WorldResult parentExtraShift() {
     final BlockReason? block = canDo(WorldAction.parentBonus);
@@ -1197,8 +1201,8 @@ class FakeWorld implements World {
       'planning',
       'grocery',
       'Сломался рюкзак',
-      'У рюкзака оторвалась лямка. Без рюкзака в школу неудобно — это новая '
-          'обязательная трата.',
+      'У рюкзака оторвалась лямка. Без рюкзака в школу неудобно — без него '
+          'не обойтись.',
       3,
       <_FakeChoice>[
         _FakeChoice(
@@ -1229,7 +1233,7 @@ class FakeWorld implements World {
         _FakeChoice(
             'buy',
             'Купить толстовку',
-            '{nick}, толстовка огонь! Радость от обновки через пару недель '
+            '{nick}, толстовка здоровская! Радость от обновки через пару недель '
                 'поутихнет, а вещь останется.',
             buy: 'cloth_hoodie',
             discount: 0.5,
@@ -1256,7 +1260,7 @@ class FakeWorld implements World {
         _FakeChoice(
             'go',
             'Пойти в кино',
-            'Кино было огонь, {nick}! Корм ещё не отложен — глянем в конце '
+            'Кино было здорово, {nick}! Корм ещё не отложен — глянем в конце '
                 'недели, хватает ли.',
             leisure: 'cinema',
             nextStep: 'Если на корм не хватит, можно взять смену до «Спать».'),

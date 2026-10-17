@@ -207,7 +207,16 @@ class _ConsultantGameState extends State<ConsultantGame> {
   bool _scanned = false;
   bool _sorted = false;
   String? _picked;
-  int _mistakes = 0;
+
+  /// Ошибки шага 1: товары, хоть раз найденные сканером не на своей полке.
+  /// Каждый — одна ошибка за смену, сколько раз ни проверяй (17.10: повторное
+  /// «Проверить» без исправления снова штрафовало, пять нажатий давали 0).
+  final Set<String> _shelfMistakes = <String>{};
+
+  /// Ошибки шага 2: разные неверные советы покупателю.
+  final Set<String> _pickMistakes = <String>{};
+
+  int get _mistakes => _shelfMistakes.length + _pickMistakes.length;
 
   bool get _pickedRight => _picked == _set.customer.bestFit;
 
@@ -246,7 +255,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
           for (final ConsultantItem i in _set.items)
             if (_shelf[i.id] != _set.tierOf(i)) i.id,
         ]);
-      _mistakes += _wrong.length;
+      _shelfMistakes.addAll(_wrong);
       if (_wrong.isEmpty) _sorted = true;
     });
     if (_wrong.isEmpty) {
@@ -259,7 +268,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
     if (_pickedRight) return;
     setState(() {
       _picked = item.id;
-      if (!_pickedRight) _mistakes++;
+      if (!_pickedRight) _pickMistakes.add(item.id);
     });
     _reveal(_outcomeAnchor, top: false);
     if (_pickedRight) context.cue(Cue.done);

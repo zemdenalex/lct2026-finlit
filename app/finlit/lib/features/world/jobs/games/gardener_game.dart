@@ -29,6 +29,7 @@ class GardenerContent {
     required this.lineLow,
     required this.calmTurns,
     required this.calmWiltTurns,
+    this.fields = const <({int beds, int columns})>[],
   });
 
   factory GardenerContent.fromData(JobData d) {
@@ -44,6 +45,33 @@ class GardenerContent {
       lineLow: dStr(lines, 'low'),
       calmTurns: dInt(d, 'calm_turns'),
       calmWiltTurns: dInt(d, 'calm_wilt_turns'),
+      fields: <({int beds, int columns})>[
+        if (d['fields'] != null)
+          for (final JobData f in dObjs(d, 'fields'))
+            (beds: dInt(f, 'beds'), columns: dInts(f, 'grid').first),
+      ],
+    );
+  }
+
+  /// Поля по сменам (`fields`, C3): смена [round] берёт `fields[round % N]`.
+  /// Пусто — одно поле из `beds` и `grid`.
+  final List<({int beds, int columns})> fields;
+
+  /// Содержание смены [round]: грядки и колонки — её поля, остальное то же.
+  GardenerContent forRound(int round) {
+    if (fields.isEmpty) return this;
+    final ({int beds, int columns}) f = fields[round % fields.length];
+    return GardenerContent(
+      beds: f.beds,
+      columns: f.columns,
+      maxDryAtOnce: maxDryAtOnce,
+      greatShare: greatShare,
+      okShare: okShare,
+      lineGreat: lineGreat,
+      lineOk: lineOk,
+      lineLow: lineLow,
+      calmTurns: calmTurns,
+      calmWiltTurns: calmWiltTurns,
     );
   }
 
@@ -101,7 +129,7 @@ class GardenerGame extends StatefulWidget {
 
 class _GardenerGameState extends State<GardenerGame> {
   late final math.Random _rng = math.Random(widget.round);
-  GardenerContent get _c => widget.content;
+  late final GardenerContent _c = widget.content.forRound(widget.round);
 
   late final List<GardenBed> _beds =
       List<GardenBed>.filled(_c.beds, GardenBed.growing);

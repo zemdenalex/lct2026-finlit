@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app_state.dart';
+import '../../../core/music.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../core/world_theme.dart';
@@ -45,6 +46,9 @@ class WorldSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppState? app = _appOrNull(context);
     final bool land = WorldLayout.isLandscape(context);
+    // Мелодии нет в сборке (`audio.background_music`, DEN-34) — нет и
+    // тумблера, и строки о нём в подсказке.
+    final bool music = BackgroundMusic.available(context);
     return Scaffold(
       backgroundColor: WorldColors.night,
       appBar: AppBar(
@@ -64,8 +68,9 @@ class WorldSettingsScreen extends StatelessWidget {
                 context,
                 'Что здесь?',
                 'Здесь настраивают звук и движение: «Звуки» — щелчок и '
-                    'вибрация после удачной смены, «Музыка» — мелодия под '
-                    'игрой, «Анимации» — движутся ли Финни и экраны. Начать '
+                    'вибрация после удачной смены, '
+                    '${music ? '«Музыка» — мелодия под игрой, ' : ''}'
+                    '«Анимации» — движутся ли Финни и экраны. Начать '
                     'игру заново можно только в разделе «Взрослым» (замок в '
                     'комнате).'),
           ),
@@ -90,6 +95,7 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     final GameProfile profile = app.game.profile;
     final GameSettings s = profile.settings;
+    final bool music = BackgroundMusic.available(context);
     Future<void> apply(GameSettings next) =>
         app.updateProfile(profile.copyWith(settings: next));
 
@@ -109,13 +115,14 @@ class _Body extends StatelessWidget {
           value: s.soundOn,
           onChanged: (bool v) => apply(s.copyWith(soundOn: v)),
         ),
-        _Toggle(
-          key: WorldSettingsScreen.musicKey,
-          title: 'Музыка',
-          text: 'Тихая мелодия, пока играешь. Без «Звуков» молчит и она.',
-          value: s.musicOn,
-          onChanged: (bool v) => apply(s.copyWith(musicOn: v)),
-        ),
+        if (music)
+          _Toggle(
+            key: WorldSettingsScreen.musicKey,
+            title: 'Музыка',
+            text: 'Тихая мелодия, пока играешь. Без «Звуков» молчит и она.',
+            value: s.musicOn,
+            onChanged: (bool v) => apply(s.copyWith(musicOn: v)),
+          ),
         _Toggle(
           key: WorldSettingsScreen.motionKey,
           title: 'Анимации',

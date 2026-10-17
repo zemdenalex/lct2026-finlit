@@ -28,12 +28,19 @@ enum HudLook {
   /// D — как сдано, пока Финни сыт; сытость ниже трети встаёт на место
   /// настроения, настроение уходит на Финни.
   fedWhenLow,
+
+  /// E — в первом ряду три значения как сдано; сытость — во втором ряду
+  /// рядом с «День N из 7»: миска, «сытость N», полоска ([FedChip]).
+  fedRow,
 }
 
-/// Вид HUD дня. По умолчанию — A (сытость над Финни); остальные варианты
-/// включаются флагом, пока Денис не выбрал (`docs/final/hud-day-energy/`).
+/// Вид HUD дня. По умолчанию — E: сытость во втором ряду HUD — миска, слово
+/// и число (Денис, чат 1900 17.10: «где шкала голода/сытости?» — над Финни
+/// её не замечали; вторая полоска под силами без слова и числа не читалась,
+/// а слово в ячейку 48 dp не влезает). Остальные — для рендера
+/// (`docs/final/hud-day-energy/`).
 /// В прежней неделе (`daysPerWeek` = 1, сытости нет) HUD всегда как сдано.
-HudLook hudLook = HudLook.fedOnFinni;
+HudLook hudLook = HudLook.fedRow;
 
 /// Время суток игрового дня (D7: день и вечер; ночь — экран сна). В домене
 /// отдельного вечера нет (контракт back §2): в игре всегда [DayTime.day],
@@ -175,6 +182,52 @@ class DayTimeChip extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Сытость во втором ряду HUD (вид E): миска · «сытость N» · полоска той же
+/// толщины, что под силами. TalkBack: «Сытость: N из 100».
+class FedChip extends StatelessWidget {
+  const FedChip(this.fed, {super.key});
+
+  /// Сытость 0..1.
+  final double fed;
+
+  @override
+  Widget build(BuildContext context) {
+    final int n = (fed * 100).round();
+    return Semantics(
+      label: 'Сытость: $n из 100',
+      excludeSemantics: true,
+      child: Row(
+        key: const ValueKey<String>('hud:fed'),
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Pictogram(Pic.bowl, size: 18, color: fedColor),
+          const SizedBox(width: 4),
+          Text(
+            'сытость $n',
+            key: const ValueKey<String>('hud:fed:text'),
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              shadows: <Shadow>[
+                Shadow(
+                  color: Color(0x99000000),
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(width: 28, child: ValueBar(fed, fedColor, height: 4)),
         ],
       ),
     );

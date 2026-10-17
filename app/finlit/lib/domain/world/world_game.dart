@@ -400,19 +400,23 @@ class WorldGame implements World {
   @override
   WeekPhase get phase => _state.phase;
 
-  /// Множитель цены в ⚡ — по 😊 на начало недели (P7).
+  /// 😊, от которого считаются оплата и ⚡ смены: начало недели (P7) или,
+  /// при `day_cycle.mood_pay_daily` в режиме дней, утро этого дня (C6, A).
+  int get _payMood => config.dayCycle.enabled && config.dayCycle.moodPayDaily
+      ? _state.happinessAtDayStart
+      : _state.happinessAtWeekStart;
+
+  /// Множитель цены в ⚡ — по 😊 на начало недели (P7) или утра дня (C6).
   double get _energyMult {
     final double m = 1 -
-        config.energyCostMultPerPoint *
-            (_state.happinessAtWeekStart - config.happinessNeutral);
+        config.energyCostMultPerPoint * (_payMood - config.happinessNeutral);
     return m.clamp(config.energyCostMultMin, config.energyCostMultMax);
   }
 
-  /// Множитель оплаты — по 😊 на начало недели (P7).
+  /// Множитель оплаты — по 😊 на начало недели (P7) или утра дня (C6).
   double get _payMult {
-    final double m = 1 +
-        config.payMultPerPoint *
-            (_state.happinessAtWeekStart - config.happinessNeutral);
+    final double m =
+        1 + config.payMultPerPoint * (_payMood - config.happinessNeutral);
     return m.clamp(config.payMultMin, config.payMultMax);
   }
 
@@ -495,6 +499,10 @@ class WorldGame implements World {
       lockedReason: locked,
       blockReason: _jobBlock(locked, left, energyCost),
       choice: _shiftChoice(job),
+      moodKind: config.dayCycle.enabled &&
+              config.dayCycle.moodKinds.containsKey(job.moodKind)
+          ? job.moodKind
+          : null,
     );
   }
 
@@ -529,6 +537,17 @@ class WorldGame implements World {
 
   @override
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
+
+  @override
+  int? xpStage(String jobId) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || !dc.xpStages || !dc.xpStageJobs.contains(jobId)) {
+      return null;
+    }
+    final int open =
+        dc.xpStageMin.where((int m) => _state.experience >= m).length;
+    return math.max(1, open);
+  }
 
   /// Бонус взрослого (ТЗ 2.5.12.3): 1 на неделе, когда он открыт, иначе 0.
   int get _parentExtra => _state.parentBonusThisWeek ? 1 : 0;
@@ -1643,7 +1662,9 @@ class WorldGame implements World {
               ? 'Финни переехал! Стипендия за учёбу — ${config.pocketMoney}'
                   '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
-          (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
+          (rec.goal > 0
+              ? ' По игре «Копилка» в копилку ушло ${rec.goal}.'
+              : ''),
       nextStep:
           'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
@@ -1898,6 +1919,7 @@ class WorldGame implements World {
           if (opt != null) 'choiceOption': opt.id,
           if (choicePay != 0) 'choicePay': choicePay,
           if (credit != null) 'tool': credit.tool,
+          if (xpStage(jobId) case final int stage) 'stage': stage,
           if (credit != null) 'premium': credit.premium,
         });
     String paidBack = '';

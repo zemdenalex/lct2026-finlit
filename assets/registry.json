@@ -367,7 +367,7 @@
     "village": {
       "screen": "S1",
       "stage": "village",
-      "default": "hires/room/room-village@3x.png",
+      "default": "hires/room/room-village@3x.webp",
       "size_px": [
         209,
         371
@@ -375,12 +375,12 @@
       "slots": "hires/room/slots-village.json",
       "source": "ChatGPT upload #30 left half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
       "status": "ready",
-      "front": "hires/room/front-village@3x.png"
+      "front": "hires/room/front-village@3x.webp"
     },
     "town": {
       "screen": "S1",
       "stage": "town",
-      "default": "hires/room/room-town@3x.png",
+      "default": "hires/room/room-town@3x.webp",
       "size_px": [
         209,
         371
@@ -388,12 +388,12 @@
       "slots": "hires/room/slots-town.json",
       "source": "ChatGPT upload #30 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
       "status": "ready",
-      "front": "hires/room/front-town@3x.png"
+      "front": "hires/room/front-town@3x.webp"
     },
     "moscow": {
       "screen": "S1",
       "stage": "moscow",
-      "default": "hires/room/room-moscow@3x.png",
+      "default": "hires/room/room-moscow@3x.webp",
       "size_px": [
         209,
         371
@@ -401,15 +401,15 @@
       "slots": "hires/room/slots-moscow.json",
       "source": "ChatGPT upload #31 right half of ref/generacii-2026-09-27 (27.09), tools/hires_art.py",
       "status": "ready",
-      "front": "hires/room/front-moscow@3x.png"
+      "front": "hires/room/front-moscow@3x.webp"
     },
     "village_room": {
       "screen": "S1",
       "stage": "village",
-      "default": "hires/room/gen-village@3x.png",
+      "default": "hires/room/gen-village@3x.webp",
       "variants": {
-        "empty": "hires/room/empty-village@3x.png",
-        "front": "hires/room/front-gen-village@3x.png"
+        "empty": "hires/room/empty-village@3x.webp",
+        "front": "hires/room/front-gen-village@3x.webp"
       },
       "size_px": [
         368,
@@ -423,10 +423,10 @@
     "town_room": {
       "screen": "S1",
       "stage": "town",
-      "default": "hires/room/gen-town@3x.png",
+      "default": "hires/room/gen-town@3x.webp",
       "variants": {
-        "empty": "hires/room/empty-town@3x.png",
-        "front": "hires/room/front-gen-town@3x.png"
+        "empty": "hires/room/empty-town@3x.webp",
+        "front": "hires/room/front-gen-town@3x.webp"
       },
       "size_px": [
         368,
@@ -440,10 +440,10 @@
     "moscow_room": {
       "screen": "S1",
       "stage": "moscow",
-      "default": "hires/room/gen-moscow@3x.png",
+      "default": "hires/room/gen-moscow@3x.webp",
       "variants": {
-        "empty": "hires/room/empty-moscow@3x.png",
-        "front": "hires/room/front-gen-moscow@3x.png"
+        "empty": "hires/room/empty-moscow@3x.webp",
+        "front": "hires/room/front-gen-moscow@3x.webp"
       },
       "size_px": [
         368,
@@ -793,7 +793,7 @@
   "room_objects": {
     "_note": "Room objects you can tap (designer feedback 28.09, stages 2 and 4). Logical size in size_px, @4x. Where they stand: 'objects' in the stage slots file. tools/hires_generated.py room",
     "door": {
-      "image": "hires/room/door@4x.png",
+      "image": "hires/room/door@4x.webp",
       "size_px": [
         68,
         125
@@ -803,7 +803,7 @@
       "status": "ready"
     },
     "dresser": {
-      "image": "hires/room/dresser@4x.png",
+      "image": "hires/room/dresser@4x.webp",
       "size_px": [
         47,
         62
@@ -966,7 +966,7 @@
       "status": "placeholder"
     },
     "decor_books": {
-      "image": "hires/gen/items/decor_books@4x.png",
+      "image": "hires/gen/items/decor_books@4x.webp",
       "size_px": [
         26,
         24
@@ -976,7 +976,7 @@
       "status": "ready"
     },
     "decor_rug": {
-      "image": "hires/gen/items/decor_rug@4x.png",
+      "image": "hires/gen/items/decor_rug@4x.webp",
       "size_px": [
         96,
         54
@@ -986,7 +986,7 @@
       "status": "ready"
     },
     "decor_bear": {
-      "image": "hires/gen/items/decor_bear@4x.png",
+      "image": "hires/gen/items/decor_bear@4x.webp",
       "size_px": [
         28,
         34
@@ -1066,7 +1066,7 @@
       "status": "placeholder"
     },
     "room_bookshelf": {
-      "image": "hires/gen/items/room_bookshelf@4x.png",
+      "image": "hires/gen/items/room_bookshelf@4x.webp",
       "size_px": [
         67,
         96
@@ -1206,7 +1206,7 @@
       "status": "placeholder"
     },
     "room_bed_village": {
-      "image": "hires/gen/items/room_bed_village@4x.png",
+      "image": "hires/gen/items/room_bed_village@4x.webp",
       "size_px": [
         92,
         73
@@ -1276,7 +1276,7 @@
       "status": "placeholder"
     },
     "tech_laptop": {
-      "image": "hires/gen/items/tech_laptop@4x.png",
+      "image": "hires/gen/items/tech_laptop@4x.webp",
       "size_px": [
         64,
         62
@@ -1286,7 +1286,7 @@
       "status": "ready"
     },
     "tech_laptop_pro": {
-      "image": "hires/gen/items/tech_laptop_pro@4x.png",
+      "image": "hires/gen/items/tech_laptop_pro@4x.webp",
       "size_px": [
         64,
         59
@@ -1296,7 +1296,7 @@
       "status": "ready"
     },
     "transport_bike": {
-      "image": "hires/gen/items/transport_bike@4x.png",
+      "image": "hires/gen/items/transport_bike@4x.webp",
       "size_px": [
         64,
         58
@@ -1306,7 +1306,7 @@
       "status": "ready"
     },
     "transport_scooter": {
-      "image": "hires/gen/items/transport_scooter@4x.png",
+      "image": "hires/gen/items/transport_scooter@4x.webp",
       "size_px": [
         60,
         64
@@ -1336,7 +1336,7 @@
       "status": "placeholder"
     },
     "work_garden_tools": {
-      "image": "hires/gen/items/work_garden_tools@4x.png",
+      "image": "hires/gen/items/work_garden_tools@4x.webp",
       "size_px": [
         64,
         60
@@ -1346,7 +1346,7 @@
       "status": "ready"
     },
     "work_courier_bag": {
-      "image": "hires/gen/items/work_courier_bag@4x.png",
+      "image": "hires/gen/items/work_courier_bag@4x.webp",
       "size_px": [
         64,
         61
@@ -1356,7 +1356,7 @@
       "status": "ready"
     },
     "work_ledger": {
-      "image": "hires/gen/items/work_ledger@4x.png",
+      "image": "hires/gen/items/work_ledger@4x.webp",
       "size_px": [
         64,
         47
@@ -1406,7 +1406,7 @@
       "status": "placeholder"
     },
     "skin_cabinet__19a": {
-      "image": "hires/gen/items/skin_cabinet__19a@4x.png",
+      "image": "hires/gen/items/skin_cabinet__19a@4x.webp",
       "size_px": [
         88,
         86
@@ -1417,7 +1417,7 @@
       "status": "ready"
     },
     "skin_cabinet__19b": {
-      "image": "hires/gen/items/skin_cabinet__19b@4x.png",
+      "image": "hires/gen/items/skin_cabinet__19b@4x.webp",
       "size_px": [
         88,
         88
@@ -1428,7 +1428,7 @@
       "status": "ready"
     },
     "skin_cabinet__19v": {
-      "image": "hires/gen/items/skin_cabinet__19v@4x.png",
+      "image": "hires/gen/items/skin_cabinet__19v@4x.webp",
       "size_px": [
         89,
         88
@@ -1439,7 +1439,7 @@
       "status": "ready"
     },
     "skin_cabinet__19g": {
-      "image": "hires/gen/items/skin_cabinet__19g@4x.png",
+      "image": "hires/gen/items/skin_cabinet__19g@4x.webp",
       "size_px": [
         88,
         89
@@ -1450,7 +1450,7 @@
       "status": "ready"
     },
     "skin_cabinet__20a": {
-      "image": "hires/gen/items/skin_cabinet__20a@4x.png",
+      "image": "hires/gen/items/skin_cabinet__20a@4x.webp",
       "size_px": [
         93,
         96
@@ -1461,7 +1461,7 @@
       "status": "ready"
     },
     "skin_cabinet__20b": {
-      "image": "hires/gen/items/skin_cabinet__20b@4x.png",
+      "image": "hires/gen/items/skin_cabinet__20b@4x.webp",
       "size_px": [
         93,
         96
@@ -1472,7 +1472,7 @@
       "status": "ready"
     },
     "skin_cabinet__20v": {
-      "image": "hires/gen/items/skin_cabinet__20v@4x.png",
+      "image": "hires/gen/items/skin_cabinet__20v@4x.webp",
       "size_px": [
         93,
         96
@@ -1483,7 +1483,7 @@
       "status": "ready"
     },
     "skin_cabinet__20g": {
-      "image": "hires/gen/items/skin_cabinet__20g@4x.png",
+      "image": "hires/gen/items/skin_cabinet__20g@4x.webp",
       "size_px": [
         92,
         96
@@ -1494,7 +1494,7 @@
       "status": "ready"
     },
     "skin_cabinet__21a": {
-      "image": "hires/gen/items/skin_cabinet__21a@4x.png",
+      "image": "hires/gen/items/skin_cabinet__21a@4x.webp",
       "size_px": [
         76,
         88
@@ -1505,7 +1505,7 @@
       "status": "ready"
     },
     "skin_cabinet__21b": {
-      "image": "hires/gen/items/skin_cabinet__21b@4x.png",
+      "image": "hires/gen/items/skin_cabinet__21b@4x.webp",
       "size_px": [
         76,
         84
@@ -1516,7 +1516,7 @@
       "status": "ready"
     },
     "skin_cabinet__21v": {
-      "image": "hires/gen/items/skin_cabinet__21v@4x.png",
+      "image": "hires/gen/items/skin_cabinet__21v@4x.webp",
       "size_px": [
         76,
         88
@@ -1527,7 +1527,7 @@
       "status": "ready"
     },
     "skin_cabinet__21g": {
-      "image": "hires/gen/items/skin_cabinet__21g@4x.png",
+      "image": "hires/gen/items/skin_cabinet__21g@4x.webp",
       "size_px": [
         76,
         87
@@ -1538,7 +1538,7 @@
       "status": "ready"
     },
     "skin_bed__2a": {
-      "image": "hires/gen/items/skin_bed__2a@4x.png",
+      "image": "hires/gen/items/skin_bed__2a@4x.webp",
       "size_px": [
         94,
         96
@@ -1549,7 +1549,7 @@
       "status": "ready"
     },
     "skin_bed__2b": {
-      "image": "hires/gen/items/skin_bed__2b@4x.png",
+      "image": "hires/gen/items/skin_bed__2b@4x.webp",
       "size_px": [
         94,
         96
@@ -1560,7 +1560,7 @@
       "status": "ready"
     },
     "skin_bed__2v": {
-      "image": "hires/gen/items/skin_bed__2v@4x.png",
+      "image": "hires/gen/items/skin_bed__2v@4x.webp",
       "size_px": [
         95,
         96
@@ -1571,7 +1571,7 @@
       "status": "ready"
     },
     "skin_bed__2g": {
-      "image": "hires/gen/items/skin_bed__2g@4x.png",
+      "image": "hires/gen/items/skin_bed__2g@4x.webp",
       "size_px": [
         96,
         96
@@ -1582,7 +1582,7 @@
       "status": "ready"
     },
     "skin_bed__3a": {
-      "image": "hires/gen/items/skin_bed__3a@4x.png",
+      "image": "hires/gen/items/skin_bed__3a@4x.webp",
       "size_px": [
         96,
         94
@@ -1593,7 +1593,7 @@
       "status": "ready"
     },
     "skin_bed__3b": {
-      "image": "hires/gen/items/skin_bed__3b@4x.png",
+      "image": "hires/gen/items/skin_bed__3b@4x.webp",
       "size_px": [
         96,
         94
@@ -1604,7 +1604,7 @@
       "status": "ready"
     },
     "skin_bed__3v": {
-      "image": "hires/gen/items/skin_bed__3v@4x.png",
+      "image": "hires/gen/items/skin_bed__3v@4x.webp",
       "size_px": [
         93,
         96
@@ -1615,7 +1615,7 @@
       "status": "ready"
     },
     "skin_bed__3g": {
-      "image": "hires/gen/items/skin_bed__3g@4x.png",
+      "image": "hires/gen/items/skin_bed__3g@4x.webp",
       "size_px": [
         96,
         96
@@ -1626,7 +1626,7 @@
       "status": "ready"
     },
     "skin_bed__4a": {
-      "image": "hires/gen/items/skin_bed__4a@4x.png",
+      "image": "hires/gen/items/skin_bed__4a@4x.webp",
       "size_px": [
         94,
         96
@@ -1637,7 +1637,7 @@
       "status": "ready"
     },
     "skin_bed__4b": {
-      "image": "hires/gen/items/skin_bed__4b@4x.png",
+      "image": "hires/gen/items/skin_bed__4b@4x.webp",
       "size_px": [
         95,
         96
@@ -1648,7 +1648,7 @@
       "status": "ready"
     },
     "skin_bed__4v": {
-      "image": "hires/gen/items/skin_bed__4v@4x.png",
+      "image": "hires/gen/items/skin_bed__4v@4x.webp",
       "size_px": [
         92,
         96
@@ -1659,7 +1659,7 @@
       "status": "ready"
     },
     "skin_bed__4g": {
-      "image": "hires/gen/items/skin_bed__4g@4x.png",
+      "image": "hires/gen/items/skin_bed__4g@4x.webp",
       "size_px": [
         96,
         94
@@ -1670,7 +1670,7 @@
       "status": "ready"
     },
     "skin_bed__5a": {
-      "image": "hires/gen/items/skin_bed__5a@4x.png",
+      "image": "hires/gen/items/skin_bed__5a@4x.webp",
       "size_px": [
         82,
         96
@@ -1681,7 +1681,7 @@
       "status": "ready"
     },
     "skin_bed__5b": {
-      "image": "hires/gen/items/skin_bed__5b@4x.png",
+      "image": "hires/gen/items/skin_bed__5b@4x.webp",
       "size_px": [
         82,
         96
@@ -1692,7 +1692,7 @@
       "status": "ready"
     },
     "skin_bed__5v": {
-      "image": "hires/gen/items/skin_bed__5v@4x.png",
+      "image": "hires/gen/items/skin_bed__5v@4x.webp",
       "size_px": [
         82,
         96
@@ -1703,7 +1703,7 @@
       "status": "ready"
     },
     "skin_bed__5g": {
-      "image": "hires/gen/items/skin_bed__5g@4x.png",
+      "image": "hires/gen/items/skin_bed__5g@4x.webp",
       "size_px": [
         82,
         96
@@ -1714,7 +1714,7 @@
       "status": "ready"
     },
     "skin_bed__6a": {
-      "image": "hires/gen/items/skin_bed__6a@4x.png",
+      "image": "hires/gen/items/skin_bed__6a@4x.webp",
       "size_px": [
         96,
         80
@@ -1725,7 +1725,7 @@
       "status": "ready"
     },
     "skin_bed__6b": {
-      "image": "hires/gen/items/skin_bed__6b@4x.png",
+      "image": "hires/gen/items/skin_bed__6b@4x.webp",
       "size_px": [
         96,
         80
@@ -1736,7 +1736,7 @@
       "status": "ready"
     },
     "skin_bed__6v": {
-      "image": "hires/gen/items/skin_bed__6v@4x.png",
+      "image": "hires/gen/items/skin_bed__6v@4x.webp",
       "size_px": [
         96,
         78
@@ -1747,7 +1747,7 @@
       "status": "ready"
     },
     "skin_bed__6g": {
-      "image": "hires/gen/items/skin_bed__6g@4x.png",
+      "image": "hires/gen/items/skin_bed__6g@4x.webp",
       "size_px": [
         96,
         75
@@ -1758,7 +1758,7 @@
       "status": "ready"
     },
     "skin_bed__7a": {
-      "image": "hires/gen/items/skin_bed__7a@4x.png",
+      "image": "hires/gen/items/skin_bed__7a@4x.webp",
       "size_px": [
         96,
         91
@@ -1769,7 +1769,7 @@
       "status": "ready"
     },
     "skin_bed__7b": {
-      "image": "hires/gen/items/skin_bed__7b@4x.png",
+      "image": "hires/gen/items/skin_bed__7b@4x.webp",
       "size_px": [
         96,
         92
@@ -1780,7 +1780,7 @@
       "status": "ready"
     },
     "skin_bed__7v": {
-      "image": "hires/gen/items/skin_bed__7v@4x.png",
+      "image": "hires/gen/items/skin_bed__7v@4x.webp",
       "size_px": [
         96,
         92
@@ -1791,7 +1791,7 @@
       "status": "ready"
     },
     "skin_bed__7g": {
-      "image": "hires/gen/items/skin_bed__7g@4x.png",
+      "image": "hires/gen/items/skin_bed__7g@4x.webp",
       "size_px": [
         96,
         92
@@ -1802,7 +1802,7 @@
       "status": "ready"
     },
     "skin_bed__8a": {
-      "image": "hires/gen/items/skin_bed__8a@4x.png",
+      "image": "hires/gen/items/skin_bed__8a@4x.webp",
       "size_px": [
         96,
         80
@@ -1813,7 +1813,7 @@
       "status": "ready"
     },
     "skin_bed__8b": {
-      "image": "hires/gen/items/skin_bed__8b@4x.png",
+      "image": "hires/gen/items/skin_bed__8b@4x.webp",
       "size_px": [
         96,
         84
@@ -1824,7 +1824,7 @@
       "status": "ready"
     },
     "skin_bed__8v": {
-      "image": "hires/gen/items/skin_bed__8v@4x.png",
+      "image": "hires/gen/items/skin_bed__8v@4x.webp",
       "size_px": [
         96,
         79
@@ -1835,7 +1835,7 @@
       "status": "ready"
     },
     "skin_bed__8g": {
-      "image": "hires/gen/items/skin_bed__8g@4x.png",
+      "image": "hires/gen/items/skin_bed__8g@4x.webp",
       "size_px": [
         96,
         73
@@ -1846,7 +1846,7 @@
       "status": "ready"
     },
     "skin_desk__10a": {
-      "image": "hires/gen/items/skin_desk__10a@4x.png",
+      "image": "hires/gen/items/skin_desk__10a@4x.webp",
       "size_px": [
         96,
         85
@@ -1857,7 +1857,7 @@
       "status": "ready"
     },
     "skin_desk__10b": {
-      "image": "hires/gen/items/skin_desk__10b@4x.png",
+      "image": "hires/gen/items/skin_desk__10b@4x.webp",
       "size_px": [
         96,
         85
@@ -1868,7 +1868,7 @@
       "status": "ready"
     },
     "skin_desk__10v": {
-      "image": "hires/gen/items/skin_desk__10v@4x.png",
+      "image": "hires/gen/items/skin_desk__10v@4x.webp",
       "size_px": [
         96,
         83
@@ -1879,7 +1879,7 @@
       "status": "ready"
     },
     "skin_desk__10g": {
-      "image": "hires/gen/items/skin_desk__10g@4x.png",
+      "image": "hires/gen/items/skin_desk__10g@4x.webp",
       "size_px": [
         96,
         84
@@ -1890,7 +1890,7 @@
       "status": "ready"
     },
     "skin_desk__11a": {
-      "image": "hires/gen/items/skin_desk__11a@4x.png",
+      "image": "hires/gen/items/skin_desk__11a@4x.webp",
       "size_px": [
         96,
         71
@@ -1901,7 +1901,7 @@
       "status": "ready"
     },
     "skin_desk__11b": {
-      "image": "hires/gen/items/skin_desk__11b@4x.png",
+      "image": "hires/gen/items/skin_desk__11b@4x.webp",
       "size_px": [
         96,
         71
@@ -1912,7 +1912,7 @@
       "status": "ready"
     },
     "skin_desk__11v": {
-      "image": "hires/gen/items/skin_desk__11v@4x.png",
+      "image": "hires/gen/items/skin_desk__11v@4x.webp",
       "size_px": [
         96,
         71
@@ -1923,7 +1923,7 @@
       "status": "ready"
     },
     "skin_desk__11g": {
-      "image": "hires/gen/items/skin_desk__11g@4x.png",
+      "image": "hires/gen/items/skin_desk__11g@4x.webp",
       "size_px": [
         96,
         78
@@ -1934,7 +1934,7 @@
       "status": "ready"
     },
     "skin_desk__13a": {
-      "image": "hires/gen/items/skin_desk__13a@4x.png",
+      "image": "hires/gen/items/skin_desk__13a@4x.webp",
       "size_px": [
         96,
         84
@@ -1945,7 +1945,7 @@
       "status": "ready"
     },
     "skin_desk__13b": {
-      "image": "hires/gen/items/skin_desk__13b@4x.png",
+      "image": "hires/gen/items/skin_desk__13b@4x.webp",
       "size_px": [
         96,
         84
@@ -1956,7 +1956,7 @@
       "status": "ready"
     },
     "skin_desk__13v": {
-      "image": "hires/gen/items/skin_desk__13v@4x.png",
+      "image": "hires/gen/items/skin_desk__13v@4x.webp",
       "size_px": [
         96,
         81
@@ -1967,7 +1967,7 @@
       "status": "ready"
     },
     "skin_desk__13g": {
-      "image": "hires/gen/items/skin_desk__13g@4x.png",
+      "image": "hires/gen/items/skin_desk__13g@4x.webp",
       "size_px": [
         96,
         81
@@ -1978,7 +1978,7 @@
       "status": "ready"
     },
     "skin_desk__14a": {
-      "image": "hires/gen/items/skin_desk__14a@4x.png",
+      "image": "hires/gen/items/skin_desk__14a@4x.webp",
       "size_px": [
         96,
         94
@@ -1989,7 +1989,7 @@
       "status": "ready"
     },
     "skin_desk__14b": {
-      "image": "hires/gen/items/skin_desk__14b@4x.png",
+      "image": "hires/gen/items/skin_desk__14b@4x.webp",
       "size_px": [
         96,
         84
@@ -2000,7 +2000,7 @@
       "status": "ready"
     },
     "skin_desk__14v": {
-      "image": "hires/gen/items/skin_desk__14v@4x.png",
+      "image": "hires/gen/items/skin_desk__14v@4x.webp",
       "size_px": [
         96,
         96
@@ -2011,7 +2011,7 @@
       "status": "ready"
     },
     "skin_desk__14g": {
-      "image": "hires/gen/items/skin_desk__14g@4x.png",
+      "image": "hires/gen/items/skin_desk__14g@4x.webp",
       "size_px": [
         96,
         91
@@ -2022,7 +2022,7 @@
       "status": "ready"
     },
     "skin_desk__15a": {
-      "image": "hires/gen/items/skin_desk__15a@4x.png",
+      "image": "hires/gen/items/skin_desk__15a@4x.webp",
       "size_px": [
         96,
         79
@@ -2033,7 +2033,7 @@
       "status": "ready"
     },
     "skin_desk__15b": {
-      "image": "hires/gen/items/skin_desk__15b@4x.png",
+      "image": "hires/gen/items/skin_desk__15b@4x.webp",
       "size_px": [
         96,
         85
@@ -2044,7 +2044,7 @@
       "status": "ready"
     },
     "skin_desk__15v": {
-      "image": "hires/gen/items/skin_desk__15v@4x.png",
+      "image": "hires/gen/items/skin_desk__15v@4x.webp",
       "size_px": [
         96,
         78
@@ -2055,7 +2055,7 @@
       "status": "ready"
     },
     "skin_desk__15g": {
-      "image": "hires/gen/items/skin_desk__15g@4x.png",
+      "image": "hires/gen/items/skin_desk__15g@4x.webp",
       "size_px": [
         96,
         81
@@ -2066,7 +2066,7 @@
       "status": "ready"
     },
     "skin_desk__17a": {
-      "image": "hires/gen/items/skin_desk__17a@4x.png",
+      "image": "hires/gen/items/skin_desk__17a@4x.webp",
       "size_px": [
         95,
         96
@@ -2077,7 +2077,7 @@
       "status": "ready"
     },
     "skin_desk__17b": {
-      "image": "hires/gen/items/skin_desk__17b@4x.png",
+      "image": "hires/gen/items/skin_desk__17b@4x.webp",
       "size_px": [
         92,
         96
@@ -2088,7 +2088,7 @@
       "status": "ready"
     },
     "skin_desk__17v": {
-      "image": "hires/gen/items/skin_desk__17v@4x.png",
+      "image": "hires/gen/items/skin_desk__17v@4x.webp",
       "size_px": [
         96,
         96
@@ -2099,7 +2099,7 @@
       "status": "ready"
     },
     "skin_desk__17g": {
-      "image": "hires/gen/items/skin_desk__17g@4x.png",
+      "image": "hires/gen/items/skin_desk__17g@4x.webp",
       "size_px": [
         96,
         94
@@ -2110,7 +2110,7 @@
       "status": "ready"
     },
     "skin_desk__18a": {
-      "image": "hires/gen/items/skin_desk__18a@4x.png",
+      "image": "hires/gen/items/skin_desk__18a@4x.webp",
       "size_px": [
         96,
         60
@@ -2121,7 +2121,7 @@
       "status": "ready"
     },
     "skin_desk__18b": {
-      "image": "hires/gen/items/skin_desk__18b@4x.png",
+      "image": "hires/gen/items/skin_desk__18b@4x.webp",
       "size_px": [
         96,
         60
@@ -2132,7 +2132,7 @@
       "status": "ready"
     },
     "skin_desk__18v": {
-      "image": "hires/gen/items/skin_desk__18v@4x.png",
+      "image": "hires/gen/items/skin_desk__18v@4x.webp",
       "size_px": [
         96,
         60
@@ -2143,7 +2143,7 @@
       "status": "ready"
     },
     "skin_desk__18g": {
-      "image": "hires/gen/items/skin_desk__18g@4x.png",
+      "image": "hires/gen/items/skin_desk__18g@4x.webp",
       "size_px": [
         96,
         60
@@ -2154,7 +2154,7 @@
       "status": "ready"
     },
     "decor_rug__31a": {
-      "image": "hires/gen/items/decor_rug__31a@4x.png",
+      "image": "hires/gen/items/decor_rug__31a@4x.webp",
       "size_px": [
         96,
         48
@@ -2165,7 +2165,7 @@
       "status": "ready"
     },
     "decor_rug__31b": {
-      "image": "hires/gen/items/decor_rug__31b@4x.png",
+      "image": "hires/gen/items/decor_rug__31b@4x.webp",
       "size_px": [
         96,
         49
@@ -2176,7 +2176,7 @@
       "status": "ready"
     },
     "decor_rug__31v": {
-      "image": "hires/gen/items/decor_rug__31v@4x.png",
+      "image": "hires/gen/items/decor_rug__31v@4x.webp",
       "size_px": [
         96,
         54
@@ -2187,7 +2187,7 @@
       "status": "ready"
     },
     "decor_rug__33a": {
-      "image": "hires/gen/items/decor_rug__33a@4x.png",
+      "image": "hires/gen/items/decor_rug__33a@4x.webp",
       "size_px": [
         96,
         47
@@ -2198,7 +2198,7 @@
       "status": "ready"
     },
     "decor_rug__33b": {
-      "image": "hires/gen/items/decor_rug__33b@4x.png",
+      "image": "hires/gen/items/decor_rug__33b@4x.webp",
       "size_px": [
         96,
         48
@@ -2209,7 +2209,7 @@
       "status": "ready"
     },
     "decor_rug__33v": {
-      "image": "hires/gen/items/decor_rug__33v@4x.png",
+      "image": "hires/gen/items/decor_rug__33v@4x.webp",
       "size_px": [
         96,
         50
@@ -2220,7 +2220,7 @@
       "status": "ready"
     },
     "decor_rug__33g": {
-      "image": "hires/gen/items/decor_rug__33g@4x.png",
+      "image": "hires/gen/items/decor_rug__33g@4x.webp",
       "size_px": [
         96,
         50
@@ -2231,7 +2231,7 @@
       "status": "ready"
     },
     "decor_globe__34a": {
-      "image": "hires/gen/items/decor_globe__34a@4x.png",
+      "image": "hires/gen/items/decor_globe__34a@4x.webp",
       "size_px": [
         72,
         96
@@ -2242,7 +2242,7 @@
       "status": "ready"
     },
     "decor_globe__34b": {
-      "image": "hires/gen/items/decor_globe__34b@4x.png",
+      "image": "hires/gen/items/decor_globe__34b@4x.webp",
       "size_px": [
         72,
         96
@@ -2253,7 +2253,7 @@
       "status": "ready"
     },
     "decor_globe__34v": {
-      "image": "hires/gen/items/decor_globe__34v@4x.png",
+      "image": "hires/gen/items/decor_globe__34v@4x.webp",
       "size_px": [
         70,
         96
@@ -2264,7 +2264,7 @@
       "status": "ready"
     },
     "decor_globe__34g": {
-      "image": "hires/gen/items/decor_globe__34g@4x.png",
+      "image": "hires/gen/items/decor_globe__34g@4x.webp",
       "size_px": [
         72,
         96
@@ -2275,7 +2275,7 @@
       "status": "ready"
     },
     "decor_globe__35a": {
-      "image": "hires/gen/items/decor_globe__35a@4x.png",
+      "image": "hires/gen/items/decor_globe__35a@4x.webp",
       "size_px": [
         70,
         96
@@ -2286,7 +2286,7 @@
       "status": "ready"
     },
     "decor_globe__35b": {
-      "image": "hires/gen/items/decor_globe__35b@4x.png",
+      "image": "hires/gen/items/decor_globe__35b@4x.webp",
       "size_px": [
         69,
         96
@@ -2297,7 +2297,7 @@
       "status": "ready"
     },
     "decor_globe__35v": {
-      "image": "hires/gen/items/decor_globe__35v@4x.png",
+      "image": "hires/gen/items/decor_globe__35v@4x.webp",
       "size_px": [
         70,
         96
@@ -2308,7 +2308,7 @@
       "status": "ready"
     },
     "decor_globe__35g": {
-      "image": "hires/gen/items/decor_globe__35g@4x.png",
+      "image": "hires/gen/items/decor_globe__35g@4x.webp",
       "size_px": [
         70,
         96
@@ -2319,7 +2319,7 @@
       "status": "ready"
     },
     "decor_globe__36a": {
-      "image": "hires/gen/items/decor_globe__36a@4x.png",
+      "image": "hires/gen/items/decor_globe__36a@4x.webp",
       "size_px": [
         68,
         96
@@ -2330,7 +2330,7 @@
       "status": "ready"
     },
     "decor_globe__36b": {
-      "image": "hires/gen/items/decor_globe__36b@4x.png",
+      "image": "hires/gen/items/decor_globe__36b@4x.webp",
       "size_px": [
         70,
         96
@@ -2341,7 +2341,7 @@
       "status": "ready"
     },
     "decor_globe__36v": {
-      "image": "hires/gen/items/decor_globe__36v@4x.png",
+      "image": "hires/gen/items/decor_globe__36v@4x.webp",
       "size_px": [
         69,
         96
@@ -2352,7 +2352,7 @@
       "status": "ready"
     },
     "decor_globe__36g": {
-      "image": "hires/gen/items/decor_globe__36g@4x.png",
+      "image": "hires/gen/items/decor_globe__36g@4x.webp",
       "size_px": [
         69,
         96
@@ -2363,7 +2363,7 @@
       "status": "ready"
     },
     "decor_books__37b": {
-      "image": "hires/gen/items/decor_books__37b@4x.png",
+      "image": "hires/gen/items/decor_books__37b@4x.webp",
       "size_px": [
         96,
         90
@@ -2374,7 +2374,7 @@
       "status": "ready"
     },
     "decor_books__37v": {
-      "image": "hires/gen/items/decor_books__37v@4x.png",
+      "image": "hires/gen/items/decor_books__37v@4x.webp",
       "size_px": [
         96,
         90
@@ -2385,7 +2385,7 @@
       "status": "ready"
     },
     "decor_books__37g": {
-      "image": "hires/gen/items/decor_books__37g@4x.png",
+      "image": "hires/gen/items/decor_books__37g@4x.webp",
       "size_px": [
         96,
         92
@@ -2396,7 +2396,7 @@
       "status": "ready"
     },
     "decor_books__38a": {
-      "image": "hires/gen/items/decor_books__38a@4x.png",
+      "image": "hires/gen/items/decor_books__38a@4x.webp",
       "size_px": [
         96,
         55
@@ -2407,7 +2407,7 @@
       "status": "ready"
     },
     "decor_books__38b": {
-      "image": "hires/gen/items/decor_books__38b@4x.png",
+      "image": "hires/gen/items/decor_books__38b@4x.webp",
       "size_px": [
         96,
         52
@@ -2418,7 +2418,7 @@
       "status": "ready"
     },
     "decor_books__38v": {
-      "image": "hires/gen/items/decor_books__38v@4x.png",
+      "image": "hires/gen/items/decor_books__38v@4x.webp",
       "size_px": [
         96,
         54
@@ -2429,7 +2429,7 @@
       "status": "ready"
     },
     "decor_books__38g": {
-      "image": "hires/gen/items/decor_books__38g@4x.png",
+      "image": "hires/gen/items/decor_books__38g@4x.webp",
       "size_px": [
         96,
         47
@@ -2440,7 +2440,7 @@
       "status": "ready"
     },
     "decor_bear__40a": {
-      "image": "hires/gen/items/decor_bear__40a@4x.png",
+      "image": "hires/gen/items/decor_bear__40a@4x.webp",
       "size_px": [
         82,
         96
@@ -2451,7 +2451,7 @@
       "status": "ready"
     },
     "decor_bear__40b": {
-      "image": "hires/gen/items/decor_bear__40b@4x.png",
+      "image": "hires/gen/items/decor_bear__40b@4x.webp",
       "size_px": [
         82,
         96
@@ -2462,7 +2462,7 @@
       "status": "ready"
     },
     "decor_bear__40g": {
-      "image": "hires/gen/items/decor_bear__40g@4x.png",
+      "image": "hires/gen/items/decor_bear__40g@4x.webp",
       "size_px": [
         82,
         96
@@ -2473,7 +2473,7 @@
       "status": "ready"
     },
     "decor_bear__41a": {
-      "image": "hires/gen/items/decor_bear__41a@4x.png",
+      "image": "hires/gen/items/decor_bear__41a@4x.webp",
       "size_px": [
         82,
         96
@@ -2484,7 +2484,7 @@
       "status": "ready"
     },
     "decor_bear__41b": {
-      "image": "hires/gen/items/decor_bear__41b@4x.png",
+      "image": "hires/gen/items/decor_bear__41b@4x.webp",
       "size_px": [
         86,
         96
@@ -2495,7 +2495,7 @@
       "status": "ready"
     },
     "decor_bear__41v": {
-      "image": "hires/gen/items/decor_bear__41v@4x.png",
+      "image": "hires/gen/items/decor_bear__41v@4x.webp",
       "size_px": [
         83,
         96
@@ -2506,7 +2506,7 @@
       "status": "ready"
     },
     "decor_bear__41g": {
-      "image": "hires/gen/items/decor_bear__41g@4x.png",
+      "image": "hires/gen/items/decor_bear__41g@4x.webp",
       "size_px": [
         87,
         96
@@ -2517,7 +2517,7 @@
       "status": "ready"
     },
     "decor_bear__42a": {
-      "image": "hires/gen/items/decor_bear__42a@4x.png",
+      "image": "hires/gen/items/decor_bear__42a@4x.webp",
       "size_px": [
         79,
         96
@@ -2528,7 +2528,7 @@
       "status": "ready"
     },
     "decor_bear__42b": {
-      "image": "hires/gen/items/decor_bear__42b@4x.png",
+      "image": "hires/gen/items/decor_bear__42b@4x.webp",
       "size_px": [
         79,
         96
@@ -2539,7 +2539,7 @@
       "status": "ready"
     },
     "decor_bear__42v": {
-      "image": "hires/gen/items/decor_bear__42v@4x.png",
+      "image": "hires/gen/items/decor_bear__42v@4x.webp",
       "size_px": [
         78,
         96
@@ -2550,7 +2550,7 @@
       "status": "ready"
     },
     "decor_bear__42g": {
-      "image": "hires/gen/items/decor_bear__42g@4x.png",
+      "image": "hires/gen/items/decor_bear__42g@4x.webp",
       "size_px": [
         78,
         96

@@ -17,8 +17,9 @@ abstract class MusicSink {
   Future<void> dispose();
 }
 
-/// Настоящий плеер. В тестах не создаётся: [BackgroundMusic] без него
-/// молчит, и виджет-тесты не упираются в канал платформы.
+/// Настоящий плеер. В тестах не создаётся: [BackgroundMusic] без
+/// [BackgroundMusic.createSink] молчит, и виджет-тесты не упираются в канал
+/// платформы.
 class AudioplayersSink implements MusicSink {
   final AudioPlayer _player = AudioPlayer(playerId: 'music');
   String? _now;
@@ -66,8 +67,17 @@ class AudioplayersSink implements MusicSink {
 
 /// Играет мелодию, пока включены «Звуки» и «Музыка» и приложение на экране;
 /// свернули — пауза, вернулись — снова.
+///
+/// [enabled] — флаг контента `audio.background_music` (DEN-34): false —
+/// мелодии в игре нет вовсе: плеер не создаётся, тумблер «Музыка» и пункт
+/// меню комнаты скрыты ([available]). Звуки и вибрация от него не зависят.
 class BackgroundMusic extends StatefulWidget {
-  const BackgroundMusic({super.key, required this.child, this.sink});
+  const BackgroundMusic({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.createSink,
+  });
 
   /// Мелодия. Пока пример (отрывок Larghetto Насти); трек меняется заменой
   /// файла, код не трогается.
@@ -75,17 +85,38 @@ class BackgroundMusic extends StatefulWidget {
 
   final Widget child;
 
-  /// Плеер; нет — тишина (тесты, экраны без звука).
-  final MusicSink? sink;
+  /// Есть ли мелодия в этой сборке (`audio.background_music`).
+  final bool enabled;
+
+  /// Создаёт плеер — лениво, когда мелодия впервые нужна: при выключенном
+  /// флаге или «Музыке» плеера нет совсем. Нет — тишина (тесты, экраны без
+  /// звука).
+  final MusicSink Function()? createSink;
+
+  /// Есть ли мелодия в игре: экраны прячут свои ручки «Музыки», когда нет.
+  /// Без [BackgroundMusic] выше (тесты одного экрана) — есть, как до флага.
+  static bool available(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_MusicScope>()?.enabled ??
+      true;
 
   @override
   State<BackgroundMusic> createState() => _BackgroundMusicState();
+}
+
+class _MusicScope extends InheritedWidget {
+  const _MusicScope({required this.enabled, required super.child});
+
+  final bool enabled;
+
+  @override
+  bool updateShouldNotify(_MusicScope old) => old.enabled != enabled;
 }
 
 class _BackgroundMusicState extends State<BackgroundMusic>
     with WidgetsBindingObserver {
   bool _foreground = true;
   bool? _playing;
+  MusicSink? _sink;
 
   @override
   void initState() {
@@ -96,7 +127,7 @@ class _BackgroundMusicState extends State<BackgroundMusic>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(widget.sink?.dispose());
+    unawaited(_sink?.dispose());
     super.dispose();
   }
 
@@ -107,6 +138,14 @@ class _BackgroundMusicState extends State<BackgroundMusic>
 
   @override
   Widget build(BuildContext context) {
+    final Widget child =
+        _MusicScope(enabled: widget.enabled, child: widget.child);
+    // Мелодии нет в сборке — профиль не слушаем и плеер не создаём.
+    if (!widget.enabled) {
+      if (_playing ?? false) unawaited(_sink?.stop());
+      _playing = false;
+      return child;
+    }
     final bool on = context.select<AppState, bool>((AppState a) =>
         a.ready &&
         a.game.profile.settings.soundOn &&
@@ -114,18 +153,21 @@ class _BackgroundMusicState extends State<BackgroundMusic>
     final bool want = on && _foreground;
     if (want != _playing) {
       _playing = want;
-      final MusicSink? s = widget.sink;
+      if (want) _sink ??= widget.createSink?.call();
+      final MusicSink? s = _sink;
       if (s != null) {
         unawaited(want ? s.play(BackgroundMusic.track) : s.stop());
       }
     }
-    return widget.child;
+    return child;
   }
 }
 
 /// Быстрый выключатель мелодии (меню ⋮ комнаты): AppState есть — состояние
-/// и переключение, нет (тесты отдельного экрана) — null.
+/// и переключение, нет (тесты отдельного экрана) или мелодии нет в сборке
+/// ([BackgroundMusic.available]) — null, пункта в меню нет.
 ({bool on, Future<void> Function() toggle})? musicSwitch(BuildContext context) {
+  if (!BackgroundMusic.available(context)) return null;
   final AppState app;
   try {
     app = Provider.of<AppState>(context, listen: false);

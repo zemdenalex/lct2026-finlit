@@ -1,6 +1,6 @@
 """Копирует арт из assets/ в app/finlit/assets/art/ для сборки.
 
-Берёт только файлы, на которые ссылается assets/registry.json (PNG и JSON),
+Берёт только файлы, на которые ссылается assets/registry.json (PNG, WebP и JSON),
 без .aseprite и gen-test. Пути внутри art/ те же, что в реестре, поэтому код
 разрешает id -> 'assets/art/' + путь из реестра.
 
@@ -13,7 +13,8 @@ import shutil
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets"
 DST = ROOT / "app" / "finlit" / "assets" / "art"
-KEEP = (".png", ".json")
+# .webp — арт без потерь (tools/to_webp_lossless.py, DEN-15).
+KEEP = (".png", ".webp", ".json")
 
 
 def referenced(node):

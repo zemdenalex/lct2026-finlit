@@ -731,6 +731,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
             needs: _needs,
             wants: _wants,
             goal: _goal,
+            finniName: _finniName,
             onChange: (int n, int w, int g) => setState(() {
               _needs = n;
               _wants = w;
@@ -790,9 +791,14 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                 Expanded(child: _room(ws)),
                 ConstrainedBox(
                   // План и цель выше реплики: три конверта — без прокрутки.
+                  // План ещё выше: над строками — «Как советует Финни».
                   constraints: BoxConstraints(
                       maxHeight: box.maxHeight *
-                          (_current?.kind == SceneKind.talk ? 0.62 : 0.72)),
+                          switch (_current?.kind) {
+                            SceneKind.talk => 0.62,
+                            SceneKind.plan => 0.8,
+                            _ => 0.72,
+                          }),
                   child: _panel(ws, compact: false),
                 ),
               ],
