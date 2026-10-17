@@ -6,8 +6,8 @@ import '../../domain/world/goal_eta.dart';
 /// как «Рыбка 400»). Расчёт — [goalEta] (ТЗ 2.5.7.4, `06-formuly.md` §5.1),
 /// здесь только слова.
 ///
-/// null — срока пока нет (ни одного взноса в копилку): под списком тогда одна
-/// строка [goalEtaNoDeposit], а не одно и то же у каждой цели.
+/// null — срока пока нет: под списком тогда одна строка [goalEtaGapText], а
+/// не одно и то же у каждой цели.
 String? goalEtaShort(GoalEta? e) {
   if (e == null) return 'накоплено уже хватает';
   final int? weeks = e.weeks;
@@ -19,3 +19,15 @@ String? goalEtaShort(GoalEta? e) {
 const String goalEtaNoDeposit =
     'Срок посчитаем после первого взноса в копилку — по тому, сколько '
     'получается откладывать.';
+
+/// Взнос уже есть, но первая неделя с ним ещё идёт: срок считается только по
+/// законченным неделям (`goalEta`, [GoalEtaGap.weekNotOver]).
+const String goalEtaWeekNotOver =
+    'Срок посчитаем в конце первой недели — по тому, сколько получится '
+    'отложить.';
+
+/// Почему срока нет — словами для ребёнка.
+String goalEtaGapText(GoalEtaGap gap) => switch (gap) {
+      GoalEtaGap.noDeposit => goalEtaNoDeposit,
+      GoalEtaGap.weekNotOver => goalEtaWeekNotOver,
+    };

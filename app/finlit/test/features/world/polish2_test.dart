@@ -42,8 +42,13 @@ void main() {
     final World w = worldKinds.last.make();
     ok(w.startWeek());
     ok(w.plan(needs: 300, wants: 50, goal: 50));
+    // Срок — по законченной неделе с взносом (вариант A, 17.10).
+    ok(sleepWeek(w));
+    ok(w.payBills());
+    ok(w.startWeek());
+    ok(w.plan(needs: 300, wants: 50, goal: 0));
     final ResourceSnapshot s = w.snapshot;
-    // Отложено на этой неделе 50; срок = ⌈(цена − в копилке) ÷ 50⌉.
+    // Отложено за прошлую неделю 50; срок = ⌈(цена − в копилке) ÷ 50⌉.
     final WorldCatalogItem bike = w.catalogItem('transport_bike')!;
     final int weeks = ((bike.price - s.goal) + 49) ~/ 50;
     await pumpWorldScreen(tester, const PiggyScreen(), world: w);

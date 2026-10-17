@@ -378,9 +378,7 @@ String _etaLine(GoalEta e) {
     return 'Если откладывать как сейчас (~${e.perWeek} в неделю) — '
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
-  return switch (e.reason!) {
-    GoalEtaGap.noDeposit => goalEtaNoDeposit,
-  };
+  return goalEtaGapText(e.reason!);
 }
 
 /// Перенос монет: сумма ползунком и кнопками −/+, затем действие.

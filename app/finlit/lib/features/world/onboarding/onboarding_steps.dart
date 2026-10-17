@@ -823,10 +823,14 @@ class GoalPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Срок до каждой цели — тем же расчётом, что в копилке (ТЗ 2.5.7.4).
-    final Map<String, String?> eta = <String, String?>{
-      for (final WorldCatalogItem g in goals)
-        g.id: goalEtaShort(goalEta(history, g.price - saved)),
-    };
+    final Map<String, String?> eta = <String, String?>{};
+    // Почему срока нет — у всех целей одна история, причина одна.
+    GoalEtaGap gap = GoalEtaGap.noDeposit;
+    for (final WorldCatalogItem g in goals) {
+      final GoalEta? e = goalEta(history, g.price - saved);
+      eta[g.id] = goalEtaShort(e);
+      if (e?.reason case final GoalEtaGap r) gap = r;
+    }
     final bool noEta = eta.values.every((String? e) => e == null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -870,7 +874,7 @@ class GoalPicker extends StatelessWidget {
         ),
         if (noEta) ...<Widget>[
           const SizedBox(height: Gap.sm),
-          Text(goalEtaNoDeposit,
+          Text(goalEtaGapText(gap),
               key: const ValueKey<String>('goal:eta:none'), style: _text),
         ],
         if (reason != null) ...<Widget>[
