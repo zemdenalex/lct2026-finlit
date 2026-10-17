@@ -181,7 +181,19 @@ class WorldState {
         AchievementMetric.lessonsDone => lessonsDone,
         AchievementMetric.petsOwned => petsOwnedTotal,
         AchievementMetric.stage => stage.index,
+        AchievementMetric.distinctJobs => jobsTried.length,
+        AchievementMetric.luckyShifts => luckyShifts,
+        AchievementMetric.shiftChoices => shiftChoicesMade,
+        AchievementMetric.daysPlayed => daysPlayed,
+        AchievementMetric.workDays => workDays,
       };
+
+  // Счётчики дневных наград (C7) — за всю игру, из журнала.
+  final Set<String> jobsTried = <String>{};
+  int luckyShifts = 0;
+  int shiftChoicesMade = 0;
+  int daysPlayed = 0;
+  int workDays = 0;
 
   List<AchievementView> get achievementViews => <AchievementView>[
         for (final AchievementDef d in config.achievements)
@@ -412,6 +424,9 @@ class WorldState {
       moodCauseCode = e.reasonCode;
       moodCauseDelta = e.happiness;
     }
+    if (k == WorldLedgerKind.weekStarted || k == WorldLedgerKind.dayEnded) {
+      daysPlayed++;
+    }
     if (k == WorldLedgerKind.weekStarted) {
       // Прошлая неделя для проверки роста — только если она была.
       earnedLastWeek = weekNo == 0 ? null : earnedThisWeek;
@@ -458,6 +473,14 @@ class WorldState {
       shiftsToday++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
+      jobsTried.add(job);
+      if (shiftsToday == 1) workDays++;
+      if (a['choiceOption'] != null) shiftChoicesMade++;
+      final Object? luckId = a['luck'];
+      if (luckId is String &&
+          config.dayCycle.luck.any((ShiftLuck l) => l.id == luckId && l.good)) {
+        luckyShifts++;
+      }
       incomeThisWeek += e.free;
       earnedThisWeek += e.free;
       day++;
