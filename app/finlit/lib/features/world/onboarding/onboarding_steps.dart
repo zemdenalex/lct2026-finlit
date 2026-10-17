@@ -8,6 +8,8 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/goal_eta.dart';
+import '../goal_eta_text.dart';
 import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -802,11 +804,15 @@ class GoalPicker extends StatelessWidget {
     required this.chosen,
     required this.reason,
     required this.onChoose,
+    this.history = const <WeekPlanFact>[],
   });
 
   /// Подписи — из `onboarding.json → ui`.
   final OnboardingScript ui;
   final int saved;
+
+  /// Недели мира ([World.weekHistory]) — для срока до цели ([goalEta]).
+  final List<WeekPlanFact> history;
 
   /// Цели с названием и ценой — из каталога мира ([onboardingGoals]).
   final List<WorldCatalogItem> goals;
@@ -815,39 +821,63 @@ class GoalPicker extends StatelessWidget {
   final ValueChanged<String> onChoose;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Flexible(child: Text(ui.t('in_piggy'), style: _text)),
-              const SizedBox(width: Gap.sm),
-              Coins(saved, size: 22),
-            ],
-          ),
-          const SizedBox(height: Gap.sm),
-          Wrap(
-            spacing: Gap.sm,
-            runSpacing: Gap.sm,
-            children: <Widget>[
-              // Цена видна до выбора (ТЗ 2.5.7.2).
-              for (final WorldCatalogItem g in goals)
-                ChoiceChip(
-                  key: ValueKey<String>('goal:${g.id}'),
-                  label: PicText('${g.title} · ${g.price} 💰',
-                      style: const TextStyle(fontSize: 18)),
-                  selected: chosen == g.id,
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Gap.sm, vertical: Gap.sm),
-                  onSelected: (_) => onChoose(g.id),
-                ),
-            ],
-          ),
-          if (reason != null) ...<Widget>[
-            const SizedBox(height: Gap.sm),
-            Text(reason!, style: _text),
+  Widget build(BuildContext context) {
+    // Срок до каждой цели — тем же расчётом, что в копилке (ТЗ 2.5.7.4).
+    final Map<String, String?> eta = <String, String?>{
+      for (final WorldCatalogItem g in goals)
+        g.id: goalEtaShort(goalEta(history, g.price - saved)),
+    };
+    final bool noEta = eta.values.every((String? e) => e == null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Flexible(child: Text(ui.t('in_piggy'), style: _text)),
+            const SizedBox(width: Gap.sm),
+            Coins(saved, size: 22),
           ],
+        ),
+        const SizedBox(height: Gap.sm),
+        Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.sm,
+          children: <Widget>[
+            // Цена видна до выбора (ТЗ 2.5.7.2).
+            for (final WorldCatalogItem g in goals)
+              ChoiceChip(
+                key: ValueKey<String>('goal:${g.id}'),
+                label: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    PicText('${g.title} · ${g.price} 💰',
+                        style: const TextStyle(fontSize: 18)),
+                    if (eta[g.id] case final String e)
+                      Text(e,
+                          key: ValueKey<String>('goal:eta:${g.id}'),
+                          style: const TextStyle(
+                              fontSize: 14, color: WorldColors.textSoft)),
+                  ],
+                ),
+                selected: chosen == g.id,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Gap.sm, vertical: Gap.sm),
+                onSelected: (_) => onChoose(g.id),
+              ),
+          ],
+        ),
+        if (noEta) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          Text(goalEtaNoDeposit,
+              key: const ValueKey<String>('goal:eta:none'), style: _text),
         ],
-      );
+        if (reason != null) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          Text(reason!, style: _text),
+        ],
+      ],
+    );
+  }
 }

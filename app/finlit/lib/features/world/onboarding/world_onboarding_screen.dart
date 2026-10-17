@@ -743,6 +743,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
           GoalPicker(
             ui: s,
             saved: ws.snapshot.goal,
+            history: ws.world.weekHistory,
             goals: onboardingGoals(ws.world.catalog),
             chosen: _goalId,
             reason: _goalReason,

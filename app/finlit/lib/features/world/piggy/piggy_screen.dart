@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/goal_eta.dart';
+import '../goal_eta_text.dart';
 import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
@@ -183,6 +184,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
             entry: e,
             snapshot: s,
             block: w.canDo(WorldAction.chooseGoal, id: e.id),
+            eta: goalEtaShort(goalEta(w.weekHistory, e.price - s.goal)),
             onChoose: () => _choose(e),
             picture: _reg?.item(e.id),
           ),
@@ -196,7 +198,8 @@ class _PiggyScreenState extends State<PiggyScreen> {
       helpTitle: 'Копилка',
       // В альбомной итог — над переносом монет справа, а не третьей колонкой.
       result: land ? null : _last,
-      help: 'Копилка — третья часть, для цели. Монеты здесь не тратятся на покупки, '
+      help:
+          'Копилка — третья часть, для цели. Монеты здесь не тратятся на покупки, '
           'только на цель.\n\n'
           '«Отложить» переносит монеты из кошелька заработка в копилку. '
           '«Снять» возвращает их в кошелёк — сначала покажем, что было и '
@@ -376,9 +379,7 @@ String _etaLine(GoalEta e) {
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
   return switch (e.reason!) {
-    GoalEtaGap.noDeposit =>
-      'Срок посчитаем после первого взноса в копилку — по тому, сколько '
-          'получается откладывать.',
+    GoalEtaGap.noDeposit => goalEtaNoDeposit,
   };
 }
 
@@ -491,10 +492,14 @@ class _GoalRow extends StatelessWidget {
     required this.block,
     required this.onChoose,
     this.picture,
+    this.eta,
   });
 
   /// Картинка цели из реестра; нет — строка без картинки.
   final String? picture;
+
+  /// Срок до цели при нынешнем темпе ([goalEtaShort]); null — срока нет.
+  final String? eta;
 
   final WorldCatalogItem entry;
   final ResourceSnapshot snapshot;
@@ -547,6 +552,11 @@ class _GoalRow extends StatelessWidget {
                               color: WorldColors.text)),
                       PriceLine(e.price),
                       Text(weekly, style: kitSoft),
+                      // Срок — при выборе цели (путь ребёнка 16.10, дефект 11).
+                      if (!owned && eta != null)
+                        Text(eta!,
+                            key: ValueKey<String>('row:eta:${e.id}'),
+                            style: kitSoft),
                       // Инструмент — вложение: что открывает и за сколько смен
                       // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
                       if (e.category == WorldCatalogCategory.tech ||
