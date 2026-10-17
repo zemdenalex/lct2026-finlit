@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:finlit/data/world_config_from_content.dart';
+import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
@@ -18,6 +20,26 @@ import '../../support/world_harness.dart';
 /// Уронит: строку вернули к старой или перевернули условие режима.
 
 /// Съесть все приёмы недели: в днях — по одному в день, между ними сон.
+/// Мир дней, где приёмы недели кончаются до её конца: 3 на неделю. На 7
+/// днях и 1 приёме в день обеды кончаются лишь вечером 7-го дня — сообщение
+/// «еда кончилась» иначе не увидеть (CI на trial/rc-7d, 17.10). На 3 днях
+/// ключа `day_cycle.meals_per_week` нет — он ничего не меняет.
+WorldGame _dayWorldMeals3() {
+  String read(String f) =>
+      File('${WorldContentLoader.base}/$f').readAsStringSync();
+  final Map<String, Object?> eco =
+      jsonDecode(read('economy.json')) as Map<String, Object?>;
+  eco['day_cycle'] = <String, Object?>{
+    ...(eco['day_cycle']! as Map<String, Object?>),
+    'meals_per_week': 3,
+  };
+  return WorldGame(
+      config: worldConfigFromContent(WorldContent.parse(
+          economy: jsonEncode(eco),
+          jobs: read('jobs.json'),
+          events: read('events.json'))));
+}
+
 void _eatAllMeals(WorldGame w) {
   ok(w.startWeek());
   ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
@@ -35,7 +57,7 @@ void main() {
   setUp(rootBundle.clear);
 
   test('еда недели кончилась, режим дней: без «он сыт»', () {
-    final WorldGame w = contentDayWorld();
+    final WorldGame w = _dayWorldMeals3();
     _eatAllMeals(w);
     final BlockReason? b =
         w.canDo(WorldAction.eat, id: w.config.foods.first.id);
