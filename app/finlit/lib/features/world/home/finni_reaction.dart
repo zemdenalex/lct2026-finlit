@@ -59,7 +59,7 @@ FinniReaction finniStatus(
     return const FinniReaction(FinniMood.hungry, 'Холодильник пуст');
   }
   if (living && s.energy + 1e-9 < tiredBelow) {
-    return const FinniReaction(FinniMood.tired, 'Устал, пора спать');
+    return const FinniReaction(FinniMood.tired, 'Сил нет, пора спать');
   }
   if (s.happiness <= 30) {
     return const FinniReaction(FinniMood.sad, 'Грустно');
@@ -78,7 +78,7 @@ FinniReaction? reactionFor(
   required double tiredBelow,
 }) {
   if (after.stage.index > before.stage.index) {
-    return const FinniReaction(FinniMood.joy, 'Финни вырос!');
+    return const FinniReaction(FinniMood.joy, 'Новый дом!');
   }
   final int toGoal = after.goal - before.goal;
   if (toGoal > 0) return FinniReaction(FinniMood.joy, '+$toGoal на цель!');
@@ -92,7 +92,7 @@ FinniReaction? reactionFor(
         FinniMood.hungry, 'Холодильник пуст — доем дома в конце недели');
   }
   if (after.energy < before.energy - 1e-9 && after.energy + 1e-9 < tiredBelow) {
-    return const FinniReaction(FinniMood.tired, 'Устал: пора спать');
+    return const FinniReaction(FinniMood.tired, 'Сил нет: пора спать');
   }
   if (before.want > 0 && after.want == 0 && after.goal == 0) {
     return const FinniReaction(FinniMood.sad, 'На цель ничего не осталось');

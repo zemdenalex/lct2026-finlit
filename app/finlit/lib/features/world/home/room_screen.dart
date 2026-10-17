@@ -768,7 +768,7 @@ class _RoomScreenState extends State<RoomScreen>
     final DayView day = DayView.of(snap);
     // Голод (сытость ниже порога) — строка над Финни; без дней — как сдано.
     final FinniReaction status = day.look != HudLook.asIs && day.hungry
-        ? const FinniReaction(FinniMood.hungry, 'Проголодался')
+        ? const FinniReaction(FinniMood.hungry, 'Хочется есть')
         : worldStatus;
     final FinniReaction? reaction = _reaction;
     // Поза: на время реакции — её эмоция; в покое прыгать нельзя всё время,

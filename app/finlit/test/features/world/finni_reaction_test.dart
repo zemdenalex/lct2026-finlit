@@ -76,7 +76,7 @@ void main() {
         'вырос — главнее цели',
         _s(goal: 0),
         _s(goal: 30, stage: WorldStage.town),
-        const FinniReaction(FinniMood.joy, 'Финни вырос!'),
+        const FinniReaction(FinniMood.joy, 'Новый дом!'),
       ),
       (
         'потратил всё на «хочу», копилка пуста',
@@ -94,7 +94,7 @@ void main() {
         'смена — сил меньше дешёвого дела',
         _s(energy: 3),
         _s(energy: 0.5),
-        const FinniReaction(FinniMood.tired, 'Устал: пора спать'),
+        const FinniReaction(FinniMood.tired, 'Сил нет: пора спать'),
       ),
       ('смена — силы ещё есть', _s(energy: 5), _s(energy: 3), null),
       (
