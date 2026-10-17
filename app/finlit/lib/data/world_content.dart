@@ -387,6 +387,8 @@ class EconomyContent {
     required this.startGiftTo,
     required this.maxShiftsPerJobPerWeek,
     required this.maxShiftsPerWeek,
+    this.adultWeeklyBonus = false,
+    this.adultWeeklyBonusCoins = 20,
     required this.energyBasePerWeek,
     required this.energyMaxPerWeek,
     required this.livingDrainPerAction,
@@ -459,6 +461,11 @@ class EconomyContent {
 
   final int maxShiftsPerJobPerWeek;
   final int maxShiftsPerWeek;
+
+  /// Бонус взрослого монетами (DEN-27, вариант A): `adult.weekly_bonus` —
+  /// флаг, `adult.weekly_bonus_coins` — сколько монет раз в неделю.
+  final bool adultWeeklyBonus;
+  final int adultWeeklyBonusCoins;
 
   final double energyBasePerWeek;
   final double energyMaxPerWeek;
@@ -1032,6 +1039,9 @@ EconomyContent _parseEconomy(_Node r) {
     startGiftTo: gift['to'].oneOf(const <String>['goal']),
     maxShiftsPerJobPerWeek: week['max_shifts_per_job_per_week'].integer,
     maxShiftsPerWeek: week['max_shifts_per_week'].integer,
+    adultWeeklyBonus: r.opt('adult')?.opt('weekly_bonus')?.boolean ?? false,
+    adultWeeklyBonusCoins:
+        r.opt('adult')?.opt('weekly_bonus_coins')?.integer ?? 20,
     energyBasePerWeek: en['base_per_week'].number,
     energyMaxPerWeek: en['max_per_week'].number,
     livingDrainPerAction: en['living_drain_per_action'].number,

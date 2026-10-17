@@ -531,7 +531,8 @@ class WorldGame implements World {
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
 
   /// Бонус взрослого (ТЗ 2.5.12.3): 1 на неделе, когда он открыт, иначе 0.
-  int get _parentExtra => _state.parentBonusThisWeek ? 1 : 0;
+  int get _parentExtra =>
+      _state.parentBonusThisWeek && !config.adultWeeklyBonus ? 1 : 0;
 
   @override
   int get shiftsLimitThisWeek => config.maxShiftsPerWeek + _parentExtra;
@@ -543,6 +544,20 @@ class WorldGame implements World {
   WorldResult parentExtraShift() {
     final BlockReason? block = canDo(WorldAction.parentBonus);
     if (block != null) return block.refusal;
+    if (config.adultWeeklyBonus) {
+      // DEN-27, вариант A: монеты в кошелёк, раз в игровую неделю.
+      final int coins = config.adultWeeklyBonusCoins;
+      _write(WorldLedgerKind.parentBonus, parentCoinsCode,
+          free: coins,
+          args: <String, Object?>{'coins': coins, 'reason': parentCoinsReason});
+      return WorldResult(
+        ok: true,
+        reasonCode: parentCoinsCode,
+        // ЗАГЛУШКА: текст итога пишет front2.
+        reason: '$parentCoinsReason: +$coins монет.',
+        nextStep: 'Комната (S1)',
+      );
+    }
     _write(WorldLedgerKind.parentBonus, parentBonusCode,
         args: <String, Object?>{
           'extraShifts': 1,
@@ -1443,7 +1458,8 @@ class WorldGame implements World {
         return BlockReason('event.unknown', 'Такого варианта нет: $id.');
       case WorldAction.parentBonus:
         // Лимита смен нет (режим дней, DEN-18): лишняя смена ничего не даёт.
-        if (config.maxShiftsPerWeek >= kNoShiftLimit) {
+        if (!config.adultWeeklyBonus &&
+            config.maxShiftsPerWeek >= kNoShiftLimit) {
           return const BlockReason('parent.no_limit',
               'Сейчас смены в неделю не ограничены — дополнительная смена не нужна.');
         }

@@ -562,6 +562,8 @@ class WorldState {
       if (skinObject(id) case final String object) chosenSkins[object] = id;
     } else if (k == WorldLedgerKind.parentBonus) {
       parentBonusThisWeek = true;
+      // Бонус монетами (DEN-27, A) — доход недели, но не заработок смен.
+      incomeThisWeek += e.free;
     } else if (k == WorldDemoKind.unlockAllJobs) {
       allJobsUnlocked = true;
     } else if (k == WorldDemoKind.showEvent) {

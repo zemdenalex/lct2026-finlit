@@ -560,6 +560,8 @@ class WorldConfig {
     this.maxShiftsPerJobPerWeek = 2,
     this.experienceGrowth = 1.01,
     this.goodScoreMin = 0.75,
+    this.adultWeeklyBonus = false,
+    this.adultWeeklyBonusCoins = 20,
     this.goodShiftEnergyExtra = 0.5,
     this.goodShiftHappiness = -1,
     this.efficiencyShare = 0.2,
@@ -697,6 +699,12 @@ class WorldConfig {
   /// Порог «хорошо сделано» для оценки мини-игры 0..1
   /// (`jobs_pay_growth.good_score_min`).
   final double goodScoreMin;
+
+  /// Бонус взрослого монетами (DEN-27, вариант A, флаг `adult.weekly_bonus`):
+  /// взрослый зашёл в раздел и подтвердил — [adultWeeklyBonusCoins] монет в
+  /// кошелёк, раз в игровую неделю. Выключен — прежняя «+1 смена».
+  final bool adultWeeklyBonus;
+  final int adultWeeklyBonusCoins;
 
   /// ⚡ сверх цены карточки за хорошую смену (`good_shift_energy_extra`).
   final double goodShiftEnergyExtra;

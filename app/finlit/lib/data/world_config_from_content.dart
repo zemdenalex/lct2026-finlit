@@ -175,6 +175,8 @@ WorldConfig worldConfigFromContent(WorldContent content) {
         : e.maxShiftsPerJobPerWeek,
     experienceGrowth: e.experienceMultPerShift,
     goodScoreMin: e.goodScoreMin,
+    adultWeeklyBonus: e.adultWeeklyBonus,
+    adultWeeklyBonusCoins: e.adultWeeklyBonusCoins,
     goodShiftEnergyExtra: e.goodShiftEnergyExtra * s,
     goodShiftHappiness: e.goodShiftHappiness,
     efficiencyShare: e.efficiencyBonusMaxShare,
