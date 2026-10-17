@@ -521,6 +521,7 @@ class EconomyContent {
 
   /// Значение [dogWalkGame] без ключа в файле — то же, что в сборке.
   static const bool dogWalkGameDefault = true;
+
   /// Обучалка первого захода (C4, `day_cycle.tutorial_ui`); вид при
   /// включённом — T1 ([tutorialLookFor]). Нет ключа — false, как сдано.
   final bool tutorialUi;
@@ -737,6 +738,11 @@ class WorldContent {
                 ?.opt('event_badge')
                 ?.boolean ??
             false,
+        petName: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('pet_name')
+                ?.boolean ??
+            false,
       ),
     );
   }
@@ -744,8 +750,11 @@ class WorldContent {
 
 /// `room_items.json`: сетка комнаты и вещи для неё. Ошибка — с путём.
 RoomCatalog _parseRoom(_Node? r,
-    {required bool enabled, bool eventBadge = false}) {
-  if (r == null) return RoomCatalog(enabled: enabled, eventBadge: eventBadge);
+    {required bool enabled, bool eventBadge = false, bool petName = false}) {
+  if (r == null) {
+    return RoomCatalog(
+        enabled: enabled, eventBadge: eventBadge, petName: petName);
+  }
   final _Node g = r['grid'];
   final int cols = g['cols'].integer, rows = g['rows'].integer;
   final _Node cells = g['cells'];
@@ -787,6 +796,7 @@ RoomCatalog _parseRoom(_Node? r,
   return RoomCatalog(
     enabled: enabled,
     eventBadge: eventBadge,
+    petName: petName,
     happinessOnce: r.opt('happiness_once')?.integer ?? 0,
     grid: RoomGrid(
       cols: cols,

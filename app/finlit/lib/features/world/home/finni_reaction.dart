@@ -117,7 +117,12 @@ class FinniBadge extends StatelessWidget {
     this.hearts = 0,
     this.maxWidth = 236,
     this.leading,
+    this.name,
   });
+
+  /// Имя Финни, которое выбрал ребёнок (флаг `room.pet_name`, DEN-25): в
+  /// покое строка — «Имя · состояние». null — как сдано, без имени.
+  final String? name;
 
   /// Слева от строки состояния (варианты HUD: сытость или настроение).
   final Widget? leading;
@@ -148,14 +153,17 @@ class FinniBadge extends StatelessWidget {
       // PicText: «+1 😊» за поглаживание — значком приложения, не эмодзи.
       child: _withLeading(
           r == null ? leading : null,
-          PicText(
-            r?.line ?? status.line,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: r == null ? 14 : 15,
-              height: 1.2,
-              fontWeight: r == null ? FontWeight.w500 : FontWeight.w700,
-              color: r == null ? WorldColors.textSoft : WorldColors.text,
+          _withName(
+            r == null ? name : null,
+            PicText(
+              r?.line ?? status.line,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: r == null ? 14 : 15,
+                height: 1.2,
+                fontWeight: r == null ? FontWeight.w500 : FontWeight.w700,
+                color: r == null ? WorldColors.textSoft : WorldColors.text,
+              ),
             ),
           )),
     );
@@ -346,6 +354,32 @@ class _FinniBadgeLayerState extends State<FinniBadgeLayer>
     );
   }
 }
+
+/// «Имя · состояние»: имя одной строкой, длинное — «…»; состояние рядом.
+Widget _withName(String? name, Widget status) => name == null
+    ? status
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              name,
+              key: const ValueKey<String>('finni:name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: WorldColors.text,
+              ),
+            ),
+          ),
+          const Text(' · ',
+              style: TextStyle(fontSize: 14, color: WorldColors.textSoft)),
+          Flexible(child: status),
+        ],
+      );
 
 Widget _withLeading(Widget? leading, Widget text) => leading == null
     ? text

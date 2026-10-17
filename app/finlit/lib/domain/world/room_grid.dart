@@ -121,6 +121,7 @@ class RoomCatalog {
     this.items = const <RoomItemSpec>[],
     this.happinessOnce = 0,
     this.eventBadge = false,
+    this.petName = false,
   });
 
   static const RoomCatalog empty = RoomCatalog();
@@ -129,6 +130,10 @@ class RoomCatalog {
   /// у мира есть событие без ответа (раньше его было видно только по «!»
   /// у здания в городе). Не про кастомизацию: от [enabled] не зависит.
   final bool eventBadge;
+
+  /// Флаг экрана `room.pet_name` (DEN-25, A; ТЗ 2.5.2.2): имя, которое
+  /// выбрал ребёнок, — в строке над Финни: «Имя · состояние».
+  final bool petName;
 
   /// Флаг экрана: вкладка «Комната» в магазине и режим расстановки.
   /// Домен работает и без него (сохранения с прежними записями читаются).
