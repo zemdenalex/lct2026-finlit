@@ -1435,6 +1435,10 @@ DayCycle _dayCycle(_Node? n) {
         ),
     },
     energyMax: n.opt('energy_max')?.number,
+    energyScale: x('energy_scale', d.energyScale),
+    mealsPerWeek: n.opt('meals_per_week')?.integer,
+    maxShiftsPerWeek: n.opt('max_shifts_per_week')?.integer,
+    maxShiftsPerJobPerWeek: n.opt('max_shifts_per_job_per_week')?.integer,
   );
 }
 

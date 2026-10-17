@@ -315,7 +315,25 @@ class DayCycle {
     this.restHappiness = 2,
     this.sleepRule,
     this.energyMax,
+    this.energyScale = 1,
+    this.mealsPerWeek,
+    this.maxShiftsPerWeek,
+    this.maxShiftsPerJobPerWeek,
   });
+
+  /// Масштаб ⚡ в режиме дней (DEN-18: смена берёт 6 при пределе 20): все
+  /// цены и прибавки ⚡ из `economy.json` и `events.json` (работы, досуг,
+  /// «на жизнь», еда, жильё, перенос сна, транспорт, события) умножаются при
+  /// загрузке. Свои числа `day_cycle` (сон, перенос, сытость) — как есть.
+  final double energyScale;
+
+  /// Приёмов еды за неделю в режиме дней; `null` — `food.meals_per_week`.
+  final int? mealsPerWeek;
+
+  /// Смен за неделю и смен одной работы за неделю в режиме дней; `null` —
+  /// `week.max_shifts_per_week` и `week.max_shifts_per_job_per_week`.
+  final int? maxShiftsPerWeek;
+  final int? maxShiftsPerJobPerWeek;
 
   /// Сон по таблице ([SleepRule]); `null` — прежний сон «до [sleepLevel]
   /// плюс перенос не больше [carryMax]».
