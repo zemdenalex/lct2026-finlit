@@ -97,6 +97,79 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     setState(() => _last = r);
   }
 
+  /// Вещь комнаты — покупка из «Хочу», как прочие вещи; поставить её
+  /// можно в комнате (режим «Расставить»).
+  Future<void> _buyRoom(WorldCatalogItem e) async {
+    final WorldState st = _state;
+    if (!await confirmBuy(context, st.world, e) || !mounted) return;
+    final WorldResult r = st.act((World w) => w.buyRoomItem(e.id));
+    setState(() => _last = r);
+  }
+
+  /// Вещь комнаты карточкой каталога: цена и 😊 — как у декора.
+  static WorldCatalogItem roomEntry(RoomCatalog room, RoomItemSpec it) =>
+      WorldCatalogItem(
+        id: it.id,
+        title: it.name,
+        category: WorldCatalogCategory.decor,
+        price: it.price,
+        happiness: room.happinessOnce,
+      );
+
+  /// Вкладка «Комната» (флаг room.customize): вещи для сетки комнаты.
+  Widget _roomTab(World w) {
+    final ResourceSnapshot s = w.snapshot;
+    final List<RoomItemSpec> items = w.room.items;
+    final Widget? phase = items.isEmpty
+        ? null
+        : _phaseNote(w.canDo(WorldAction.buyRoomItem, id: items.first.id));
+    return _list(<Widget>[
+      _intro(
+          PayFrom.want,
+          'необязательно: вещи, которые можно поставить в комнате',
+          'В «Хочу» ${s.want}, в заработке ${s.free}.'),
+      if (phase != null) phase,
+      CardGrid(children: <Widget>[
+        for (final RoomItemSpec it in items) _roomCard(w, it),
+      ]),
+    ]);
+  }
+
+  Widget _roomCard(World w, RoomItemSpec it) {
+    final bool owned = w.snapshot.roomOwned.contains(it.id);
+    final BlockReason? block =
+        owned ? null : w.canDo(WorldAction.buyRoomItem, id: it.id);
+    final WorldCatalogItem e = roomEntry(w.room, it);
+    return Builder(
+      key: ValueKey<String>('card:${it.id}'),
+      builder: (BuildContext context) => _Card(
+        entry: e,
+        picture: it.sprite,
+        scales: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (w.room.happinessOnce != 0)
+              if (effectText(e) case final String fx)
+                PicText(fx, style: kitBody(context)),
+            Text('Ставится ${it.slot.where}, клеток: ${it.w * it.h}.',
+                key: ValueKey<String>('where:${it.id}'),
+                style: kitBody(context)),
+          ],
+        ),
+        block: isPhaseBlock(block) ? null : block,
+        mark: owned ? const MarkLine(Icons.home_rounded, 'Уже куплено') : null,
+        action: owned
+            ? null
+            : OutlinedButton(
+                key: ValueKey<String>('buy:${it.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                onPressed: block == null ? () => _buyRoom(e) : null,
+                child: const Text('Купить'),
+              ),
+      ),
+    );
+  }
+
   /// Какой цвет открыт на карточке варианта: код → id плитки.
   final Map<String, String> _pick = <String, String>{};
 
@@ -432,12 +505,14 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     // Каталог и запреты читаются заново при каждой перерисовке: мир живой.
     final World w = st.world;
     final ResourceSnapshot s = st.snapshot;
+    // Вкладка «Комната» — только с флагом room.customize.
+    final bool roomTab = w.room.enabled;
     final List<WorldCatalogItem> decor =
         catalogOf(w, WorldCatalogCategory.decor);
     bool furniture(WorldCatalogItem i) =>
         skinObject(i.id)?.startsWith('skin_') ?? false;
     return DefaultTabController(
-      length: 6,
+      length: roomTab ? 7 : 6,
       initialIndex: widget.initialTab,
       child: WorldPage(
         id: 'shop',
@@ -497,6 +572,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   key: const ValueKey<String>('tab:pets'),
                   icon: Icons.pets_rounded,
                   text: 'Зоомагазин'),
+              if (roomTab)
+                kitTab(context,
+                    key: const ValueKey<String>('tab:room'),
+                    icon: Icons.chair_rounded,
+                    text: 'Комната'),
             ],
           ),
         ),
@@ -530,6 +610,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   'цель накопления: открывает новую работу',
                   from: PayFrom.goal),
               _petsTab(),
+              if (roomTab) _roomTab(w),
             ],
           ),
         ),

@@ -70,6 +70,13 @@ class WorldState {
   /// id вещи → номер недели покупки.
   final Map<String, int> owned = <String, int>{};
 
+  /// Вещи комнаты ([WorldLedgerKind.roomItemBought]): id → неделя покупки.
+  /// Отдельно от [owned]: у них своё место — сетка, а не слот декора.
+  final Map<String, int> roomOwned = <String, int>{};
+
+  /// Вещь комнаты → левый верхний угол на сетке.
+  final Map<String, RoomCell> roomPlaced = <String, RoomCell>{};
+
   /// Предмет комнаты → выбранный вариант ([WorldChoiceKind.skinChosen]).
   final Map<String, String> chosenSkins = <String, String>{};
 
@@ -338,6 +345,8 @@ class WorldState {
         mealsPerWeek: config.mealsPerWeek,
         mealsCanEat: mealsCanEat,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
+        roomOwned: Set<String>.unmodifiable(roomOwned.keys),
+        roomPlaced: Map<String, RoomCell>.unmodifiable(roomPlaced),
         chosenSkins: Map<String, String>.unmodifiable(chosenSkins),
       );
 
@@ -535,6 +544,13 @@ class WorldState {
       if (k == WorldLedgerKind.petBought) activePetId ??= id;
       if (k == WorldLedgerKind.homeBought) homeId = id;
       if (activeGoalId == id) activeGoalId = null;
+    } else if (k == WorldLedgerKind.roomItemBought) {
+      roomOwned[a['itemId']! as String] = e.weekNo;
+    } else if (k == WorldLedgerKind.roomItemPlaced) {
+      roomPlaced[a['itemId']! as String] =
+          (x: a['x']! as int, y: a['y']! as int);
+    } else if (k == WorldLedgerKind.roomItemRemoved) {
+      roomPlaced.remove(a['itemId']! as String);
     } else if (k == WorldLedgerKind.activePetChanged) {
       activePetId = a['petId']! as String;
     } else if (k == WorldChoiceKind.goalChosen) {

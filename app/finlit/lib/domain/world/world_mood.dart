@@ -69,6 +69,7 @@ MoodReason moodReasonFor({
       'event.goal_discount' =>
         const MoodReason('mood.goal', 'Цель достигнута — Финни очень рад!'),
       'buy.item' ||
+      'buy.room_item' ||
       'event.buy' =>
         const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>

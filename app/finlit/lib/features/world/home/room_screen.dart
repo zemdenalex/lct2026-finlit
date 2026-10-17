@@ -74,6 +74,45 @@ class _RoomScreenState extends State<RoomScreen>
   late final Future<RoomArt> _art = RoomArt.load();
   bool _petAwake = false;
 
+  /// Режим «Расставить» (кастомизация комнаты, флаг room.customize):
+  /// выбранная вещь и строка «что получилось / почему нельзя».
+  bool _arrange = false;
+  String? _sel;
+  String? _arrangeSay;
+
+  void _arrangeOn() => setState(() {
+        _arrange = true;
+        _sel = null;
+        _arrangeSay = null;
+        _free = null;
+      });
+
+  void _arrangeOff() => setState(() {
+        _arrange = false;
+        _sel = null;
+        _arrangeSay = null;
+      });
+
+  /// Касание клетки: выбранная вещь встаёт туда (или отказ со словами).
+  void _cellTap(int x, int y) {
+    final String? id = _sel;
+    if (id == null) {
+      setState(() => _arrangeSay = 'Сначала выбери вещь внизу.');
+      return;
+    }
+    final WorldResult r = _state.act((World w) => w.placeRoomItem(id, x, y));
+    setState(() => _arrangeSay = r.ok
+        ? r.reason
+        : (r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}.'));
+  }
+
+  void _removeSel() {
+    final String? id = _sel;
+    if (id == null) return;
+    final WorldResult r = _state.act((World w) => w.removeRoomItem(id));
+    setState(() => _arrangeSay = r.reason);
+  }
+
   /// Реакция Финни (вариант A): снимок мира, который ребёнок уже видел в
   /// комнате. Решения с других экранов сравниваются при возврате — пока
   /// комната под другим экраном, снимок не обновляется.
@@ -731,6 +770,31 @@ class _RoomScreenState extends State<RoomScreen>
         (status.mood == FinniMood.tired ? FinniMood.tired : null);
     final String? pose =
         posedMood == null ? null : finniPoseTag(posedMood, profile.look);
+    // Режим «Расставить»: куда выбранную вещь можно поставить.
+    final RoomGrid grid = s.world.room.grid;
+    final Set<RoomCell> okCells = <RoomCell>{
+      if (_arrange && _sel != null)
+        for (int y = 0; y < grid.rows; y++)
+          for (int x = 0; x < grid.cols; x++)
+            if (grid.typeAt(x, y) != null &&
+                s.world.canPlaceRoomItem(_sel!, x, y) == null)
+              (x: x, y: y),
+    };
+    final Widget? tray = !_arrange
+        ? null
+        : _ArrangeTray(
+            room: s.world.room,
+            owned: snap.roomOwned,
+            placed: snap.roomPlaced,
+            selected: _sel,
+            say: _arrangeSay,
+            onSelect: (String id) => setState(() {
+              _sel = id;
+              _arrangeSay = null;
+            }),
+            onRemove: _removeSel,
+            onDone: _arrangeOff,
+          );
 
     // Замок (раздел взрослого, S14, ТЗ 2.5.12) и ⚙ (звук и анимации, ТЗ
     // 3.6.7) — в одном меню ⋮; «?» — отдельно, в одно касание (ТЗ 2.5.1.3).
@@ -754,9 +818,27 @@ class _RoomScreenState extends State<RoomScreen>
             music?.toggle();
             return;
           }
+          if (v == 'arrange') {
+            _arrangeOn();
+            return;
+          }
           _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings);
         },
         itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+          if (s.world.room.enabled)
+            const PopupMenuItem<String>(
+              key: ValueKey<String>('room:arrange'),
+              value: 'arrange',
+              height: TapSize.min,
+              child: Row(children: <Widget>[
+                Icon(Icons.grid_on_rounded, size: 24, color: WorldColors.text),
+                SizedBox(width: Gap.sm),
+                Flexible(
+                  child:
+                      Text('Расставить вещи', style: TextStyle(fontSize: 18)),
+                ),
+              ]),
+            ),
           // Выключить мелодию в одно касание из комнаты (финал 15.10);
           // выбор сохраняется в настройках.
           if (music case (on: final bool on, toggle: _))
@@ -830,6 +912,11 @@ class _RoomScreenState extends State<RoomScreen>
             petId: snap.activePetId,
             petAwake: _petAwake,
             decorIds: decor,
+            room: s.world.room,
+            roomPlaced: snap.roomPlaced,
+            gridEdit: _arrange,
+            gridOk: okCells,
+            onCellTap: _cellTap,
             furnitureSkins: furnitureSkins(skins),
             onFinniTap: _tapFinni,
             finniPose: pose,
@@ -849,18 +936,28 @@ class _RoomScreenState extends State<RoomScreen>
             onPetTap: snap.activePetId == null
                 ? null
                 : () => _tapPet(snap.activePetId!),
-            onBedTap: () => _walkThen('bed', _tapBed),
-            onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
-            onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+            // «Расставить»: мебель не ведёт на экраны — касание мимо
+            // клетки ничего не делает (кровать не открывает сон).
+            onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
+            onDoorTap: _arrange
+                ? null
+                : () => _walkThen('door', () => _go(WorldRoutes.city)),
+            onPiggyTap: _arrange
+                ? null
+                : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
             // Стол (общая раскладка комнаты) — работа: доска смен.
-            onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+            onDeskTap: _arrange
+                ? null
+                : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
             // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
             piggySaved: snap.saved,
             fridge: fridgeOf(snap),
             // Магазин открывается на вкладке «Еда» (initialTab 0).
-            onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+            onFridgeTap: _arrange
+                ? null
+                : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
             // Кнопка у края (камера): Финни подходит, камера за ним.
-            onWalkTo: (String id) => _walkThen(id, () {}),
+            onWalkTo: _arrange ? null : (String id) => _walkThen(id, () {}),
             finniNear: _near,
             walkTime: RoomScene.roomWalk,
             finniFree: _free,
@@ -1007,6 +1104,10 @@ class _RoomScreenState extends State<RoomScreen>
     Widget sceneArea({required bool withStick, required bool withGoal}) =>
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints area) {
+            // «Расставить»: Финни не ходит, касание — клеткам сетки. Обёртка
+            // джойстика остаётся (без жестов): иначе сцена пересобирается и
+            // кадр мигает комнатой без арта.
+            final bool walk = withStick && !_arrange;
             // Сцена — на всю область; комната (общая раскладка) встаёт сразу
             // под показатели. Масштаб ограничивает сама сцена (кровать и стол
             // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
@@ -1017,9 +1118,8 @@ class _RoomScreenState extends State<RoomScreen>
             final BoxConstraints box = BoxConstraints.tight(
               Size(area.maxWidth, h),
             );
-            _stickRect = withStick && joystick
-                ? _stickSpot(Size(area.maxWidth, h))
-                : null;
+            _stickRect =
+                walk && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
             final Offset? pad = _padCenter;
             return Stack(
               fit: StackFit.expand,
@@ -1036,20 +1136,24 @@ class _RoomScreenState extends State<RoomScreen>
                       // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
                       if (withStick && joystick)
                         GestureDetector(
-                          onPanStart: (DragStartDetails d) =>
-                              _padStart(d.localPosition),
-                          onPanUpdate: (DragUpdateDetails d) =>
-                              _padMove(d.localPosition),
-                          onPanEnd: (_) => _padEnd(),
-                          onPanCancel: _padEnd,
+                          onPanStart: walk
+                              ? (DragStartDetails d) =>
+                                  _padStart(d.localPosition)
+                              : null,
+                          onPanUpdate: walk
+                              ? (DragUpdateDetails d) =>
+                                  _padMove(d.localPosition)
+                              : null,
+                          onPanEnd: walk ? (_) => _padEnd() : null,
+                          onPanCancel: walk ? _padEnd : null,
                           child: scene,
                         )
                       else
                         scene,
-                      if (nearFree != null) _nearAt(box, nearFree),
+                      if (nearFree != null && !_arrange) _nearAt(box, nearFree),
                       // Невидимое место на пустом полу: сюда можно положить
                       // палец наверняка (и Финни под него не заходит).
-                      if (_stickRect case final Rect r when withStick)
+                      if (_stickRect case final Rect r when walk)
                         Positioned.fromRect(
                           rect: r,
                           child: const IgnorePointer(
@@ -1116,13 +1220,18 @@ class _RoomScreenState extends State<RoomScreen>
                         padding: const EdgeInsets.all(Gap.sm),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            nowButton,
-                            const SizedBox(height: Gap.sm),
-                            goalLineOf(stacked: true),
-                            const Spacer(),
-                            bottomBar(compact: true),
-                          ],
+                          children: tray != null
+                              ? <Widget>[
+                                  Expanded(
+                                      child: SingleChildScrollView(child: tray))
+                                ]
+                              : <Widget>[
+                                  nowButton,
+                                  const SizedBox(height: Gap.sm),
+                                  goalLineOf(stacked: true),
+                                  const Spacer(),
+                                  bottomBar(compact: true),
+                                ],
                         ),
                       ),
                     ),
@@ -1142,30 +1251,31 @@ class _RoomScreenState extends State<RoomScreen>
               Material(
                 key: const ValueKey<String>('room:dock'),
                 color: WorldColors.panel,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Gap.sm,
-                        Gap.xs,
-                        Gap.sm,
-                        0,
-                      ),
-                      child: Column(
+                child: tray != null
+                    ? Padding(
+                        padding: const EdgeInsets.all(Gap.sm),
+                        child: tray,
+                      )
+                    : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          if (!goalOverScene) ...<Widget>[
-                            goalStrip,
-                            const SizedBox(height: Gap.xs + 2),
-                          ],
-                          nowButton,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.sm, Gap.xs, Gap.sm, 0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                if (!goalOverScene) ...<Widget>[
+                                  goalStrip,
+                                  const SizedBox(height: Gap.xs + 2),
+                                ],
+                                nowButton,
+                              ],
+                            ),
+                          ),
+                          bottomBar(compact: false),
                         ],
                       ),
-                    ),
-                    bottomBar(compact: false),
-                  ],
-                ),
               ),
             ],
           ),
@@ -1916,5 +2026,158 @@ class GoalTitle extends StatelessWidget {
             style: style.copyWith(fontSize: size),
           );
         },
+      );
+}
+
+/// Панель режима «Расставить» (кастомизация комнаты): купленные вещи —
+/// выбрать касанием, потом нажать клетку в комнате; «Убрать» снимает
+/// выбранную с сетки; строка «что получилось / почему нельзя»; «Готово».
+class _ArrangeTray extends StatelessWidget {
+  const _ArrangeTray({
+    required this.room,
+    required this.owned,
+    required this.placed,
+    required this.selected,
+    required this.say,
+    required this.onSelect,
+    required this.onRemove,
+    required this.onDone,
+  });
+
+  final RoomCatalog room;
+  final Set<String> owned;
+  final Map<String, RoomCell> placed;
+  final String? selected;
+  final String? say;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onRemove;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<RoomItemSpec> items = <RoomItemSpec>[
+      for (final RoomItemSpec i in room.items)
+        if (owned.contains(i.id)) i,
+    ];
+    final RoomItemSpec? sel = selected == null ? null : room.item(selected!);
+    final String line = say ??
+        (items.isEmpty
+            ? 'Вещей для комнаты пока нет. Их продают в магазине, '
+                'вкладка «Комната».'
+            : sel == null
+                ? 'Выбери вещь, потом нажми клетку в комнате.'
+                : '${sel.name}: подходящие клетки отмечены знаком «+».');
+    return Column(
+      key: const ValueKey<String>('room:arrange:tray'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(line,
+            key: const ValueKey<String>('room:arrange:say'),
+            style: const TextStyle(fontSize: 15, color: WorldColors.text)),
+        const SizedBox(height: Gap.xs),
+        if (items.isNotEmpty)
+          SizedBox(
+            height: 64,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: <Widget>[
+                for (final RoomItemSpec i in items)
+                  Padding(
+                    padding: const EdgeInsets.only(right: Gap.xs),
+                    child: _TrayItem(
+                      item: i,
+                      selected: i.id == selected,
+                      placed: placed.containsKey(i.id),
+                      onTap: () => onSelect(i.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: Gap.xs),
+        Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.xs,
+          alignment: WrapAlignment.end,
+          children: <Widget>[
+            OutlinedButton(
+              key: const ValueKey<String>('room:arrange:remove'),
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(TapSize.min, TapSize.min)),
+              onPressed:
+                  sel != null && placed.containsKey(sel.id) ? onRemove : null,
+              child: const Text('Убрать'),
+            ),
+            FilledButton(
+              key: const ValueKey<String>('room:arrange:done'),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(TapSize.min, TapSize.min)),
+              onPressed: onDone,
+              child: const Text('Готово'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Вещь в панели «Расставить»: картинка 64 dp; выбранная — в рамке,
+/// поставленная — с отметкой. TalkBack слышит название и состояние.
+class _TrayItem extends StatelessWidget {
+  const _TrayItem({
+    required this.item,
+    required this.selected,
+    required this.placed,
+    required this.onTap,
+  });
+
+  final RoomItemSpec item;
+  final bool selected;
+  final bool placed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        key: ValueKey<String>('room:arrange:item:${item.id}'),
+        button: true,
+        selected: selected,
+        label: '${item.name}${placed ? ', стоит в комнате' : ''}'
+            '${selected ? ', выбрано' : ''}',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            width: 64,
+            height: 64,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: WorldColors.raised,
+              borderRadius: BorderRadius.circular(WorldRadii.tag),
+              border: Border.all(
+                  color: selected ? WorldColors.gold : Colors.transparent,
+                  width: 3),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Image.asset(item.sprite,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                        Icons.inventory_2_rounded,
+                        color: WorldColors.textSoft)),
+                if (placed)
+                  const Align(
+                    alignment: Alignment.bottomRight,
+                    child: Icon(Icons.check_circle_rounded,
+                        size: 18, color: WorldColors.gold),
+                  ),
+              ],
+            ),
+          ),
+        ),
       );
 }
