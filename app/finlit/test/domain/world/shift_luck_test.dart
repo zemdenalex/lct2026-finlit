@@ -188,8 +188,8 @@ void main() {
     expect(hit / all, inInclusiveRange(0.25, 0.45));
   });
 
-  test('события: 31 в сборке, утром — новое, не больше одного в день', () {
-    expect(contentDayConfig.events, hasLength(31));
+  test('события: 45 в сборке, утром — новое, не больше одного в день', () {
+    expect(contentDayConfig.events, hasLength(45));
     final WorldGame w = _living(contentDayConfig);
     int shown = 0;
     for (int d = 0; d < 6; d++) {

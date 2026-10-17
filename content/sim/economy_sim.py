@@ -834,8 +834,10 @@ def content_checks(eco: Economy, jobs, events) -> list[str]:
             def costs(o):
                 ef = o.get("effects", {})
                 leisure_price = eco.leisure.get(ef.get("leisure"), {}).get("price", 0)
+                # required_extra_pocket_x не блокирует выбор: движок кладёт его
+                # в счёт недели (shortfall_rule), а не списывает из кошелька.
                 return (ef.get("money_pocket_x", 0) < 0 or ef.get("savings_pocket_x", 0) < 0
-                        or ef.get("required_extra_pocket_x", 0) > 0 or leisure_price > 0
+                        or leisure_price > 0
                         or "buy" in ef or "goal_discount" in ef)
             if all(costs(o) for o in e["options"]):
                 problems.append(f"событие {e['id']}: нет бесплатного варианта — при нехватке денег выбор пропадёт")
