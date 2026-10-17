@@ -419,6 +419,7 @@ class EconomyContent {
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
+    this.shiftChoicesUi = false,
     this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
@@ -502,6 +503,11 @@ class EconomyContent {
 
   /// `day_cycle` (необязательный раздел): день по энергии и сытость.
   final DayCycle dayCycle;
+
+  /// `day_cycle.shift_choices_ui`: экран смены показывает мини-решение
+  /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
+  /// задаёт и без него. Нет ключа — false (экран как раньше).
+  final bool shiftChoicesUi;
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
@@ -1050,6 +1056,8 @@ EconomyContent _parseEconomy(_Node r) {
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     dayCycle: _dayCycle(r.opt('day_cycle')),
+    shiftChoicesUi:
+        r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
     achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,

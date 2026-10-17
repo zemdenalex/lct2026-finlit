@@ -71,7 +71,8 @@ WorldGame contentDayWorld({
 
 /// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
 final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData,
-    university: shippedContent.university);
+    university: shippedContent.university,
+    shiftChoicesUi: shippedContent.economy.shiftChoicesUi);
 
 /// Сценки знакомства из того же `onboarding.json`, что едет в сборку.
 final OnboardingScript contentScript =
@@ -194,6 +195,8 @@ WorldExplain explainFor(World w) => w is WorldGame
 ///
 /// [script] — сценки знакомства; по умолчанию — из сборки ([contentScript]).
 ///
+/// [games] — содержание мини-игр; по умолчанию — из сборки ([contentJobGames]).
+///
 /// [app] — профиль старой игры с настройками звука и движения
 /// (`core/feel.dart`); без него действуют настройки по умолчанию.
 Future<WorldState> pumpWorldScreen(
@@ -206,6 +209,7 @@ Future<WorldState> pumpWorldScreen(
   AppState? app,
   OnboardingScript? script,
   WorldExplain? explain,
+  JobGames? games,
 }) async {
   final World w = world ?? contentWorld();
   final WorldState ws = state ??
@@ -215,7 +219,7 @@ Future<WorldState> pumpWorldScreen(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final Widget root = Provider<JobGames>.value(
-    value: contentJobGames,
+    value: games ?? contentJobGames,
     child: Provider<OnboardingScript>.value(
       value: script ?? contentScript,
       child: Provider<WorldExplain>.value(

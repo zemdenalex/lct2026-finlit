@@ -15,6 +15,7 @@ import '../world_state.dart';
 import 'board/job_offer_card.dart';
 import 'job_games.dart';
 import 'mini_games.dart';
+import 'shift_choice_view.dart';
 import '../../../core/world_theme.dart';
 
 /// Смена (S7) и её итог (S7r): карточка → мини-игра → оплата и ползунок
@@ -56,6 +57,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
   double _score = 0;
+
+  /// Мини-решение, показанное на карточке, и выбранный вариант (null —
+  /// вопроса не было). Ответ уходит в `completeJob(choice:)`.
+  ShiftChoice? _shownChoice;
+  ShiftChoiceOption? _chosen;
 
   /// Итог урока после смены (критерии ночи §4).
   WorldResult? _lesson;
@@ -111,20 +117,45 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     showHelp(context, 'Как играть', game.help);
   }
 
-  void _start(JobOffer offer, WorldState ws) => setState(() {
-        _shownOffer = offer;
-        _round = JobPlayScreen.roundFor(ws.snapshot);
-        _stage = _Stage.play;
-      });
+  /// Вопрос смены сейчас — из мира, не из кэша: любая запись журнала
+  /// (тап по питомцу, еда) может его сменить.
+  ShiftChoice? _liveChoice(WorldState ws, JobPlayArgs args) =>
+      ws.world.offer(args.jobId, variant: args.variant)?.choice;
+
+  void _start(JobOffer offer, WorldState ws,
+      {ShiftChoice? question, ShiftChoiceOption? option}) {
+    final JobPlayArgs? args = _args;
+    // Вопрос успел смениться — перерисовать карточку с новым, смену не
+    // начинать: ответ на старый вопрос мир бы не принял.
+    if (question != null &&
+        (args == null || _liveChoice(ws, args)?.id != question.id)) {
+      setState(() {});
+      return;
+    }
+    setState(() {
+      _shownOffer = offer;
+      _shownChoice = question;
+      _chosen = option;
+      _round = JobPlayScreen.roundFor(ws.snapshot);
+      _stage = _Stage.play;
+    });
+  }
 
   void _finish(JobPlayArgs args, double score) {
     final WorldState ws = context.read<WorldState>();
     final double s = score.clamp(0.0, 1.0);
-    final WorldResult r = ws.act((World w) =>
-        w.completeJob(args.jobId, variant: args.variant, score: s));
+    // Ответ — только на тот вопрос, что ещё стоит у смены; иначе смена без
+    // ответа (как без вопроса), а не отказ после сыгранной игры.
+    final ShiftChoiceOption? chosen =
+        _chosen != null && _liveChoice(ws, args)?.id == _shownChoice?.id
+            ? _chosen
+            : null;
+    final WorldResult r = ws.act((World w) => w.completeJob(args.jobId,
+        variant: args.variant, score: s, choice: chosen?.id));
     final ShiftLuckLine? luck =
         r.ok ? WorldExplain.of(context).lastShiftLuck(ws.world) : null;
     setState(() {
+      _chosen = chosen;
       _result = r;
       _luck = luck;
       _score = s;
@@ -338,6 +369,24 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final BlockReason? block = offer.blockReason;
     final String? why = block == null ? null : blockText(block);
     final bool land = WorldLayout.isLandscape(context);
+    // Мини-решение (флаг `day_cycle.shift_choices_ui`): вариант и есть
+    // «Начать смену». Вопрос — из живой карточки [offer].
+    final ShiftChoice? question =
+        why == null && context.read<JobGames>().shiftChoicesUi
+            ? offer.choice
+            : null;
+    final Widget terms = PicText(
+      'Ставка ${offer.basePay}'
+      '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
+      '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
+      'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
+      key: const ValueKey<String>('job:offer:terms'),
+      style: land ? gameText(context) : text.bodyLarge,
+    );
+    // Альбомная с вопросом: условия — слева под числами, справа только
+    // вопрос и варианты, чтобы они были видны без прокрутки (как прежняя
+    // «Начать смену»).
+    final bool termsLeft = land && question != null;
     return _split(
       context,
       const ValueKey<String>('job:offer'),
@@ -366,30 +415,35 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             value: '${offer.shiftsLeft}',
           ),
         ..._xpExplain(context),
+        if (termsLeft) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          terms,
+        ],
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
-        PicText(
-          'Ставка ${offer.basePay}'
-          '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
-          '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
-          'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
-          key: const ValueKey<String>('job:offer:terms'),
-          style: land ? gameText(context) : text.bodyLarge,
-        ),
+        if (!termsLeft) terms,
         if (why != null) ...<Widget>[
           const SizedBox(height: Gap.sm),
           _Note(icon: Icons.lock_rounded, text: why),
         ],
-        const SizedBox(height: Gap.md),
-        FilledButton.icon(
-          key: const ValueKey<String>('job:start'),
-          style: FilledButton.styleFrom(
-              minimumSize: Size.fromHeight(gameButtonHeight(context))),
-          onPressed: why == null ? () => _start(offer, ws) : null,
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Начать смену'),
-        ),
+        if (!termsLeft) const SizedBox(height: Gap.md),
+        if (question != null)
+          ShiftChoiceBlock(
+            offer: offer,
+            question: question,
+            onPick: (ShiftChoiceOption o) =>
+                _start(offer, ws, question: question, option: o),
+          )
+        else
+          FilledButton.icon(
+            key: const ValueKey<String>('job:start'),
+            style: FilledButton.styleFrom(
+                minimumSize: Size.fromHeight(gameButtonHeight(context))),
+            onPressed: why == null ? () => _start(offer, ws) : null,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Начать смену'),
+          ),
       ],
     );
   }
@@ -438,6 +492,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final JobOffer? shown = _shownOffer;
     final int pay = shown?.pay ?? r.coins;
     final int bonus = shown?.bonusFor(_score) ?? 0;
+    final ShiftChoiceOption? chosen = _chosen;
     final bool good = shown?.isGoodScore(_score) ?? false;
     final bool land = WorldLayout.isLandscape(context);
     final Size wide = Size.fromHeight(land ? 48 : TapSize.min);
@@ -518,6 +573,19 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             value: '+$bonus',
             valueKey: 'job:result:bonus'),
         if (_luck case final ShiftLuckLine luck) _LuckRow(luck: luck),
+        // Ответ на мини-решение: монеты сверх оплаты здесь, силы и
+        // настроение — уже в строках ниже (они из итога мира).
+        if (chosen != null)
+          KeyedSubtree(
+            key: const ValueKey<String>('job:result:choice'),
+            child: _Row(
+                icon: Pic.check,
+                label: 'Выбор: ${chosen.label}',
+                value: shown == null
+                    ? ''
+                    : _signedCoins(shiftChoicePayDelta(shown, chosen)),
+                valueKey: 'job:result:choice:pay'),
+          ),
         _Row(
             icon: Pic.bolt,
             label: good ? 'Сил потрачено (с хорошей сменой)' : 'Сил потрачено',
@@ -565,6 +633,13 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     );
   }
 }
+
+/// «+20», «−10»; ноль — пусто (строка выбора без монет).
+String _signedCoins(int n) => n == 0
+    ? ''
+    : n > 0
+        ? '+$n'
+        : '−${-n}';
 
 class _Row extends StatelessWidget {
   const _Row({

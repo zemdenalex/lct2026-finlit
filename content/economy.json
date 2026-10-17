@@ -176,6 +176,8 @@
         {"id": "dog_walker_puddle", "work": "dog_walker", "question": "Собака прыгнула в лужу.", "options": [{"id": "wash", "label": "Помыть ей лапы", "effect_hint": "чуть больше монет, чуть меньше сил, настроение выше", "pay_x": 1.05, "energy": 0.5, "happiness": 1}, {"id": "as_is", "label": "Вернуть грязной", "effect_hint": "настроение ниже", "happiness": -1}]}
       ]
     },
+    "_shift_choices_ui_note": "Флаг экрана смены (front): true — вопрос мини-решения показывается на карточке смены, ответ уходит в completeJob(choice:); false или нет ключа — экран как раньше, смена без ответа.",
+    "shift_choices_ui": true,
     "events_per_week": 7,
     "event_each_morning": true,
     "_event_money_base_note": "Суммы событий — доли этой базы, а не карманных: профиль баланса меняет карманные, а события остаются такими, как написаны (при 400).",
