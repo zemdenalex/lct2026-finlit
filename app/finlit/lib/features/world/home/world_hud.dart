@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../pic_text.dart';
 
@@ -9,7 +10,9 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/world_game.dart';
 import '../world_layout.dart';
+import '../world_state.dart';
 
 /// Верхняя строка ресурсов нового мира: 💰 доступно · 🐷 накоплено ·
 /// ⚡ полоса + число · 😊 полоса + число + лицо.
@@ -33,8 +36,17 @@ class WorldHud extends StatelessWidget {
   /// Высота HUD в альбомной — как прежние 48 dp ячеек с полями по 4.
   static const double landscapeHeight = 56;
 
-  /// Верх шкалы ⚡ (контракт: 0..14).
+  /// Верх шкалы ⚡, если мир его не знает (фейк в тестах экранов): 0..14.
   static const double energyMax = 14;
+
+  /// Верх шкалы ⚡ этого мира: в неделе из 7 дней — 20 (economy.json,
+  /// `day_cycle.energy_max`), в недельном режиме — 14.
+  static double energyMaxOf(World? w) =>
+      w is WorldGame ? w.config.energyMax : energyMax;
+
+  /// То же по миру над экраном (без мира — [energyMax]).
+  static double energyMaxIn(BuildContext context) =>
+      energyMaxOf(Provider.of<WorldState?>(context, listen: false)?.world);
 
   /// ⚡ дробная с шагом 0,5 — «7» или «7,5».
   static String energyText(double e) => energyShown(e);
@@ -125,8 +137,8 @@ class WorldHud extends StatelessWidget {
   static void hintEnergy(BuildContext context, {double? energy}) =>
       explain(context, 'energy',
           value: energy == null ? '' : energyText(energy),
-          max: energyText(energyMax),
-          fill: energy == null ? null : energy / energyMax,
+          max: energyText(energyMaxIn(context)),
+          fill: energy == null ? null : energy / energyMaxIn(context),
           color: WorldColors.energy,
           fallbackTitle: 'Силы');
 
@@ -143,6 +155,7 @@ class WorldHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
     final String energy = energyText(s.energy);
+    final double top = energyMaxIn(context);
     final Widget coins = _Cell(
       key: const ValueKey<String>('hud:coins'),
       icon: Pic.coin,
@@ -158,11 +171,11 @@ class WorldHud extends StatelessWidget {
       key: const ValueKey<String>('hud:energy'),
       icon: Pic.bolt,
       iconColor: WorldColors.energy,
-      fill: (s.energy / energyMax).clamp(0.0, 1.0),
+      fill: (s.energy / top).clamp(0.0, 1.0),
       color: WorldColors.energy,
       value: energy,
       word: 'силы',
-      semantic: 'Сил: $energy из 14',
+      semantic: 'Сил: $energy из ${energyText(top)}',
       onTap: () => hintEnergy(context, energy: s.energy),
     );
     final Widget happinessMeter = _Meter(

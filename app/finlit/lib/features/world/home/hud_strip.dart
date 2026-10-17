@@ -59,6 +59,7 @@ class HudStrip extends StatelessWidget {
     final DayView day = DayView.of(s);
     final double fed = day.fed ?? 0;
     final String energy = WorldHud.energyText(s.energy);
+    final double top = WorldHud.energyMaxIn(context);
     Widget sep() => Container(
           width: 1,
           height: 28,
@@ -110,14 +111,14 @@ class HudStrip extends StatelessWidget {
                         icon: _icon('hud_bolt', Pic.bolt, WorldColors.energy),
                         value: energy,
                         word: 'силы',
-                        fill: s.energy / WorldHud.energyMax,
+                        fill: s.energy / top,
                         color: WorldColors.energy,
                         // Вариант B: под энергией вторая полоска — сытость.
                         fill2: day.look == HudLook.doubleBar ? fed : null,
                         semantic: day.look == HudLook.doubleBar
-                            ? 'Сил: $energy из 14. Сытость: '
+                            ? 'Сил: $energy из ${WorldHud.energyText(top)}. Сытость: '
                                 '${(fed * 100).round()} из 100'
-                            : 'Сил: $energy из 14',
+                            : 'Сил: $energy из ${WorldHud.energyText(top)}',
                         onTap: () =>
                             WorldHud.hintEnergy(context, energy: s.energy),
                       ),

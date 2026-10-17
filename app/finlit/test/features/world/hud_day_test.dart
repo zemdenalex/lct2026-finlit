@@ -1,4 +1,6 @@
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +44,11 @@ void main() {
         'День ${s.dayInWeek} из ${s.daysPerWeek}');
     expect(
         _label(tester, 'finni:fed'), startsWith('Сытость ${s.satiety} из 100'));
+    // Верх шкалы ⚡ — мира (7 дней: 20), а не прежние 14 недели (17.10).
+    final double top = (w as WorldGame).config.energyMax;
+    expect(top, isNot(14), reason: 'контент: шкала дней');
+    expect(_label(tester, 'hud:energy'),
+        endsWith('из ${WorldHud.energyText(top)}'));
 
     // Не последний день — утро той же недели; как в игре, через состояние.
     ok(ws.act((World x) => x.sleep()));

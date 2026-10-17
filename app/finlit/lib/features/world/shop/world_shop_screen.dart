@@ -60,7 +60,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     // домашнего меню.
     final int after = now - (s.mealsLeft > 0 ? home?.price ?? 0 : 0);
     final int leftAfter = s.mealsLeft - 1;
-    final bool full = s.energy + food.energy > WorldHud.energyMax + 1e-9;
+    final bool full =
+        s.energy + food.energy > WorldHud.energyMaxOf(st.world) + 1e-9;
     final bool yes = await confirmAction(
       context,
       title: '${food.title} — съесть сейчас?',
