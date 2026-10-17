@@ -392,6 +392,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // Бывший ползунок «Сколько отложить на цель?» убран: решение о деньгах
     // теперь в уроке. Отложить руками — в копилке, пока урок не ждёт.
     final bool piggy = !lessonWaits && ws.snapshot.free > 0;
+    final String? moodWhy = WorldExplain.of(context).moodWhy;
     return _split(
       context,
       const ValueKey<String>('job:result'),
@@ -426,7 +427,14 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               icon: Pic.smile,
               label: lessonMood != 0 ? 'Настроение (с уроком)' : 'Настроение',
               value: mood > 0 ? '+$mood' : '−${-mood}',
-              valueKey: 'job:result:happiness'),
+              valueKey: 'job:result:happiness',
+              help: moodWhy == null
+                  ? null
+                  : HelpButton(
+                      key: const ValueKey<String>('job:result:moodWhy'),
+                      tooltip: 'Почему меняется настроение',
+                      onPressed: () => showHelp(
+                          context, 'Почему меняется настроение', moodWhy))),
         if (good)
           const _Row(
               icon: Pic.chart,
@@ -461,12 +469,16 @@ class _Row extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueKey,
+    this.help,
   });
 
   final Pic icon;
   final String label;
   final String value;
   final String? valueKey;
+
+  /// «?» после числа — объяснение строки (модель 7 дней).
+  final Widget? help;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -484,6 +496,7 @@ class _Row extends StatelessWidget {
               key: valueKey == null ? null : ValueKey<String>(valueKey!),
               style: AppType.number(20, color: WorldColors.text),
             ),
+            if (help case final Widget h) h,
           ],
         ),
       );

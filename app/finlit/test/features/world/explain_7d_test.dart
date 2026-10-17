@@ -7,6 +7,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
 import 'package:finlit/features/world/world_explain.dart';
 import 'package:finlit/features/world/world_routes.dart';
@@ -105,6 +106,32 @@ int _luckPay(WorldGame w) => w.journal
     .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout)
     .args['luckPay']! as int;
 
+/// Кнопка [key] — не меньше 48×48 dp, у неё есть подпись для TalkBack
+/// [label], касание открывает подсказку с [text]; «Понятно» её закрывает.
+Future<void> _helpOpens(WidgetTester tester, String key,
+    {required String label, required String text}) async {
+  final Finder b = find.byKey(ValueKey<String>(key));
+  expect(b, findsOneWidget, reason: key);
+  await tester.ensureVisible(b);
+  await tester.pumpAndSettle();
+  final Size sz = tester.getSize(b);
+  expect(sz.width, greaterThanOrEqualTo(48), reason: '$key: ширина');
+  expect(sz.height, greaterThanOrEqualTo(48), reason: '$key: высота');
+  final SemanticsHandle h = tester.ensureSemantics();
+  expect(
+      tester.getSemantics(b).getSemanticsData().label +
+          tester.getSemantics(b).getSemanticsData().tooltip,
+      contains(label),
+      reason: '$key: подпись TalkBack');
+  h.dispose();
+  await tester.tap(b);
+  await tester.pumpAndSettle();
+  expect(find.textContaining(text), findsOneWidget, reason: '$key: текст');
+  expect(tester.takeException(), isNull);
+  await tester.tap(find.text('Понятно'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // Защищает: флаг объяснений читается из json и в сборке включён; без
   // ключа — выключен (старые сохранения и ветки без флага не меняются).
@@ -140,7 +167,8 @@ void main() {
             world: w, size: s, textScale: 1.3);
         await _playCashier(tester);
         final ShiftLuck sc = w.config.dayCycle.luck.single;
-        expect(_text(tester, 'job:result:luck'),
+        expect(
+            _text(tester, 'job:result:luck'),
             allOf(contains('Сегодня повезло: ${sc.text}'),
                 contains('чуть больше за смену')));
         expect(_luckPay(w), greaterThan(0));
@@ -171,8 +199,8 @@ void main() {
           world: w, explain: WorldExplain.off);
       await _playCashier(tester);
       expect(_luckPay(w), greaterThan(0), reason: 'сценарий выпал');
-      expect(find.byKey(const ValueKey<String>('job:result:luck')),
-          findsNothing);
+      expect(
+          find.byKey(const ValueKey<String>('job:result:luck')), findsNothing);
     });
 
     test('подсказка есть у каждого сценария домена и не врёт о знаке', () {
@@ -193,6 +221,118 @@ void main() {
     test('копия explain.json в сборке совпадает с content/', () {
       expect(_read('explain.json'),
           File('../../content/explain.json').readAsStringSync());
+    });
+  });
+
+  // Защищает: у строки «Настроение» после смены — «?» с объяснением
+  // mood_why (почему настроение то выше, то ниже), подпись для TalkBack.
+  // Уронит: кнопки нет, нет подписи, цель меньше 48 dp, видна без флага.
+  group('настроение после смены: «?»', () {
+    testWidgets('«?» открывает mood_why · шрифт 1,3',
+        (WidgetTester tester) async {
+      final WorldGame w = _dayWorld(luck: <String>[]);
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: w, textScale: 1.3);
+      await _playCashier(tester);
+      expect(find.byKey(const ValueKey<String>('job:result:happiness')),
+          findsOneWidget);
+      await _helpOpens(tester, 'job:result:moodWhy',
+          label: 'Почему меняется настроение', text: explainFor(w).moodWhy!);
+    });
+
+    testWidgets('флаг выключен — «?» нет', (WidgetTester tester) async {
+      final WorldGame w = _dayWorld(luck: <String>[]);
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: w, explain: WorldExplain.off);
+      await _playCashier(tester);
+      expect(find.byKey(const ValueKey<String>('job:result:moodWhy')),
+          findsNothing);
+    });
+  });
+
+  // Защищает: на карточке смены перед игрой — опыт одной строкой (xp_short)
+  // и «Как это считается» с подробностями (xp_detail). Уронит: строки или
+  // кнопки нет, цель меньше 48 dp, видно без флага, переполнение.
+  group('карточка смены: опыт', () {
+    for (final (String size, Size s) in <(String, Size)>[
+      ('портрет 360×640', portrait),
+      ('альбомная 640×360', landscape),
+    ]) {
+      testWidgets('xp_short и «Как это считается» · $size, шрифт 1,3',
+          (WidgetTester tester) async {
+        final WorldGame w = _dayWorld(luck: <String>[]);
+        final WorldExplain ex = explainFor(w);
+        await pumpWorldScreen(
+            tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+            world: w, size: s, textScale: 1.3);
+        expect(_text(tester, 'job:offer:xp'), contains(ex.xpShort!));
+        expect(tester.takeException(), isNull);
+        await _helpOpens(tester, 'job:offer:xpHow',
+            label: 'Как это считается', text: ex.xpDetail!);
+      });
+    }
+
+    testWidgets('флаг выключен — строки опыта нет',
+        (WidgetTester tester) async {
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: _dayWorld(luck: <String>[]), explain: WorldExplain.off);
+      expect(find.byKey(const ValueKey<String>('job:offer:xp')), findsNothing);
+      expect(
+          find.byKey(const ValueKey<String>('job:offer:xpHow')), findsNothing);
+    });
+  });
+
+  // Защищает: в диалоге «Спать» — как сон возвращает силы (sleep_short) и
+  // «Подробнее» (sleep_detail), числа — из sleep_rule, а не из текста.
+  // Уронит: строки нет, числа разошлись с таблицей сна, кнопка не
+  // открывает подробности, видно без флага, сон перестал работать.
+  group('диалог «Спать»: сон', () {
+    Future<WorldGame> openSleep(WidgetTester tester,
+        {WorldExplain? explain, double textScale = 1.3}) async {
+      final WorldGame w = _dayWorld(luck: <String>[]);
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const RoomScreen(),
+            world: w, explain: explain, textScale: textScale);
+      });
+      await tester.runAsync(() async {
+        for (int i = 0; i < 10; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          await tester.pump();
+        }
+      });
+      await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.textContaining('День закончится'), findsOneWidget);
+      return w;
+    }
+
+    testWidgets('sleep_short с числами sleep_rule, «Подробнее», сон идёт',
+        (WidgetTester tester) async {
+      final WorldGame w = await openSleep(tester);
+      final WorldExplain ex = explainFor(w);
+      final SleepRule r = w.config.dayCycle.sleepRule!;
+      expect(ex.sleepShort, contains('не меньше ${r.floor.round()}'));
+      expect(ex.sleepDetail, contains('Больше ${r.cap.round()} не бывает'));
+      expect(ex.sleepShort, isNot(contains('{')));
+      expect(_text(tester, 'sleep:short'), contains(ex.sleepShort!));
+      expect(tester.takeException(), isNull);
+      await _helpOpens(tester, 'sleep:more',
+          label: 'Подробнее', text: ex.sleepDetail!);
+      // Подсказка закрылась — диалог сна на месте, сон работает как был.
+      await tester.tap(find.byKey(const ValueKey<String>('sleep:confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(w.snapshot.dayInWeek, 2);
+    });
+
+    testWidgets('флаг выключен — строки сна нет', (WidgetTester tester) async {
+      await openSleep(tester, explain: WorldExplain.off);
+      expect(find.byKey(const ValueKey<String>('sleep:short')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('sleep:more')), findsNothing);
     });
   });
 }
