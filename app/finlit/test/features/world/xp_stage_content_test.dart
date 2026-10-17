@@ -248,12 +248,8 @@ void main() {
 
   // BG-10 (баг-прогон 18.10): на базовой ступени (опыт 0) карточка писала
   // «Ступень 1: задания сложнее» — сложнее ещё ничего не стало.
-  for (final (String name, bool on, int good, int? stage) in <(
-    String,
-    bool,
-    int,
-    int?
-  )>[
+  for (final (String name, bool on, int good, int? stage)
+      in <(String, bool, int, int?)>[
     ('флаг выключен', false, 2, null),
     ('ступень 1 (опыт 0)', true, 0, 1),
   ]) {
