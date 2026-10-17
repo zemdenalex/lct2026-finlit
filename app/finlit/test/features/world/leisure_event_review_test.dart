@@ -573,6 +573,13 @@ void main() {
         expect(outcome, findsOneWidget);
         expect(tester.getTopLeft(outcome).dx, greaterThan(titleX));
         expect(ws.eventBuildingId, isNull);
+        // BG-03 (баг-прогон 18.10): «Дальше» после выбора — на экране, без
+        // прокрутки правой колонки вручную.
+        await tester.pumpAndSettle();
+        final Rect done =
+            tester.getRect(find.byKey(const ValueKey<String>('event:done')));
+        expect(done.bottom, lessThanOrEqualTo(landscape.height),
+            reason: '«Дальше» ниже края экрана: $done');
       });
     });
   });

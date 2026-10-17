@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
+import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
@@ -456,11 +457,41 @@ class _Outcome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Gap.md),
-          FilledButton(
-            key: const ValueKey<String>('event:done'),
-            onPressed: onDone,
-            child: const Text('Дальше'),
+          _ShowOnAppear(
+            child: FilledButton(
+              key: const ValueKey<String>('event:done'),
+              onPressed: onDone,
+              child: const Text('Дальше'),
+            ),
           ),
         ],
       );
+}
+
+/// BG-03 (баг-прогон 18.10): в альбомной 640 × 360 итог выбора длиннее
+/// правой колонки, и «Дальше» оставалась под краем экрана без признака
+/// прокрутки. Появилась кнопка — колонка докручивается до неё.
+class _ShowOnAppear extends StatefulWidget {
+  const _ShowOnAppear({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShowOnAppear> createState() => _ShowOnAppearState();
+}
+
+class _ShowOnAppearState extends State<_ShowOnAppear> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(context,
+          duration: context.motion(Motion.state),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
