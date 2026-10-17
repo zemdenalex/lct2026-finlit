@@ -14,6 +14,7 @@ import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import 'onboarding_script.dart';
+import '../home/plan_amount.dart';
 import '../home/plan_pool.dart';
 import '../../../core/world_theme.dart';
 
@@ -496,9 +497,13 @@ class PlanEditor extends StatefulWidget {
     required this.wants,
     required this.goal,
     required this.onChange,
+    this.finniName = 'Финни',
   });
 
   final ResourceSnapshot snapshot;
+
+  /// Имя Финни на кнопке совета: «Как советует Бублик».
+  final String finniName;
 
   /// Ждёт ли мир плана. Нет — план уже подтверждён, видно только итог.
   final bool planning;
@@ -563,9 +568,27 @@ class _PlanEditorState extends State<PlanEditor> {
     final int step = ui.planStep;
     final int pool = snapshot.unallocated;
     final int left = pool - needs - wants - goal;
+    final bool row = WorldLayout.isLandscape(context);
+    final Widget advice = PlanAdviceButton(
+      name: widget.finniName,
+      compact: row,
+      onPressed: left > 0
+          ? () {
+              final ({int need, int want, int goal}) r = advisePlan(
+                pool: pool,
+                bill: snapshot.weeklyBill,
+                step: step,
+                advice: ui.planAdvice,
+                need: needs,
+                want: wants,
+                goal: goal,
+              );
+              onChange(r.need, r.want, r.goal);
+            }
+          : null,
+    );
     // Альбомная: три конверта в ряд — все видны без прокрутки (ревью
     // 29.09). Портрет: три компактные строки.
-    final bool row = WorldLayout.isLandscape(context);
     final List<Widget> steppers = <Widget>[
       _Stepper(
         id: 'need',
@@ -577,7 +600,7 @@ class _PlanEditorState extends State<PlanEditor> {
         value: needs,
         step: step,
         column: row,
-        canAdd: left >= step,
+        left: left,
         onFull: _onFull,
         digits: '$pool'.length,
         onSet: (int v) => onChange(v, wants, goal),
@@ -590,7 +613,7 @@ class _PlanEditorState extends State<PlanEditor> {
         value: wants,
         step: step,
         column: row,
-        canAdd: left >= step,
+        left: left,
         onFull: _onFull,
         digits: '$pool'.length,
         onSet: (int v) => onChange(needs, v, goal),
@@ -603,7 +626,7 @@ class _PlanEditorState extends State<PlanEditor> {
         value: goal,
         step: step,
         column: row,
-        canAdd: left >= step,
+        left: left,
         onFull: _onFull,
         digits: '$pool'.length,
         onSet: (int v) => onChange(needs, wants, v),
@@ -621,7 +644,15 @@ class _PlanEditorState extends State<PlanEditor> {
           full: _full,
           compact: row,
         ),
-        const SizedBox(height: Gap.xs),
+        // Альбомная: «На неделю» пустая (кроме «Всё уже разложено») — без
+        // отступа под ней, иначе кнопка совета внизу срезается на 640×360.
+        if (!row || _full) const SizedBox(height: Gap.xs),
+        // Портрет: совет над строками. Альбомная: высоты нет — справа от
+        // «Не разложено» под строками.
+        if (!row) ...<Widget>[
+          Align(alignment: Alignment.centerLeft, child: advice),
+          const SizedBox(height: Gap.xs),
+        ],
         if (row)
           // Одной высоты (скриншот Саши 15.10: «ЦЕЛЬ» была ниже соседей).
           IntrinsicHeight(
@@ -637,16 +668,29 @@ class _PlanEditorState extends State<PlanEditor> {
           )
         else
           ...steppers,
-        Text(
-          left > 0
-              ? ui.t('unallocated', <String, String>{'left': '$left'})
-              : planAllSpentLine,
-          style: _soft,
-        ),
+        // Альбомная, всё разложено: совету делать нечего — строка
+        // «Переложить…» во всю ширину, а не в три строки рядом с кнопкой.
+        if (row && left > 0)
+          Row(
+            children: <Widget>[
+              Expanded(child: _leftLine(ui, left)),
+              const SizedBox(width: Gap.xs),
+              Flexible(child: advice),
+            ],
+          )
+        else
+          _leftLine(ui, left),
       ],
     );
   }
 }
+
+Widget _leftLine(OnboardingScript ui, int left) => Text(
+      left > 0
+          ? ui.t('unallocated', <String, String>{'left': '$left'})
+          : planAllSpentLine,
+      style: _soft,
+    );
 
 class _Sum extends StatelessWidget {
   const _Sum(this.title, this.amount, this.color);
@@ -679,7 +723,7 @@ class _Stepper extends StatelessWidget {
     required this.value,
     required this.step,
     required this.column,
-    required this.canAdd,
+    required this.left,
     required this.onFull,
     required this.onSet,
     this.digits = 2,
@@ -692,7 +736,9 @@ class _Stepper extends StatelessWidget {
   final int value;
   final int step;
   final bool column;
-  final bool canAdd;
+
+  /// Остаток: «+» и ввод не кладут больше, чем [value] + [left].
+  final int left;
 
   /// «+», когда раскладывать уже нечего.
   final VoidCallback onFull;
@@ -718,31 +764,54 @@ class _Stepper extends StatelessWidget {
     final Widget buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _RoundButton(
+        // Касание — шаг, удержание — повтор с разгоном (plan_amount.dart).
+        HoldStepButton(
           key: ValueKey<String>('minus:$id'),
           icon: Icons.remove,
           label: '$title: меньше',
-          onTap: value >= step ? () => onSet(value - step) : null,
+          value: value,
+          max: value + left,
+          step: step,
+          up: false,
+          onChanged: onSet,
         ),
-        SizedBox(
-          width: column ? 34 : 56,
-          // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text('$value',
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                // Одна сумма шрифта на все три конверта — по самой длинной
-                // возможной сумме, а не ужатие каждого числа отдельно.
-                style: AppType.number(column && digits >= 3 ? 13 : 18,
-                    color: WorldColors.text)),
+        // Касание числа — ввод с цифровой клавиатуры. Альбомная: число
+        // узкое (34 dp), цель ввода для TalkBack — заголовок строки.
+        AmountTap(
+          key: column ? null : ValueKey<String>('amount:$id'),
+          semantic: !column,
+          title: title,
+          value: value,
+          max: value + left,
+          onChanged: onSet,
+          child: SizedBox(
+            width: column ? 34 : 56,
+            // Крупный шрифт: число ужимается, а не ломается на «40 / 0».
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$value',
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  // Одна сумма шрифта на все три конверта — по самой длинной
+                  // возможной сумме, а не ужатие каждого числа отдельно.
+                  style: AppType.number(column && digits >= 3 ? 13 : 18,
+                          color: WorldColors.text)
+                      .copyWith(
+                          decoration: TextDecoration.underline,
+                          decorationColor: WorldColors.textSoft)),
+            ),
           ),
         ),
-        _RoundButton(
+        HoldStepButton(
           key: ValueKey<String>('plus:$id'),
           icon: Icons.add,
           label: '$title: больше',
-          onTap: canAdd ? () => onSet(value + step) : onFull,
+          value: value,
+          max: value + left,
+          step: step,
+          up: true,
+          onChanged: onSet,
+          onBlocked: onFull,
         ),
       ],
     );
@@ -759,7 +828,15 @@ class _Stepper extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  label,
+                  AmountTap(
+                    key: ValueKey<String>('amount:$id'),
+                    title: title,
+                    value: value,
+                    max: value + left,
+                    onChanged: onSet,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: label,
+                  ),
                   FittedBox(fit: BoxFit.scaleDown, child: buttons),
                 ],
               )
@@ -772,24 +849,6 @@ class _Stepper extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton(
-      {super.key, required this.icon, required this.label, this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton.outlined(
-        tooltip: label,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        iconSize: 24,
-        icon: Icon(icon),
-        onPressed: onTap,
-      );
 }
 
 // ──────────────────────────── цель ────────────────────────────

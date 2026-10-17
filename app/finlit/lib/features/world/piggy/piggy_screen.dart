@@ -12,6 +12,7 @@ import '../../../domain/world/goal_eta.dart';
 import '../goal_eta_text.dart';
 import '../pic_text.dart';
 import '../shop/shop_kit.dart';
+import '../home/plan_amount.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
@@ -435,15 +436,18 @@ class _MovePanel extends StatelessWidget {
           if (max > 0) ...<Widget>[
             Row(
               children: <Widget>[
-                IconButton(
+                // Касание — шаг, удержание — повтор с разгоном
+                // (plan_amount.dart, как в плане недели).
+                HoldStepButton(
                   key: ValueKey<String>('$id:minus'),
-                  tooltip: '$title: меньше на $step',
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  onPressed: value > 0
-                      ? () => onChanged(math.max(0, value - step))
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                  outlined: false,
+                  label: '$title: меньше на $step',
+                  icon: Icons.remove_circle_outline_rounded,
+                  value: value,
+                  max: max,
+                  step: step,
+                  up: false,
+                  onChanged: onChanged,
                 ),
                 Expanded(
                   child: Slider(
@@ -462,15 +466,16 @@ class _MovePanel extends StatelessWidget {
                         onChanged(v >= max ? max : ((v / step).round() * step)),
                   ),
                 ),
-                IconButton(
+                HoldStepButton(
                   key: ValueKey<String>('$id:plus'),
-                  tooltip: '$title: больше на $step',
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  onPressed: value < max
-                      ? () => onChanged(math.min(max, value + step))
-                      : null,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  outlined: false,
+                  label: '$title: больше на $step',
+                  icon: Icons.add_circle_outline_rounded,
+                  value: value,
+                  max: max,
+                  step: step,
+                  up: true,
+                  onChanged: onChanged,
                 ),
               ],
             ),
