@@ -1522,8 +1522,42 @@ DayCycle _dayCycle(_Node? n) {
                 (s.opt('energy_back')?.number ?? 0) * x('energy_scale', 1),
           ),
     ],
+    shiftChoiceChance: n.opt('shift_choices')?.opt('chance')?.number ?? 0,
+    shiftChoices: <ShiftChoice>[
+      if (n.opt('shift_choices')?.opt('items') case final _Node list)
+        for (final _Node q in list.items) _shiftChoice(q, x('energy_scale', 1)),
+    ],
     eventsPerWeek: n.opt('events_per_week')?.integer,
     eventEachMorning: n.opt('event_each_morning')?.boolean ?? false,
+  );
+}
+
+/// `day_cycle.shift_choices.items[]`: вопрос и 2–3 варианта с разными id.
+/// ⚡ варианта — до масштаба: × [energyScale].
+ShiftChoice _shiftChoice(_Node q, double energyScale) {
+  final List<_Node> os = q['options'].items;
+  if (os.length < 2 || os.length > 3) {
+    q['options'].fail('нужно 2–3 варианта, а их ${os.length}');
+  }
+  final List<ShiftChoiceOption> options = <ShiftChoiceOption>[
+    for (final _Node o in os)
+      ShiftChoiceOption(
+        id: o['id'].string,
+        label: o['label'].string,
+        payX: o.opt('pay_x')?.number ?? 1,
+        energy: (o.opt('energy')?.number ?? 0) * energyScale,
+        happiness: o.opt('happiness')?.integer ?? 0,
+      ),
+  ];
+  if (options.map((ShiftChoiceOption o) => o.id).toSet().length !=
+      options.length) {
+    q['options'].fail('id вариантов повторяются');
+  }
+  return ShiftChoice(
+    id: q['id'].string,
+    work: q['work'].string,
+    question: q['question'].string,
+    options: options,
   );
 }
 

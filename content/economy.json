@@ -149,6 +149,33 @@
         {"id": "dog_walker_bad_mud", "work": "dog_walker", "kind": "bad", "weight": 1, "pay_x": 0.9, "text": "Начался дождь, лапы грязные — собаку надо вымыть."}
       ]
     },
+    "_shift_choices_note": "Мини-решения внутри смены (finni 17.10, ночная очередь п. 4): вопрос с 2 вариантами; выпадает с вероятностью chance (режим дней), среди вопросов работы — поровну. pay_x — оплата смены × (вверх до монеты), energy — ⚡ сверх цены смены (× energy_scale, не больше оставшегося), happiness — 😊. Зерно — длина журнала и id работы: тот же путь — тот же вопрос. Тексты — черновики finni-back, нужны тексты front2 (id вопросов и вариантов сохранить).",
+    "shift_choices": {
+      "chance": 0.5,
+      "items": [
+        {"id": "consultant_gift", "work": "consultant", "question": "Покупатель просит подобрать ещё и подарок.", "options": [{"id": "help", "label": "Помочь с подарком", "pay_x": 1.2, "energy": 1, "happiness": 1}, {"id": "skip", "label": "Вежливо отказаться"}]},
+        {"id": "consultant_window", "work": "consultant", "question": "К концу смены осталась уборка витрины.", "options": [{"id": "stay", "label": "Остаться и навести порядок", "pay_x": 1.1, "energy": 1}, {"id": "leave", "label": "Уйти вовремя", "happiness": 1}]},
+        {"id": "consultant_lunch", "work": "consultant", "question": "Просят поработать на кассе вместо обеда.", "options": [{"id": "agree", "label": "Согласиться", "pay_x": 1.15, "energy": 1, "happiness": -1}, {"id": "lunch", "label": "Пообедать", "happiness": 1}]},
+        {"id": "cashier_second", "work": "cashier", "question": "Очередь растёт, просят открыть вторую кассу.", "options": [{"id": "open", "label": "Открыть вторую кассу", "pay_x": 1.2, "energy": 1, "happiness": -1}, {"id": "calm", "label": "Работать спокойно"}]},
+        {"id": "cashier_change", "work": "cashier", "question": "Покупатель ушёл и забыл сдачу.", "options": [{"id": "run", "label": "Догнать и отдать", "energy": 0.5, "happiness": 2}, {"id": "box", "label": "Отложить для него в кассу", "happiness": 1}]},
+        {"id": "cashier_recount", "work": "cashier", "question": "Можно задержаться и пересчитать кассу ещё раз.", "options": [{"id": "recount", "label": "Пересчитать", "pay_x": 1.1, "energy": 0.5}, {"id": "finish", "label": "Закончить вовремя"}]},
+        {"id": "accountant_error", "work": "accountant", "question": "В отчёте нашлась старая ошибка.", "options": [{"id": "fix", "label": "Исправить сейчас", "pay_x": 1.15, "energy": 1}, {"id": "note", "label": "Отметить и сказать начальнику", "happiness": 1}]},
+        {"id": "accountant_extra", "work": "accountant", "question": "Предлагают взять ещё одну смету.", "options": [{"id": "take", "label": "Взять смету", "pay_x": 1.25, "energy": 1.5, "happiness": -1}, {"id": "no", "label": "Отказаться"}]},
+        {"id": "accountant_colleague", "work": "accountant", "question": "Коллега просит помочь со своей таблицей.", "options": [{"id": "help", "label": "Помочь", "energy": 0.5, "happiness": 2}, {"id": "own", "label": "Сначала доделать своё", "pay_x": 1.05}]},
+        {"id": "gardener_bed", "work": "gardener", "question": "Хозяйка просит ещё прополоть клумбу.", "options": [{"id": "weed", "label": "Прополоть", "pay_x": 1.2, "energy": 1}, {"id": "no", "label": "Отказаться"}]},
+        {"id": "gardener_rain", "work": "gardener", "question": "Начинается дождь.", "options": [{"id": "finish", "label": "Доделать под дождём", "pay_x": 1.1, "energy": 1, "happiness": -1}, {"id": "wait", "label": "Переждать и закончить меньше", "pay_x": 0.95}]},
+        {"id": "gardener_seeds", "work": "gardener", "question": "Остались лишние семена.", "options": [{"id": "plant", "label": "Посадить ещё грядку", "pay_x": 1.1, "energy": 0.5, "happiness": 1}, {"id": "shed", "label": "Убрать в сарай"}]},
+        {"id": "courier_extra", "work": "courier", "question": "По пути есть ещё один заказ.", "options": [{"id": "take", "label": "Взять заказ", "pay_x": 1.25, "energy": 1.5}, {"id": "one", "label": "Сначала этот"}]},
+        {"id": "courier_road", "work": "courier", "question": "Короткую дорогу закрыли.", "options": [{"id": "around", "label": "Объехать", "energy": 0.5}, {"id": "wait", "label": "Подождать, пока откроют", "pay_x": 0.9}]},
+        {"id": "courier_floor", "work": "courier", "question": "Просят занести посылку на пятый этаж.", "options": [{"id": "carry", "label": "Занести", "pay_x": 1.1, "energy": 1, "happiness": 1}, {"id": "door", "label": "Оставить у двери"}]},
+        {"id": "programmer_bug", "work": "programmer", "question": "Перед концом смены нашлась странная ошибка в коде.", "options": [{"id": "fix", "label": "Разобраться сейчас", "pay_x": 1.15, "energy": 1}, {"id": "later", "label": "Записать на завтра"}]},
+        {"id": "programmer_tests", "work": "programmer", "question": "Можно написать проверки к своему коду.", "options": [{"id": "write", "label": "Написать проверки", "pay_x": 1.1, "energy": 0.5, "happiness": 1}, {"id": "ship", "label": "Сдать как есть"}]},
+        {"id": "programmer_call", "work": "programmer", "question": "Команда зовёт обсудить новую задачу.", "options": [{"id": "join", "label": "Пойти", "energy": 0.5, "happiness": 1}, {"id": "own", "label": "Доделать своё", "pay_x": 1.05}]},
+        {"id": "dog_walker_longer", "work": "dog_walker", "question": "Собака хочет гулять дольше.", "options": [{"id": "more", "label": "Погулять ещё", "pay_x": 1.1, "energy": 1, "happiness": 2}, {"id": "back", "label": "Вернуться вовремя"}]},
+        {"id": "dog_walker_second", "work": "dog_walker", "question": "Соседка просит выгулять и её собаку.", "options": [{"id": "two", "label": "Взять вторую собаку", "pay_x": 1.3, "energy": 1.5}, {"id": "no", "label": "Отказаться"}]},
+        {"id": "dog_walker_puddle", "work": "dog_walker", "question": "Собака испачкалась в луже.", "options": [{"id": "wash", "label": "Помыть лапы", "pay_x": 1.05, "energy": 0.5, "happiness": 1}, {"id": "as_is", "label": "Отдать как есть", "happiness": -1}]}
+      ]
+    },
     "events_per_week": 7,
     "event_each_morning": true,
     "_event_money_base_note": "Суммы событий — доли этой базы, а не карманных: профиль баланса меняет карманные, а события остаются такими, как написаны (при 400).",

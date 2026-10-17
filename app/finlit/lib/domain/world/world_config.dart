@@ -13,7 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'achievements.dart';
-import 'contract.dart' show WorldStage;
+import 'contract.dart' show ShiftChoice, WorldStage;
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -313,6 +313,10 @@ double experiencePayMult(
 /// каждый пункт опыта был виден сразу.
 int ceilPay(double pay) => (pay - 1e-9).ceil();
 
+/// Вверх до десятка: суммы × `day_cycle.pay_scale` (оплата смен, траты
+/// уроков) — 67,5 → 70, ровные 90 остаются 90.
+int ceilTens(double x) => (x / 10 - 1e-9).ceil() * 10;
+
 /// Везение или невезение на смене (Денис, DEN-23, 17.10): «плохой клиент»,
 /// «чистый код», «отпустили пораньше». Сценарий выпадает с вероятностью
 /// [DayCycle.luckChance], среди сценариев работы — по [weight]. Оплата ×
@@ -377,6 +381,8 @@ class DayCycle {
     this.moodRevert = 0,
     this.luckChance = 0,
     this.luck = const <ShiftLuck>[],
+    this.shiftChoiceChance = 0,
+    this.shiftChoices = const <ShiftChoice>[],
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
@@ -389,6 +395,11 @@ class DayCycle {
   /// Возврат ⚡ в [luck] — уже в единицах цен (× `energy_scale` при разборе).
   final double luckChance;
   final List<ShiftLuck> luck;
+
+  /// Вероятность мини-решения на смене ([ShiftChoice]); 0 — выключено.
+  /// ⚡ вариантов — уже в единицах цен (× `energy_scale` при разборе).
+  final double shiftChoiceChance;
+  final List<ShiftChoice> shiftChoices;
 
   /// Событий за неделю не больше (режим дней; DEN-23 «побольше»); `null` —
   /// общий предел [WorldConfig.eventsPerWeekMax].
