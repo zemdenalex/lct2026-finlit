@@ -269,7 +269,7 @@ onboarding ─► weekStart ─► planning ─► living ─┬─ ⚡ = 0 ─�
 | Лимит смен | не больше `jobs.perWeekMax` за неделю; сверх лимита карточки неактивны с подписью «На этой неделе смен больше нет» |
 | 😊 | `clamp(0, 100)`. Недельное изменение = `food[tier].happiness + Σ pet.happinessPerWeek (накормленные) + home.happinessPerWeek + Σ leisure + (sleep ? sleep.happiness : 0) + (goalReached ? goalReachedHappiness : 0) − happiness.weeklyDecay + (familyHelped ? shortfall_rule.family_help.happiness : 0)` (значение отрицательное) |
 | Счета недели | `food[chosenTier].price` (уровень ребёнок выбирает в магазине) + `Σ pet.upkeep` + `home[homeId].rent` |
-| Срок до цели | `keep` `SavingsRules.forecast`: остаток / средний взнос за последние 3 недели с взносом, включая ползунок (ТЗ 2.5.7.4) |
+| Срок до цели | `goalEta` (`domain/world/goal_eta.dart`): остаток / средний взнос за последние 3 **законченные** недели с взносом, включая ползунок; идущая неделя не в счёт, до первой такой недели — объяснение без числа (ТЗ 2.5.7.4, решение 17.10, вариант A) |
 | Снятие с цели | `keep` `SavingsRules.previewWithdraw` — до подтверждения показаны «было / станет» и срок (ТЗ 2.5.7.5) |
 | Карманные | `pocketMoney` — фиксированная сумма (CONCEPT §4). 🔴 У Саши она зависит от стадии (`trust`) — §10 К3 |
 
