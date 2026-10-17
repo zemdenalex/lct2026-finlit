@@ -79,19 +79,26 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-/// Кассир, смена 0, без ошибок: 10 − 7 = 3, затем 50 − 12 = 38.
+/// Кассир без ошибок: сдачу считаем по тексту покупки на экране
+/// («Булочка стоит 7. Покупатель даёт 10.») и даём её крупными монетами.
+/// Не по зашитым ответам: порядок покупателей зависит от раунда и контента
+/// (в RC 17.10 он сменился, и тест играл чужие ответы).
 Future<void> _playCashier(WidgetTester tester) async {
   await _tap(tester, 'job:start');
-  for (final int c in <int>[2, 1]) {
-    await _tap(tester, 'cashier:coin:$c');
+  for (int i = 0; i < 2; i++) {
+    final String deal = _text(tester, 'cashier:purchase');
+    final RegExpMatch m =
+        RegExp(r'стоит (\d+)\. Покупатель даёт (\d+)').firstMatch(deal)!;
+    int change = int.parse(m.group(2)!) - int.parse(m.group(1)!);
+    for (final int c in <int>[10, 5, 2, 1]) {
+      while (change >= c) {
+        await _tap(tester, 'cashier:coin:$c');
+        change -= c;
+      }
+    }
+    await _tap(tester, 'cashier:give');
+    await _tap(tester, 'cashier:next');
   }
-  await _tap(tester, 'cashier:give');
-  await _tap(tester, 'cashier:next');
-  for (final int c in <int>[10, 10, 10, 5, 2, 1]) {
-    await _tap(tester, 'cashier:coin:$c');
-  }
-  await _tap(tester, 'cashier:give');
-  await _tap(tester, 'cashier:next');
 }
 
 String _text(WidgetTester tester, String key) => tester
@@ -155,6 +162,23 @@ void main() {
       expect(
           _economyWith(explainUi: false).economy.dayCycle.explainUi, isFalse);
       expect(_economyWith(explainUi: null).economy.dayCycle.explainUi, isFalse);
+    });
+
+    // Ревью front2 (17.10): выключает UI именно ключ в json, а не только
+    // `WorldExplain.off` в тестах экранов. Уронит: `parse` не смотрит на
+    // флаг (тексты есть при false) или смотрит не на тот.
+    test('explain_ui: false в json — WorldExplain без текстов', () {
+      final String file = _read('explain.json');
+      WorldExplain of(bool? flag) => WorldExplain.parse(file,
+          dayCycle: _economyWith(explainUi: flag).economy.dayCycle);
+      expect(of(true).enabled, isTrue);
+      expect(of(true).sleepShort, isNotNull);
+      for (final bool? flag in <bool?>[false, null]) {
+        final WorldExplain e = of(flag);
+        expect(e.enabled, isFalse, reason: 'explain_ui: $flag');
+        expect(e.sleepShort, isNull, reason: 'explain_ui: $flag');
+        expect(e.sleepDetail, isNull, reason: 'explain_ui: $flag');
+      }
     });
   });
 
@@ -323,7 +347,8 @@ void main() {
       final WorldGame w = await openSleep(tester);
       final WorldExplain ex = explainFor(w);
       final SleepRule r = w.config.dayCycle.sleepRule!;
-      expect(ex.sleepShort, contains('не меньше ${r.floor.round()}'));
+      expect(ex.sleepShort, contains('минимум до ${r.floor.round()}'));
+      expect(ex.sleepShort, contains('не выше ${r.cap.round()}'));
       expect(ex.sleepDetail, contains('Больше ${r.cap.round()} не бывает'));
       expect(ex.sleepShort, isNot(contains('{')));
       expect(_text(tester, 'sleep:short'), contains(ex.sleepShort!));
