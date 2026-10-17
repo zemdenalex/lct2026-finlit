@@ -463,9 +463,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             valueKey: 'job:result:bonus'),
         _Row(
             icon: Pic.bolt,
-            label: good
-                ? 'Сил потрачено (с хорошей сменой)'
-                : 'Сил потрачено',
+            label: good ? 'Сил потрачено (с хорошей сменой)' : 'Сил потрачено',
             value: WorldHud.energyText(-r.energy),
             valueKey: 'job:result:energy'),
         // Смена и урок вместе: иначе строка «−2», а 😊 в шапке уже на 1
@@ -559,7 +557,7 @@ class _Note extends StatelessWidget {
               Icon(icon, color: WorldColors.text),
               const SizedBox(width: Gap.sm),
               Expanded(
-                child: Text(text, style: gameText(context)),
+                child: PicText(text, style: gameText(context)),
               ),
             ],
           ),

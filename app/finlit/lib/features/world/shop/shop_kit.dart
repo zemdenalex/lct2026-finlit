@@ -746,7 +746,8 @@ class FoodScales extends StatelessWidget {
     final String label = 'Польза: ⚡ +${energyAbs(food.energy)} сразу. '
         'Вкус: 😊 ${food.happiness < 0 ? food.happiness : '+${food.happiness}'}.';
     return Semantics(
-      label: label,
+      // Правило 3А: TalkBack читает «силы», «настроения», а не имена эмодзи.
+      label: PicText(label).spoken,
       excludeSemantics: true,
       child: Wrap(
         spacing: Gap.md,
