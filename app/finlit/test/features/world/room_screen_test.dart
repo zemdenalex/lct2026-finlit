@@ -1,5 +1,4 @@
 import 'package:finlit/app_state.dart';
-import 'package:finlit/core/build_info.dart';
 import 'package:finlit/core/feel.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/data/storage.dart';
@@ -116,9 +115,9 @@ void main() {
         reason: 'анимации выключены — в комнате ничего не движется');
   });
 
-  // Ловит: по экрану не понять, какая сборка открыта (устаревший кэш веб-демо
-  // дважды выдавал старую) — строка сборки пропала из меню ⋮.
-  testWidgets('меню ⋮: последняя строка — сборка, без BUILD_SHA «dev»',
+  // Правило 8 (C10): «Сборка» не на экране ребёнка — строка переехала в
+  // раздел взрослого (`adult_build_line_test`). Ловит: её вернули в меню ⋮.
+  testWidgets('меню ⋮: строки сборки нет — она во «Взрослым»',
       (WidgetTester tester) async {
     await tester.runAsync(() async {
       await pumpWorldScreen(tester, const RoomScreen(),
@@ -127,9 +126,9 @@ void main() {
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
     await _step(tester);
-    expect(find.byKey(const ValueKey<String>('room:build')), findsOneWidget);
-    expect(find.text('Сборка $buildSha'), findsOneWidget);
-    expect(buildSha, 'dev');
+    expect(find.byKey(const ValueKey<String>('room:settings')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('room:build')), findsNothing);
+    expect(find.textContaining('Сборка'), findsNothing);
   });
 
   forEachWorld((WorldKind kind) {
