@@ -1,12 +1,13 @@
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/achievements/achievements_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
+import 'package:finlit/features/world/world_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
-/// Экран наград (вариант A, DEN-6): все награды списком, у полученной видна
+/// Экран наград (вариант A): все награды списком, у полученной видна
 /// неделя выдачи, у остальных условие и прогресс. Открывается из «Прогресса»
 /// только за флагом, по умолчанию выключен.
 /// Уронит: экран не из снимка, получена и не получена выглядят одинаково,
@@ -103,6 +104,7 @@ void main() {
     test('по умолчанию флаг выключен', () {
       expect(achievementsScreenEnabled, isFalse);
       expect(const HistoryScreen().showAchievements, isFalse);
+      expect(worldRoutes.keys, isNot(contains('/w/achievements')));
     });
 
     testWidgets('флаг выключен: кнопки нет', (WidgetTester tester) async {

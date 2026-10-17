@@ -73,8 +73,11 @@ class HistoryScreen extends StatelessWidget {
         if (showAchievements) ...<Widget>[
           OutlinedButton(
             key: const ValueKey<String>('history:achievements'),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(WorldRoutes.achievements),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const WorldTheme(child: AchievementsScreen()),
+              ),
+            ),
             child: const PicText('🏆 Награды'),
           ),
           const SizedBox(height: Gap.sm),
