@@ -153,6 +153,10 @@ class WorldState {
   /// Полученные награды: id → неделя получения.
   final Map<String, int> achievementsEarned = <String, int>{};
 
+  /// День недели получения награды; нет — режим «неделя» или старое
+  /// сохранение (до 17.10 поля `day` в записи не было).
+  final Map<String, int> achievementsEarnedDay = <String, int>{};
+
   int achievementProgress(AchievementMetric m) => switch (m) {
         AchievementMetric.shifts => shiftsTotal,
         AchievementMetric.goodShifts => experience,
@@ -181,8 +185,10 @@ class WorldState {
               ? AchievementStatus.inProgress
               : AchievementStatus.locked,
       earnedWeek: week,
+      earnedDay: achievementsEarnedDay[d.id],
     );
   }
+
   late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
@@ -540,6 +546,9 @@ class WorldState {
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
     } else if (k == WorldLedgerKind.achievementEarned) {
       achievementsEarned[a['id']! as String] = e.weekNo;
+      if (a['day'] case final int day) {
+        achievementsEarnedDay[a['id']! as String] = day;
+      }
     } else if (k == WorldLedgerKind.familyHelp) {
       familyHelpThisWeek = true;
     } else if (k == WorldLedgerKind.fridgeStocked) {

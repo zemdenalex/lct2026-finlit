@@ -38,7 +38,7 @@ void main() {
     eco['day_cycle'] = <String, Object?>{
       ...(eco['day_cycle'] as Map<String, Object?>? ?? <String, Object?>{}),
       ...dayCycle,
-    };
+    }..removeWhere((String k, Object? v) => v == null);
     String read(String f) =>
         File('${WorldContentLoader.base}/$f').readAsStringSync();
     return worldConfigFromContent(WorldContent.parse(
@@ -50,6 +50,26 @@ void main() {
   /// Числа сборки как есть: `day_cycle` включён (харнесс тестов экранов держит
   /// режим «неделя», поэтому здесь свой конфиг из тех же файлов).
   final WorldConfig shipped = configWith(const <String, Object?>{});
+
+  /// Прежний сон «до уровня + перенос» (3 дня, ⚡ без масштаба): путь мира,
+  /// когда в `day_cycle` нет `sleep_rule`. Тесты этого пути держат его числа
+  /// сами, а не берут из сборки (там с 17.10 — 7 дней и сон по таблице).
+  const Map<String, Object?> legacy = <String, Object?>{
+    'days_per_week': 3,
+    'sleep_rule': null,
+    'energy_max': null,
+    'energy_scale': null,
+    'meals_per_week': null,
+    'max_shifts_per_week': null,
+    'max_shifts_per_job_per_week': null,
+    'max_events_per_day': null,
+    'satiety_full_bonus': 1,
+    'satiety_hungry_malus': 1,
+    'satiety_meal_per_energy': 15,
+    'shop_energy': 1,
+    'rest_energy': 1,
+  };
+  final WorldConfig legacy3 = configWith(legacy);
 
   /// Мир, где неделя началась и план подтверждён: можно действовать.
   WorldGame living(WorldConfig c) {
@@ -82,6 +102,7 @@ void main() {
 
   test('утро: уровень сна + перенос остатка не больше предела', () {
     final WorldConfig c = configWith(<String, Object?>{
+      ...legacy,
       'sleep_level': 4,
       'carry_max': 1,
       'satiety_full_bonus': 0,
@@ -97,6 +118,7 @@ void main() {
 
   test('сытость: еда поднимает, дела и ночь тратят, голод — −⚡ и −😊', () {
     final WorldConfig c = configWith(<String, Object?>{
+      ...legacy,
       'satiety_start': 30,
       'satiety_per_action': 10,
       'satiety_night': 20,
@@ -206,10 +228,10 @@ void main() {
       return w;
     }
 
-    expect(firstEvent(shipped).pendingEvent?.id, 'tired_but_good_shift',
+    expect(firstEvent(legacy3).pendingEvent?.id, 'tired_but_good_shift',
         reason: 'без правила второе событие приходит в тот же день');
     final WorldConfig c =
-        configWith(<String, Object?>{'max_events_per_day': 1});
+        configWith(<String, Object?>{...legacy, 'max_events_per_day': 1});
     final WorldGame w = firstEvent(c);
     expect(w.snapshot.dayInWeek, 1);
     expect(w.pendingEvent, isNull, reason: 'одно событие в день');
@@ -232,8 +254,7 @@ void main() {
   // описании формул §5.6).
   test('перенос ⚡ на следующую неделю доходит до первого утра', () {
     double week2Energy(int carry) {
-      final WorldGame w = living(
-          configWith(const <String, Object?>{}, sleepCarryNextWeek: carry));
+      final WorldGame w = living(configWith(legacy, sleepCarryNextWeek: carry));
       expect(sleepWeek(w).reasonCode, 'sleep.bonus',
           reason: 'спим с остатком — бонус сна');
       ok(w.payBills());

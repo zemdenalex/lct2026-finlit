@@ -146,13 +146,14 @@ class JobOfferCard extends StatelessWidget {
                       pic: Pic.star,
                       text: goodShiftText(o),
                       semantic: goodShiftText(o)),
-                  _Fact(
-                      key: ValueKey<String>('jobs:left:$k'),
-                      pic: Pic.week,
-                      text: 'смен на неделе: ${o.shiftsLeft}',
-                      semantic: 'Можно взять ещё ${o.shiftsLeft} '
-                          '${Phrases.shiftWord(o.shiftsLeft)} '
-                          'на этой неделе'),
+                  if (!o.shiftsUnlimited)
+                    _Fact(
+                        key: ValueKey<String>('jobs:left:$k'),
+                        pic: Pic.week,
+                        text: 'смен на неделе: ${o.shiftsLeft}',
+                        semantic: 'Можно взять ещё ${o.shiftsLeft} '
+                            '${Phrases.shiftWord(o.shiftsLeft)} '
+                            'на этой неделе'),
                 ],
               ),
             ],

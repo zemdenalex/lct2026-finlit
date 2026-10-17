@@ -84,7 +84,10 @@ class AutopilotStep {
 /// Старый `DemoAutopilot` (мир `Game`) не тронут: живёт до переключения
 /// экранов.
 class WorldAutopilot {
-  WorldAutopilot(this.world, {this.maxShifts = 2});
+  WorldAutopilot(this.world, {int? maxShifts})
+      : maxShifts = maxShifts ??
+            // Режим дней: смена в день (неделя 7 дней, DEN-1); неделя — 2.
+            (world.config.daysPerWeek > 1 ? world.config.daysPerWeek : 2);
 
   final WorldGame world;
 

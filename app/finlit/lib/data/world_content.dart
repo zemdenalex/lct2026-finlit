@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
-    show DayCycle, WorldLesson, WorldLessonChoice;
+    show DayCycle, MoodKind, SleepRule, WorldLesson, WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -285,11 +285,15 @@ class JobRate {
     required this.unlocked,
     required this.tiers,
     this.unlockedBy,
+    this.moodKind,
   });
 
   final String id;
   final String name;
   final bool unlocked;
+
+  /// `mood_kind`: тип работы для настроения в режиме дней.
+  final String? moodKind;
 
   /// `transport`, id питомца или возможность техники (`computer`), если
   /// работа закрыта со старта.
@@ -494,6 +498,7 @@ class EconomyContent {
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
+
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
   final List<PetOption> pets;
@@ -851,6 +856,7 @@ EconomyContent _parseEconomy(_Node r) {
       unlocked: j['unlocked'].boolean,
       unlockedBy: j.opt('unlocked_by')?.string,
       tiers: tiers,
+      moodKind: j.opt('mood_kind')?.string,
     );
   }
 
@@ -1398,6 +1404,14 @@ class _Node {
   }
 }
 
+/// Лимит смен режима дней: нет ключа — недельный лимит (`null`), ключ со
+/// значением `null` — лимита нет ([kNoShiftLimit]), число — оно.
+int? _limit(_Node n, String key) {
+  final _Node? v = n.opt(key);
+  if (v == null) return null;
+  return v.value == null ? kNoShiftLimit : v.integer;
+}
+
 /// `day_cycle`: нет раздела — прежняя неделя (`days_per_week` 1).
 DayCycle _dayCycle(_Node? n) {
   if (n == null) return const DayCycle();
@@ -1425,6 +1439,29 @@ DayCycle _dayCycle(_Node? n) {
     shopEnergy: x('shop_energy', d.shopEnergy),
     restEnergy: x('rest_energy', d.restEnergy),
     restHappiness: i('rest_happiness', d.restHappiness),
+    sleepRule: switch (n.opt('sleep_rule')) {
+      null => null,
+      final _Node s => SleepRule(
+          floor: s.opt('floor')?.number ?? 10,
+          cap: s.opt('cap')?.number ?? 20,
+          fraction: s.opt('fraction')?.number ?? 0.2,
+        ),
+    },
+    energyMax: n.opt('energy_max')?.number,
+    energyScale: x('energy_scale', d.energyScale),
+    mealsPerWeek: n.opt('meals_per_week')?.integer,
+    maxShiftsPerWeek: _limit(n, 'max_shifts_per_week'),
+    maxShiftsPerJobPerWeek: _limit(n, 'max_shifts_per_job_per_week'),
+    moodKinds: <String, MoodKind>{
+      if (n.opt('mood_kinds') case final _Node m)
+        for (final MapEntry<String, Object?> e in m._map.entries)
+          if (!e.key.startsWith('_'))
+            e.key: MoodKind(
+              happiness: m[e.key]['happiness'].integer,
+              text: m[e.key]['text'].string,
+            ),
+    },
+    moodRevert: x('mood_revert', d.moodRevert),
   );
 }
 
