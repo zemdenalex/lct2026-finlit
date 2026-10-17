@@ -31,6 +31,7 @@ import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_games.dart';
 import 'package:finlit/features/world/onboarding/onboarding_script.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
+import 'package:finlit/features/world/world_explain.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -64,19 +65,24 @@ Future<Widget> _app() async {
       await openSavedWorld(read: rootBundle.loadString, storage: storage);
   final OnboardingScript script =
       await OnboardingScript.load(rootBundle.loadString);
+  final WorldExplain explain = await WorldExplain.load(rootBundle.loadString,
+      dayCycle: saved.content.economy.dayCycle);
   return Provider<JobGames>.value(
     value: JobGames.fromData(saved.content.jobData,
         university: saved.content.university),
     child: Provider<OnboardingScript>.value(
       value: script,
-      child: MultiProvider(
-        providers: <ChangeNotifierProvider<ChangeNotifier>>[
-          ChangeNotifierProvider<AppState>(
-              create: (_) => AppState(MemoryStorage())),
-          ChangeNotifierProvider<WorldState>(
-              create: (_) => WorldState(saved.world)),
-        ],
-        child: const FinniApp(),
+      child: Provider<WorldExplain>.value(
+        value: explain,
+        child: MultiProvider(
+          providers: <ChangeNotifierProvider<ChangeNotifier>>[
+            ChangeNotifierProvider<AppState>(
+                create: (_) => AppState(MemoryStorage())),
+            ChangeNotifierProvider<WorldState>(
+                create: (_) => WorldState(saved.world)),
+          ],
+          child: const FinniApp(),
+        ),
       ),
     ),
   );

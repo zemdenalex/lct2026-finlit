@@ -14,6 +14,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import '../pic_text.dart';
 import '../review/learned_view.dart';
+import 'parent_share.dart';
 
 /// S12 · Прогресс и история (`docs/game/screens-other.md`, ТЗ 2.5.11.1).
 ///
@@ -46,9 +47,9 @@ class HistoryScreen extends StatelessWidget {
         context,
         'Что здесь?',
         'Прогресс Финни и все недели.\n\n'
-            '⭐ Очки роста копятся каждую неделю — за счета своими '
-            'деньгами, неделю без нехватки и отложенные монеты.\n'
-            'По каждой неделе видно, сколько мы положили в конверты '
+            '⭐ Звёзды копятся каждую неделю — за счета своими '
+            'монетами, неделю без нехватки и отложенные монеты.\n'
+            'По каждой неделе видно, сколько мы положили в каждую часть '
             'по плану и сколько вышло на деле.\n'
             '💼 Смены, 🛍 покупки и ❗ события — тоже здесь.');
   }
@@ -63,14 +64,21 @@ class HistoryScreen extends StatelessWidget {
         ? null
         : ws.world.catalogItem(now.activeGoalId!);
 
+    final Widget? share = parentShareButton(
+      context,
+      week: shareWeek(ws.world.weekHistory),
+      petName: ws.profile.finniName,
+    );
     final Widget summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (share != null) ...<Widget>[share, const SizedBox(height: Gap.sm)],
         _Summary(
-            now: now,
-            goal: goal,
-            weeks: weeks.length,
-            catalog: ws.world.catalog),
+          now: now,
+          goal: goal,
+          weeks: weeks.length,
+          catalog: ws.world.catalog,
+        ),
         const SizedBox(height: Gap.sm),
         if (showAchievements) ...<Widget>[
           OutlinedButton(
@@ -91,7 +99,7 @@ class HistoryScreen extends StatelessWidget {
       if (weeks.isEmpty)
         const Text(
           key: ValueKey<String>('history:empty'),
-          'Историю начнём с первой недели: разложи карманные по конвертам — '
+          'Историю начнём с первой недели: раздели карманные на три части — '
           'и здесь появится план и что вышло на деле.',
           style: TextStyle(fontSize: 16, color: WorldColors.textSoft),
         ),
@@ -127,23 +135,30 @@ class HistoryScreen extends StatelessWidget {
               SizedBox(
                 width: side,
                 child: SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.xs, Gap.sm),
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.md,
+                    Gap.sm,
+                    Gap.xs,
+                    Gap.sm,
+                  ),
                   child: summary,
                 ),
               ),
               Expanded(
-                child: list(cards,
-                    const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.md)),
+                child: list(
+                  cards,
+                  const EdgeInsets.fromLTRB(Gap.sm, Gap.sm, Gap.md, Gap.md),
+                ),
               ),
             ],
           );
         },
       ),
-      portrait: (BuildContext context) => list(
-        <Widget>[summary, const SizedBox(height: Gap.md), ...cards],
-        const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md),
-      ),
+      portrait: (BuildContext context) => list(<Widget>[
+        summary,
+        const SizedBox(height: Gap.md),
+        ...cards,
+      ], const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md)),
     );
 
     return Scaffold(
@@ -181,11 +196,12 @@ class HistoryScreen extends StatelessWidget {
 
 /// Где Финни сейчас: очки, стадия, до переезда, цель.
 class _Summary extends StatelessWidget {
-  const _Summary(
-      {required this.now,
-      required this.goal,
-      required this.weeks,
-      required this.catalog});
+  const _Summary({
+    required this.now,
+    required this.goal,
+    required this.weeks,
+    required this.catalog,
+  });
 
   final List<WorldCatalogItem> catalog;
 
@@ -204,12 +220,12 @@ class _Summary extends StatelessWidget {
     return _Panel(
       key: const ValueKey<String>('history:summary'),
       children: <Widget>[
-        PicText('⭐ Очки роста: ${now.growthPoints}',
+        PicText('⭐ Звёзды: ${now.growthPoints}',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: Gap.xs),
         _line('🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'),
         _line(WeekReviewScreen.moveLine(now, catalog) ??
-            '🏁 Это последняя стадия.'),
+            '🏁 Дальше переездов нет.'),
         _line(goalLine),
         if (g != null && g.price > 0) ...<Widget>[
           const SizedBox(height: Gap.xs),
@@ -247,15 +263,21 @@ class _WeekCard extends StatelessWidget {
             ? '🐷 Цель «${w.goalTitle}»: ${w.savedAtEnd} из ${w.goalPrice}'
             : '🐷 Цель «${w.goalTitle}»: накоплено ${w.savedAtEnd}';
     final List<Widget> details = <Widget>[
-      _line(w.shifts.isEmpty
-          ? '💼 Смен не было'
-          : '💼 Смены: ${items(w.shifts, '+')}'),
-      _line(w.purchases.isEmpty
-          ? '🛍 Покупок не было'
-          : '🛍 Покупки: ${items(w.purchases, '')}'),
-      _line(w.events.isEmpty
-          ? '❗ Событий не было'
-          : '❗ События: ${w.events.join(', ')}'),
+      _line(
+        w.shifts.isEmpty
+            ? '💼 Смен не было'
+            : '💼 Смены: ${items(w.shifts, '+')}',
+      ),
+      _line(
+        w.purchases.isEmpty
+            ? '🛍 Покупок не было'
+            : '🛍 Покупки: ${items(w.purchases, '')}',
+      ),
+      _line(
+        w.events.isEmpty
+            ? '❗ Событий не было'
+            : '❗ События: ${w.events.join(', ')}',
+      ),
       if (w.parentBonus) _line('💼 от взрослого: дополнительная смена'),
       if (w.goalsReached.isNotEmpty)
         _line('🎉 Цель достигнута: ${w.goalsReached.join(', ')}'),
@@ -265,12 +287,15 @@ class _WeekCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         PlanFactRows(
-            week: w,
-            keyPrefix: 'history:w${w.weekNo}',
-            pendingBill: pendingBill),
+          week: w,
+          keyPrefix: 'history:w${w.weekNo}',
+          pendingBill: pendingBill,
+        ),
         const SizedBox(height: Gap.xs),
-        PicText('🙂 ${planFactTakeaway(w)}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        PicText(
+          '🙂 ${planFactTakeaway(w)}',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
       ],
     );
     return _Panel(
@@ -279,13 +304,18 @@ class _WeekCard extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: Text('Неделя ${w.weekNo}',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text(
+                'Неделя ${w.weekNo}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
-            PicText(w.billsPaid ? '✅ итоги' : '⏳ идёт',
-                style:
-                    const TextStyle(fontSize: 16, color: WorldColors.textSoft)),
+            PicText(
+              w.billsPaid ? '✅ итоги' : '⏳ идёт',
+              style: const TextStyle(fontSize: 16, color: WorldColors.textSoft),
+            ),
           ],
         ),
         const SizedBox(height: Gap.xs),
@@ -317,8 +347,10 @@ class _WeekCard extends StatelessWidget {
 
 Widget _line(String text) => Padding(
       padding: const EdgeInsets.only(top: Gap.xs),
-      child: PicText(text,
-          style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+      child: PicText(
+        text,
+        style: const TextStyle(fontSize: 16, color: WorldColors.text),
+      ),
     );
 
 /// Панель на тёмном фоне: текст никогда не лежит на картинке.

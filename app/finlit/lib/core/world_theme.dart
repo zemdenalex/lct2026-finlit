@@ -244,7 +244,15 @@ ThemeData _buildWorldTheme() {
                 ? WorldColors.textMute
                 : WorldColors.text),
         overlayColor: const WidgetStatePropertyAll<Color>(Color(0x1AFFFFFF)),
-        side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
+        // Контур из [quietShape]: без него кнопка на карточке того же цвета
+        // (`raised`) видна только полоской снизу и читается как текст
+        // («☆ Копить» в копилке, скриншот Саши 15.10).
+        side: WidgetStateProperty.resolveWith((Set<WidgetState> s) =>
+            BorderSide(
+                color: s.contains(WidgetState.disabled)
+                    ? WorldColors.raised
+                    : WorldColors.line,
+                width: 1.5)),
         shape: quietShape,
         textStyle: const WidgetStatePropertyAll<TextStyle>(TextStyle(
             fontFamily: family,

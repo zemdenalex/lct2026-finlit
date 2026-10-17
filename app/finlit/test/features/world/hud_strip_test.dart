@@ -68,6 +68,6 @@ void main() {
     expect(
         tester.getSize(find.byKey(const ValueKey<String>('hud:strip'))).width,
         800);
-    expect(find.bySemanticsLabel(RegExp('^Энергия: ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Сил: ')), findsOneWidget);
   });
 }

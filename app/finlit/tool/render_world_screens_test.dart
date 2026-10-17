@@ -56,6 +56,17 @@ World _living() {
 
 World _review() => _living()..sleep();
 
+/// Магазин 29.09: всё в ХОЧУ, куплены тумбочка и кровать (скины комнаты).
+World _furnished() {
+  final World w = contentWorld()..startWeek();
+  w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
+  w.completeJob('consultant', score: 1);
+  w.buy('skin_cabinet__20v');
+  w.buy('skin_bed__4a');
+  w.buy('skin_cabinet__19v');
+  return w;
+}
+
 /// Знакомство: ник и облик выбраны, неделя 1 ждёт плана — сценки в комнате.
 World _scenes() {
   final World w = contentWorld(
@@ -114,8 +125,39 @@ World _decorated() {
   return w;
 }
 
+/// Купленный вид мебели (финал 15.10, критерии комнаты): автопилот копит,
+/// неделя спланирована в «хочу», куплены кровать, стол и тумба.
+World _looks() {
+  final WorldGame w = contentWorld();
+  WorldAutopilot(w).playToStage(WorldStage.town);
+  WorldAutopilot(w).playWeeks(3);
+  if (w.phase == WeekPhase.review) w.payBills();
+  if (w.phase == WeekPhase.weekStart) w.startWeek();
+  if (w.phase == WeekPhase.planning) {
+    w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
+  }
+  for (final String id in <String>[
+    'skin_cabinet__19a',
+    'skin_desk__10a',
+    'skin_bed__4a',
+  ]) {
+    w.buy(id);
+  }
+  return w;
+}
+
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
+
+/// Город с «Куда идти» (`city.guide`): до плана недели — домой.
+World _planning() => contentWorld()..startWeek();
+
+/// Город с «Куда идти»: всё в копилку, на счета не хватает — на работу.
+World _short() {
+  final World w = contentWorld()..startWeek();
+  w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated);
+  return w;
+}
 
 /// Две недели: вторая идёт — смена и перекус.
 World _history() {
@@ -141,8 +183,16 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-town': (const RoomScreen(), () => _livingAt(WorldStage.town)),
   's01-room-moscow': (const RoomScreen(), () => _livingAt(WorldStage.moscow)),
   's01-room-decor': (const RoomScreen(), _decorated),
+  // Реакция питомца A: Финни погладили — сердечки, радость, причина.
+  's01-room-pet': (const RoomScreen(), () => _livingAt(WorldStage.town)),
+  // Сообщение комнаты над панелью разделов, а не поверх (Саша, 15.10).
+  's01-room-msg': (const RoomScreen(), _living),
+  's01-room-looks': (const RoomScreen(), _looks),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
+  's02-city-guide-plan': (const CityScreen(), _planning),
+  's02-city-guide-short': (const CityScreen(), _short),
+  's02-city-guide-off': (const CityScreen(guide: false), _living),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
   // Clash of Clans; по стадии на каждый.
   for (final (String v, CityVariant cv) in <(String, CityVariant)>[
@@ -162,6 +212,11 @@ final Map<String, (Widget, World Function())> _screens =
   's04-shop': (const WorldShopScreen(), _living),
   's04-shop-want': (const WorldShopScreen(initialTab: 1), _living),
   's04-shop-clothes': (const WorldShopScreen(initialTab: 2), _living),
+  'shop-want': (const WorldShopScreen(initialTab: 1), _living),
+  'shop-furniture': (const WorldShopScreen(initialTab: 3), _living),
+  'shop-tech': (const WorldShopScreen(initialTab: 4), _living),
+  'shop-bought': (const WorldShopScreen(initialTab: 3), _furnished),
+  'shop-room-skins': (const RoomScreen(), _furnished),
   's05-petshop': (const PetShopScreen(), _living),
   's06-jobs': (const JobBoardScreen(), _living),
   's07-job': (const JobPlayScreen(args: JobPlayArgs('cashier')), _living),
@@ -181,6 +236,8 @@ final Map<String, (Widget, World Function())> _screens =
 /// снимка.
 final Map<String, List<String>> _taps = <String, List<String>>{
   's00-scene-envelopes': <String>['onboarding-next'],
+  's01-room-pet': <String>['room:finni'],
+  's01-room-msg': <String>['room:nav:week', 'room:week:plan'],
   's00-scene-piggy': <String>['onboarding-next', 'onboarding-next'],
   's00-scene-fridge': <String>[
     for (int i = 0; i < 3; i++) 'onboarding-next',
@@ -206,10 +263,18 @@ void main() {
       ('port', const Size(360, 640)),
       ('land800', const Size(800, 360)),
       ('port800', const Size(360, 800)),
+      // Фидбек 15.10 [1555]: S25 Ultra (1440×3120 физ., ≈412×891 dp) и
+      // браузер на 1440×3120 css-px (веб-демо).
+      if (Platform.environment['TALL'] != null) ...<(String, Size)>[
+        ('s25', const Size(412, 891)),
+        ('s25land', const Size(891, 412)),
+        ('web1440', const Size(1440, 3120)),
+      ],
     ]) {
       testWidgets('${s.key}-$tag', (WidgetTester tester) async {
-        tester.view.physicalSize = size * 2;
-        tester.view.devicePixelRatio = 2;
+        final double dpr = size.width > 1000 ? 1 : 2;
+        tester.view.physicalSize = size * dpr;
+        tester.view.devicePixelRatio = dpr;
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.runAsync(() async {

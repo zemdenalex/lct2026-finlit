@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../home/world_hud.dart';
 import '../pic_text.dart';
+import '../world_explain.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -23,6 +24,11 @@ import '../../../core/world_theme.dart';
 /// ⚡ списывается лишь в `completeJob`: вышел из игры — ничего не потрачено.
 /// Мини-игры — реестр [miniGames] (`mini_games.dart`).
 class JobPlayScreen extends StatefulWidget {
+  /// Раунд мини-игры: по всем сменам за игру, а не по хорошим — после
+  /// неудачной смены следующая даёт другой набор (эксперт 16.10: «не хотим
+  /// угадайку»; повтор того же набора учил запоминать ответ).
+  static int roundFor(ResourceSnapshot s) => s.shiftsTotal;
+
   const JobPlayScreen({super.key, this.args});
 
   /// Для тестов; из таблицы маршрутов — аргумент маршрута.
@@ -34,6 +40,10 @@ class JobPlayScreen extends StatefulWidget {
 
 enum _Stage { offer, play, result }
 
+/// Подсказка, когда урок ждёт ответа, а ребёнок хочет уйти.
+const String lessonFirstText =
+    'Сначала выбери вариант в уроке выше — потом можно уйти.';
+
 class _JobPlayScreenState extends State<JobPlayScreen> {
   _Stage _stage = _Stage.offer;
 
@@ -41,11 +51,34 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   JobOffer? _shownOffer;
   WorldResult? _result;
 
+  /// Везение этой смены (`job.payout.luck`), если объяснения включены.
+  ShiftLuckLine? _luck;
+
   /// Оценка мини-игры 0..1 — по ней карточка знает бонус и «хорошо ли».
   double _score = 0;
 
   /// Итог урока после смены (критерии ночи §4).
   WorldResult? _lesson;
+
+  /// Начало урока на итоге смены: к нему прокручивают кнопки выхода, пока
+  /// урок ждёт ответа.
+  final GlobalKey _lessonAnchor = GlobalKey();
+
+  /// Урок ждёт ответа, а ребёнок жмёт «Назад», «К доске работ» или «Домой»:
+  /// раньше кнопки были погашены, и это читалось как «не работают, только
+  /// перезапуск» (баг-репорт из чата задачи, 15.10). Теперь кнопка ведёт к
+  /// уроку; что сделать, написано над кнопками ([lessonFirstText]). Без
+  /// всплывающей строки: она ложилась на эти же кнопки.
+  void _toLesson() {
+    final BuildContext? c = _lessonAnchor.currentContext;
+    if (c != null) {
+      // Низ вариантов — у низа экрана: видны все варианты (и над ними —
+      // сколько поместится от вопроса).
+      Scrollable.ensureVisible(c,
+          duration: context.motion(Motion.state), alignment: 1);
+    }
+  }
+
   int _round = 0;
 
   JobPlayArgs? get _args {
@@ -80,7 +113,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   void _start(JobOffer offer, WorldState ws) => setState(() {
         _shownOffer = offer;
-        _round = ws.snapshot.experience;
+        _round = JobPlayScreen.roundFor(ws.snapshot);
         _stage = _Stage.play;
       });
 
@@ -89,8 +122,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final double s = score.clamp(0.0, 1.0);
     final WorldResult r = ws.act((World w) =>
         w.completeJob(args.jobId, variant: args.variant, score: s));
+    final ShiftLuckLine? luck =
+        r.ok ? WorldExplain.of(context).lastShiftLuck(ws.world) : null;
     setState(() {
       _result = r;
+      _luck = luck;
       _score = s;
       _lesson = null;
       _stage = _Stage.result;
@@ -133,20 +169,32 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           key: const ValueKey<String>('lesson:situation'),
           style: gameText(context)),
       const SizedBox(height: Gap.sm),
-      for (final LessonChoiceView c in l.choices) ...<Widget>[
-        OutlinedButton(
-          key: ValueKey<String>('lesson:${c.id}'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(TapSize.min),
-              alignment: Alignment.centerLeft,
-              side: const BorderSide(color: WorldColors.needs, width: 2)),
-          onPressed: c.available ? () => _chooseLesson(c.id) : null,
-          child: PicText(
-              c.preview.isEmpty ? c.label : '${c.label} (${c.preview.text})',
-              style: const TextStyle(fontSize: 16)),
+      // Варианты — одним блоком: к нему прокручивают кнопки выхода, и
+      // на экране оказываются все варианты, а не только заголовок.
+      KeyedSubtree(
+        key: _lessonAnchor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final LessonChoiceView c in l.choices) ...<Widget>[
+              OutlinedButton(
+                key: ValueKey<String>('lesson:${c.id}'),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(TapSize.min),
+                    alignment: Alignment.centerLeft,
+                    side: const BorderSide(color: WorldColors.needs, width: 2)),
+                onPressed: c.available ? () => _chooseLesson(c.id) : null,
+                child: PicText(
+                    c.preview.isEmpty
+                        ? c.label
+                        : '${c.label} (${c.preview.text})',
+                    style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: Gap.xs),
+            ],
+          ],
         ),
-        const SizedBox(height: Gap.xs),
-      ],
+      ),
       const SizedBox(height: Gap.sm),
     ];
   }
@@ -166,8 +214,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final bool land = WorldLayout.isLandscape(context);
     // Итог смены с уроком без ответа: ни «Назад», ни системная кнопка не
     // уводят — сначала выбор (урок обязателен, Денис 29.09).
-    final bool lessonLock =
-        _stage == _Stage.result && ws.world.pendingLesson != null;
+    // Только урок этой смены: урок другой работы здесь не показан, и
+    // запирать им экран — тупик без выхода.
+    final bool lessonLock = _stage == _Stage.result &&
+        ws.world.pendingLesson != null &&
+        ws.world.pendingLesson!.jobId == args?.jobId;
     final Widget stage = AnimatedSwitcher(
       duration: context.motion(Motion.state),
       child: KeyedSubtree(
@@ -190,6 +241,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     );
     return PopScope(
       canPop: !lessonLock,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop && lessonLock) _toLesson();
+      },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -202,9 +256,17 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             iconSize: 28,
             constraints: const BoxConstraints(
                 minWidth: TapSize.min, minHeight: TapSize.min),
-            onPressed: lessonLock ? null : _back,
+            onPressed: lessonLock ? _toLesson : _back,
           ),
-          title: Text(title),
+          // Название работы целиком: «Продавец-консультант» на 360 dp
+          // обрезалось до «Продавец-конс…» (путь ребёнка 16.10, дефект 18).
+          // Ужимается в одну строку, не мельче 14 sp (text_size_test).
+          title: FittedBox(
+            key: const ValueKey<String>('job:title'),
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(title, maxLines: 1),
+          ),
           actions: <Widget>[
             HelpButton(
               key: const ValueKey<String>('job:help'),
@@ -230,6 +292,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                         child: stage,
                       )
                     : SingleChildScrollView(
+                        // Свой ключ у каждого этапа: прокрутка игры не
+                        // переходит на итог (путь ребёнка 16.10: итог
+                        // открывался внизу, урок — под шапкой).
+                        key: ValueKey<_Stage>(_stage),
                         padding: const EdgeInsets.fromLTRB(
                             Gap.md, Gap.sm, Gap.md, Gap.lg),
                         child: stage,
@@ -289,7 +355,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ),
         _Row(
           icon: Pic.bolt,
-          label: 'Потратишь энергии',
+          label: 'Потратишь сил',
           value: WorldHud.energyText(offer.energyCost),
           valueKey: 'job:offer:energy',
         ),
@@ -299,6 +365,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'Смен на неделе осталось',
             value: '${offer.shiftsLeft}',
           ),
+        ..._xpExplain(context),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
@@ -327,6 +394,44 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     );
   }
 
+  /// Опыт одной строкой и «Как это считается» (модель 7 дней, флаг
+  /// `explain_ui`): за что дают опыт и почему с ним платят больше.
+  List<Widget> _xpExplain(BuildContext context) {
+    final WorldExplain ex = WorldExplain.of(context);
+    final String? short = ex.xpShort;
+    final String? detail = ex.xpDetail;
+    if (short == null || detail == null) return const <Widget>[];
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: Gap.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Pictogram(Pic.chart, size: 24, color: WorldColors.text),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text(short,
+                  key: const ValueKey<String>('job:offer:xp'),
+                  style: gameText(context)),
+            ),
+          ],
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey<String>('job:offer:xpHow'),
+          style: TextButton.styleFrom(
+              minimumSize: const Size(TapSize.min, TapSize.min)),
+          onPressed: () => showHelp(context, 'Как считается опыт', detail),
+          icon:
+              const Pictogram(Pic.question, size: 22, color: WorldColors.gold),
+          label: const Text('Как это считается'),
+        ),
+      ),
+    ];
+  }
+
   Widget _resultCard(BuildContext context, WorldState ws) {
     final TextTheme text = Theme.of(context).textTheme;
     final WorldResult r = _result!;
@@ -342,12 +447,19 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final int mood = r.happiness + lessonMood;
     // Урок после смены обязателен (Денис 29.09): уйти можно, только
     // выбрав ответ.
-    final bool mustAnswer = ws.world.pendingLesson != null;
+    final bool mustAnswer = ws.world.pendingLesson != null &&
+        ws.world.pendingLesson!.jobId == _args?.jobId;
     final List<Widget> leave = <Widget>[
+      if (mustAnswer) ...<Widget>[
+        Text(lessonFirstText,
+            key: const ValueKey<String>('job:lessonFirst'),
+            style: gameText(context)),
+        const SizedBox(height: Gap.sm),
+      ],
       FilledButton.icon(
         key: const ValueKey<String>('job:toBoard'),
         style: FilledButton.styleFrom(minimumSize: wide),
-        onPressed: mustAnswer ? null : _back,
+        onPressed: mustAnswer ? _toLesson : _back,
         icon: const Icon(Icons.work_rounded),
         label: const Text('К доске работ'),
       ),
@@ -355,7 +467,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       OutlinedButton.icon(
         key: const ValueKey<String>('job:toRoom'),
         style: OutlinedButton.styleFrom(minimumSize: wide),
-        onPressed: mustAnswer ? null : _toRoom,
+        onPressed: mustAnswer ? _toLesson : _toRoom,
         icon: const Icon(Icons.home_rounded),
         label: const Text('Домой'),
       ),
@@ -385,6 +497,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // Бывший ползунок «Сколько отложить на цель?» убран: решение о деньгах
     // теперь в уроке. Отложить руками — в копилке, пока урок не ждёт.
     final bool piggy = !lessonWaits && ws.snapshot.free > 0;
+    final String? moodWhy = WorldExplain.of(context).moodWhy;
     return _split(
       context,
       const ValueKey<String>('job:result'),
@@ -404,11 +517,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'За эффективность',
             value: '+$bonus',
             valueKey: 'job:result:bonus'),
+        if (_luck case final ShiftLuckLine luck) _LuckRow(luck: luck),
         _Row(
             icon: Pic.bolt,
-            label: good
-                ? 'Энергии потрачено (с хорошей сменой)'
-                : 'Энергии потрачено',
+            label: good ? 'Сил потрачено (с хорошей сменой)' : 'Сил потрачено',
             value: WorldHud.energyText(-r.energy),
             valueKey: 'job:result:energy'),
         // Смена и урок вместе: иначе строка «−2», а 😊 в шапке уже на 1
@@ -418,7 +530,14 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               icon: Pic.smile,
               label: lessonMood != 0 ? 'Настроение (с уроком)' : 'Настроение',
               value: mood > 0 ? '+$mood' : '−${-mood}',
-              valueKey: 'job:result:happiness'),
+              valueKey: 'job:result:happiness',
+              help: moodWhy == null
+                  ? null
+                  : HelpButton(
+                      key: const ValueKey<String>('job:result:moodWhy'),
+                      tooltip: 'Почему меняется настроение',
+                      onPressed: () => showHelp(
+                          context, 'Почему меняется настроение', moodWhy))),
         if (good)
           const _Row(
               icon: Pic.chart,
@@ -453,12 +572,16 @@ class _Row extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueKey,
+    this.help,
   });
 
   final Pic icon;
   final String label;
   final String value;
   final String? valueKey;
+
+  /// «?» после числа — объяснение строки (модель 7 дней).
+  final Widget? help;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -476,9 +599,58 @@ class _Row extends StatelessWidget {
               key: valueKey == null ? null : ValueKey<String>(valueKey!),
               style: AppType.number(20, color: WorldColors.text),
             ),
+            if (help case final Widget h) h,
           ],
         ),
       );
+}
+
+/// Везение на смене (модель 7 дней): «Сегодня повезло: …» / «Не повезло:
+/// …», под ней — что это дало, справа — монеты сверху или меньше. Так
+/// строки итога складываются в то, что пришло в монеты.
+class _LuckRow extends StatelessWidget {
+  const _LuckRow({required this.luck});
+
+  final ShiftLuckLine luck;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle style = gameText(context);
+    final int pay = luck.pay;
+    return MergeSemantics(
+      child: Padding(
+        key: const ValueKey<String>('job:result:luck'),
+        padding: const EdgeInsets.symmetric(vertical: Gap.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Pictogram(luck.good ? Pic.spark : Pic.info,
+                size: 24, color: WorldColors.text),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(luck.line, style: style),
+                  if (luck.hint.isNotEmpty)
+                    Text(luck.hint,
+                        style: style.copyWith(color: WorldColors.textSoft)),
+                ],
+              ),
+            ),
+            if (pay != 0) ...<Widget>[
+              const SizedBox(width: Gap.sm),
+              Text(
+                pay > 0 ? '+$pay' : '−${-pay}',
+                key: const ValueKey<String>('job:result:luck:pay'),
+                style: AppType.number(20, color: WorldColors.text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Note extends StatelessWidget {
@@ -502,7 +674,7 @@ class _Note extends StatelessWidget {
               Icon(icon, color: WorldColors.text),
               const SizedBox(width: Gap.sm),
               Expanded(
-                child: Text(text, style: gameText(context)),
+                child: PicText(text, style: gameText(context)),
               ),
             ],
           ),

@@ -11,8 +11,7 @@
 /// подставляться, понадобилось согласование: «3 монетки», но «15 монеток».
 abstract final class Phrases {
   /// «монетка / монетки / монеток» по числу.
-  static String coinWord(int n) =>
-      _pick(n, 'монетка', 'монетки', 'монеток');
+  static String coinWord(int n) => _pick(n, 'монетка', 'монетки', 'монеток');
 
   /// «раз / раза / раз» по числу: «1 раз», «2 раза», «5 раз».
   static String timesWord(int n) => _pick(n, 'раз', 'раза', 'раз');
@@ -22,6 +21,9 @@ abstract final class Phrases {
 
   /// «день / дня / дней» по числу: «на 1 день», «на 3 дня», «на 5 дней».
   static String dayWord(int n) => _pick(n, 'день', 'дня', 'дней');
+
+  /// «взять ещё 1 смену / 2 смены / 5 смен».
+  static String shiftWord(int n) => _pick(n, 'смену', 'смены', 'смен');
 
   static String _pick(int n, String one, String few, String many) {
     final int m10 = n.abs() % 10;

@@ -95,7 +95,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                 style: AppType.title(21, color: WorldColors.text)),
             const SizedBox(height: Gap.xs),
             Text('Счёт недели — $bill (${billPartsText(parts)}): он '
-                'спишется из НУЖНО в конце недели.'),
+                'его оплатит «Нужное» в конце недели.'),
             const SizedBox(height: Gap.xs),
             PlanPool(
               amount: total,
@@ -104,11 +104,12 @@ class _PlanSheetState extends State<_PlanSheet> {
               full: full,
             ),
             const SizedBox(height: Gap.sm),
-            row(Pic.basket, 'НУЖНО', WorldColors.needs, need,
+            row(Pic.basket, 'Нужное', WorldColors.needs, need,
                 (int v) => need = v),
-            row(Pic.heart, 'ХОЧУ', WorldColors.wants, want,
+            row(Pic.heart, 'Хочу', WorldColors.wants, want,
                 (int v) => want = v),
-            row(Pic.jar, 'ЦЕЛЬ', WorldColors.goal, goal, (int v) => goal = v),
+            row(Pic.jar, 'Копилка', WorldColors.goal, goal,
+                (int v) => goal = v),
             const SizedBox(height: Gap.xs),
             Text(
               rest > 0
@@ -118,7 +119,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               style: const TextStyle(color: WorldColors.textSoft),
             ),
             if (need < bill)
-              PicText('⚠️ В НУЖНО меньше счёта на ${bill - need}.',
+              PicText('⚠️ «Нужное» меньше счёта на ${bill - need}.',
                   style: const TextStyle(color: WorldColors.wants)),
             if (refusal != null)
               Text(refusal!, style: const TextStyle(color: WorldColors.wants)),

@@ -42,15 +42,18 @@ void showHelp(BuildContext context, String title, String text) {
   );
 }
 
-/// Кнопка «?» в шапке экрана мира. Ключ — `<id>:help`.
+/// Кнопка «?» в шапке экрана мира. Ключ — `<id>:help`. [tooltip] — подпись
+/// для TalkBack и долгого нажатия: у «?» рядом с числом — о чём подсказка.
 class HelpButton extends StatelessWidget {
-  const HelpButton({super.key, required this.onPressed});
+  const HelpButton(
+      {super.key, required this.onPressed, this.tooltip = 'Что здесь?'});
 
   final VoidCallback onPressed;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'Что здесь?',
+        tooltip: tooltip,
         onPressed: onPressed,
         icon: const Text('?',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),

@@ -212,7 +212,9 @@ class ResourceSnapshot {
     this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
     this.doneToday = const <String>{},
+    this.shiftsTotal = 0,
     this.achievements = const <AchievementView>[],
+    this.chosenSkins = const <String, String>{},
   });
 
   /// Награды: правило, прогресс n/target, статус (D3).
@@ -226,6 +228,10 @@ class ResourceSnapshot {
   /// `fridge`, `rest`, `job`. Из журнала; утром нового дня — пусто. Без дней
   /// «день» = неделя.
   final Set<String> doneToday;
+
+  /// Смен всего за игру, хороших и нет. Номер раунда мини-игры: после
+  /// неудачной смены следующая даёт другой набор, а не тот же.
+  final int shiftsTotal;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
@@ -326,6 +332,11 @@ class ResourceSnapshot {
   /// принесли смены сверх лучшей работы, открытой с первого дня. Дошло до
   /// цены — вещь окупилась (перепроверка экономики 29.09, Денис 1001).
   final Map<String, int> toolPayback;
+
+  /// Вид предмета комнаты, выбранный из купленных вариантов ([World.chooseSkin]):
+  /// предмет (`skin_bed`, `decor_globe`) → id варианта. Из журнала — переживает
+  /// перезапуск. Не выбран — в комнате последний купленный.
+  final Map<String, String> chosenSkins;
 
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
@@ -609,7 +620,7 @@ const String planAllSpentHint =
 
 /// Строка под конвертами, когда всё разложено: сразу подсказывает, как переложить.
 const String planAllSpentLine =
-    'Всё разложено. Переложить: «−» в одном конверте, «+» в другом.';
+    'Всё разделено. Переложить: «−» в одной части, «+» в другой.';
 
 String energyShown(double e) {
   final double r = (e * 2).round() / 2;
@@ -1281,6 +1292,12 @@ abstract class World {
   /// Выбрать домашнее меню (`food.options[].id`): что Финни ест в итогах
   /// недели за невыбранные приёмы. Меняет счёт недели.
   WorldResult chooseFood(String foodId);
+
+  /// Выбрать купленный вариант предмета комнаты (`skin_bed__4a`) его видом —
+  /// бесплатно, в любой фазе, не игровой день. Запись `skinChosen` в журнале:
+  /// выбор переживает перезапуск ([ResourceSnapshot.chosenSkins]). Не куплен
+  /// или не вариант — отказ; уже выбран — ничего не пишется.
+  WorldResult chooseSkin(String itemId);
 
   /// Урок после последней смены (критерии ночи §4), или null — урока нет
   /// или он уже решён. Держится до следующей смены или новой недели.

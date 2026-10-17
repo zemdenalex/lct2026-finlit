@@ -13,10 +13,11 @@ import '../../core/world_theme.dart';
 /// скриншотах бывает пустым (`docs/design-system.md` §5). [text] хранит
 /// исходную строку; значки подставляются только при отрисовке.
 class PicText extends StatelessWidget {
-  const PicText(this.text, {super.key, this.style});
+  const PicText(this.text, {super.key, this.style, this.textAlign});
 
   final String text;
   final TextStyle? style;
+  final TextAlign? textAlign;
 
   /// Значок и необязательный за ним U+FE0F («➡️», «⚠️»): селектор
   /// эмодзи-варианта уходит вместе со значком, а не остаётся в тексте.
@@ -27,7 +28,7 @@ class PicText extends StatelessWidget {
   /// в тексте и так стоит его слово («📊 Потом сверяем план…»).
   static (Pic, Color, String) _of(String mark) => switch (mark) {
         '💰' => (Pic.coin, WorldColors.gold, 'монет'),
-        '⚡' => (Pic.bolt, WorldColors.energy, 'энергии'),
+        '⚡' => (Pic.bolt, WorldColors.energy, 'сил'),
         '😊' => (Pic.smile, WorldColors.mood, 'настроения'),
         '🐷' => (Pic.jar, WorldColors.needs, 'копилка'),
         '📈' => (Pic.chart, WorldColors.textSoft, 'опыт'),
@@ -49,9 +50,27 @@ class PicText extends StatelessWidget {
         _ => (Pic.star, WorldColors.gold, 'звёзд'),
       };
 
-  /// Та же строка словами — для TalkBack.
-  String get spoken =>
-      text.replaceAllMapped(_marks, (Match m) => _of(m.group(1)!).$3).trim();
+  /// Та же строка словами — для TalkBack. Слово значка не звучит, если то
+  /// же слово стоит в трёх словах от него («🐷 В копилке», «Своих монет
+  /// было 420 💰»): иначе TalkBack читает «копилка В копилке».
+  String get spoken => text
+      .replaceAllMapped(_marks, (Match m) {
+        final String word = _of(m.group(1)!).$3;
+        if (word.isEmpty) return '';
+        final String first = word.split(' ').first;
+        final String stem = first.length > 6 ? first.substring(0, 6) : first;
+        bool near(Iterable<String> words) =>
+            words.take(3).any((String w) => w.toLowerCase().contains(stem));
+        final List<String> before = _words(text.substring(0, m.start));
+        return near(before.reversed) || near(_words(text.substring(m.end)))
+            ? ''
+            : word;
+      })
+      .replaceAll(RegExp(r' {2,}'), ' ')
+      .trim();
+
+  static List<String> _words(String s) =>
+      s.split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +91,8 @@ class PicText extends StatelessWidget {
     return Semantics(
       label: spoken,
       excludeSemantics: true,
-      child: Text.rich(TextSpan(children: spans), style: style),
+      child: Text.rich(TextSpan(children: spans),
+          style: style, textAlign: textAlign),
     );
   }
 }
