@@ -104,9 +104,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('daily:shop')));
     await _settle(tester);
     await tester.pump(const Duration(milliseconds: 600)); // лист выехал
+    // Лист открывается с числом порций, на которое хватает хоть одному
+    // блюду (неделя из 7 дней: 7 порций дороже кошелька) — берём первое
+    // доступное.
     final String food = w.catalog
-        .firstWhere(
-            (WorldCatalogItem i) => i.category == WorldCatalogCategory.food)
+        .where((WorldCatalogItem i) =>
+            i.category == WorldCatalogCategory.food &&
+            tester
+                    .widget<OutlinedButton>(
+                        find.byKey(ValueKey<String>('daily:fridge:${i.id}')))
+                    .onPressed !=
+                null)
+        .first
         .id;
     final Finder pick = find.byKey(ValueKey<String>('daily:fridge:$food'));
     await tester.ensureVisible(pick);

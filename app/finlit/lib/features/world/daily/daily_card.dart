@@ -314,7 +314,24 @@ class _FridgeSheet extends StatefulWidget {
 }
 
 class _FridgeSheetState extends State<_FridgeSheet> {
-  late int _count = daysLeftInWeek(widget.world.snapshot);
+  /// Порций сразу — на оставшиеся дни, но не больше, чем по карману хоть
+  /// одному блюду: в неделе из 7 дней 7 порций дороже кошелька, и все
+  /// кнопки листа были серыми, пока ребёнок не нажмёт «−» несколько раз.
+  /// Может ли — решает мир (`canDo`), не своя арифметика цен.
+  late int _count = _startCount();
+
+  int _startCount() {
+    final World w = widget.world;
+    final List<WorldCatalogItem> foods =
+        catalogOf(w, WorldCatalogCategory.food);
+    for (int n = daysLeftInWeek(w.snapshot); n > 1; n--) {
+      if (foods.any((WorldCatalogItem f) =>
+          w.canDo(WorldAction.stockFridge, id: f.id, variant: '$n') == null)) {
+        return n;
+      }
+    }
+    return 1;
+  }
 
   @override
   Widget build(BuildContext context) {
