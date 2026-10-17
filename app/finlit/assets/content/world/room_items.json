@@ -36,7 +36,7 @@
       "size_cells": { "w": 1, "h": 1 },
       "_note": "цены — заглушка, решает back/Денис",
       "price": 700,
-      "sprite": "assets/art/hires/gen/items/room_bookshelf@4x.png",
+      "sprite": "assets/art/hires/gen/items/room_bookshelf@4x.webp",
       "slot_type": "floor"
     },
     {

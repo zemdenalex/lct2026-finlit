@@ -8,9 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// (группа `room`, фоны общей раскладки `<stage>_room` из
 /// `room_layout.json`), выписаны руками, а не взяты из `roomIdByStage`.
 const Map<WorldStage, String> _bgByStage = <WorldStage, String>{
-  WorldStage.village: 'gen-village@3x.png',
-  WorldStage.town: 'gen-town@3x.png',
-  WorldStage.moscow: 'gen-moscow@3x.png',
+  WorldStage.village: 'gen-village@3x.webp',
+  WorldStage.town: 'gen-town@3x.webp',
+  WorldStage.moscow: 'gen-moscow@3x.webp',
 };
 
 /// Ловит (ТЗ 2.5.10.1): на всех стадиях одна комната — стадия не доходит
