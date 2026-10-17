@@ -5,6 +5,7 @@ import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/world_config.dart' show ceilPay;
 import '../pic_text.dart';
+import '../world_layout.dart';
 import 'mini_games.dart' show gameText;
 
 /// Мини-решение смены на экране (finni 17.10): вопрос «по пути» и 2–3
@@ -82,42 +83,58 @@ class ShiftChoiceBlock extends StatelessWidget {
   final String? Function(ShiftChoiceOption option) hintOf;
 
   @override
-  Widget build(BuildContext context) => Column(
-        key: const ValueKey<String>('job:choice'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+  Widget build(BuildContext context) {
+    // Альбомная: высота дороже — без заголовка (вопрос и так первый в
+    // панели), подсказка в строке вопроса, кнопки 48 dp: вопрос и варианты
+    // видны без прокрутки при шрифте 1,3.
+    final bool land = WorldLayout.isLandscape(context);
+    return Column(
+      key: const ValueKey<String>('job:choice'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (!land) ...<Widget>[
           Semantics(
             header: true,
-            child: Text(
-              shiftChoiceHeading,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            child: Text(shiftChoiceHeading,
+                style: Theme.of(context).textTheme.titleMedium),
           ),
           const SizedBox(height: Gap.xs),
-          Text(
-            question.question,
-            key: const ValueKey<String>('job:choice:question'),
-            style: gameText(context),
-          ),
-          const SizedBox(height: Gap.xs),
-          Text(
-            shiftChoicePrompt,
-            style: gameText(context).copyWith(color: WorldColors.textSoft),
-          ),
-          const SizedBox(height: Gap.sm),
-          for (final ShiftChoiceOption o in question.options) ...<Widget>[
-            ShiftChoiceButton(
-              key: ValueKey<String>('job:choice:${o.id}'),
-              label: o.label,
-              hint: hintOf(o),
-              effects: shiftChoiceEffects(offer, o),
-              spoken: shiftChoiceSpoken(offer, o),
-              onPressed: () => onPick(o),
-            ),
-            const SizedBox(height: Gap.xs),
-          ],
         ],
-      );
+        if (land)
+          // Подсказка в той же строке, что вопрос: экономит строку высоты.
+          Text.rich(
+              TextSpan(children: <InlineSpan>[
+                TextSpan(text: question.question),
+                TextSpan(
+                    text: ' $shiftChoicePrompt',
+                    style: const TextStyle(color: WorldColors.textSoft)),
+              ]),
+              key: const ValueKey<String>('job:choice:question'),
+              style: gameText(context))
+        else ...<Widget>[
+          Text(question.question,
+              key: const ValueKey<String>('job:choice:question'),
+              style: gameText(context)),
+          const SizedBox(height: Gap.xs),
+          Text(shiftChoicePrompt,
+              style: gameText(context).copyWith(color: WorldColors.textSoft)),
+        ],
+        const SizedBox(height: Gap.sm),
+        for (final ShiftChoiceOption o in question.options) ...<Widget>[
+          ShiftChoiceButton(
+            key: ValueKey<String>('job:choice:${o.id}'),
+            label: o.label,
+            hint: hintOf(o),
+            effects: shiftChoiceEffects(offer, o),
+            spoken: shiftChoiceSpoken(offer, o),
+            minHeight: land ? 48 : TapSize.min,
+            onPressed: () => onPick(o),
+          ),
+          const SizedBox(height: Gap.xs),
+        ],
+      ],
+    );
+  }
 }
 
 /// Кнопка варианта: подпись и под ней мелко подсказка словами ([hint]) или,
@@ -131,7 +148,11 @@ class ShiftChoiceButton extends StatelessWidget {
     required this.spoken,
     required this.onPressed,
     this.hint,
+    this.minHeight = TapSize.min,
   });
+
+  /// Высота не меньше: 56 dp, в альбомной — 48 (минимум ТЗ).
+  final double minHeight;
 
   final String label;
   final String? hint;
@@ -151,7 +172,7 @@ class ShiftChoiceButton extends StatelessWidget {
     );
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(TapSize.min),
+        minimumSize: Size.fromHeight(minHeight),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(
           horizontal: Gap.md,

@@ -7,6 +7,7 @@ import 'package:finlit/features/world/world_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/test_fonts.dart';
 import '../../support/fake_world.dart';
 import '../../support/world_harness.dart';
 
@@ -171,6 +172,10 @@ WorldGame _twin(WorldGame w) {
 }
 
 void main() {
+  // Шрифт приложения: проверки «влезает ли» на подстановочном шрифте теста
+  // (квадраты шире букв) ничего не говорят о телефоне.
+  setUpAll(loadAppFonts);
+
   group('FakeWorld с вопросом', () {
     testWidgets('вопрос вместо «Начать смену», вариант уходит в completeJob',
         (WidgetTester tester) async {
@@ -269,6 +274,31 @@ void main() {
         h.dispose();
       });
     }
+  });
+
+  testWidgets(
+      'альбомная 640×360, шрифт 1,3: каждый из 21 вопроса сборки и его '
+      'варианты видны без прокрутки', (WidgetTester tester) async {
+    // Альбомная — основная ориентация; прежняя «Начать смену» была видна
+    // сразу, варианты вместо неё — тоже.
+    final List<ShiftChoice> all = contentDayConfig.dayCycle.shiftChoices;
+    expect(all, hasLength(21));
+    final List<String> hidden = <String>[];
+    for (final ShiftChoice q in all) {
+      final _AskingWorld w = _askingWorld()..question = q;
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, size: landscape, textScale: 1.3);
+      await tester.pumpAndSettle();
+      for (final String key in <String>[
+        'job:choice:question',
+        for (final ShiftChoiceOption o in q.options) 'job:choice:${o.id}',
+      ]) {
+        final double bottom =
+            tester.getRect(find.byKey(ValueKey<String>(key))).bottom;
+        if (bottom > landscape.height) hidden.add('${q.id} $key: $bottom');
+      }
+    }
+    expect(hidden, isEmpty);
   });
 
   group('WorldGame, режим дней', () {

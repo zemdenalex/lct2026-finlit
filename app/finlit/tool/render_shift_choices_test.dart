@@ -110,9 +110,9 @@ void main() {
               find.byKey(const ValueKey<String>('job:result:choice')));
           await settle();
         } else if (!name.endsWith('-top')) {
-          // Вопрос целиком: прокрутка до последнего варианта.
+          // Вопрос целиком: прокрутка до блока вопроса.
           await tester.ensureVisible(
-              find.byKey(const ValueKey<String>('job:choice:no')));
+              find.byKey(const ValueKey<String>('job:choice')));
           await settle();
         }
         final RenderRepaintBoundary b =

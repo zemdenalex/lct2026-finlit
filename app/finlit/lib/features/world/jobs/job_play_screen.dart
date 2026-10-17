@@ -309,6 +309,18 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         why == null && context.read<JobGames>().shiftChoicesUi
             ? offer.choice
             : null;
+    final Widget terms = PicText(
+      'Ставка ${offer.basePay}'
+      '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
+      '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
+      'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
+      key: const ValueKey<String>('job:offer:terms'),
+      style: land ? gameText(context) : text.bodyLarge,
+    );
+    // Альбомная с вопросом: условия — слева под числами, справа только
+    // вопрос и варианты, чтобы они были видны без прокрутки (как прежняя
+    // «Начать смену»).
+    final bool termsLeft = land && question != null;
     return _split(
       context,
       const ValueKey<String>('job:offer'),
@@ -336,22 +348,19 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'Смен на неделе осталось',
             value: '${offer.shiftsLeft}',
           ),
+        if (termsLeft) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          terms,
+        ],
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
-        PicText(
-          'Ставка ${offer.basePay}'
-          '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
-          '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
-          'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
-          key: const ValueKey<String>('job:offer:terms'),
-          style: land ? gameText(context) : text.bodyLarge,
-        ),
+        if (!termsLeft) terms,
         if (why != null) ...<Widget>[
           const SizedBox(height: Gap.sm),
           _Note(icon: Icons.lock_rounded, text: why),
         ],
-        const SizedBox(height: Gap.md),
+        if (!termsLeft) const SizedBox(height: Gap.md),
         if (question != null)
           ShiftChoiceBlock(
             offer: offer,
