@@ -89,6 +89,26 @@ String weekMode(String economyJson) {
   return jsonEncode(eco);
 }
 
+/// `economy.json` с включённой кастомизацией комнаты (`room.customize`):
+/// в сборке она выключена, и покупка вещей комнаты без флага отклоняется.
+String roomCustomizeOn(String economyJson) {
+  final Map<String, Object?> eco =
+      jsonDecode(economyJson) as Map<String, Object?>;
+  eco['room'] = <String, Object?>{
+    ...(eco['room'] as Map<String, Object?>? ?? const <String, Object?>{}),
+    'customize': true,
+  };
+  return jsonEncode(eco);
+}
+
+/// Числа сборки (режим «неделя») с включённой кастомизацией комнаты.
+final WorldConfig roomOnConfig = worldConfigFromContent(WorldContent.parse(
+  economy: roomCustomizeOn(weekMode(_readContent('economy.json'))),
+  jobs: _readContent('jobs.json'),
+  events: _readContent('events.json'),
+  roomItems: _readContent('room_items.json'),
+));
+
 String _readContent(String file) =>
     File('${WorldContentLoader.base}/$file').readAsStringSync();
 

@@ -16,7 +16,7 @@ import '../../support/world_harness.dart';
 
 /// Неделя идёт, все карманные — в «Хочу».
 WorldGame _living() {
-  final WorldGame w = contentWorld()..startWeek();
+  final WorldGame w = WorldGame(config: roomOnConfig)..startWeek();
   w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
   expect(w.phase, WeekPhase.living);
   return w;
@@ -35,7 +35,7 @@ WorldGame _rich(int coins) {
 }
 
 WorldGame _withItems(List<String> ids) {
-  final WorldGame w0 = contentWorld();
+  final WorldGame w0 = WorldGame(config: roomOnConfig);
   final int sum =
       ids.fold<int>(0, (int a, String id) => a + w0.room.item(id)!.price);
   final WorldGame w = _rich(sum);
@@ -58,7 +58,11 @@ Directory _dir() {
   return d;
 }
 
-Future<String> _read(String path) => File(path).readAsString();
+/// Файлы сборки, но с включённой кастомизацией (в сборке флаг выключен).
+Future<String> _read(String path) async {
+  final String s = await File(path).readAsString();
+  return path.endsWith('economy.json') ? roomCustomizeOn(s) : s;
+}
 
 void main() {
   test('данные: вещи и сетка из room_items.json, флаг выключен', () {
@@ -186,5 +190,25 @@ void main() {
     expect(back.snapshot.roomOwned, isEmpty);
     expect(back.snapshot.roomPlaced, isEmpty);
     expect(back.snapshot.want, old.snapshot.want);
+  });
+
+  // Уронит: вещь комнаты покупается при выключенной кастомизации (в сборке
+  // `room.customize` = false) — монеты уходят, +😊 приходит, а вещи не видно.
+  test('флаг выключен: покупка вещи комнаты отклоняется, ничего не списано',
+      () {
+    final WorldGame w = contentWorld()..startWeek();
+    w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
+    expect(w.room.enabled, isFalse, reason: 'в сборке флаг выключен');
+    final ResourceSnapshot before = w.snapshot;
+    final int entries = w.journal.length;
+    final WorldResult r = w.buyRoomItem('room_clock');
+    expect(r.ok, isFalse);
+    expect(r.reasonCode, 'room.off');
+    expect(
+        w.canDo(WorldAction.buyRoomItem, id: 'room_clock')?.code, 'room.off');
+    expect(w.snapshot.want, before.want);
+    expect(w.snapshot.happiness, before.happiness);
+    expect(w.snapshot.roomOwned, isEmpty);
+    expect(w.journal.length, entries);
   });
 }

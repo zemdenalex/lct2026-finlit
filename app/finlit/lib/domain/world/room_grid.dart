@@ -108,6 +108,10 @@ class RoomGrid {
   }
 }
 
+/// Отказ покупки вещи комнаты, пока кастомизация выключена (`room.customize`).
+const BlockReason roomOffBlock =
+    BlockReason('room.off', 'Вещей для комнаты пока нет в магазине.');
+
 /// Всё про кастомизацию комнаты: включена ли (флаг `room.customize` в
 /// `economy.json`), сетка, вещи и 😊 за новую вещь.
 class RoomCatalog {

@@ -60,8 +60,9 @@ WorldGame _withEvent(WorldConfig c) {
 const ValueKey<String> _badge = ValueKey<String>('room:event');
 
 void main() {
-  test('флаг: в сборке выключен, из json читается', () {
-    expect(shippedContent.room.eventBadge, isFalse);
+  test('флаг: в сборке включён (finni 17.10), из json читается', () {
+    expect(shippedContent.room.eventBadge, isTrue);
+    expect(shippedDayContent.room.eventBadge, isTrue);
     expect(_on.room.eventBadge, isTrue);
     expect(_off.room.eventBadge, isFalse);
   });

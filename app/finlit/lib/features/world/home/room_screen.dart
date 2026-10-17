@@ -234,7 +234,7 @@ class _RoomScreenState extends State<RoomScreen>
   /// Кнопка действия у предмета — в том углу сцены, где она не ложится
   /// на Финни (ревью 29.09: «Копилка» сидела у него на лице): справа
   /// вверху, справа внизу, слева под табличкой имени, слева внизу.
-  Widget _nearAt(BoxConstraints box, String object) {
+  Widget _nearAt(BoxConstraints box, String object, {Rect? avoid}) {
     final RoomGeometry? g = _geo;
     final Offset? at = _free;
     final Rect? finni = g == null || at == null ? null : g.finniOnScreen(at);
@@ -268,9 +268,12 @@ class _RoomScreenState extends State<RoomScreen>
     final (Rect r, Alignment a) = spots.firstWhere(
       ((Rect, Alignment) s) =>
           (finni == null || !s.$1.overlaps(finni)) &&
-          (stick == null || !s.$1.overlaps(stick)),
+          (stick == null || !s.$1.overlaps(stick)) &&
+          (avoid == null || !s.$1.overlaps(avoid)),
       orElse: () => spots.firstWhere(
-        ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
+        ((Rect, Alignment) s) =>
+            (finni == null || !s.$1.overlaps(finni)) &&
+            (avoid == null || !s.$1.overlaps(avoid)),
         orElse: () => spots.first,
       ),
     );
@@ -811,7 +814,6 @@ class _RoomScreenState extends State<RoomScreen>
     final PendingEvent? waiting =
         s.world.room.eventBadge && !_arrange ? s.world.pendingEvent : null;
     final List<Widget> tools = <Widget>[
-      if (waiting != null) _EventBadge(event: waiting, onTap: _openEvent),
       HelpButton(key: const ValueKey<String>('room:help'), onPressed: _help),
       PopupMenuButton<String>(
         key: const ValueKey<String>('room:menu'),
@@ -1127,6 +1129,14 @@ class _RoomScreenState extends State<RoomScreen>
             final BoxConstraints box = BoxConstraints.tight(
               Size(area.maxWidth, h),
             );
+            final Rect? badgeAt = waiting == null
+                ? null
+                : Rect.fromLTWH(
+                    area.maxWidth - Gap.xs - TapSize.min,
+                    inset + Gap.xs,
+                    TapSize.min,
+                    TapSize.min,
+                  );
             _stickRect =
                 walk && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
             final Offset? pad = _padCenter;
@@ -1159,7 +1169,17 @@ class _RoomScreenState extends State<RoomScreen>
                         )
                       else
                         scene,
-                      if (nearFree != null && !_arrange) _nearAt(box, nearFree),
+                      if (nearFree != null && !_arrange)
+                        _nearAt(box, nearFree, avoid: badgeAt),
+                      // «Событие ждёт» — поверх сцены под показателями
+                      // справа, а не в их ряду: там фишки сжимались и
+                      // подписи мельчали (text_size_test).
+                      if ((waiting, badgeAt)
+                          case (final PendingEvent e, final Rect r))
+                        Positioned.fromRect(
+                          rect: r,
+                          child: _EventBadge(event: e, onTap: _openEvent),
+                        ),
                       // Невидимое место на пустом полу: сюда можно положить
                       // палец наверняка (и Финни под него не заходит).
                       if (_stickRect case final Rect r when walk)
