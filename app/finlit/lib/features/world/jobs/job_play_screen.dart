@@ -306,6 +306,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: 'Смен на неделе осталось',
             value: '${offer.shiftsLeft}',
           ),
+        ..._xpExplain(context),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
@@ -332,6 +333,44 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         ),
       ],
     );
+  }
+
+  /// Опыт одной строкой и «Как это считается» (модель 7 дней, флаг
+  /// `explain_ui`): за что дают опыт и почему с ним платят больше.
+  List<Widget> _xpExplain(BuildContext context) {
+    final WorldExplain ex = WorldExplain.of(context);
+    final String? short = ex.xpShort;
+    final String? detail = ex.xpDetail;
+    if (short == null || detail == null) return const <Widget>[];
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: Gap.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Pictogram(Pic.chart, size: 24, color: WorldColors.text),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text(short,
+                  key: const ValueKey<String>('job:offer:xp'),
+                  style: gameText(context)),
+            ),
+          ],
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey<String>('job:offer:xpHow'),
+          style: TextButton.styleFrom(
+              minimumSize: const Size(TapSize.min, TapSize.min)),
+          onPressed: () => showHelp(context, 'Как считается опыт', detail),
+          icon: const Pictogram(Pic.question,
+              size: 22, color: WorldColors.gold),
+          label: const Text('Как это считается'),
+        ),
+      ),
+    ];
   }
 
   Widget _resultCard(BuildContext context, WorldState ws) {
