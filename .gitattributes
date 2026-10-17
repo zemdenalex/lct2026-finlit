@@ -1,2 +1,4 @@
 # Shell scripts must keep LF: bash in Git for Windows fails on CRLF.
 tools/export_expert_repo.sh text eol=lf
+tools/stage_release.sh text eol=lf
+tools/test_stage_release.sh text eol=lf
