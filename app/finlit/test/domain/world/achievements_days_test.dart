@@ -22,6 +22,7 @@ Future<WorldGame> _world(
         {bool on = true,
         bool week = false,
         bool alwaysGoodLuck = false,
+        bool alwaysBadLuck = false,
         bool alwaysChoice = false}) =>
     openWorldGame(
         read: (String p) async {
@@ -32,7 +33,7 @@ Future<WorldGame> _world(
           final Map<String, Object?> dc = <String, Object?>{
             ...(e['day_cycle']! as Map<String, Object?>),
           };
-          if (alwaysGoodLuck) {
+          if (alwaysGoodLuck || alwaysBadLuck) {
             final Map<String, Object?> sl =
                 dc['shift_luck']! as Map<String, Object?>;
             dc['shift_luck'] = <String, Object?>{
@@ -40,7 +41,9 @@ Future<WorldGame> _world(
               'chance': 1,
               'scenarios': <Object?>[
                 for (final Object? x in sl['scenarios']! as List<Object?>)
-                  if ((x! as Map<String, Object?>)['kind'] == 'good') x,
+                  if ((x! as Map<String, Object?>)['kind'] ==
+                      (alwaysGoodLuck ? 'good' : 'bad'))
+                    x,
               ],
             };
           } else {
@@ -123,10 +126,16 @@ void main() {
   });
 
   test('«Везёт!» — за удачу на смене, невезение не считается', () async {
-    final WorldGame bad = await _world();
+    final WorldGame bad = await _world(alwaysBadLuck: true);
     _living(bad);
     expect(bad.completeJob('cashier', score: 1).ok, isTrue);
-    expect(_earned(bad, 'lucky'), 0, reason: 'везения не было');
+    expect(
+        bad.journal
+            .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout)
+            .args['luck'],
+        isNotNull,
+        reason: 'невезение выпало');
+    expect(_earned(bad, 'lucky'), 0, reason: 'невезение — не удача');
 
     final WorldGame w = await _world(alwaysGoodLuck: true);
     _living(w);
