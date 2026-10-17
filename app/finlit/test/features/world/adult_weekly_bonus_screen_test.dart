@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
-import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
