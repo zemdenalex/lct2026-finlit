@@ -1834,7 +1834,9 @@ class WorldGame implements World {
             '$now сверх работы без него — больше, чем он стоил ($price).';
       }
     }
-    final String lucky = luck == null
+    // Строку везения при explain_ui рисует экран (args.luck) — здесь не
+    // повторяем, иначе ребёнок читает одну фразу дважды.
+    final String lucky = luck == null || config.dayCycle.explainUi
         ? ''
         : ' ${luck.text}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
     final String tail = lucky +

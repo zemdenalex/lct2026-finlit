@@ -23,12 +23,14 @@ import '../../support/world_harness.dart';
 String _read(String f) =>
     File('${WorldContentLoader.base}/$f').readAsStringSync();
 
-WorldConfig _withLuck(Map<String, Object?> luck) {
+WorldConfig _withLuck(Map<String, Object?> luck,
+    {Map<String, Object?> day = const <String, Object?>{}}) {
   final Map<String, Object?> eco =
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
   eco['day_cycle'] = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
     'shift_luck': luck,
+    ...day,
   };
   return worldConfigFromContent(WorldContent.parse(
     economy: jsonEncode(eco),
@@ -89,6 +91,35 @@ void main() {
         .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout);
     expect(pay.args['luck'], 'test_good');
     expect(pay.args['luckPay'], 30);
+  });
+
+  // Экран с explain_ui сам рисует строку везения по args.luck (front3):
+  // в reason её нет, иначе фраза читается дважды. Уронит: текст снова
+  // дописан в reason или пропал id в журнале.
+  test('explain_ui: строки везения нет в reason, id — в журнале', () {
+    final WorldConfig c = _withLuck(<String, Object?>{
+      'chance': 1,
+      'scenarios': <Object?>[
+        <String, Object?>{
+          'id': 'test_good',
+          'work': 'consultant',
+          'kind': 'good',
+          'pay_x': 1.1,
+          'text': 'Тестовая удача.',
+        },
+      ],
+    }, day: <String, Object?>{
+      'explain_ui': true
+    });
+    final WorldGame w = _living(c);
+    final WorldResult r = w.completeJob('consultant', score: 0);
+    expect(r.coins, 330);
+    expect(r.reason, isNot(contains('Тестовая удача')));
+    expect(
+        w.journal
+            .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout)
+            .args['luck'],
+        'test_good');
   });
 
   test(
