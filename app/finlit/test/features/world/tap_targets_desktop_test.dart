@@ -1,6 +1,7 @@
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/features/world/home/plan_amount.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,25 @@ void main() {
     await tester.tapAt(tester.getCenter(b) + const Offset(0, 22));
     await tester.tapAt(tester.getCenter(b) - const Offset(0, 22));
     expect(taps, 2);
+  }, variant: desktop);
+
+  // Диалог подтверждения (Съесть, Купить, Изменить план — одно окно
+  // `confirmAction`): «Отмена» и «Да» были по 40 dp.
+  testWidgets('окно «Съесть»: обе кнопки не ниже 48 dp',
+      (WidgetTester tester) async {
+    await pumpWorldScreen(tester, const WorldShopScreen(),
+        world: livingWorld(worldKinds.last));
+    await tester.pumpAndSettle();
+    final Finder eat = find.byKey(const ValueKey<String>('eat:food_simple'));
+    await tester.ensureVisible(eat);
+    await tester.pumpAndSettle();
+    await tester.tap(eat);
+    await tester.pumpAndSettle();
+    for (final String k in <String>['confirm:yes', 'confirm:no']) {
+      expect(tester.getSize(find.byKey(ValueKey<String>(k))).height,
+          greaterThanOrEqualTo(48),
+          reason: k);
+    }
   }, variant: desktop);
 
   // Экраны, где путь ребёнка нашёл кнопки в 40 px: знакомство с планом,
