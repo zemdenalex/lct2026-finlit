@@ -528,6 +528,9 @@ class FakeWorld implements World {
   /// Тестовый мир — без ступеней сложности.
   @override
   int? xpStage(String jobId) => null;
+  /// Тестовый мир — бонус прежний, «+1 смена».
+  @override
+  int get parentBonusCoins => 0;
 
   @override
   WorldResult parentExtraShift() {

@@ -1277,6 +1277,12 @@ const String parentBonusCode = 'parent.extra_shift';
 const String parentBonusReason =
     'Взрослый открыл дополнительную смену на эту неделю';
 
+/// Код итога и записи `parentBonus`, когда бонус — монеты (DEN-27, A).
+const String parentCoinsCode = 'parent.weekly_coins';
+
+/// Причина в записи журнала бонуса монетами. ЗАГЛУШКА: строку пишет front2.
+const String parentCoinsReason = 'Бонус от взрослого на эту неделю';
+
 /// Отказ: дополнительная смена на этой неделе уже открыта.
 const BlockReason parentBonusDone = BlockReason('parent.bonus.done',
     'Дополнительная смена на этой неделе уже открыта. Следующая — через неделю.');
@@ -1516,6 +1522,10 @@ abstract class World {
   /// `day_cycle.xp_stages`): 1, 2, 3…; null — у работы ступеней нет (флаг
   /// выключен, режим «неделя», курьер и программист со своими уровнями).
   int? xpStage(String jobId);
+  /// Бонус взрослого монетами (DEN-27, вариант A, флаг `adult.weekly_bonus`):
+  /// сколько монет даёт [parentExtraShift] раз в неделю; 0 — бонус прежний,
+  /// «+1 смена».
+  int get parentBonusCoins;
 
   /// Бонус взрослого (S14): «взрослый открывает дополнительное задание» —
   /// одна смена сверх лимита на **эту** неделю. Запись `parentBonus` с

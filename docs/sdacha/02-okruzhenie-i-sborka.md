@@ -47,7 +47,7 @@ keytool -genkeypair -v \
   -dname "CN=LCT 2026 Team, O=LCT, L=Moscow, C=RU"
 ```
 
-Ключ подключается файлом `app/finlit/android/key.properties`. Заготовка без значений лежит
+Ключ подключается файлом `key.properties` в каталоге `app/finlit/android/`. Заготовка без значений лежит
 рядом, `key.properties.example`:
 
 ```bash
@@ -66,14 +66,16 @@ git check-ignore -v key.properties          # должна что-то напе�
 cd app/finlit
 flutter pub get
 flutter clean
-rm -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+find android -name GeneratedPluginRegistrant.java -delete
 
 flutter build apk --release                  # universal APK — для экспертов и RuStore
 #   → build/app/outputs/flutter-apk/app-release.apk
 flutter build appbundle --release            # AAB — дополнительный формат по §3.3
 #   → build/app/outputs/bundle/release/app-release.aab
-flutter build apk --release --split-per-abi  # по архитектурам — только для скачивания вручную
+flutter build apk --release --split-per-abi  # по архитектурам — только для справки о размере
 ```
+
+Экспертам отдаётся universal APK: он ставится на любой телефон, поэтому именно он выложен как `finni.apk`.
 
 ⚠ В RuStore грузится только universal APK. У сплитов Flutter меняет `versionCode`
 (`ABI × 1000 + versionCode`), и после них universal с меньшим номером магазин уже не примет.
@@ -99,19 +101,25 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 Её добавляет `androidx.core` при targetSdk 33+. Уровень защиты у неё `signature`, у пользователя
 она не запрашивается (подробно — в [09-razresheniya-i-dannye.md](09-razresheniya-i-dannye.md)).
 
-**Замеры сборки нового мира** (28.09, коммит `b2abade`, universal release-APK):
+**Замеры сборки.** Подпись и состав `aapt2 dump badging` проверены на release-APK с ключом команды; размер — последний
+замер размера (сборка на коммите `a3e0fe8`, подпись при замере отладочная — на размер она не влияет;
+МБ = 10⁶ байт):
 
 | Параметр | Значение |
 |---|---|
-| Размер `app-release.apk` | 72 828 659 байт (69,5 МБ) |
+| Размер universal `app-release.apk` (последний замер) | **89,3 МБ** |
+| Размер split-per-abi: arm64-v8a / armeabi-v7a / x86_64 (последний замер) | 52,4 / 50,0 / 53,8 МБ |
 | Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`) |
 | `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 1`, `versionName 0.1.0`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
-Рост с 50,5 МБ (19.09, старый интерфейс) — пиксель-арт высокого разрешения (~13 МБ, `assets/art/hires/`) и три ABI в одном файле.
-🟡 Перед загрузкой: пересобрать с коммита заморозки и обновить строку.
+Размер выложенной сборки может отличаться от замера: после него в приложение добавлены скины мебели (сейчас в
+`economy.json → decor.items` 125 предметов) и код комнаты на сетке (по умолчанию выключена). Основной вес — пиксель-арт высокого разрешения
+(`assets/art/hires/`, PNG) и три архитектуры в одном файле: движок Flutter и код игры лежат в трёх копиях.
+SHA-256 выложенного файла лежит рядом с ним, в `finni.apk.sha256`.
 
-**Контрольная сумма для релиза.** В описание релиза рядом с APK — SHA-256 того же файла, чтобы эксперт сверил скачанное:
-`sha256sum app-release.apk` (Windows — `certutil -hashfile app-release.apk SHA256`).
+**Контрольная сумма.** Рядом с APK в https://finni.archifex.space/eksperty/files/ лежит SHA-256 того же файла
+(`finni.apk.sha256`), чтобы эксперт сверил скачанное: `sha256sum app-release.apk`
+(Windows — `certutil -hashfile app-release.apk SHA256`).
 
 ## 5. Грабли
 
@@ -120,7 +128,7 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 | AAB: «failed to strip debug symbols from native libraries» | Нет `cmdline-tools` в Android SDK: AAB проверяется утилитой `apkanalyzer` | SDK Manager → Android SDK Command-line Tools (latest). CI проверяет это отдельным шагом |
 | Сборка падает на старом `GeneratedPluginRegistrant.java` | Сгенерированный файл остался от прошлой версии плагинов | Удалить его перед сборкой (шаг в разделе 3) |
 | Сборка успешна, а подпись `Android Debug` | Нет `key.properties` | Раздел 2 |
-| Google Play Защита блокирует установку (проверено 28.09 на телефоне участника) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
+| Google Play Защита блокирует установку (проверено на реальном телефоне) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
 | `flutter analyze` падает с `FormatException` | Кириллица в пути | Перенести репозиторий |
 
 ## 6. Минификация — не обфускация
@@ -145,8 +153,8 @@ Flutter в release включает R8, и это минификация Java/Ko
 
 Публиковать приложение во время хакатона не требуется (§2.7.4), нужна готовность к
 публикации (§3.3): уникальный пакет `ru.lct2026.finlit`, подписанный universal APK, minSdk 26,
-разрешений нет. Черновик карточки — [`docs/karta-rustore.md`](../karta-rustore.md): название «Питомец Финни»,
+разрешений нет. Текст карточки — [`docs/karta-rustore.md`](../karta-rustore.md): название «Питомец Финни»,
 категория «Образование» (дополнительная — «Родителям»), краткое и подробное описание, возрастная маркировка 0+
 с обоснованием в [`docs/vozrastnaya-markirovka.md`](../vozrastnaya-markirovka.md); рекламы, покупок и сбора данных
 нет. Иконка 512 × 512 и скриншоты — `app/finlit/assets/store/` (нового интерфейса — `world/`, отрисованы
-автотестом; снимки с телефона — в плане до финала).
+автотестом; снимков с телефона в комплекте нет).

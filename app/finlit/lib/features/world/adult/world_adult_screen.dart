@@ -621,10 +621,19 @@ class _ParentBonus extends StatelessWidget {
     final BlockReason? block = w.canDo(WorldAction.parentBonus);
     // Лимита смен нет — правило с числами не показываем (1048577 вместо …).
     final bool noLimit = block?.code == 'parent.no_limit';
+    // DEN-27, вариант A (флаг `adult.weekly_bonus`): бонус — монеты.
+    final int coins = w.parentBonusCoins;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (noLimit)
+        if (coins > 0)
+          // ЗАГЛУШКА: текст правила пишет front2.
+          PicText(
+              'Раз в неделю вы можете подарить Финни $coins монет — '
+              'например, за дела дома.',
+              key: const ValueKey<String>('adult:bonus:rule'),
+              style: kitText)
+        else if (noLimit)
           const PicText(
               'Когда число смен в неделю ограничено, раз в неделю вы можете '
               'открыть Финни одну дополнительную смену — например, за дела '
@@ -648,10 +657,15 @@ class _ParentBonus extends StatelessWidget {
               OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: block == null ? () => _open(context, st) : null,
           icon: Icon(used ? Icons.check_rounded : Icons.work_history_rounded),
+          // ЗАГЛУШКА (вариант A): подписи кнопки монетами пишет front2.
           label: Text(
-              used
-                  ? 'Дополнительная смена открыта'
-                  : 'Открыть дополнительную смену',
+              coins > 0
+                  ? (used
+                      ? 'Бонус на этой неделе получен'
+                      : 'Дать $coins монет')
+                  : used
+                      ? 'Дополнительная смена открыта'
+                      : 'Открыть дополнительную смену',
               style: const TextStyle(fontSize: 16)),
         ),
         if (block != null) ...<Widget>[

@@ -18,10 +18,11 @@
 | [`provider`](https://pub.dev/packages/provider) | 6.1.5+1 | MIT | Состояние в дереве виджетов |
 | [`path_provider`](https://pub.dev/packages/path_provider) | 2.1.6 | BSD-3-Clause | Приватный каталог приложения для файлов профиля |
 | [`flutter_tts`](https://pub.dev/packages/flutter_tts) | 4.2.5 | MIT | Озвучка объяснений системным синтезатором Android |
+| [`audioplayers`](https://pub.dev/packages/audioplayers) | 6.7.1 | MIT | Фоновая музыка (`assets/audio/music.ogg`), выключается в настройках |
 | [`flutter_lints`](https://pub.dev/packages/flutter_lints) | 6.0.0 | BSD-3-Clause | Только разработка, в сборку не входит |
 | `integration_test`, `flutter_driver` | из SDK | BSD-3-Clause | Только замеры производительности, в сборку не входят |
 
-Транзитивные зависимости — платформенные реализации `path_provider` и базовые пакеты
+Транзитивные зависимости — платформенные реализации `path_provider` и `audioplayers` и базовые пакеты
 Dart-экосистемы (`collection`, `meta`, `path`, `plugin_platform_interface`, `nested`, `ffi`,
 `win32`, `xdg_directories`). Все под BSD-3-Clause, MIT или Apache-2.0. Точный список с
 версиями:
@@ -130,12 +131,11 @@ public domain) использовались только как референс
 
 ## 4. Звуки
 
-Звуковых файлов в проекте нет. Отклик на действие — системный щелчок (`SystemSound`) и
-вибрация, озвучка — системный синтезатор Android через `flutter_tts`: записанной речи
+Звуковой файл в сборке один — фоновая музыка `app/finlit/assets/audio/music.ogg` (петля трека «Larghetto»,
+запись передана в проект участником команды; права — у команды). Проигрывает её пакет `audioplayers`
+(`lib/core/music.dart`), музыку можно выключить в настройках игры. Отклик на действие — системный щелчок
+(`SystemSound`) и вибрация, озвучка — системный синтезатор Android через `flutter_tts`: записанной речи
 приложение не содержит.
-
-Если в сборку добавятся музыка или звуки, источник, автор и лицензия каждого файла будут
-записаны в этот раздел.
 
 ## 5. Учебный контент
 
