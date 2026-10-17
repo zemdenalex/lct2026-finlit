@@ -1576,6 +1576,7 @@ DayCycle _dayCycle(_Node? n) {
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
+    moodPayDaily: n.opt('mood_pay_daily')?.boolean ?? d.moodPayDaily,
     payScale: x('pay_scale', d.payScale),
     homeMealShare: x('home_meal_satiety_share', d.homeMealShare),
     eventMoneyBase: n.opt('event_money_base')?.integer,

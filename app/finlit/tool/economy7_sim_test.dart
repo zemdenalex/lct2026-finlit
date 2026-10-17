@@ -47,10 +47,18 @@ Map<String, Object?> _petDog(Map<String, Object?> e) =>
 String _economy([String? profile]) {
   final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
-  if (p == null && dog == null) return _read('economy.json');
+  final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
+  if (p == null && dog == null && !daily) return _read('economy.json');
   final Map<String, Object?> e = _economyRaw();
   if (p != null) e['balance_profile'] = p;
   if (dog != null) _petDog(e)['price'] = int.parse(dog);
+  // SIM_MOOD_DAILY=1 — C6 вариант A: оплата от настроения утра дня.
+  if (daily) {
+    e['day_cycle'] = <String, Object?>{
+      ...(e['day_cycle']! as Map<String, Object?>),
+      'mood_pay_daily': true,
+    };
+  }
   return jsonEncode(e);
 }
 
@@ -521,8 +529,7 @@ void main() {
     for (final String name in <String>['spender', 'hoarder']) {
       for (int seed = 0; seed < 4; seed++) {
         final Stats st = Stats();
-        final List<WorldEntry> j =
-            runStrategy(cfg, name, seed, 3, st).journal;
+        final List<WorldEntry> j = runStrategy(cfg, name, seed, 3, st).journal;
         final List<int> mornings = <int>[
           for (int i = 0; i < j.length; i++)
             if (j[i].kind == WorldLedgerKind.weekStarted ||
