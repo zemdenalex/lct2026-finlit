@@ -9,11 +9,13 @@ import 'package:provider/provider.dart';
 import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/feel.dart';
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
 import '../finni_walker.dart';
 import '../joystick.dart';
 import '../onboarding/onboarding_script.dart';
+import '../pic_text.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
@@ -23,6 +25,7 @@ import '../world_state.dart';
 import '../../../core/world_theme.dart';
 import 'city_filler.dart';
 import 'city_geometry.dart';
+import 'city_guide.dart';
 
 export 'city_geometry.dart' show CityVariant, cityVariant;
 
@@ -79,10 +82,15 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
 /// Город растёт вместе с Финни: на стадии «В Москве» за домами встают башни
 /// Москва-Сити ([citySkyline]). Деревня и город — те же семь зданий.
 class CityScreen extends StatefulWidget {
-  const CityScreen({super.key, this.variant = cityVariant});
+  const CityScreen(
+      {super.key, this.variant = cityVariant, this.guide = cityGuideOn});
 
   /// Раскладка карты: A — вертикально, B — как Clash of Clans.
   final CityVariant variant;
+
+  /// Подсказки города ([cityGuideOn], флаг `city.guide`): «Куда идти»,
+  /// подписи зданий, зачем здание и почему закрыто, «?» в три фразы.
+  final bool guide;
 
   /// Размер карты при 1× варианта по умолчанию: сетка, коробка здания,
   /// место над картой для значков и «!».
@@ -105,6 +113,11 @@ class _CityScreenState extends State<CityScreen> {
   final ValueNotifier<(CityBuilding, int)?> _focus =
       ValueNotifier<(CityBuilding, int)?>(null);
 
+  /// «Куда идти» нажата: Финни идёт к зданию сам (true — в событие).
+  /// Счётчик — чтобы повторное касание тоже сработало.
+  final ValueNotifier<(CityBuilding, bool, int)?> _go =
+      ValueNotifier<(CityBuilding, bool, int)?>(null);
+
   CityGeometry get _geo => CityGeometry.of(widget.variant);
 
   /// Здание, у которого Финни остановился джойстиком: кнопка «войти».
@@ -114,6 +127,7 @@ class _CityScreenState extends State<CityScreen> {
   void dispose() {
     _stick.dispose();
     _focus.dispose();
+    _go.dispose();
     super.dispose();
   }
 
@@ -212,6 +226,15 @@ class _CityScreenState extends State<CityScreen> {
   }
 
   void _help() {
+    if (widget.guide) {
+      // Правило Насти 7А: не больше трёх коротких предложений.
+      showHelp(
+          context,
+          'Что здесь?',
+          'Это город. Нажми на здание — Финни дойдёт туда. '
+              'Подсказка рядом с картой скажет, куда идти сейчас.');
+      return;
+    }
     showHelp(
         context,
         'Что здесь?',
@@ -232,7 +255,8 @@ class _CityScreenState extends State<CityScreen> {
   Widget _backButton() => IconButton(
         key: const ValueKey<String>('city:back'),
         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-        tooltip: 'Назад',
+        // Стрелка ведёт в комнату — так и говорит (TalkBack, подсказка).
+        tooltip: widget.guide ? 'Домой' : 'Назад',
         onPressed: _back,
       );
 
@@ -244,9 +268,58 @@ class _CityScreenState extends State<CityScreen> {
     return s?.cityEvent[ev.id] ?? '${ev.name}: там что-то ждёт!';
   }
 
+  /// Мир, если он есть (без [WorldState] — отдельный тест экрана).
+  World? get _world => maybeWorldState(context)?.world;
+
+  /// «Куда идти» сейчас; флаг выключен или мира нет — null.
+  CityGuide? get _guide {
+    final World? w = _world;
+    return widget.guide && w != null ? cityGuide(w) : null;
+  }
+
+  /// Почему здание сейчас закрыто — только с флагом.
+  String? _closed(CityBuilding b) {
+    final World? w = _world;
+    return widget.guide && w != null ? cityClosedReason(w, b.id) : null;
+  }
+
+  /// Подсказка у карты или, с флагом, «Куда идти» с причиной: касание —
+  /// Финни идёт к зданию сам. [lines] — сколько строк влезает (портрет).
+  Widget _hintLine(CityBuilding? ev, TextStyle? style, {int? lines}) {
+    final CityGuide? g = _guide;
+    final CityBuilding? to = g == null
+        ? null
+        : cityBuildings
+            .where((CityBuilding b) => b.id == g.buildingId)
+            .firstOrNull;
+    if (g == null || to == null) {
+      return Text(_hint(ev),
+          // Ключ — как было: только у подсказки нижней полосы портрета.
+          key: lines == null ? null : const ValueKey<String>('city:hint'),
+          maxLines: lines,
+          overflow: lines == null ? null : TextOverflow.ellipsis,
+          textAlign: lines == null ? null : TextAlign.end,
+          style: style);
+    }
+    return _GuideLine(
+      key: ValueKey<String>('city:guide:${to.id}'),
+      building: to,
+      text: g.text,
+      lines: lines,
+      style: style,
+      onTap: () => _go.value = (to, g.event, (_go.value?.$3 ?? 0) + 1),
+    );
+  }
+
   Widget _map(CityBuilding? ev) => _CityMap(
         geo: _geo,
         focus: _focus,
+        go: _go,
+        labels: widget.guide,
+        guideId: _guide?.buildingId,
+        closed: <String, String?>{
+          for (final CityBuilding b in cityBuildings) b.id: _closed(b),
+        },
         registry: _reg,
         eventBuildingId: ev?.id,
         stage: _stage,
@@ -263,6 +336,8 @@ class _CityScreenState extends State<CityScreen> {
       _BuildingButton(
         building: b,
         hasEvent: b.id == ev?.id,
+        guide: widget.guide,
+        closed: _closed(b),
         onTap: () {
           before?.call();
           _focus.value = (b, (_focus.value?.$2 ?? 0) + 1);
@@ -322,7 +397,7 @@ class _CityScreenState extends State<CityScreen> {
                               children: <Widget>[
                                 // Подсказка — в прокрутке: узкий столбец и
                                 // шрифт 1,3 не выдавливают список.
-                                Text(_hint(ev), style: text.bodyLarge),
+                                _hintLine(ev, text.bodyLarge),
                                 const SizedBox(height: Gap.sm),
                                 for (final CityBuilding b in cityBuildings)
                                   Padding(
@@ -427,12 +502,12 @@ class _CityScreenState extends State<CityScreen> {
                       // Подсказка — в нижней полосе рядом с «Все места»;
                       // у здания её место занимает «войти».
                       child: near == null
-                          ? Text(_hint(ev),
-                              key: const ValueKey<String>('city:hint'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
-                              style: text.bodyMedium)
+                          ? _hintLine(
+                              ev,
+                              widget.guide
+                                  ? text.bodyMedium?.copyWith(fontSize: 15)
+                                  : text.bodyMedium,
+                              lines: 2)
                           : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _EnterButton(
@@ -473,18 +548,22 @@ class _CityScreenState extends State<CityScreen> {
   Widget _placesButton(CityBuilding? ev) => OutlinedButton(
         key: const ValueKey<String>('city:places'),
         onPressed: () => _showPlaces(ev),
+        // С «Куда идти» (флаг `city.guide`) кнопка короче — «Места»: на
+        // 360 dp при шрифте 1,3 подсказке рядом нужны две строки.
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(TapSize.min, TapSize.min),
-          padding: const EdgeInsets.symmetric(horizontal: Gap.md),
+          padding:
+              EdgeInsets.symmetric(horizontal: widget.guide ? Gap.sm : Gap.md),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const Icon(Icons.list_rounded),
-            const SizedBox(width: Gap.sm),
-            const Text('Все места'),
+            SizedBox(width: widget.guide ? Gap.xs : Gap.sm),
+            Text(widget.guide ? 'Места' : 'Все места',
+                semanticsLabel: 'Все места'),
             if (ev != null) ...<Widget>[
-              const SizedBox(width: Gap.sm),
+              SizedBox(width: widget.guide ? Gap.xs : Gap.sm),
               _EventDot(key: ValueKey<String>('city:button-event:${ev.id}')),
             ],
           ],
@@ -535,7 +614,23 @@ class _CityMap extends StatefulWidget {
     required this.onOpen,
     required this.onEvent,
     required this.focus,
+    required this.go,
+    this.labels = false,
+    this.guideId,
+    this.closed = const <String, String?>{},
   });
+
+  /// «Куда идти» нажата: Финни идёт к зданию (true — потом в событие).
+  final ValueListenable<(CityBuilding, bool, int)?> go;
+
+  /// Подписи зданий под значками и смысл здания в TalkBack (`city.guide`).
+  final bool labels;
+
+  /// Здание, куда ведёт «Куда идти»: его подпись — в золотой кайме.
+  final String? guideId;
+
+  /// Почему здание сейчас закрыто (id → причина), null — открыто.
+  final Map<String, String?> closed;
 
   /// Раскладка варианта: сетка, клетки зданий, дороги, декор.
   final CityGeometry geo;
@@ -568,6 +663,9 @@ class _CityMap extends StatefulWidget {
 
   /// Высота Финни на карте при 1×.
   static const double finniHeight = 40;
+
+  /// Ширина коробки под подпись здания: длинное название ужимается.
+  static const double labelBox = 130;
 
   @override
   State<_CityMap> createState() => _CityMapState();
@@ -633,6 +731,14 @@ class _CityMapState extends State<_CityMap>
     super.initState();
     widget.stick.addListener(_onStick);
     widget.focus.addListener(_onFocus);
+    widget.go.addListener(_onGo);
+  }
+
+  /// «Куда идти»: как касание здания на карте — Финни идёт, потом экран.
+  void _onGo() {
+    final (CityBuilding, bool, int)? g = widget.go.value;
+    if (g == null || !mounted) return;
+    _walkTo(g.$1, event: g.$2);
   }
 
   @override
@@ -646,6 +752,10 @@ class _CityMapState extends State<_CityMap>
       old.focus.removeListener(_onFocus);
       widget.focus.addListener(_onFocus);
     }
+    if (!identical(old.go, widget.go)) {
+      old.go.removeListener(_onGo);
+      widget.go.addListener(_onGo);
+    }
     _loadAlpha();
   }
 
@@ -653,6 +763,7 @@ class _CityMapState extends State<_CityMap>
   void dispose() {
     widget.stick.removeListener(_onStick);
     widget.focus.removeListener(_onFocus);
+    widget.go.removeListener(_onGo);
     _driveOrNull?.dispose();
     _camX.dispose();
     _camY.dispose();
@@ -806,9 +917,11 @@ class _CityMapState extends State<_CityMap>
   /// его переднего угла, чуть ближе к зрителю — перед зданием, не за ним.
   Offset _stand(CityBuilding b) => _anchor(b) + Offset(_geo.tileW * 0.26, 2);
 
-  /// Тап по зданию на карте: Финни идёт туда, потом экран здания.
-  /// «Анимации» выкл. или Финни уже там — сразу.
-  Future<void> _walkTo(CityBuilding b) async {
+  /// Тап по зданию на карте: Финни идёт туда, потом экран здания ([event]
+  /// — экран события этого здания). «Анимации» выкл. или Финни уже там —
+  /// сразу.
+  Future<void> _walkTo(CityBuilding b, {bool event = false}) async {
+    void arrive() => event ? widget.onEvent(b) : widget.onOpen(b);
     if (_walking) return;
     final Duration walk = context.motion(_walkTime(_at, b));
     if (_free != null) {
@@ -821,7 +934,7 @@ class _CityMapState extends State<_CityMap>
         _at = b;
         _walk = Duration.zero;
       });
-      return widget.onOpen(b);
+      return arrive();
     }
     setState(() {
       _at = b;
@@ -838,7 +951,17 @@ class _CityMapState extends State<_CityMap>
     // Пока Финни шёл, ребёнок открыл место кнопкой списка — город уже
     // закрыт другим экраном, второй переход не нужен.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    widget.onOpen(b);
+    arrive();
+  }
+
+  /// Что TalkBack говорит о здании: с подписями — и зачем туда, и почему
+  /// сейчас закрыто.
+  String _said(CityBuilding b) {
+    if (!widget.labels) return b.name;
+    final String? why = widget.closed[b.id];
+    final String closed =
+        why == null ? '' : '. Сейчас нельзя: ${PicText(why).spoken}';
+    return '${b.name}: ${cityPurpose(b.id)}$closed';
   }
 
   /// Финни на карте: облик ребёнка; кадры ходьбы нарисованы для первого
@@ -1047,7 +1170,7 @@ class _CityMapState extends State<_CityMap>
                 height: r.height * k,
                 child: Semantics(
                   button: true,
-                  label: b.name,
+                  label: _said(b),
                   onTap: () {
                     _at = b;
                     _follow(_stand(b), animate: true, centre: true);
@@ -1105,6 +1228,45 @@ class _CityMapState extends State<_CityMap>
                 ),
               ),
             ));
+          }
+          // Подпись под значком (`city.guide`): название, у закрытого —
+          // замок. Касание подписи — то же, что по её зданию: зона касания
+          // 48 dp в высоту (ТЗ §3.6) по ширине подписи, мимо — карта. Сверху
+          // зона заходит на нижний край зоны значка того же здания.
+          if (widget.labels) {
+            for (final CityBuilding b in cityBuildings) {
+              final Rect r = _rect(b);
+              const double w = _CityMap.labelBox, t = _CityMap.badgeTap;
+              layers.add(Positioned(
+                left: r.center.dx * k - w / 2,
+                top: r.top * k + _CityMap.badge / 2 - 10,
+                width: w,
+                height: t,
+                child: ExcludeSemantics(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: GestureDetector(
+                      key: ValueKey<String>('city:label-tap:${b.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _walkTo(b),
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minWidth: t, minHeight: t),
+                        child: Center(
+                          widthFactor: 1,
+                          child: _NameLabel(
+                            key: ValueKey<String>('city:label:${b.id}'),
+                            building: b,
+                            closed: widget.closed[b.id] != null,
+                            target: b.id == widget.guideId,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ));
+            }
           }
           final String? evId = widget.eventBuildingId;
           for (final CityBuilding b in cityBuildings) {
@@ -1274,6 +1436,125 @@ class _EnterButton extends StatelessWidget {
       );
 }
 
+/// «Куда идти»: значок здания и причина; касание — Финни идёт туда.
+/// Не ниже 48 dp (ТЗ §3.6).
+class _GuideLine extends StatelessWidget {
+  const _GuideLine({
+    super.key,
+    required this.building,
+    required this.text,
+    required this.onTap,
+    this.lines,
+    this.style,
+  });
+
+  final CityBuilding building;
+  final String text;
+  final VoidCallback onTap;
+  final int? lines;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Куда идти — ${building.name}: $text',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(Radii.chip),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: TapSize.min),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(building.icon, size: 22, color: WorldColors.gold),
+                  const SizedBox(width: Gap.xs),
+                  // «Дом работы: не хватает 460 на счета» — куда и зачем.
+                  Flexible(
+                    child: Text.rich(
+                        TextSpan(children: <InlineSpan>[
+                          TextSpan(
+                              text: '${building.name}: ',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: WorldColors.gold)),
+                          TextSpan(text: text),
+                        ]),
+                        maxLines: lines,
+                        overflow: lines == null ? null : TextOverflow.ellipsis,
+                        style: style),
+                  ),
+                  // В узкой нижней полосе портрета место — тексту.
+                  if (lines == null)
+                    const Icon(Icons.chevron_right_rounded,
+                        size: 22, color: WorldColors.gold),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Подпись здания на карте: название; у закрытого — замок. Здание, куда
+/// ведёт «Куда идти», — в золотой кайме. Шрифт растёт до 1,2: при 1,3
+/// подписи соседних зданий налезали бы (TalkBack читает здание целиком).
+class _NameLabel extends StatelessWidget {
+  const _NameLabel({
+    super.key,
+    required this.building,
+    required this.closed,
+    required this.target,
+  });
+
+  final CityBuilding building;
+  final bool closed;
+  final bool target;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: WorldColors.panel.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(Radii.chip),
+            border: Border.all(
+                color: target ? WorldColors.gold : WorldColors.line,
+                width: target ? 2 : 1.5),
+          ),
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (closed) ...<Widget>[
+                  const Pictogram(Pic.lock,
+                      size: 14, color: WorldColors.textSoft),
+                  const SizedBox(width: 3),
+                ],
+                // Узкая коробка — подпись ужимается, а не режется.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(building.name,
+                        maxLines: 1,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: WorldColors.text)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 /// Заглушка, пока арт не загружен или его нет в реестре.
 class _NoArt extends StatelessWidget {
   const _NoArt(this.building);
@@ -1296,11 +1577,48 @@ class _BuildingButton extends StatelessWidget {
     required this.building,
     required this.hasEvent,
     required this.onTap,
+    this.guide = false,
+    this.closed,
   });
 
   final CityBuilding building;
   final bool hasEvent;
   final VoidCallback onTap;
+
+  /// Вторая строка (`city.guide`): зачем туда или почему сейчас нельзя.
+  final bool guide;
+
+  /// Почему главное дело здания сейчас нельзя сделать; null — можно.
+  final String? closed;
+
+  Widget _title() {
+    if (!guide) return Text(building.name);
+    final String? why = closed;
+    final String purpose = cityPurpose(building.id);
+    const TextStyle small = TextStyle(
+        fontSize: 14, fontWeight: FontWeight.w500, color: WorldColors.textSoft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(building.name),
+        if (why != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.only(top: 2, right: Gap.xs),
+                child:
+                    Pictogram(Pic.lock, size: 14, color: WorldColors.textSoft),
+              ),
+              Expanded(child: PicText(why, style: small)),
+            ],
+          )
+        else if (purpose.isNotEmpty)
+          Text(purpose[0].toUpperCase() + purpose.substring(1), style: small),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
@@ -1316,7 +1634,7 @@ class _BuildingButton extends StatelessWidget {
           children: <Widget>[
             Icon(building.icon),
             const SizedBox(width: Gap.sm),
-            Expanded(child: Text(building.name)),
+            Expanded(child: _title()),
             if (hasEvent)
               Semantics(
                 label: 'есть событие',

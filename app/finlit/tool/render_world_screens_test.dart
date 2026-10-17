@@ -149,6 +149,16 @@ World _looks() {
 /// Итоги открыты после оплаты счетов — видно план против факта.
 World _paid() => _review()..payBills();
 
+/// Город с «Куда идти» (`city.guide`): до плана недели — домой.
+World _planning() => contentWorld()..startWeek();
+
+/// Город с «Куда идти»: всё в копилку, на счета не хватает — на работу.
+World _short() {
+  final World w = contentWorld()..startWeek();
+  w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated);
+  return w;
+}
+
 /// Две недели: вторая идёт — смена и перекус.
 World _history() {
   final World w = _paid()..startWeek();
@@ -180,6 +190,9 @@ final Map<String, (Widget, World Function())> _screens =
   's01-room-looks': (const RoomScreen(), _looks),
   's02-city': (const CityScreen(), _living),
   's02-city-moscow': (const CityScreen(), _moscow),
+  's02-city-guide-plan': (const CityScreen(), _planning),
+  's02-city-guide-short': (const CityScreen(), _short),
+  's02-city-guide-off': (const CityScreen(guide: false), _living),
   // Варианты раскладки города (Денис, 29.09): A — вертикально, B — как
   // Clash of Clans; по стадии на каждый.
   for (final (String v, CityVariant cv) in <(String, CityVariant)>[
