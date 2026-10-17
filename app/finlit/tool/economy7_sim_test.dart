@@ -22,6 +22,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_entry.dart';
+import 'package:finlit/domain/world/world_fold.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,8 +44,8 @@ Map<String, Object?> _petDog(Map<String, Object?> e) =>
 
 /// SIM_PROFILE=soft|mid|strict — профиль баланса поверх файла;
 /// SIM_DOG_PRICE — цена собаки поверх файла (продовые данные не меняются).
-String _economy() {
-  final String? p = Platform.environment['SIM_PROFILE'];
+String _economy([String? profile]) {
+  final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
   if (p == null && dog == null) return _read('economy.json');
   final Map<String, Object?> e = _economyRaw();
@@ -53,8 +54,9 @@ String _economy() {
   return jsonEncode(e);
 }
 
-WorldConfig _config() => worldConfigFromContent(WorldContent.parse(
-      economy: _economy(),
+WorldConfig _config([String? profile]) =>
+    worldConfigFromContent(WorldContent.parse(
+      economy: _economy(profile),
       jobs: _read('jobs.json'),
       events: _read('events.json'),
     ));
@@ -354,17 +356,13 @@ class Stats {
 
 final int _dog = _dogPrice;
 
-void _morningStats(WorldGame w, Stats st, int prevHappy) {
-  final ResourceSnapshot s = w.snapshot;
-  _checkReach(w);
-  if (s.hungry) st.hungryMornings++;
-  st.minHappy = math.min(st.minHappy, s.happiness);
-  st.maxHappy = math.max(st.maxHappy, s.happiness);
-  st.swingSum += (s.happiness - prevHappy).abs();
-  st.swingN++;
-}
+/// Утро дня в журнале: с него начинается игровой день.
+bool _opensDay(WorldEntry e) =>
+    e.kind == WorldLedgerKind.weekStarted || e.kind == WorldLedgerKind.dayEnded;
 
-void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
+/// Прогон одной стратегии; возвращает мир (журнал — для проверки счётчиков).
+WorldGame runStrategy(
+    WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   final math.Random rng = math.Random(seed);
   _eventRng = math.Random(seed * 31 + 7);
   _choiceRng = math.Random(seed * 53 + 11);
@@ -376,14 +374,12 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   if (name == 'correct') {
     final WorldAutopilot ap = WorldAutopilot(w);
     int lastKey = -1;
-    int prevHappy = w.snapshot.happiness;
     int guard = 0;
     while (w.weekHistory.length < weeks && guard++ < 4000) {
       final ResourceSnapshot s = w.snapshot;
       final int key = s.weekNo * 10 + s.dayInWeek;
       if (w.phase == WeekPhase.living && key != lastKey) {
-        _morningStats(w, st, prevHappy);
-        prevHappy = s.happiness;
+        _checkReach(w);
         lastKey = key;
       }
       if (w.pendingLesson case final LessonOffer l) {
@@ -403,7 +399,6 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
     }
   } else {
     final DayPlan day = strategies[name]!;
-    int prevHappy = w.snapshot.happiness;
     while (w.weekHistory.length < weeks) {
       if (w.phase == WeekPhase.onboarding || w.phase == WeekPhase.weekStart) {
         w.startWeek();
@@ -417,8 +412,7 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
       _events(w);
       // Дни недели.
       while (w.phase == WeekPhase.living) {
-        _morningStats(w, st, prevHappy);
-        prevHappy = w.snapshot.happiness;
+        _checkReach(w);
         day(w, rng);
         _events(w);
         if (w.phase != WeekPhase.living) break;
@@ -434,23 +428,39 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
       }
     }
   }
-  // Смены по игровым дням — по журналу: день кончается записью dayEnded
-  // (сон или ⚡ кончилась), неделя — weekStarted. Так считается и тогда,
-  // когда движок сам закрыл день посреди хода стратегии.
+  // Смены, голод и 😊 по игровым дням — по журналу: день кончается записью
+  // dayEnded (сон или ⚡ кончилась), неделя — weekStarted. Так считается и
+  // тогда, когда движок сам закрыл день посреди хода стратегии. Утро дня —
+  // состояние сразу после этой записи: сытость ниже порога — то голодное
+  // утро, за которое движок снял ⚡ и 😊. До этой правки голод и 😊 брались
+  // только на утрах, которые видела стратегия, а делились на все дни журнала.
+  final WorldState fold = WorldState.fold(const <WorldEntry>[], cfg);
   int today = 0;
   bool open = false;
+  bool hungry = false;
+  int mood = 0;
+  int prevMood = cfg.happinessStart;
   void closeDay() {
     if (!open) return;
     st.shiftsPerDay[today] = (st.shiftsPerDay[today] ?? 0) + 1;
     st.days++;
+    if (hungry) st.hungryMornings++;
+    st.minHappy = math.min(st.minHappy, mood);
+    st.maxHappy = math.max(st.maxHappy, mood);
+    st.swingSum += (mood - prevMood).abs();
+    st.swingN++;
+    prevMood = mood;
     today = 0;
   }
 
   for (final WorldEntry e in w.journal) {
-    if (e.kind == WorldLedgerKind.weekStarted ||
-        e.kind == WorldLedgerKind.dayEnded) {
+    fold.apply(e);
+    if (_opensDay(e)) {
       closeDay();
       open = true;
+      final ResourceSnapshot s = fold.snapshot;
+      hungry = s.hungry;
+      mood = s.happiness;
     } else if (e.kind == WorldLedgerKind.sleep ||
         e.kind == WorldLedgerKind.energyOut) {
       closeDay();
@@ -497,9 +507,55 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   }
   st.finalSavings += w.snapshot.goal;
   st.finalStage += w.snapshot.stage.index;
+  return w;
 }
 
 void main() {
+  // Голод и 😊 — на каждом игровом дне, а не на утрах стратегии. Ожидание —
+  // свёртка журнала с нуля до каждого утра (WorldState.fold), не тот же
+  // проход, что в runStrategy. «Тратит всё» и «копит» в строгом: движок сам
+  // закрывает день посреди серии смен, такие утра стратегия не видит.
+  test('hunger and mood: every game day by the journal', () {
+    final WorldConfig cfg = _config('strict');
+    int energyOutHungry = 0;
+    for (final String name in <String>['spender', 'hoarder']) {
+      for (int seed = 0; seed < 4; seed++) {
+        final Stats st = Stats();
+        final List<WorldEntry> j =
+            runStrategy(cfg, name, seed, 3, st).journal;
+        final List<int> mornings = <int>[
+          for (int i = 0; i < j.length; i++)
+            if (j[i].kind == WorldLedgerKind.weekStarted ||
+                j[i].kind == WorldLedgerKind.dayEnded)
+              i,
+        ];
+        // Последнее утро (начало недели после последней) не закрыто — его
+        // нет и в числе дней.
+        mornings.removeLast();
+        int hungry = 0;
+        int lo = 100;
+        int hi = 0;
+        for (final int i in mornings) {
+          final ResourceSnapshot s =
+              WorldState.fold(j.sublist(0, i + 1), cfg).snapshot;
+          if (s.hungry) {
+            hungry++;
+            if (j[i].reasonCode == 'day.energy_out') energyOutHungry++;
+          }
+          lo = math.min(lo, s.happiness);
+          hi = math.max(hi, s.happiness);
+        }
+        final String at = '$name seed $seed';
+        expect(st.days, mornings.length, reason: at);
+        expect(st.hungryMornings, hungry, reason: at);
+        expect(st.minHappy, lo, reason: at);
+        expect(st.maxHappy, hi, reason: at);
+      }
+    }
+    // Иначе проверка пустая: голодные утра после «силы кончились» есть.
+    expect(energyOutHungry, greaterThan(0));
+  });
+
   test('economy 7d sim', () {
     final WorldConfig cfg = _config();
     // Переопределение цены дошло до движка, а не только до порога.
