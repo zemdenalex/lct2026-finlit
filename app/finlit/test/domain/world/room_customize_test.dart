@@ -120,6 +120,8 @@ void main() {
     expect(w.snapshot.want, s0.want - price);
     expect(w.snapshot.free, s0.free);
     expect(w.snapshot.roomOwned, contains('room_clock'));
+    // Причина настроения — как у обновки, а не сырой ключ записи.
+    expect(w.snapshot.moodReason.code, 'mood.new_thing');
     expect(w.buyRoomItem('room_clock').reasonCode, 'buy.owned');
 
     final ResourceSnapshot s1 = w.snapshot;

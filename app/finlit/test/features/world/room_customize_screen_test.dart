@@ -159,6 +159,12 @@ void main() {
     await _tap(tester, 'room:cell:1:0');
     expect(w.snapshot.roomPlaced['room_toybox'], (x: 2, y: 4));
     expect(find.textContaining('ставится на пол'), findsOneWidget);
+    // Мебель в режиме «Расставить» не ведёт на экраны: касание кровати —
+    // не сон (Финни никуда не идёт, диалога нет).
+    await tester.tap(_k('room:bed'), warnIfMissed: false);
+    await _step(tester);
+    expect(find.byType(Dialog), findsNothing);
+    expect(_k('room:arrange:tray'), findsOneWidget);
     await _tap(tester, 'room:arrange:remove');
     expect(w.snapshot.roomPlaced, isEmpty);
     await _tap(tester, 'room:arrange:done');

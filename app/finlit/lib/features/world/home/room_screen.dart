@@ -656,16 +656,26 @@ class _RoomScreenState extends State<RoomScreen>
             onPetTap: snap.activePetId == null
                 ? null
                 : () => _tapPet(snap.activePetId!),
-            onBedTap: () => _walkThen('bed', _tapBed),
-            onDoorTap: () => _walkThen('door', () => _go(WorldRoutes.city)),
-            onPiggyTap: () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+            // «Расставить»: мебель не ведёт на экраны — касание мимо
+            // клетки ничего не делает (кровать не открывает сон).
+            onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
+            onDoorTap: _arrange
+                ? null
+                : () => _walkThen('door', () => _go(WorldRoutes.city)),
+            onPiggyTap: _arrange
+                ? null
+                : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
             // Стол (общая раскладка комнаты) — работа: доска смен.
-            onDeskTap: () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+            onDeskTap: _arrange
+                ? null
+                : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
             // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
             piggySaved: snap.saved,
             fridge: fridgeOf(snap),
             // Магазин открывается на вкладке «Еда» (initialTab 0).
-            onFridgeTap: () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+            onFridgeTap: _arrange
+                ? null
+                : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
             finniNear: _near,
             walkTime: RoomScene.roomWalk,
             finniFree: _free,
