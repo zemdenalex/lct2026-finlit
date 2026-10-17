@@ -209,6 +209,12 @@ class WorldGame implements World {
       dh = _happinessDelta(dc.hungryHappiness);
     }
     e = roundEnergy(math.max(0.0, math.min(config.energyMax, e)));
+    // Настроение не копится (DEN-18): за ночь — часть пути к нейтральному.
+    if (dc.moodRevert > 0) {
+      final int h = _state.happiness + dh;
+      final int back = ((config.happinessNeutral - h) * dc.moodRevert).round();
+      dh = _happinessDelta(dh + back);
+    }
     return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
   }
 
@@ -1710,7 +1716,14 @@ class WorldGame implements World {
             0.0, math.min(o.goodEnergyExtra, _state.energy - o.energyCost))
         : 0.0;
     final double spent = roundEnergy(o.energyCost + extra);
-    final int dh = good ? _happinessDelta(o.goodHappiness) : 0;
+    final WorldJob job = config.job(jobId, variant)!;
+    // Тип работы (DEN-18): финансы Финни нравятся — интересная финансовая
+    // радует, нудная огорчает, нудная без финансов — сильно.
+    final MoodKind? mood = config.dayCycle.enabled && job.moodKind != null
+        ? config.dayCycle.moodKinds[job.moodKind]
+        : null;
+    final int dh =
+        _happinessDelta((good ? o.goodHappiness : 0) + (mood?.happiness ?? 0));
     final Map<String, Object?> args = <String, Object?>{
       'jobId': jobId,
       if (variant != null) 'variant': variant,
@@ -1730,6 +1743,7 @@ class WorldGame implements World {
           'bonus': bonus,
           'score': score,
           'good': good,
+          if (mood != null) 'mood': job.moodKind,
           if (credit != null) 'tool': credit.tool,
           if (credit != null) 'premium': credit.premium,
         });
@@ -1742,7 +1756,8 @@ class WorldGame implements World {
             '$now сверх работы без него — больше, чем он стоил ($price).';
       }
     }
-    final String tail = paidBack + _afterEnergySpent();
+    final String tail =
+        (mood == null ? '' : ' ${mood.text}') + paidBack + _afterEnergySpent();
     _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,

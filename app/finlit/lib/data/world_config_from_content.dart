@@ -110,6 +110,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           pay: t.pay,
           energy: t.energy * s,
           needs: t.unlockedBy ?? rate.unlockedBy,
+          moodKind: rate.moodKind,
         ),
   ];
 

@@ -251,10 +251,15 @@ class WorldJob {
     required this.energy,
     this.variant,
     this.needs,
+    this.moodKind,
   });
 
   final String id;
   final String? variant;
+
+  /// Тип работы для настроения (DEN-18): `fin_fun`, `fin_dull`, `fun`,
+  /// `dull` — [DayCycle.moodKinds]; `null` — без настроения от типа.
+  final String? moodKind;
   final String title;
   final int pay;
   final double energy;
@@ -308,6 +313,14 @@ double experiencePayMult(
 /// каждый пункт опыта был виден сразу.
 int ceilPay(double pay) => (pay - 1e-9).ceil();
 
+/// Настроение от типа работы (DEN-18): сдвиг 😊 за смену и строка итога.
+class MoodKind {
+  const MoodKind({required this.happiness, required this.text});
+
+  final int happiness;
+  final String text;
+}
+
 class DayCycle {
   const DayCycle({
     this.daysPerWeek = 1,
@@ -336,7 +349,16 @@ class DayCycle {
     this.mealsPerWeek,
     this.maxShiftsPerWeek,
     this.maxShiftsPerJobPerWeek,
+    this.moodKinds = const <String, MoodKind>{},
+    this.moodRevert = 0,
   });
+
+  /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
+  final Map<String, MoodKind> moodKinds;
+
+  /// Утром 😊 возвращается к нейтральному на эту долю расстояния (DEN-18:
+  /// настроение «ходит туда-сюда», а не копится). 0 — не возвращается.
+  final double moodRevert;
 
   /// Масштаб ⚡ в режиме дней (DEN-18: смена берёт 6 при пределе 20): все
   /// цены и прибавки ⚡ из `economy.json` и `events.json` (работы, досуг,

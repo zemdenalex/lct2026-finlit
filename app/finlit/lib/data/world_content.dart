@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
-    show DayCycle, SleepRule, WorldLesson, WorldLessonChoice;
+    show DayCycle, MoodKind, SleepRule, WorldLesson, WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -285,11 +285,15 @@ class JobRate {
     required this.unlocked,
     required this.tiers,
     this.unlockedBy,
+    this.moodKind,
   });
 
   final String id;
   final String name;
   final bool unlocked;
+
+  /// `mood_kind`: тип работы для настроения в режиме дней.
+  final String? moodKind;
 
   /// `transport`, id питомца или возможность техники (`computer`), если
   /// работа закрыта со старта.
@@ -852,6 +856,7 @@ EconomyContent _parseEconomy(_Node r) {
       unlocked: j['unlocked'].boolean,
       unlockedBy: j.opt('unlocked_by')?.string,
       tiers: tiers,
+      moodKind: j.opt('mood_kind')?.string,
     );
   }
 
@@ -1447,6 +1452,16 @@ DayCycle _dayCycle(_Node? n) {
     mealsPerWeek: n.opt('meals_per_week')?.integer,
     maxShiftsPerWeek: _limit(n, 'max_shifts_per_week'),
     maxShiftsPerJobPerWeek: _limit(n, 'max_shifts_per_job_per_week'),
+    moodKinds: <String, MoodKind>{
+      if (n.opt('mood_kinds') case final _Node m)
+        for (final MapEntry<String, Object?> e in m._map.entries)
+          if (!e.key.startsWith('_'))
+            e.key: MoodKind(
+              happiness: m[e.key]['happiness'].integer,
+              text: m[e.key]['text'].string,
+            ),
+    },
+    moodRevert: x('mood_revert', d.moodRevert),
   );
 }
 
