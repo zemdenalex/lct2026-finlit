@@ -18,7 +18,18 @@ import '../../support/world_harness.dart';
 /// «Сейчас: …» комнаты; здание без названия; закрытое здание без причины;
 /// подписи налезают друг на друга при шрифте 1,3.
 void main() {
-  forEachWorld((WorldKind kind) {
+  // Фейк, движок на числах «неделя» и движок как в сборке — с днями.
+  for (final (String name, World Function() makeWorld)
+      in <(String, World Function())>[
+    for (final WorldKind k in worldKinds) (k.name, () => k.make()),
+    ('WorldGame · дни (сборка)', contentDayWorld),
+  ]) {
+    group(name, () => cases(makeWorld));
+  }
+}
+
+void cases(World Function() makeWorld) {
+  {
     late List<RouteSettings> pushed;
 
     Future<void> pumpCity(WidgetTester tester, WorldState state,
@@ -59,18 +70,18 @@ void main() {
     }
 
     /// Неделя 1: план ещё не составлен.
-    World planning() => kind.make()..startWeek();
+    World planning() => makeWorld()..startWeek();
 
     /// План составлен так, что на счета не хватает: всё — в копилку.
     World short() {
-      final World w = kind.make()..startWeek();
+      final World w = makeWorld()..startWeek();
       ok(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated));
       return w;
     }
 
     /// Всё в «Нужное»: на счета хватает, ждёт событие недели.
     World enough() {
-      final World w = kind.make()..startWeek();
+      final World w = makeWorld()..startWeek();
       ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
       return w;
     }
@@ -252,5 +263,5 @@ void main() {
           reason: s);
       expect(s, isNot(contains('￼')), reason: 'значок посреди текста');
     });
-  });
+  }
 }

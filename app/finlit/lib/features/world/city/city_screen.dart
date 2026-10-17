@@ -1453,7 +1453,7 @@ class _GuideLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'Куда идти: ${building.name}. $text',
+        label: 'Куда идти — ${building.name}: $text',
         excludeSemantics: true,
         onTap: onTap,
         child: Material(
