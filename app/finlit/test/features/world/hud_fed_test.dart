@@ -10,9 +10,9 @@ import '../../support/world_harness.dart';
 /// Сытость в HUD дня (Денис, чат 1900: «где шкала голода/сытости?»): в
 /// RC она была только полоской над Финни.
 ///
-/// Защищает: в режиме дней в HUD рядом с силами есть шкала сытости, и
-/// TalkBack читает «Сытость: N из 100»; на 360 dp при шрифте 1,0 и 1,3 полоса
-/// не переполняется. В прежней неделе (`days_per_week: 1`) сытости нет.
+/// Защищает: в режиме дней в HUD есть сытость — миска, слово «сытость» и
+/// число (видно без TalkBack), TalkBack читает «Сытость: N из 100»; на
+/// 360 dp при шрифте 1,0 и 1,3 без переполнения. В прежней неделе (`days_per_week: 1`) сытости нет.
 /// Уронит: вид HUD по умолчанию снова без сытости; вторая полоса снова не
 /// влезает в ряд 48 dp.
 void main() {
@@ -29,36 +29,28 @@ void main() {
 
   for (final double scale in <double>[1.0, 1.3]) {
     for (final MapEntry<String, Size> s in bothOrientations.entries) {
-      testWidgets('дни, ${s.key}, шрифт $scale: сытость в HUD рядом с силами',
+      testWidgets('дни, ${s.key}, шрифт $scale: сытость в HUD словом и числом',
           (WidgetTester tester) async {
         final SemanticsHandle h = tester.ensureSemantics();
         final WorldGame w = dayWorld();
         await pumpWorldScreen(tester, const RoomScreen(),
             world: w, size: s.value, textScale: scale);
         expect(tester.takeException(), isNull, reason: 'без переполнения');
-        final Finder energy = find.byKey(const ValueKey<String>('hud:energy'));
-        expect(energy, findsOneWidget);
-        expect(tester.getSemantics(energy).label, matches(fedLabel));
-        expect(tester.getSemantics(energy).label,
-            contains('Сытость: ${w.snapshot.satiety} из 100'));
+        final Finder fed = find.byKey(const ValueKey<String>('hud:fed'));
+        expect(fed, findsOneWidget);
+        expect(tester.getSemantics(fed).label,
+            'Сытость: ${w.snapshot.satiety} из 100');
+        // Видно без TalkBack: слово и число на экране, рядом с «День N».
+        expect(
+            tester
+                .widget<Text>(
+                    find.byKey(const ValueKey<String>('hud:fed:text')))
+                .data,
+            'сытость ${w.snapshot.satiety}');
         h.dispose();
       });
     }
   }
-
-  // Уронит: у полоски сытости нет слов на экране — ребёнок без TalkBack не
-  // знает, что это за вторая полоска.
-  testWidgets('дни: касание «силы» объясняет вторую полоску',
-      (WidgetTester tester) async {
-    final WorldGame w = dayWorld();
-    await pumpWorldScreen(tester, const RoomScreen(), world: w);
-    await tester.tap(find.byKey(const ValueKey<String>('hud:energy')));
-    await tester.pumpAndSettle();
-    expect(
-        find.textContaining(
-            'Нижняя полоска — сытость: ${w.snapshot.satiety} из 100'),
-        findsOneWidget);
-  });
 
   testWidgets('прежняя неделя: сытости в HUD нет', (WidgetTester tester) async {
     final SemanticsHandle h = tester.ensureSemantics();

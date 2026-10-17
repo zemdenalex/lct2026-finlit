@@ -43,14 +43,14 @@ void main() {
     ResourceSnapshot s = w.snapshot;
     expect(_label(tester, 'hud:daytime'),
         'День ${s.dayInWeek} из ${s.daysPerWeek}');
-    // Сытость — второй полоской под силами в HUD (вариант B, 17.10).
+    // Сытость — во втором ряду HUD словом и числом (вид E, 17.10).
     expect(
-        _label(tester, 'hud:energy'), contains('Сытость: ${s.satiety} из 100'));
+        _label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
     // Верх шкалы ⚡ — мира (7 дней: 20), а не прежние 14 недели (17.10).
     final double top = (w as WorldGame).config.energyMax;
     expect(top, isNot(14), reason: 'контент: шкала дней');
     expect(_label(tester, 'hud:energy'),
-        contains('из ${WorldHud.energyText(top)}.'));
+        endsWith('из ${WorldHud.energyText(top)}'));
 
     // Не последний день — утро той же недели; как в игре, через состояние.
     ok(ws.act((World x) => x.sleep()));
@@ -58,9 +58,9 @@ void main() {
     s = w.snapshot;
     expect(s.dayInWeek, 2);
     expect(_label(tester, 'hud:daytime'), 'День 2 из ${s.daysPerWeek}');
-    // Сытость — второй полоской под силами в HUD (вариант B, 17.10).
+    // Сытость — во втором ряду HUD словом и числом (вид E, 17.10).
     expect(
-        _label(tester, 'hud:energy'), contains('Сытость: ${s.satiety} из 100'));
+        _label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
     sem.dispose();
   });
 

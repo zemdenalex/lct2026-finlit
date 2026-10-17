@@ -243,7 +243,7 @@ class _RoomScreenState extends State<RoomScreen>
     const double h = TapSize.min + 24;
     const double left = Gap.xs;
     // Верхние места — под показателями поверх сцены, не на них.
-    const double top = hudOverlayHeight;
+    final double top = hudOverlayHeight + _dayRowExtra;
     final List<(Rect, Alignment)> spots = <(Rect, Alignment)>[
       (Rect.fromLTWH(box.maxWidth - Gap.xs - w, top, w, h), Alignment.topRight),
       (
@@ -1129,7 +1129,8 @@ class _RoomScreenState extends State<RoomScreen>
             // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
             // продолжение пола: пустой полосы над стеной нет (29.09).
             final double h = area.maxHeight;
-            final double inset = withGoal ? hudOverlayHeight : hudChipsHeight;
+            final double inset =
+                withGoal ? hudOverlayHeight + _dayRowExtra : hudChipsHeight;
             final Widget scene = sceneWith(inset);
             final BoxConstraints box = BoxConstraints.tight(
               Size(area.maxWidth, h),
@@ -1338,6 +1339,12 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Строка цели ([_GoalLine]): 5 + строка 16 × 1,1 + 5, с запасом.
   static const double goalLineHeight = 28;
+
+  /// Ряд «День N из 7 · сытость» над строкой цели (вид E HUD дня): на
+  /// столько ниже встают кнопка у предмета и комната.
+  double get _dayRowExtra => DayView.of(_state.snapshot).look == HudLook.fedRow
+      ? HudStrip.dayRowHeight
+      : 0;
 
   /// Размер джойстика поверх сцены.
   static const double stickSize = 96;

@@ -54,6 +54,9 @@ class HudStrip extends StatelessWidget {
   /// Высота ряда показателей (палец — 48 dp).
   static const double rowHeight = 48;
 
+  /// Ряд «День N из 7 · сытость» (вид E HUD дня).
+  static const double dayRowHeight = 24;
+
   @override
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
@@ -178,8 +181,31 @@ class HudStrip extends StatelessWidget {
                   ],
                 ),
               ),
+              // Вид E: «День N из 7» и сытость — своим рядом, цель — под
+              // ними (в один ряд на 360 dp цель резалась до «бе…»).
+              if (day.look == HudLook.fedRow) ...<Widget>[
+                SizedBox(
+                  height: dayRowHeight,
+                  child: Row(
+                    children: <Widget>[
+                      DayTimeChip(day),
+                      const SizedBox(width: Gap.md),
+                      // С настоящим шрифтом влезает целиком; узкое окно или
+                      // другой шрифт — ужимается, а не вылезает за край.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: FedChip(fed),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (goal case final Widget g) g,
+              ]
               // Варианты дня: метка времени перед строкой цели.
-              if (day.look != HudLook.asIs)
+              else if (day.look != HudLook.asIs)
                 Row(
                   children: <Widget>[
                     DayTimeChip(day),
