@@ -116,9 +116,10 @@ void main() {
         reason: 'анимации выключены — в комнате ничего не движется');
   });
 
-  // Ловит: по экрану не понять, какая сборка открыта (устаревший кэш веб-демо
-  // дважды выдавал старую) — строка сборки пропала из меню ⋮.
-  testWidgets('меню ⋮: последняя строка — сборка, без BUILD_SHA «dev»',
+  // Правило текстов 8А (Настя, 16.10): номер сборки — служебное, ребёнку
+  // его не показываем; он в «Взрослым» (`adult_demo_test`). Ловит: строка
+  // сборки вернулась в детское меню ⋮.
+  testWidgets('меню ⋮: строки сборки нет, она у взрослого',
       (WidgetTester tester) async {
     await tester.runAsync(() async {
       await pumpWorldScreen(tester, const RoomScreen(),
@@ -127,9 +128,9 @@ void main() {
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
     await _step(tester);
-    expect(find.byKey(const ValueKey<String>('room:build')), findsOneWidget);
-    expect(find.text('Сборка $buildSha'), findsOneWidget);
-    expect(buildSha, 'dev');
+    expect(find.byKey(const ValueKey<String>('room:settings')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('room:build')), findsNothing);
+    expect(find.text('Сборка $buildSha'), findsNothing);
   });
 
   forEachWorld((WorldKind kind) {

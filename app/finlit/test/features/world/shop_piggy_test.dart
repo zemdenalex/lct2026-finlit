@@ -79,6 +79,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Правило текстов 6А: прогресс цели — монетами, не процентом. Ловит:
+    // «64 %» у полосы или «Накоплено 64 процента» для TalkBack.
+    testWidgets('копилка: накоплено — монетами, без процента',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final World w = _savedWorld(kind);
+      ok(w.chooseGoal('pet_fish'));
+      await _pump(tester, const PiggyScreen(), w);
+      final Finder goal = find.byKey(const ValueKey<String>('piggy:goal'));
+      expect(find.descendant(of: goal, matching: find.textContaining('%')),
+          findsNothing);
+      final int price = w.catalogItem('pet_fish')!.price;
+      expect(
+          find.bySemanticsLabel(
+              RegExp('Накоплено ${w.snapshot.goal} из $price')),
+          findsWidgets);
+      sem.dispose();
+    });
+
     // Ловит: карточка еды без шкал пользы и вкуса, «Съесть» ест без
     // подтверждения или диалог не называет цену, ⚡ и 😊 до еды (ТЗ 2.5.6,
     // 2.5.6.2; Денис 29.09, 938).

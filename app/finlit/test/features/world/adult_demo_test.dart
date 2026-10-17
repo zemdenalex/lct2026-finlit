@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:finlit/app.dart' show BootScreen;
 
+import 'package:finlit/core/build_info.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
 import 'package:finlit/domain/world/world_game.dart';
@@ -219,6 +220,19 @@ void main() {
     expect(ws.phase, WeekPhase.onboarding);
     expect(ws.snapshot.weekNo, 0);
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
+  });
+
+  // Правило текстов 8А: номер сборки переехал из меню комнаты сюда. Ловит:
+  // по экрану не понять, какая сборка открыта (устаревший кэш веб-демо
+  // дважды выдавал старую), или в тестах сборка не «dev».
+  testWidgets('взрослым: номер сборки', (WidgetTester tester) async {
+    await pumpWorldScreen(tester, WorldAdultScreen(random: Random(5)));
+    await _unlockAdult(tester);
+    final Finder f = find.byKey(const ValueKey<String>('adult:build'));
+    final Finder list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(f, 200, scrollable: list);
+    expect(tester.widget<Text>(f).data, 'Сборка $buildSha');
+    expect(buildSha, 'dev');
   });
 
   // Ловит: источники советов вуза (с адресами) не видны взрослому — ссылки

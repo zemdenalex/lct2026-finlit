@@ -222,7 +222,7 @@ String? _petPerk(WorldConfig c, String petId) {
     }
     final int pct = ((pay.mult - 1) * 100).round();
     out.add('${job == null ? pay.jobId : _baseTitle(job.title)}: '
-        'оплата +$pct %');
+        'оплата больше на ${shareWords(pct).acc}');
   }
   if (c.sleepHappinessPerks.containsKey(petId)) {
     out.add('ранний сон радует больше');

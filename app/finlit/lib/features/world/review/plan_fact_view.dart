@@ -166,9 +166,9 @@ String? foodTakeaway(WeekPlanFact w) {
       ? 'Еда: ${w.food} из плана НУЖНО ${w.need.planned}'
       : 'Еда: ${w.food}';
   if (w.treats <= 0) return '$head — без лишнего на вкусное.';
-  final int pct = (w.treats * 100 / w.food).round();
-  return '$head. Вкусное без пользы (пицца, бургер) съело $pct % еды — '
-      'на полезное и простое ушло бы меньше.';
+  // Правило текстов 6А: доля — монетами, не процентом.
+  return '$head. Вкусное без пользы (пицца, бургер) съело ${w.treats} из '
+      '${w.food} монет еды — на полезное и простое ушло бы меньше.';
 }
 
 String planFactTakeaway(WeekPlanFact w) {

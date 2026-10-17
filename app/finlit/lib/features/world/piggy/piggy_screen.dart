@@ -173,13 +173,9 @@ class _PiggyScreenState extends State<PiggyScreen> {
       helpTitle: 'Копилка',
       // В альбомной итог — над переносом монет справа, а не третьей колонкой.
       result: land ? null : _last,
-      help: 'Копилка — конверт ЦЕЛЬ. Монеты здесь не тратятся на покупки, '
-          'только на цель.\n\n'
-          '«Отложить» переносит монеты из кошелька заработка в копилку. '
-          '«Снять» возвращает их в кошелёк — сначала покажем, что было и '
-          'что станет.\n\n'
-          'Цель можно сменить: накопленное останется в копилке. Когда '
-          'накоплено хватает — цель можно купить.',
+      help: 'В копилке копим на цель: эти монеты не тратятся на покупки. '
+          '«Отложить» переносит монеты из заработка в копилку, «Снять» — '
+          'обратно. Когда накопленного хватает, цель можно купить.',
       body: land
           // Альбомная: цель и выбор цели слева, перенос монет справа.
           ? Row(
@@ -303,7 +299,8 @@ class _GoalPanel extends StatelessWidget {
               key: const ValueKey<String>('piggy:numbers'), style: kitText),
           const SizedBox(height: Gap.xs),
           Semantics(
-            label: 'Накоплено ${(fill * 100).round()} процентов',
+            // Правило текстов 6А: монетами, не процентом.
+            label: 'Накоплено ${s.goal} из ${g.price}',
             excludeSemantics: true,
             child: Row(
               children: <Widget>[
@@ -319,7 +316,7 @@ class _GoalPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Gap.sm),
-                Text('${(fill * 100).round()} %', style: kitText),
+                Text('${s.goal} из ${g.price}', style: kitText),
               ],
             ),
           ),
