@@ -129,6 +129,10 @@ abstract final class Radii {
 
   /// Поля, чипы и мелкие плашки.
   static const double chip = 12;
+
+  /// Низкие подписи (~24 px) — чтобы не стать «пилюлей» (радиус меньше
+  /// половины высоты; DEN-30, design-bans).
+  static const double label = 6;
 }
 
 /// Минимальные размеры интерактивных элементов.
