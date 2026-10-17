@@ -249,6 +249,35 @@ void main() {
     expect(find.byType(LicensePage), findsOneWidget);
   });
 
+  // Ловит (аудит front2 17.10): в днях лимита смен нет (`kNoShiftLimit`), а
+  // правило бонуса обещало «смен станет 1048577 вместо 1048576» и кнопка
+  // открывала бесполезную смену.
+  testWidgets('взрослым, режим дней без лимита смен: бонус не нужен, без чисел',
+      (WidgetTester tester) async {
+    final WorldGame w = contentDayWorld();
+    ok(w.startWeek());
+    ok(w.plan(needs: 0, wants: 0, goal: 0));
+    expect(w.canDo(WorldAction.parentBonus)?.code, 'parent.no_limit');
+    expect(w.parentExtraShift().ok, isFalse);
+    await pumpWorldScreen(tester, WorldAdultScreen(random: Random(7)),
+        world: w);
+    await _unlockAdult(tester);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('adult:bonus')), 200,
+        scrollable: find.byType(Scrollable).last);
+    final String rule = tester
+        .widget<PicText>(find.byKey(const ValueKey<String>('adult:bonus:rule')))
+        .text;
+    expect(rule, contains('бонус не нужен'));
+    expect(rule, isNot(contains('$kNoShiftLimit')));
+    expect(
+        tester
+            .widget<ButtonStyleButton>(
+                find.byKey(const ValueKey<String>('adult:bonus')))
+            .onPressed,
+        isNull);
+  });
+
   // Ловит (ТЗ 2.5.12.3): на S14 нет кнопки бонуса или она даёт монеты;
   // второй раз за неделю кнопка снова нажимается; в истории S12 не видно,
   // что смену открыл взрослый.

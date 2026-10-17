@@ -613,17 +613,28 @@ class _ParentBonus extends StatelessWidget {
     final int limit = w.shiftsLimitThisWeek;
     final int base = used ? limit - 1 : limit;
     final BlockReason? block = w.canDo(WorldAction.parentBonus);
+    // Лимита смен нет — правило с числами не показываем (1048577 вместо …).
+    final bool noLimit = block?.code == 'parent.no_limit';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        PicText(
-            'Раз в неделю вы можете открыть Финни одну дополнительную '
-            'смену — например, за дела дома. Смен на этой неделе станет '
-            '${base + 1} вместо $base, взять её можно на любой работе. '
-            'Монет, ⚡ и 😊 бонус не даёт: их ребёнок зарабатывает сам. '
-            'Со следующей недели снова $base ${_shiftWord(base)}.',
-            key: const ValueKey<String>('adult:bonus:rule'),
-            style: kitText),
+        if (noLimit)
+          const PicText(
+              'Когда число смен в неделю ограничено, раз в неделю вы можете '
+              'открыть Финни одну дополнительную смену — например, за дела '
+              'дома. Сейчас смены держат только силы Финни, поэтому бонус не '
+              'нужен.',
+              key: ValueKey<String>('adult:bonus:rule'),
+              style: kitText)
+        else
+          PicText(
+              'Раз в неделю вы можете открыть Финни одну дополнительную '
+              'смену — например, за дела дома. Смен на этой неделе станет '
+              '${base + 1} вместо $base, взять её можно на любой работе. '
+              'Монет, ⚡ и 😊 бонус не даёт: их ребёнок зарабатывает сам. '
+              'Со следующей недели снова $base ${_shiftWord(base)}.',
+              key: const ValueKey<String>('adult:bonus:rule'),
+              style: kitText),
         const SizedBox(height: Gap.sm),
         OutlinedButton.icon(
           key: const ValueKey<String>('adult:bonus'),
