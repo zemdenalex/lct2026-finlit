@@ -1,3 +1,4 @@
+import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/city/city_geometry.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
@@ -22,10 +23,11 @@ void main() {
   final CityGeometry geo = isoGeometry;
   final double k = CityCamera.scale(CityVariant.iso);
 
-  Future<void> pumpCity(WidgetTester tester, {Size size = landscape}) async {
+  Future<void> pumpCity(WidgetTester tester,
+      {Size size = landscape, World? world}) async {
     await tester.runAsync(() async {
       await pumpWorldScreen(tester, const CityScreen(),
-          world: livingWorld(worldKinds.last), size: size);
+          world: world ?? livingWorld(worldKinds.last), size: size);
       for (int i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();
@@ -165,4 +167,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(RoomScreen), findsOneWidget);
   });
+
+  // Д6. Поворот экрана: камера заново встаёт между Финни и «!» (или
+  // центром) — Финни у дальнего края не должен уйти за окно.
+  for (final (String where, Future<void> Function(WidgetTester) go)
+      in <(String, Future<void> Function(WidgetTester))>[
+    (
+      'у Магазина',
+      (WidgetTester tester) async {
+        final Finder shop =
+            find.byKey(const ValueKey<String>('city:button:grocery'));
+        await tester.ensureVisible(shop);
+        await tester.pump();
+        await tester.tap(shop);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    ),
+    (
+      'в правом углу поля',
+      (WidgetTester tester) async {
+        await hold(tester, const Offset(1, 0), 3500);
+      }
+    ),
+    (
+      'в левом углу поля',
+      (WidgetTester tester) async {
+        await hold(tester, const Offset(-1, 0), 3500);
+      }
+    ),
+  ]) {
+    testWidgets('Д6: поворот $where — Финни остаётся в окне',
+        (WidgetTester tester) async {
+      // Движок на числах контента, событие недели ждёт — «!» над зданием.
+      final World w = contentWorld()..startWeek();
+      w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+      w.chooseGoal('pet_fish');
+      w.completeJob('consultant', score: 1);
+      expect(w.eventBuildingId, isNotNull, reason: 'нужен «!»');
+      await pumpCity(tester, world: w);
+      await go(tester);
+      tester.view.physicalSize = portrait;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final Rect view =
+          tester.getRect(find.byKey(const ValueKey<String>('city:cam-x')));
+      final Offset at = tester
+          .getRect(find.byKey(const ValueKey<String>('city:finni')))
+          .topLeft;
+      expect(at.dx, inInclusiveRange(view.left, view.right),
+          reason: 'Финни $at, окно $view, ${feet(tester)}');
+      expect(at.dy, inInclusiveRange(view.top + 30, view.bottom),
+          reason: 'Финни $at, окно $view');
+    });
+  }
 }
