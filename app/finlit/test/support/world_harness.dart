@@ -12,6 +12,7 @@ import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/jobs/job_games.dart';
 import 'package:finlit/features/world/onboarding/onboarding_script.dart';
+import 'package:finlit/features/world/world_explain.dart';
 import 'package:finlit/features/world/world_routes.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -157,6 +158,13 @@ WorldResult ok(WorldResult r) {
   return r;
 }
 
+/// Объяснения 7 дней из `explain.json` сборки для мира [w] — как в
+/// `main.dart`: у движка — его `day_cycle`, у фейка (режим «неделя») — нет.
+WorldExplain explainFor(World w) => w is WorldGame
+    ? WorldExplain.parse(_readContent('explain.json'),
+        dayCycle: w.config.dayCycle)
+    : WorldExplain.off;
+
 /// Экран нового мира с [WorldState] над ним — без диска.
 ///
 /// [world] по умолчанию — настоящий движок из контента ([contentWorld]).
@@ -176,6 +184,7 @@ Future<WorldState> pumpWorldScreen(
   double textScale = 1,
   AppState? app,
   OnboardingScript? script,
+  WorldExplain? explain,
 }) async {
   final World w = world ?? contentWorld();
   final WorldState ws = state ??
@@ -188,7 +197,9 @@ Future<WorldState> pumpWorldScreen(
     value: contentJobGames,
     child: Provider<OnboardingScript>.value(
       value: script ?? contentScript,
-      child: ChangeNotifierProvider<WorldState>.value(
+      child: Provider<WorldExplain>.value(
+        value: explain ?? explainFor(w),
+        child: ChangeNotifierProvider<WorldState>.value(
         value: ws,
         child: MaterialApp(
           theme: buildAppTheme(),
@@ -202,6 +213,7 @@ Future<WorldState> pumpWorldScreen(
           // контраста и раскладки должны видеть то же, что ребёнок.
           home: WorldTheme(child: screen),
         ),
+      ),
       ),
     ),
   );
