@@ -21,6 +21,12 @@ enum TutorialLook {
 /// `hints` (T3). Не `const`: тесты переключают вид сами.
 TutorialLook tutorialLook = TutorialLook.off;
 
+/// Вид обучалки по флагу контента `day_cycle.tutorial_ui` (C4): включён —
+/// T1 (затемнение и карточка с Финни, рекомендация DEN-4), выключен — нет
+/// обучалки. `main.dart` ставит [tutorialLook] отсюда до первого кадра.
+TutorialLook tutorialLookFor({required bool tutorialUi}) =>
+    tutorialUi ? TutorialLook.spotlight : TutorialLook.off;
+
 /// Слова, которые ещё не выбраны окончательно (решение «опыт или звёзды»,
 /// `formulirovki-reshenija-nasti.md`, правило 2). Меняются здесь — и во всех
 /// репликах обучалки сразу.
