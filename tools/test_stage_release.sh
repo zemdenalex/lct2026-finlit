@@ -68,6 +68,7 @@ restamp() {  # rewrite .sha256 + manifest for whatever files are in $1 (as the b
     printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(stat -c %s "$f")" "$h" "$SIGNER_DN" "$SHA" >> "$d/manifest.tsv"
   done
   printf 'demo/\t0\t%s\t-\t%s\n' "$(sha256sum "$d/demo.sha256sums" | cut -d' ' -f1)" "$SHA" >> "$d/manifest.tsv"
+  printf '%s\n' "${SHA:0:7}" > "$d/eksperty/files/finni.apk.build"
 }
 
 # ---------- runner ----------
@@ -115,6 +116,26 @@ run_check_cases() {
   if selected manifest_wrong; then
     d=$(make_stage "$W/man"); sed -i 's/^\(finni\.apk\t\)[0-9]*/\11/' "$d/manifest.tsv"
     want manifest_wrong "manifest.tsv row does not match" chk "$d"; fi
+  # finni.apk.build: one line, 7 hex, = first 7 chars of the manifest commit
+  local B=eksperty/files/finni.apk.build
+  if selected build_missing; then
+    d=$(make_stage "$W/bmiss"); rm "$d/$B"; want build_missing "finni.apk.build" chk "$d"; fi
+  if selected build_empty; then
+    d=$(make_stage "$W/bempty"); : > "$d/$B"; want build_empty "must be one line" chk "$d"; fi
+  if selected build_not_hex; then
+    d=$(make_stage "$W/bhex"); printf 'g123456\n' > "$d/$B"; want build_not_hex "must be one line" chk "$d"; fi
+  if selected build_full_sha; then
+    d=$(make_stage "$W/bfull"); printf '%s\n' "$SHA" > "$d/$B"; want build_full_sha "must be one line" chk "$d"; fi
+  if selected build_two_lines; then
+    d=$(make_stage "$W/b2"); printf '%s\n%s\n' "${SHA:0:7}" "${SHA:0:7}" > "$d/$B"
+    want build_two_lines "must be one line" chk "$d"; fi
+  if selected build_no_newline; then
+    d=$(make_stage "$W/bnonl"); printf '%s' "${SHA:0:7}" > "$d/$B"; want build_no_newline "must be one line" chk "$d"; fi
+  if selected build_crlf; then
+    d=$(make_stage "$W/bcrlf"); printf '%s\r\n' "${SHA:0:7}" > "$d/$B"; want build_crlf "must be one line" chk "$d"; fi
+  if selected build_mismatch; then
+    # cf9dc0e = what the server holds since 29.09: a stale .build left next to a new APK
+    d=$(make_stage "$W/bmis"); printf 'cf9dc0e\n' > "$d/$B"; want build_mismatch "manifest.tsv commit is" chk "$d"; fi
   rm -rf "$W"
 }
 
@@ -160,9 +181,11 @@ suite() { run_check_cases; run_build_cases; }
 # ---------- mutants: each breaks one check; the named cases must go red ----------
 mutants() {
   local M; M=$(winpath "$(mktemp -d)")
-  local -a names=(no_base_check no_signer_check no_cert_pin no_sha_check no_key_gate no_key_trap no_count_check no_demo_sums)
+  local -a names=(no_base_check no_signer_check no_cert_pin no_sha_check no_key_gate no_key_trap no_count_check no_demo_sums
+                  no_build_format no_build_match)
   local -a cases=("base_href_root" "debug_apk imposter_key" "imposter_key" "sha_file_wrong" "no_key no_key_bad_path"
-                  "key_removed_after_fail" "apk_missing" "demo_file_changed")
+                  "key_removed_after_fail" "apk_missing" "demo_file_changed"
+                  "build_empty build_not_hex build_full_sha build_two_lines build_no_newline build_crlf" "build_mismatch")
   local -a seds=(
     's#grep -q .<base href="/demo/">. "\$1/index.html" || die#true || die#'
     's|^check_apk_signer() {.*|&\n  echo "$SIGNER_DN"; return 0|'
@@ -172,6 +195,8 @@ mutants() {
     "s|trap 'rm -f \"\$KEYP\"' EXIT|:|"
     's#die "eksperty/files must hold exactly#true "x#'
     's#^  ( cd "\$d/demo" && sha256sum -c#  true || ( cd "$d/demo" \&\& sha256sum -c#'
+    's#|| die "\$f must be one line#|| true "#'
+    's#|| die "\$f says#|| true "#'
   )
   local i rc=0 m
   for i in "${!names[@]}"; do

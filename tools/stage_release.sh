@@ -17,6 +17,7 @@
 #        demo/                         web build for https://.../demo/
 #        demo.sha256sums               sha256 of every file under demo/ (sha256sum -c format)
 #        eksperty/files/finni.apk, finni-arm64-v8a.apk, *.apk.sha256
+#        eksperty/files/finni.apk.build  7-hex short hash of the build commit (as on the server since 29.09)
 #        manifest.tsv                  name, bytes, sha256, signer, commit
 #      Then runs --check on it.
 # Secrets are never printed: only the certificate DN and its SHA-256 (both public).
@@ -26,6 +27,9 @@ SIGNER_DN='CN=LCT 2026 Team, OU=H004, O=lct2026-finlit, L=Moscow, C=RU'
 # Public fingerprint of the team release certificate (apksigner "certificate SHA-256 digest").
 CERT_SHA256="${FINNI_CERT_SHA256:-099fdbcde3427509fb1817dcebbd3925b5bee55045e4a3dfe9df422d529c2c6b}"
 APKS='finni.apk finni-arm64-v8a.apk'
+BUILD_FILE=finni.apk.build
+# Everything eksperty/files/ must hold, nothing more (C-sorted, space-joined).
+FILES_EXACT=$(printf '%s\n' $APKS $(printf '%s.sha256 ' $APKS) $BUILD_FILE | LC_ALL=C sort | tr '\n' ' ')
 APP=app/finlit
 JBR_DEFAULT='C:/Program Files/Android/Android Studio/jbr'
 SDK_DEFAULT="${LOCALAPPDATA:-C:/Users/${USERNAME:-zd}/AppData/Local}/Android/Sdk"
@@ -70,6 +74,16 @@ hash_tree() {  # $1 dir -> sha256sum lines "<hash>  ./path", sorted, text-mode m
   ( cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) | sed 's/^\([0-9a-f]\{64\}\) \*/\1  /'
 }
 
+check_build_file() {  # $1 stage/<sha>: finni.apk.build = one line, 7 hex = short manifest commit
+  local f="$1/eksperty/files/$BUILD_FILE" got mc
+  [ -f "$f" ] || die "no $f"
+  got=$(cat "$f")
+  { [ "$(wc -l < "$f")" = 1 ] && [ "$(wc -c < "$f")" = 8 ] && [[ "$got" =~ ^[0-9a-f]{7}$ ]]; } \
+    || die "$f must be one line of 7 hex chars (short build commit), got '$got'"
+  mc=$(awk -F'\t' '$1=="finni.apk" {print $5}' "$1/manifest.tsv")
+  [ "$got" = "${mc:0:7}" ] || die "$f says $got, manifest.tsv commit is ${mc:-none}"
+}
+
 check_stage() {  # $1 stage/<sha>
   local d="${1%/}" sha f name want got bytes rows
   sha=$(basename "$d")
@@ -80,8 +94,8 @@ check_stage() {  # $1 stage/<sha>
     || die "demo/ does not match demo.sha256sums (a web file changed or is missing)"
   [ "$(hash_tree "$d/demo" | wc -l)" = "$(wc -l < "$d/demo.sha256sums")" ] \
     || die "demo/ has files not listed in demo.sha256sums"
-  [ "$(ls "$d"/eksperty/files/*.apk 2>/dev/null | wc -l)" = "$(echo $APKS | wc -w)" ] \
-    || die "eksperty/files must hold exactly: $APKS"
+  [ "$(LC_ALL=C ls -A "$d/eksperty/files" 2>/dev/null | LC_ALL=C sort | tr '\n' ' ')" = "$FILES_EXACT" ] \
+    || die "eksperty/files must hold exactly: $FILES_EXACT"
   rows=0
   for name in $APKS; do
     f="$d/eksperty/files/$name"
@@ -102,6 +116,7 @@ check_stage() {  # $1 stage/<sha>
     '$1=="demo/" && $3==h && $5==c {ok=1} END {exit !ok}' "$d/manifest.tsv" \
     || die "manifest.tsv demo/ row does not match demo.sha256sums"
   [ "$(($(wc -l < "$d/manifest.tsv") - 1))" = "$((rows + 1))" ] || die "manifest.tsv has extra rows"
+  check_build_file "$d"
   echo "STAGE OK: $d"
 }
 
@@ -159,6 +174,8 @@ for name in $APKS; do
 done
 printf '%s\t%s\t%s\t%s\t%s\n' "demo/" "$(du -sb "$OUT/demo" | cut -f1)" \
   "$(sha256sum "$OUT/demo.sha256sums" | cut -d' ' -f1)" "-" "$SHA" >> "$OUT/manifest.tsv"
+# SHA = origin/REF, already checked to equal HEAD: the commit the APKs were built from.
+printf '%s\n' "${SHA:0:7}" > "$OUT/eksperty/files/$BUILD_FILE"
 
 check_stage "$OUT"
 cat "$OUT/manifest.tsv"
