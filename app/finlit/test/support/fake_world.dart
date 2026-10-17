@@ -1528,7 +1528,7 @@ class FakeWorld implements World {
 
   @override
   WorldResult completeJob(String jobId,
-      {String? variant, required double score}) {
+      {String? variant, required double score, String? choice}) {
     final BlockReason? block =
         canDo(WorldAction.job, id: jobId, variant: variant);
     if (block != null) return block.refusal;

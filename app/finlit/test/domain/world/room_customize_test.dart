@@ -158,8 +158,8 @@ void main() {
     final WorldGame w = first.world..startWeek();
     w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0);
     expect(w.buyRoomItem('room_toybox').ok, isTrue);
-    expect(w.buyRoomItem('room_sprout').ok, isFalse,
-        reason: 'денег на вторую нет — проверка нехватки на настоящем мире');
+    // Нехватка денег — в тесте выше: здесь она зависела бы от карманных
+    // профиля баланса (400 → 820 с b2eaa35).
     expect(w.placeRoomItem('room_toybox', 1, 3).ok, isTrue);
     expect(w.placeRoomItem('room_toybox', 2, 4).ok, isTrue); // передвинули
     await first.flush();

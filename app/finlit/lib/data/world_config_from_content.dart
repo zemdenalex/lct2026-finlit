@@ -28,6 +28,10 @@ import 'world_content.dart';
 WorldConfig worldConfigFromContent(WorldContent content) {
   final EconomyContent e = content.economy;
   final DayCycle dc = e.dayCycle;
+  // Профиль баланса (режим дней): монеты × pay_scale вверх до десятка — та
+  // же шкала у оплаты смен и у трат уроков, иначе урок стоит больше смены.
+  int coins(int n) =>
+      dc.enabled && dc.payScale != 1 ? ceilTens(n * dc.payScale) : n;
   // Масштаб ⚡ режима дней ([DayCycle.energyScale]); в режиме «неделя» — 1.
   final double s = dc.enabled ? dc.energyScale : 1;
 
@@ -107,7 +111,8 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           id: rate.id,
           variant: t.id.isEmpty ? null : t.id,
           title: t.id.isEmpty ? rate.name : '${rate.name} · ${t.name ?? t.id}',
-          pay: t.pay,
+          // Профиль баланса: оплата × pay_scale вверх до десятка (дни).
+          pay: coins(t.pay),
           energy: t.energy * s,
           needs: t.unlockedBy ?? rate.unlockedBy,
           moodKind: rate.moodKind,
@@ -261,7 +266,39 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     decayPerks: decayPerks,
     payPerks: payPerks,
     events: _events(content.events, s),
-    lessons: content.lessons,
+    lessons: <WorldLesson>[
+      for (final WorldLesson l in content.lessons) _scaledLesson(l, coins),
+    ],
+  );
+}
+
+/// Урок с монетами в масштабе профиля: трата × [coins], в текстах
+/// `{coins:N}` → [coins] от N (в «неделе» — само N). Числа без плейсхолдера
+/// не трогаются: у кассира арифметика сдачи (30, 100, 70) масштаб не пережила
+/// бы — после округления «сдача» перестала бы сходиться.
+WorldLesson _scaledLesson(WorldLesson l, int Function(int) coins) {
+  String text(String s) => s.replaceAllMapped(
+      RegExp(r'\{coins:(\d+)\}'), (Match m) => '${coins(int.parse(m[1]!))}');
+  return WorldLesson(
+    jobId: l.jobId,
+    topic: l.topic,
+    title: text(l.title),
+    situation: text(l.situation),
+    understood: text(l.understood),
+    word: l.word,
+    wordTerm: l.wordTerm,
+    choices: <WorldLessonChoice>[
+      for (final WorldLessonChoice c in l.choices)
+        WorldLessonChoice(
+          id: c.id,
+          label: text(c.label),
+          finni: text(c.finni),
+          goalShare: c.goalShare,
+          needShare: c.needShare,
+          spend: coins(c.spend),
+          happiness: c.happiness,
+        ),
+    ],
   );
 }
 

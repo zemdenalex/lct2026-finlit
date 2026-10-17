@@ -23,8 +23,18 @@ String _read(String f) =>
     File('${WorldContentLoader.base}/$f').readAsStringSync();
 int _envInt(String k, int d) => int.parse(Platform.environment[k] ?? '$d');
 
+/// SIM_PROFILE=soft|mid|strict — профиль баланса поверх файла.
+String _economy() {
+  final String? p = Platform.environment['SIM_PROFILE'];
+  if (p == null) return _read('economy.json');
+  final Map<String, Object?> e =
+      jsonDecode(_read('economy.json')) as Map<String, Object?>;
+  e['balance_profile'] = p;
+  return jsonEncode(e);
+}
+
 WorldConfig _config() => worldConfigFromContent(WorldContent.parse(
-      economy: _read('economy.json'),
+      economy: _economy(),
       jobs: _read('jobs.json'),
       events: _read('events.json'),
     ));
@@ -52,9 +62,13 @@ void _shift(WorldGame w, JobOffer o, math.Random rng) {
   // Ребёнок играет то хорошо, то средне: оценка 0,5–1.
   w.completeJob(o.jobId, variant: o.variant, score: 0.5 + rng.nextDouble() / 2);
   if (w.pendingLesson case final LessonOffer l) {
-    w.resolveLesson(l.choices
-        .firstWhere((LessonChoiceView c) => c.available,
-            orElse: () => l.choices.first)
+    // Урок — случайный доступный вариант (первый часто тратит 150 — при
+    // оплате смены ~140 это смещало бы итог).
+    final List<LessonChoiceView> av =
+        l.choices.where((LessonChoiceView c) => c.available).toList();
+    w.resolveLesson((av.isEmpty
+            ? l.choices
+            : av)[rng.nextInt(av.isEmpty ? l.choices.length : av.length)]
         .id);
   }
 }
@@ -64,17 +78,17 @@ void _eat(WorldGame w) {
   if (f != null && w.canDo(WorldAction.eat, id: f) == null) w.eat(f);
 }
 
+/// Выбор в событии — случайный среди доступных (ребёнок, а не оптимизатор:
+/// жадный выбор «больше монет» делал события главным доходом, ≈ 310 в неделю).
+math.Random _eventRng = math.Random(0);
+
 void _events(WorldGame w) {
   for (int i = 0; i < 3 && w.pendingEvent != null; i++) {
     final PendingEvent e = w.pendingEvent!;
     final List<PendingEventChoice> av =
         e.choices.where((PendingEventChoice c) => c.available).toList();
     if (av.isEmpty) return;
-    // Бесплатный и спокойный вариант, если есть.
-    av.sort((PendingEventChoice a, PendingEventChoice b) =>
-        (b.preview.coins + b.preview.goal)
-            .compareTo(a.preview.coins + a.preview.goal));
-    w.resolveEvent(av.first.id);
+    w.resolveEvent(av[_eventRng.nextInt(av.length)].id);
   }
 }
 
@@ -123,6 +137,24 @@ class Stats {
   final List<int> bills = <int>[];
   double bedEnergySum = 0;
   int bedN = 0;
+  // По прогону: день, когда «можно купить» рыбку (400) и собаку (3200) —
+  // копилка + кошелёк дошли до цены или питомец уже куплен.
+  int runDay = 0;
+  int? reachFish;
+  int? reachDog;
+  final List<int?> daysFish = <int?>[];
+  final List<int?> daysDog = <int?>[];
+  int shiftIncome = 0;
+  int eventMoney = 0;
+  int familyMoney = 0;
+
+  static Object? _median(List<int?> xs) {
+    final List<int> got = xs.whereType<int>().toList()..sort();
+    return <String, Object?>{
+      'reached_share': got.length / xs.length,
+      'median_days': got.isEmpty ? null : got[got.length ~/ 2],
+    };
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{
         'runs': runs,
@@ -145,6 +177,11 @@ class Stats {
         'week1_earned_avg': week1Earned.isEmpty
             ? 0
             : week1Earned.reduce((int a, int b) => a + b) / week1Earned.length,
+        'shift_income_per_week': weeks == 0 ? 0 : shiftIncome / weeks,
+        'event_money_per_week': weeks == 0 ? 0 : eventMoney / weeks,
+        'family_money_per_week': weeks == 0 ? 0 : familyMoney / weeks,
+        'days_to_fish_400': _median(daysFish),
+        'days_to_dog_3200': _median(daysDog),
         'bill_avg': bills.isEmpty
             ? 0
             : bills.reduce((int a, int b) => a + b) / bills.length,
@@ -153,6 +190,14 @@ class Stats {
 
 void _morningStats(WorldGame w, Stats st, int prevHappy) {
   final ResourceSnapshot s = w.snapshot;
+  st.runDay++;
+  final int worth = s.goal + s.free + s.want;
+  if (st.reachFish == null && (worth >= 400 || s.owned.contains('pet_fish'))) {
+    st.reachFish = st.runDay;
+  }
+  if (st.reachDog == null && (worth >= 3200 || s.owned.contains('pet_dog'))) {
+    st.reachDog = st.runDay;
+  }
   if (s.hungry) st.hungryMornings++;
   st.minHappy = math.min(st.minHappy, s.happiness);
   st.maxHappy = math.max(st.maxHappy, s.happiness);
@@ -162,8 +207,12 @@ void _morningStats(WorldGame w, Stats st, int prevHappy) {
 
 void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   final math.Random rng = math.Random(seed);
+  _eventRng = math.Random(seed * 31 + 7);
   final WorldGame w = WorldGame(config: cfg);
   st.runs++;
+  st.runDay = 0;
+  st.reachFish = null;
+  st.reachDog = null;
   if (name == 'correct') {
     final WorldAutopilot ap = WorldAutopilot(w);
     int lastKey = -1;
@@ -178,7 +227,12 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
         lastKey = key;
       }
       if (w.pendingLesson case final LessonOffer l) {
-        w.resolveLesson(l.choices.first.id);
+        final List<LessonChoiceView> av =
+            l.choices.where((LessonChoiceView c) => c.available).toList();
+        w.resolveLesson((av.isEmpty
+                ? l.choices
+                : av)[rng.nextInt(av.isEmpty ? l.choices.length : av.length)]
+            .id);
         continue;
       }
       if (w.phase == WeekPhase.review &&
@@ -245,7 +299,29 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
       today++;
     }
   }
+  if (Platform.environment['SIM_DUMP'] == name) {
+    for (final WorldEntry e in w.journal) {
+      if (e.weekNo > 2) break;
+      final int money = e.need + e.want + e.goal + e.free + e.unallocated;
+      if (money != 0) {
+        stdout.writeln('DUMP w${e.weekNo} ${e.kind.name} ${e.reasonCode} '
+            'need ${e.need} want ${e.want} goal ${e.goal} free ${e.free} '
+            'un ${e.unallocated}');
+      }
+    }
+  }
   st.weeks += w.weekHistory.length;
+  st.daysFish.add(st.reachFish);
+  st.daysDog.add(st.reachDog);
+  for (final WorldEntry e in w.journal) {
+    if (e.kind == WorldLedgerKind.jobPayout) st.shiftIncome += e.free;
+    if (e.kind == WorldLedgerKind.eventChoice) {
+      st.eventMoney += e.need + e.want + e.goal + e.free;
+    }
+    if (e.kind == WorldLedgerKind.familyHelp) {
+      st.familyMoney += e.need + e.want + e.goal + e.free;
+    }
+  }
   st.familyWeeks += <int>{
     for (final WorldEntry e in w.journal)
       if (e.kind == WorldLedgerKind.familyHelp) e.weekNo,
@@ -268,6 +344,7 @@ void main() {
         'days': cfg.daysPerWeek,
         'energy_max': cfg.energyMax,
         'pocket': cfg.pocketMoney,
+        'profile': Platform.environment['SIM_PROFILE'],
         'seeds': seeds,
         'weeks': weeks,
       },

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
+import 'package:finlit/domain/ledger/ledger_entry.dart' show LedgerKind;
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_entry.dart';
@@ -311,5 +312,18 @@ void main() {
     final WorldResult r = w.sleep();
     expect(r.reasonCode, startsWith('sleep.'));
     expect(w.phase, WeekPhase.review);
+  });
+
+  // Защищает (front2 17.10): в режиме дней «польза домашней еды» не уходит
+  // на следующую неделю — вечерняя еда уже дала сытость, утро даёт сон по
+  // таблице. Было: ⚡ блюда × несъеденные приёмы (до +7) в первое утро.
+  // Уронит: foodEnergyNext снова считается по приёмам в днях.
+  test('дни: домашняя еда не переносит ⚡ на следующую неделю', () {
+    final WorldGame w = living(shipped);
+    expect(sleepWeek(w).ok, isTrue);
+    ok(w.payBills());
+    final WorldEntry closed = w.journal
+        .lastWhere((WorldEntry e) => e.kind == LedgerKind.periodClosed);
+    expect(closed.args['foodEnergyNext'], 0.0);
   });
 }

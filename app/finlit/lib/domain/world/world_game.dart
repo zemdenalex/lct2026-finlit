@@ -344,7 +344,9 @@ class WorldGame implements World {
     if (_state.mealsToday > 0 || _state.mealsLeft == 0) return 0;
     final WorldFood? f = config.food(_state.foodId);
     if (f == null) return 0;
-    return dc.mealBase + (dc.mealPerEnergy * f.energyNow).round();
+    return ((dc.mealBase + (dc.mealPerEnergy * f.energyNow).round()) *
+            dc.homeMealShare)
+        .round();
   }
 
   /// День кончился, неделя идёт: новое утро той же недели.
@@ -491,6 +493,7 @@ class WorldGame implements World {
       goodHappiness: config.goodShiftHappiness,
       lockedReason: locked,
       blockReason: _jobBlock(locked, left, energyCost),
+      choice: _shiftChoice(job),
     );
   }
 
@@ -806,7 +809,11 @@ class WorldGame implements World {
     }
   }
 
-  int _pocketShare(double x) => (config.pocketMoney * x).round();
+  int _pocketShare(double x) => ((config.dayCycle.enabled
+              ? config.dayCycle.eventMoneyBase ?? config.pocketMoney
+              : config.pocketMoney) *
+          x)
+      .round();
 
   /// Перемешивание зерна (финализатор murmur3): соседние номера записей
   /// дают несвязанные зёрна.
@@ -841,6 +848,31 @@ class WorldGame implements World {
       if (r < 0) return l;
     }
     return pool.last;
+  }
+
+  /// Мини-решение смены [job] или null. Детерминировано: зерно — длина
+  /// журнала и id работы, поэтому карточка и `completeJob` (он берёт
+  /// карточку до `_dayPassed`) видят один вопрос, а разные работы в один день
+  /// — разные вопросы. Хеш свой: `String.hashCode` между запусками не обещан.
+  ShiftChoice? _shiftChoice(WorldJob job) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || dc.shiftChoiceChance <= 0) return null;
+    final List<ShiftChoice> pool =
+        dc.shiftChoices.where((ShiftChoice q) => q.work == job.id).toList();
+    if (pool.isEmpty) return null;
+    final math.Random rng =
+        math.Random(_mix32(_journal.length * 131 + _stableHash(job.id)));
+    if (rng.nextDouble() >= dc.shiftChoiceChance) return null;
+    return pool[rng.nextInt(pool.length)];
+  }
+
+  /// FNV-1a по кодам символов: одинаков на всех платформах и запусках.
+  static int _stableHash(String s) {
+    int h = 0x811c9dc5;
+    for (final int c in s.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return h;
   }
 
   int _eventBuyPrice(EventEffects f) =>
@@ -1763,11 +1795,20 @@ class WorldGame implements World {
 
   @override
   WorldResult completeJob(String jobId,
-      {String? variant, required double score}) {
+      {String? variant, required double score, String? choice}) {
     final BlockReason? block =
         canDo(WorldAction.job, id: jobId, variant: variant);
     if (block != null) return block.refusal;
     final JobOffer o = _offerFor(config.job(jobId, variant)!);
+    // Мини-решение: вопрос — с карточки до `_dayPassed` (тот же журнал, что
+    // видел ребёнок). Вопроса нет — choice не учитывается.
+    final ShiftChoice? q = choice == null ? null : o.choice;
+    final ShiftChoiceOption? opt = q?.option(choice!);
+    if (q != null && opt == null) {
+      return const BlockReason('job.choice_unknown',
+              'Вопрос в этой смене уже другой — открой смену заново.')
+          .refusal;
+    }
     final int happinessBefore = _state.happiness;
     _dayPassed();
     // P1: хорошая смена — бонус (P6), +1 опыт и чуть дороже: сверх карточки
@@ -1783,17 +1824,27 @@ class WorldGame implements World {
     final ShiftLuck? luck = _shiftLuck(jobId);
     // Везение: оплата × pay_x вверх до монеты, ⚡ назад — не больше потраченного.
     final int luckPay = luck == null ? 0 : ceilPay(o.pay * luck.payX) - o.pay;
-    final int pay = o.pay + bonus + luckPay;
-    final double spent = roundEnergy(
-        math.max(0.0, o.energyCost + extra - (luck?.energyBack ?? 0)));
+    // Вариант мини-решения: оплата × pay_x вверх до монеты, ⚡ сверх цены —
+    // не больше, чем осталось после смены.
+    final int choicePay = opt == null ? 0 : ceilPay(o.pay * opt.payX) - o.pay;
+    final int pay = o.pay + bonus + luckPay + choicePay;
+    final double base =
+        math.max(0.0, o.energyCost + extra - (luck?.energyBack ?? 0));
+    final double choiceEnergy = opt == null
+        ? 0.0
+        : opt.energy <= 0
+            ? opt.energy
+            : math.min(opt.energy, math.max(0.0, _state.energy - base));
+    final double spent = roundEnergy(math.max(0.0, base + choiceEnergy));
     final WorldJob job = config.job(jobId, variant)!;
     // Тип работы (DEN-18): финансы Финни нравятся — интересная финансовая
     // радует, нудная огорчает, нудная без финансов — сильно.
     final MoodKind? mood = config.dayCycle.enabled && job.moodKind != null
         ? config.dayCycle.moodKinds[job.moodKind]
         : null;
-    final int dh =
-        _happinessDelta((good ? o.goodHappiness : 0) + (mood?.happiness ?? 0));
+    final int dh = _happinessDelta((good ? o.goodHappiness : 0) +
+        (mood?.happiness ?? 0) +
+        (opt?.happiness ?? 0));
     final Map<String, Object?> args = <String, Object?>{
       'jobId': jobId,
       if (variant != null) 'variant': variant,
@@ -1816,6 +1867,9 @@ class WorldGame implements World {
           if (mood != null) 'mood': job.moodKind,
           if (luck != null) 'luck': luck.id,
           if (luckPay != 0) 'luckPay': luckPay,
+          if (opt != null) 'choice': q!.id,
+          if (opt != null) 'choiceOption': opt.id,
+          if (choicePay != 0) 'choicePay': choicePay,
           if (credit != null) 'tool': credit.tool,
           if (credit != null) 'premium': credit.premium,
         });
@@ -1833,7 +1887,12 @@ class WorldGame implements World {
     final String lucky = luck == null || config.dayCycle.explainUi
         ? ''
         : ' ${luck.text}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
+    // Ответ на мини-решение: при explain_ui его рисует экран (args.choice).
+    final String chosen = opt == null || config.dayCycle.explainUi
+        ? ''
+        : ' ${opt.label}${choicePay > 0 ? ': +$choicePay' : choicePay < 0 ? ': $choicePay' : ''}.';
     final String tail = lucky +
+        chosen +
         (mood == null ? '' : ' ${mood.text}') +
         paidBack +
         _afterEnergySpent();
@@ -2374,8 +2433,13 @@ class WorldGame implements World {
           'fromGoal': withdrawn,
           'fromFamily': family,
           'downgraded': bills.downgraded,
-          'foodEnergyNext':
-              roundEnergy((bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
+          // Режим дней: домашняя еда уже съедена вечерами (сытость), а ⚡
+          // утра даёт сон по таблице — польза не переносится на неделю
+          // вперёд (иначе до +7 ⚡ в первое утро; front2 17.10).
+          'foodEnergyNext': config.dayCycle.enabled
+              ? 0.0
+              : roundEnergy(
+                  (bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
         });
     final bool grew = _state.stage != stageBefore;
     if (grew) {

@@ -678,7 +678,7 @@ class WorldContent {
     String? roomItems,
   }) {
     final EconomyContent eco = _parseEconomy(
-      _Node.root('economy.json', economy),
+      _Node.root('economy.json', applyBalanceProfile(economy)),
     );
     final Map<String, JobGameContent> games = _parseJobs(
       _Node.root('jobs.json', jobs),
@@ -1490,6 +1490,40 @@ int? _limit(_Node n, String key) {
   return v.value == null ? kNoShiftLimit : v.integer;
 }
 
+/// Профиль баланса (finni по решению Дениса «продумать экономику заново»,
+/// 17.10): `balance_profile` выбирает один из `balance_profiles`, и его
+/// значения поверх файла — словари сливаются, числа и строки заменяются.
+/// Нет `balance_profile` или режим «неделя» (`days_per_week` ≤ 1) — файл
+/// как есть. Неизвестный профиль — ошибка.
+String applyBalanceProfile(String economyJson) {
+  final Object? root = jsonDecode(economyJson);
+  if (root is! Map<String, Object?>) return economyJson;
+  final Object? name = root['balance_profile'];
+  if (name == null) return economyJson;
+  // Профили — для экономики дней; запасной режим «неделя» — как сдано.
+  final Object? dc = root['day_cycle'];
+  final Object? days = dc is Map<String, Object?> ? dc['days_per_week'] : null;
+  if (days is! num || days <= 1) return economyJson;
+  final Object? all = root['balance_profiles'];
+  final Object? patch = all is Map<String, Object?> ? all[name] : null;
+  if (patch is! Map<String, Object?>) {
+    throw WorldContentError(
+        'economy.json', 'balance_profile', 'нет профиля «$name»');
+  }
+  Map<String, Object?> merge(Map<String, Object?> a, Map<String, Object?> b) {
+    final Map<String, Object?> out = <String, Object?>{...a};
+    b.forEach((String k, Object? v) {
+      final Object? old = out[k];
+      out[k] = old is Map<String, Object?> && v is Map<String, Object?>
+          ? merge(old, v)
+          : v;
+    });
+    return out;
+  }
+
+  return jsonEncode(merge(root, patch));
+}
+
 /// `day_cycle`: нет раздела — прежняя неделя (`days_per_week` 1).
 DayCycle _dayCycle(_Node? n) {
   if (n == null) return const DayCycle();
@@ -1512,6 +1546,9 @@ DayCycle _dayCycle(_Node? n) {
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
+    payScale: x('pay_scale', d.payScale),
+    homeMealShare: x('home_meal_satiety_share', d.homeMealShare),
+    eventMoneyBase: n.opt('event_money_base')?.integer,
     homeMealDaily: n.opt('home_meal_daily')?.boolean ?? d.homeMealDaily,
     maxShiftsPerDay: n.opt('max_shifts_per_day')?.integer,
     maxEventsPerDay: n.opt('max_events_per_day')?.integer,
@@ -1557,8 +1594,42 @@ DayCycle _dayCycle(_Node? n) {
                 (s.opt('energy_back')?.number ?? 0) * x('energy_scale', 1),
           ),
     ],
+    shiftChoiceChance: n.opt('shift_choices')?.opt('chance')?.number ?? 0,
+    shiftChoices: <ShiftChoice>[
+      if (n.opt('shift_choices')?.opt('items') case final _Node list)
+        for (final _Node q in list.items) _shiftChoice(q, x('energy_scale', 1)),
+    ],
     eventsPerWeek: n.opt('events_per_week')?.integer,
     eventEachMorning: n.opt('event_each_morning')?.boolean ?? false,
+  );
+}
+
+/// `day_cycle.shift_choices.items[]`: вопрос и 2–3 варианта с разными id.
+/// ⚡ варианта — до масштаба: × [energyScale].
+ShiftChoice _shiftChoice(_Node q, double energyScale) {
+  final List<_Node> os = q['options'].items;
+  if (os.length < 2 || os.length > 3) {
+    q['options'].fail('нужно 2–3 варианта, а их ${os.length}');
+  }
+  final List<ShiftChoiceOption> options = <ShiftChoiceOption>[
+    for (final _Node o in os)
+      ShiftChoiceOption(
+        id: o['id'].string,
+        label: o['label'].string,
+        payX: o.opt('pay_x')?.number ?? 1,
+        energy: (o.opt('energy')?.number ?? 0) * energyScale,
+        happiness: o.opt('happiness')?.integer ?? 0,
+      ),
+  ];
+  if (options.map((ShiftChoiceOption o) => o.id).toSet().length !=
+      options.length) {
+    q['options'].fail('id вариантов повторяются');
+  }
+  return ShiftChoice(
+    id: q['id'].string,
+    work: q['work'].string,
+    question: q['question'].string,
+    options: options,
   );
 }
 

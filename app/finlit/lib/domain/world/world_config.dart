@@ -13,8 +13,8 @@ library;
 import 'dart:math' as math;
 
 import 'achievements.dart';
+import 'contract.dart' show ShiftChoice, WorldStage;
 import 'room_grid.dart';
-import 'contract.dart' show WorldStage;
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -314,6 +314,10 @@ double experiencePayMult(
 /// каждый пункт опыта был виден сразу.
 int ceilPay(double pay) => (pay - 1e-9).ceil();
 
+/// Вверх до десятка: суммы × `day_cycle.pay_scale` (оплата смен, траты
+/// уроков) — 67,5 → 70, ровные 90 остаются 90.
+int ceilTens(double x) => (x / 10 - 1e-9).ceil() * 10;
+
 /// Везение или невезение на смене (Денис, DEN-23, 17.10): «плохой клиент»,
 /// «чистый код», «отпустили пораньше». Сценарий выпадает с вероятностью
 /// [DayCycle.luckChance], среди сценариев работы — по [weight]. Оплата ×
@@ -378,15 +382,25 @@ class DayCycle {
     this.moodRevert = 0,
     this.luckChance = 0,
     this.luck = const <ShiftLuck>[],
+    this.shiftChoiceChance = 0,
+    this.shiftChoices = const <ShiftChoice>[],
     this.eventsPerWeek,
     this.eventEachMorning = false,
     this.explainUi = false,
+    this.payScale = 1,
+    this.homeMealShare = 1,
+    this.eventMoneyBase,
   });
 
   /// Вероятность сценария везения/невезения на смене; 0 — выключено.
   /// Возврат ⚡ в [luck] — уже в единицах цен (× `energy_scale` при разборе).
   final double luckChance;
   final List<ShiftLuck> luck;
+
+  /// Вероятность мини-решения на смене ([ShiftChoice]); 0 — выключено.
+  /// ⚡ вариантов — уже в единицах цен (× `energy_scale` при разборе).
+  final double shiftChoiceChance;
+  final List<ShiftChoice> shiftChoices;
 
   /// Событий за неделю не больше (режим дней; DEN-23 «побольше»); `null` —
   /// общий предел [WorldConfig.eventsPerWeekMax].
@@ -401,6 +415,19 @@ class DayCycle {
   /// ключа — выключено. Домен читает его в одном месте: при включённом
   /// флаге строку везения показывает экран, и в `reason` она не дублируется.
   final bool explainUi;
+
+  /// Масштаб оплаты смен в режиме дней (профиль баланса): база смены ×
+  /// [payScale], вверх до десятка — смен в 7 днях вдвое-втрое больше.
+  final double payScale;
+
+  /// Какую долю сытости блюда даёт вечерняя еда дома (1 — всю; в строгом
+  /// профиле меньше — голод достижим, если не есть самому).
+  final double homeMealShare;
+
+  /// База денежных эффектов событий (доли «карманных» в events.json) в
+  /// режиме дней; `null` — сами карманные. Профиль баланса меняет карманные,
+  /// а суммы событий остаются такими, как их писали (400).
+  final int? eventMoneyBase;
 
   /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
   final Map<String, MoodKind> moodKinds;
