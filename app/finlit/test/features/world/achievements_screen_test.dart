@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/achievements/achievements_screen.dart';
@@ -20,6 +22,17 @@ void main() {
     ok(w.plan(needs: 250, wants: 50, goal: 100));
     ok(w.completeJob('gardener', score: 1));
     return w;
+  }
+
+  // Первая смена после первого сна: награда `first_shift` выдана на дне 2.
+  WorldGame dayWorldWithFirstShift() {
+    final WorldGame d = contentDayWorld();
+    ok(d.startWeek());
+    ok(d.plan(needs: 0, wants: 0, goal: 0));
+    ok(d.sleep());
+    final JobOffer o = d.jobBoard.firstWhere((JobOffer j) => !j.blocked);
+    ok(d.completeJob(o.jobId, variant: o.variant, score: 1));
+    return d;
   }
 
   AchievementView view(World w, String id) =>
@@ -45,21 +58,6 @@ void main() {
         'Получено на неделе ${done.earnedWeek}',
       );
       expect(AchievementsScreen.earnedLine(view(w, 'own_pet')), isNull);
-    });
-
-    test('в режиме дней в подписи день и неделя', () {
-      final WorldGame d = contentDayWorld();
-      ok(d.startWeek());
-      ok(d.plan(needs: 0, wants: 0, goal: 0));
-      ok(d.sleep());
-      final JobOffer o = d.jobBoard.firstWhere((JobOffer j) => !j.blocked);
-      ok(d.completeJob(o.jobId, variant: o.variant, score: 1));
-      final AchievementView done = view(d, 'first_shift');
-      expect(done.earnedDay, 2);
-      expect(
-        AchievementsScreen.earnedLine(done),
-        'Получено: день 2 недели ${done.earnedWeek}',
-      );
     });
   });
 
@@ -114,6 +112,46 @@ void main() {
       inTile('streak_no_family_3', find.textContaining('Получено на неделе')),
       findsNothing,
     );
+  });
+
+  group('день выдачи на экране', () {
+    Finder firstShiftCaption(String text) => find.descendant(
+          of: find.byKey(const ValueKey<String>('achievements:first_shift')),
+          matching: find.text(text),
+        );
+
+    testWidgets('запись с args.day: день и неделя', (
+      WidgetTester tester,
+    ) async {
+      final WorldGame d = dayWorldWithFirstShift();
+      final AchievementView done = view(d, 'first_shift');
+      expect(done.earnedDay, 2);
+      await pumpWorldScreen(tester, const AchievementsScreen(), world: d);
+      expect(
+        firstShiftCaption('Получено: день 2 недели ${done.earnedWeek}'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('запись без args.day: только неделя', (
+      WidgetTester tester,
+    ) async {
+      final WorldGame d = dayWorldWithFirstShift();
+      final List<Object?> json =
+          jsonDecode(jsonEncode(d.toJson())) as List<Object?>;
+      for (final Object? e in json) {
+        final Object? args = (e! as Map<String, Object?>)['args'];
+        if (args is Map<String, Object?>) args.remove('day');
+      }
+      final WorldGame old = WorldGame.fromJson(json, config: d.config);
+      final AchievementView done = view(old, 'first_shift');
+      expect(done.earnedDay, isNull);
+      await pumpWorldScreen(tester, const AchievementsScreen(), world: old);
+      expect(
+        firstShiftCaption('Получено на неделе ${done.earnedWeek}'),
+        findsOneWidget,
+      );
+    });
   });
 
   group('вход из «Прогресса»', () {
