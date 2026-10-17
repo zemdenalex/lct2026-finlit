@@ -33,6 +33,7 @@ class WorldContentLoader {
         economy: await read('$base/economy.json'),
         jobs: await read('$base/jobs.json'),
         events: await read('$base/events.json'),
+        roomItems: await read('$base/room_items.json'),
       );
 }
 
@@ -418,6 +419,7 @@ class EconomyContent {
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
+    this.shiftChoicesUi = false,
     this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
@@ -501,6 +503,11 @@ class EconomyContent {
 
   /// `day_cycle` (необязательный раздел): день по энергии и сытость.
   final DayCycle dayCycle;
+
+  /// `day_cycle.shift_choices_ui`: экран смены показывает мини-решение
+  /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
+  /// задаёт и без него. Нет ключа — false (экран как раньше).
+  final bool shiftChoicesUi;
 
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
@@ -644,9 +651,14 @@ class WorldContent {
     required this.events,
     this.university = UniversityContent.empty,
     this.lessons = const <WorldLesson>[],
+    this.room = RoomCatalog.empty,
   });
 
   final EconomyContent economy;
+
+  /// Кастомизация комнаты: `room_items.json` и флаг `economy.json →
+  /// room.customize`. Нет файла — вещей нет.
+  final RoomCatalog room;
   final Map<String, JobGameContent> jobs;
   final List<WorldEvent> events;
 
@@ -663,11 +675,13 @@ class WorldContent {
           e.key: e.value.data,
       };
 
-  /// Разбирает три файла. Бросает [WorldContentError] с путём до поля.
+  /// Разбирает файлы мира. Бросает [WorldContentError] с путём до поля.
+  /// [roomItems] — `room_items.json`; null — вещей комнаты нет.
   static WorldContent parse({
     required String economy,
     required String jobs,
     required String events,
+    String? roomItems,
   }) {
     final EconomyContent eco = _parseEconomy(
       _Node.root('economy.json', applyBalanceProfile(economy)),
@@ -685,8 +699,79 @@ class WorldContent {
       events: evs,
       university: _parseUniversity(_Node.root('jobs.json', jobs)),
       lessons: _parseLessons(_Node.root('jobs.json', jobs), eco),
+      room: _parseRoom(
+        roomItems == null ? null : _Node.root('room_items.json', roomItems),
+        enabled: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('customize')
+                ?.boolean ??
+            false,
+        eventBadge: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('event_badge')
+                ?.boolean ??
+            false,
+      ),
     );
   }
+}
+
+/// `room_items.json`: сетка комнаты и вещи для неё. Ошибка — с путём.
+RoomCatalog _parseRoom(_Node? r,
+    {required bool enabled, bool eventBadge = false}) {
+  if (r == null) return RoomCatalog(enabled: enabled, eventBadge: eventBadge);
+  final _Node g = r['grid'];
+  final int cols = g['cols'].integer, rows = g['rows'].integer;
+  final _Node cells = g['cells'];
+  final List<String> map = cells.strings;
+  if (map.length != rows) {
+    throw WorldContentError(
+        'room_items.json', 'grid.cells', 'рядов ${map.length}, а rows $rows');
+  }
+  for (int y = 0; y < map.length; y++) {
+    if (map[y].length != cols || !RegExp(r'^[fwt.]*$').hasMatch(map[y])) {
+      throw WorldContentError('room_items.json', 'grid.cells[$y]',
+          'нужно $cols букв из f, w, t, «.»: «${map[y]}»');
+    }
+  }
+  final List<RoomItemSpec> items = <RoomItemSpec>[];
+  final List<_Node> list = r['items'].items;
+  for (int i = 0; i < list.length; i++) {
+    final _Node o = list[i];
+    final String slotName = o['slot_type'].string;
+    final RoomSlotType slot = RoomSlotType.byName(slotName) ??
+        (throw WorldContentError('room_items.json', 'items[$i].slot_type',
+            'неизвестное место «$slotName» (floor, wall, table)'));
+    final int w = o['size_cells']['w'].integer,
+        h = o['size_cells']['h'].integer;
+    if (w < 1 || h < 1 || w > cols || h > rows) {
+      throw WorldContentError('room_items.json', 'items[$i].size_cells',
+          '$w × $h не встаёт в сетку $cols × $rows');
+    }
+    items.add(RoomItemSpec(
+      id: o['id'].string,
+      name: o['name'].string,
+      w: w,
+      h: h,
+      price: o['price'].integer,
+      sprite: o['sprite'].string,
+      slot: slot,
+    ));
+  }
+  return RoomCatalog(
+    enabled: enabled,
+    eventBadge: eventBadge,
+    happinessOnce: r.opt('happiness_once')?.integer ?? 0,
+    grid: RoomGrid(
+      cols: cols,
+      rows: rows,
+      originX: g['origin']['x'].number,
+      originY: g['origin']['y'].number,
+      cell: g['cell'].number,
+      map: map,
+    ),
+    items: items,
+  );
 }
 
 EconomyContent _parseEconomy(_Node r) {
@@ -978,6 +1063,8 @@ EconomyContent _parseEconomy(_Node r) {
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     dayCycle: _dayCycle(r.opt('day_cycle')),
+    shiftChoicesUi:
+        r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
     achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
@@ -1547,6 +1634,7 @@ ShiftChoice _shiftChoice(_Node q, double energyScale) {
         payX: o.opt('pay_x')?.number ?? 1,
         energy: (o.opt('energy')?.number ?? 0) * energyScale,
         happiness: o.opt('happiness')?.integer ?? 0,
+        effectHint: o.opt('effect_hint')?.string,
       ),
   ];
   if (options.map((ShiftChoiceOption o) => o.id).toSet().length !=

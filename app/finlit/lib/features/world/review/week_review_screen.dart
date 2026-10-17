@@ -53,8 +53,8 @@ class WeekReviewScreen extends StatefulWidget {
       }
       if (home == null || i.price < home.price) home = i;
     }
-    if (home == null) return '➡️ Очков хватает — можно переезжать';
-    return '➡️ Очков хватает — можно переезжать: ${home.title}, залог '
+    if (home == null) return '➡️ Звёзд хватает — можно переезжать';
+    return '➡️ Звёзд хватает — можно переезжать: ${home.title}, цена '
         '${home.price}. '
         '${now.goal >= home.price ? 'В копилке хватает.' : 'В копилке ${now.goal} из ${home.price}.'}';
   }
@@ -232,7 +232,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             SizedBox(width: Gap.sm),
             Expanded(
               child: Text(
-                  'После счетов здесь будут план против факта и очки роста.',
+                  'После счетов здесь будут план против факта и звёзды.',
                   style: TextStyle(fontSize: 16, color: WorldColors.textSoft)),
             ),
           ],
@@ -272,8 +272,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       icon: Icons.event_note_rounded,
       tone: _Tone.info,
       title: 'Итоги пока рано',
-      text: 'Итоги будут, когда неделя кончится: нажми «Спать» дома или '
-          'потрать все ⚡.',
+      text: 'Итоги будут в конце недели — после «Спать» в последний '
+          'её день.',
     );
 
     final Widget content;
@@ -418,8 +418,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             key: ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,
             tone: _Tone.info,
-            title: 'Финни лёг спать',
-            text: 'Ты сам закрыл неделю. Если ⚡ осталось, Финни выспался.'),
+            title: 'Ночь прошла',
+            text: 'Неделя закончилась. Если силы остались, сон был ещё лучше.'),
         null => const _Box(
             key: ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,
@@ -494,7 +494,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     final int short = _short;
     final WorldResult? r = _bills;
     const Widget familyNote = Text(
-        'Если семья поможет, Финни станет грустнее и без очка роста за '
+        'Если семья поможет, Финни станет грустнее и без звезды за '
         'счета.',
         style: TextStyle(fontSize: 16, color: WorldColors.textSoft));
     if (_paidOnOpen) {
@@ -517,7 +517,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         title: 'Счета недели: $weekBill 💰',
         text: '${eatenAtHomePrice > 0 ? 'Еду на $eatenAtHomePrice Финни поел '
                 'сам — она уже оплачена. Осталось $bill: ' : 'Из них '}'
-            '${billPartsText(_billParts)}. Своих монет было $money 💰'
+            '${billPartsText(_billParts)}. Своих было $money 💰'
             '${short > 0 ? ' — не хватает $short.' : ' — хватает.'}',
       ),
       const SizedBox(height: Gap.sm),
@@ -560,9 +560,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       tone: _Tone.info,
       title: 'План и на деле',
       lines: <String>[
-        _paidOnOpen
-            ? '🐷 В копилке: ${now.goal}'
-            : '🐷 Копилка: было ${_before.goal} → стало ${now.goal}',
+        _piggyLine(now, w),
         _paidOnOpen
             ? '😊 Настроение: ${now.happiness}'
             : '😊 Настроение: было ${_before.happiness} → '
@@ -592,6 +590,29 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     );
   }
 
+  /// Копилка в итогах. «Было → стало» — только когда итоги её изменили
+  /// (взяли на счета); иначе «было 0 → стало 0» ничего не говорит. Цель,
+  /// купленная на неделе, названа с ценой: иначе пустая копилка после
+  /// покупки выглядит как пропажа (проход демо 16.10).
+  String _piggyLine(ResourceSnapshot now, WeekPlanFact? w) {
+    final List<String> bought = <String>[
+      for (final String title in w?.goalsReached ?? const <String>[])
+        _boughtGoal(title, w!.purchases),
+    ];
+    final String tail = bought.isEmpty ? '' : ' — ${bought.join(', ')}';
+    if (_paidOnOpen || _before.goal == now.goal) {
+      return '🐷 В копилке: ${now.goal}$tail';
+    }
+    return '🐷 Копилка: было ${_before.goal} → стало ${now.goal}$tail';
+  }
+
+  static String _boughtGoal(String title, List<WeekItem> purchases) {
+    for (final WeekItem p in purchases) {
+      if (p.title == title) return 'купили цель «$title» за ${p.amount} 💰';
+    }
+    return 'купили цель «$title»';
+  }
+
   Widget _growthBox(ResourceSnapshot now, World world) {
     final int gained = now.growthPoints - _before.growthPoints;
     final String? move = WeekReviewScreen.moveLine(now, world.catalog);
@@ -600,12 +621,12 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       key: const ValueKey<String>('review:growth'),
       icon: Icons.star_rounded,
       tone: _Tone.ok,
-      title: _paidOnOpen ? 'Очки роста' : 'Очки роста: +$gained за неделю',
+      title: _paidOnOpen ? 'Звёзды' : 'Звёзды: +$gained за неделю',
       lines: <String>[
         '⭐ Всего: ${now.growthPoints}',
         '🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'
             '${moved ? ' — переезд!' : ''}',
-        move ?? '🏁 Это последняя стадия.',
+        move ?? '🏁 Дальше переездов нет.',
       ],
     );
   }

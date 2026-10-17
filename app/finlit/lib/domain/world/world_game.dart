@@ -5,6 +5,7 @@ import '../phrases.dart';
 import 'contract.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
+import 'skin_id.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -369,12 +370,12 @@ class WorldGame implements World {
     // DEN-23: событие — до одного в день, каждое утро (если есть подходящее).
     if (config.dayCycle.eventEachMorning) _maybeShowEvent(weekOpening: true);
     final String hungry =
-        m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
+        m.hungry ? ' От голода сил меньше — еда поможет.' : '';
     return WorldResult(
       ok: true,
       reasonCode: 'day.next',
       reason: 'Наступило утро — день $next из ${config.daysPerWeek}. '
-          'Финни выспался: ⚡ ${energyShown(m.energy)}.$hungry',
+          'Силы после сна: ${energyShown(m.energy)}.$hungry',
       energy: de,
       happiness: m.happiness,
     );
@@ -1416,6 +1417,8 @@ class WorldGame implements World {
         return _offerFor(job).blockReason;
       case WorldAction.buy:
         return _buyBlock(key);
+      case WorldAction.buyRoomItem:
+        return _roomBuyBlock(key);
       case WorldAction.leisure:
         return _leisureBlock(key);
       case WorldAction.sleep:
@@ -1483,12 +1486,31 @@ class WorldGame implements World {
     if (_state.owned.containsKey(itemId)) {
       return const BlockReason('buy.owned', 'Это у Финни уже есть.');
     }
-    if (_fromWantThenFree(price) == null) {
-      return BlockReason(
+    return _wantShortBlock(price);
+  }
+
+  /// Вещь не по карману из ХОЧУ и заработка — общее у вещей, декора и
+  /// вещей комнаты.
+  BlockReason? _wantShortBlock(int price) => _fromWantThenFree(price) == null
+      ? BlockReason(
           'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
-          nextStep: 'Смена на работе или подождать неделю');
+          nextStep: 'Смена на работе или подождать неделю')
+      : null;
+
+  /// Вещь комнаты: те же фаза, «уже есть» и «не хватает», что у [buy].
+  BlockReason? _roomBuyBlock(String itemId) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('buy');
+    // Флаг `room.customize` выключен — вещей комнаты в магазине нет: ни
+    // покупки, ни её 😊 (старые сохранения с покупками читаются как есть).
+    if (!config.room.enabled) return roomOffBlock;
+    final RoomItemSpec? it = config.room.item(itemId);
+    if (it == null) {
+      return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
-    return null;
+    if (_state.roomOwned.containsKey(itemId)) {
+      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+    }
+    return _wantShortBlock(it.price);
   }
 
   /// Почему сейчас нельзя поесть [foodId]: фаза → блюдо → приёмы недели →
@@ -1502,8 +1524,13 @@ class WorldGame implements World {
     if (_state.mealsLeft == 0) {
       return BlockReason(
           'eat.limit',
-          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
-              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          // Режим дней: лимит недельный, а сытость — отдельная шкала дня;
+          // «он сыт» здесь неправда, если Финни проголодался к вечеру.
+          config.daysPerWeek > 1
+              ? 'Еда на эту неделю кончилась: Финни уже поел '
+                  '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
+              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+                  '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
     if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
@@ -1522,7 +1549,7 @@ class WorldGame implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома в конце недели'
+              ? 'Смена на работе — или Финни поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -1559,7 +1586,7 @@ class WorldGame implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1618,7 +1645,7 @@ class WorldGame implements World {
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
       nextStep:
-          'Счёт недели от ${_state.weeklyBill} — разложи монеты по конвертам',
+          'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
       goal: gift + rec.goal,
       energy: energy,
@@ -1632,7 +1659,7 @@ class WorldGame implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int have = _state.unallocated;
     final int total = needs + wants + goal;
@@ -1713,9 +1740,9 @@ class WorldGame implements World {
     if (_state.growthPoints >= need) return null;
     return BlockReason(
         'buy.points',
-        'Переезд откроется при $need очках роста — сейчас '
+        'Переезд откроется, когда звёзд будет $need — сейчас '
             '${_state.growthPoints}.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        nextStep: 'Звёзды — за счета своими монетами, план и отложенное');
   }
 
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
@@ -1762,17 +1789,35 @@ class WorldGame implements World {
     );
   }
 
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_state.owned.containsKey(itemId)) {
+      return WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    if (_state.chosenSkins[object] != itemId) {
+      _write(WorldChoiceKind.skinChosen, 'skin.chosen',
+          args: <String, Object?>{'itemId': itemId});
+    }
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
+    );
+  }
+
   /// Конец недели по ⚡ после действия, которое её тратит: ⚡ не хватает ни
   /// на одно действие (`economy.json → week._note`). Ровно 0 — тоже сюда.
   String _afterEnergySpent() {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
     if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
       final WorldResult r = _endDay('day.energy_out');
-      return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
+      return ' Силы кончились — наступил вечер, пора спать. ${r.reason}';
     }
     _write(WorldLedgerKind.energyOut, 'week.energy_out',
         happiness: _happinessDelta(config.exhaustedHappiness));
-    return ' Силы кончились — Финни устал и лёг спать.';
+    return ' Силы кончились — пора спать.';
   }
 
   @override
@@ -2055,6 +2100,7 @@ class WorldGame implements World {
       config.home(id)?.title ??
       config.cloth(id)?.title ??
       config.decorItem(id)?.title ??
+      config.room.item(id)?.name ??
       (id == config.snackId ? 'Перекус' : id);
 
   int _priceOf(String id) =>
@@ -2064,6 +2110,7 @@ class WorldGame implements World {
       config.home(id)?.price ??
       config.cloth(id)?.price ??
       config.decorItem(id)?.price ??
+      config.room.item(id)?.price ??
       (id == config.snackId ? config.snackPrice : 0);
 
   /// Разбивка цены на ХОЧУ, затем заработок. null — не хватает.
@@ -2101,7 +2148,7 @@ class WorldGame implements World {
         return WorldResult(
           ok: true,
           reasonCode: 'buy.goal',
-          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+          reason: 'Финни переезжает: ${home.title}! Переезд и первая неделя — '
               '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
               'больше, но и всё дороже.',
           goal: -price,
@@ -2156,6 +2203,63 @@ class WorldGame implements World {
       coins: -price,
       happiness: dh,
     );
+  }
+
+  @override
+  RoomCatalog get room => config.room;
+
+  @override
+  WorldResult buyRoomItem(String itemId) {
+    final BlockReason? block = canDo(WorldAction.buyRoomItem, id: itemId);
+    if (block != null) return block.refusal;
+    final RoomItemSpec it = config.room.item(itemId)!;
+    final ({int want, int free}) pay = _fromWantThenFree(it.price)!;
+    final int dh = _happinessDelta(config.room.happinessOnce);
+    _write(WorldLedgerKind.roomItemBought, 'buy.room_item',
+        want: -pay.want,
+        free: -pay.free,
+        happiness: dh,
+        args: <String, Object?>{'itemId': itemId, 'price': it.price});
+    return WorldResult(
+      ok: true,
+      reasonCode: 'buy.room_item',
+      reason: 'Куплено: ${it.name}. Поставить вещь можно в комнате.',
+      coins: -it.price,
+      happiness: dh,
+    );
+  }
+
+  @override
+  BlockReason? canPlaceRoomItem(String itemId, int x, int y) =>
+      roomPlaceBlock(config.room, itemId, x, y,
+          owned: _state.roomOwned.keys, placed: _state.roomPlaced);
+
+  @override
+  WorldResult placeRoomItem(String itemId, int x, int y) {
+    final BlockReason? block = canPlaceRoomItem(itemId, x, y);
+    if (block != null) return block.refusal;
+    if (_state.roomPlaced[itemId] != (x: x, y: y)) {
+      _write(WorldLedgerKind.roomItemPlaced, 'room.placed',
+          args: <String, Object?>{'itemId': itemId, 'x': x, 'y': y});
+    }
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.placed',
+        reason: '${config.room.item(itemId)!.name} — на новом месте.');
+  }
+
+  @override
+  WorldResult removeRoomItem(String itemId) {
+    if (!_state.roomPlaced.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'room.not_placed', 'Эта вещь сейчас не стоит в комнате.');
+    }
+    _write(WorldLedgerKind.roomItemRemoved, 'room.removed',
+        args: <String, Object?>{'itemId': itemId});
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.removed',
+        reason: 'Вещь убрана: ${_titleOf(itemId)}. Её можно поставить снова.');
   }
 
   @override
@@ -2263,8 +2367,8 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bonus ? 'sleep.bonus' : 'sleep.plain',
       reason: bonus
-          ? 'Финни выспался: +$dh 😊 и +${energyShown(carry)} ⚡ на следующую неделю.'
-          : 'Финни лёг спать.',
+          ? 'Сон помог: настроение +$dh, и утром ещё +${energyShown(carry)} сил.'
+          : 'Ночь прошла.',
       nextStep: money < bill
           ? 'На счета не хватает ${bill - money} — посмотрим, что можно сделать'
           : null,
@@ -2371,7 +2475,7 @@ class WorldGame implements World {
     }
 
     final Map<String, String> whyText = <String, String>{
-      'required_covered': 'обязательное закрыто своими деньгами',
+      'required_covered': 'обязательное закрыто своими монетами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
           '${shareWords((config.savedRegularlyMinShare * 100).round()).gen} '
@@ -2397,7 +2501,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
-          'Очки роста: +$points'
+          'Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
           '${grew ? ' Финни переезжает дальше!' : ''}'
@@ -2418,10 +2522,10 @@ class WorldGame implements World {
       if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
       // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
       return _state.goal >= h.price
-          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+          ? ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, и в копилке уже хватает. Переехать — '
               'в копилке, если захочешь.'
-          : ' Очков роста хватает на переезд: ${h.title} — залог '
+          : ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, копи в копилке.';
     }
     return '';

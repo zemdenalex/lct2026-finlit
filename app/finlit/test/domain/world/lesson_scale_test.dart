@@ -28,8 +28,8 @@ void main() {
   for (final (String name, WorldConfig c, int spend, String situation)
       in <(String, WorldConfig, int, String)>[
     ('дни, профиль mid: 150 × 0,45 = 67,5 → 70', contentDayConfig, 70,
-        '70 вместо 90'),
-    ('«неделя»: как написано, 150', contentConfig, 150, '150 вместо 200'),
+        '70 монет вместо 90'),
+    ('«неделя»: как написано, 150', contentConfig, 150, '150 монет вместо 200'),
   ]) {
     test(name, () {
       final WorldGame w = _afterShift(c, 'consultant');
@@ -37,10 +37,10 @@ void main() {
       expect(l.situation, contains(situation));
       final LessonChoiceView buy =
           l.choices.firstWhere((LessonChoiceView v) => v.id == 'buy');
-      expect(buy.label, 'Купить со скидкой за $spend');
+      expect(buy.label, 'Купить со скидкой за $spend монет');
       final WorldResult r = ok(w.resolveLesson('buy'));
       expect(r.coins, -spend);
-      expect(r.reason, contains('Но $spend ушло'));
+      expect(r.reason, contains('Но $spend монет ушло'));
     });
   }
 

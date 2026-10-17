@@ -238,6 +238,32 @@ void main() {
     expect(w.pendingEvent, isNull, reason: 'одно событие в день');
   });
 
+  // Защищает «событие каждое утро» (DEN-23 A: до 1 в день, «нам их нужно
+  // побольше»): событие, к которому ребёнок не пошёл, не держит очередь всю
+  // неделю — следующее утро приносит новое. Было (проход rc-7d 17.10, front3):
+  // «!» у парка в день 1, дальше 6 утр без событий — `pendingEventId`
+  // сбрасывался только выбором или новой неделей. Уронит: утро снова не
+  // снимает вчерашнее событие. Перезапуск из журнала даёт то же событие.
+  test('событие без ответа не держит очередь: утром приходит новое', () {
+    final WorldGame w = living(shipped);
+    final List<String?> mornings = <String?>[w.pendingEvent?.id];
+    for (int d = 1; d < shipped.daysPerWeek; d++) {
+      expect(w.sleep().reasonCode, 'day.next');
+      mornings.add(w.pendingEvent?.id);
+    }
+    expect(mornings.first, 'slot_machine_sim');
+    expect(mornings.whereType<String>().toSet(), hasLength(shipped.daysPerWeek),
+        reason: 'каждое утро — новое событие: $mornings');
+    final int shown = w.journal
+        .where((WorldEntry e) => e.kind == WorldLedgerKind.eventShown)
+        .length;
+    expect(shown, shipped.daysPerWeek);
+    final WorldGame r = WorldGame.fromJson(
+        jsonDecode(jsonEncode(w.toJson())) as List<Object?>,
+        config: w.config);
+    expect(r.pendingEvent?.id, w.pendingEvent?.id);
+  });
+
   // Защищает помощник тестов: на дневном мире один вызов доводит до итогов
   // (на нём стоят экранные тесты front3); на недельном — один сон, как было.
   test('sleepWeek: до итогов недели в обоих режимах', () {

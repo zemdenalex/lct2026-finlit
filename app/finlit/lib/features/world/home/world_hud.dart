@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../pic_text.dart';
 
@@ -9,7 +10,10 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/world_game.dart';
 import '../world_layout.dart';
+import 'hud_delta.dart';
+import '../world_state.dart';
 
 /// Верхняя строка ресурсов нового мира: 💰 доступно · 🐷 накоплено ·
 /// ⚡ полоса + число · 😊 полоса + число + лицо.
@@ -33,8 +37,17 @@ class WorldHud extends StatelessWidget {
   /// Высота HUD в альбомной — как прежние 48 dp ячеек с полями по 4.
   static const double landscapeHeight = 56;
 
-  /// Верх шкалы ⚡ (контракт: 0..14).
+  /// Верх шкалы ⚡, если мир его не знает (фейк в тестах экранов): 0..14.
   static const double energyMax = 14;
+
+  /// Верх шкалы ⚡ этого мира: в неделе из 7 дней — 20 (economy.json,
+  /// `day_cycle.energy_max`), в недельном режиме — 14.
+  static double energyMaxOf(World? w) =>
+      w is WorldGame ? w.config.energyMax : energyMax;
+
+  /// То же по миру над экраном (без мира — [energyMax]).
+  static double energyMaxIn(BuildContext context) =>
+      energyMaxOf(Provider.of<WorldState?>(context, listen: false)?.world);
 
   /// ⚡ дробная с шагом 0,5 — «7» или «7,5».
   static String energyText(double e) => energyShown(e);
@@ -125,10 +138,10 @@ class WorldHud extends StatelessWidget {
   static void hintEnergy(BuildContext context, {double? energy}) =>
       explain(context, 'energy',
           value: energy == null ? '' : energyText(energy),
-          max: energyText(energyMax),
-          fill: energy == null ? null : energy / energyMax,
+          max: energyText(energyMaxIn(context)),
+          fill: energy == null ? null : energy / energyMaxIn(context),
           color: WorldColors.energy,
-          fallbackTitle: 'Энергия');
+          fallbackTitle: 'Силы');
 
   static void hintMood(BuildContext context, {int? mood, String? reason}) =>
       explain(context, 'happiness',
@@ -143,12 +156,13 @@ class WorldHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final ResourceSnapshot s = snapshot;
     final String energy = energyText(s.energy);
+    final double top = energyMaxIn(context);
     final Widget coins = _Cell(
       key: const ValueKey<String>('hud:coins'),
       icon: Pic.coin,
       iconColor: WorldColors.gold,
       value: '${s.available}',
-      caption: 'есть',
+      caption: 'монеты',
       semantic: 'Монет доступно: ${s.available}',
       onTap: () => hintCoins(context, coins: s.available),
     );
@@ -158,10 +172,11 @@ class WorldHud extends StatelessWidget {
       key: const ValueKey<String>('hud:energy'),
       icon: Pic.bolt,
       iconColor: WorldColors.energy,
-      fill: (s.energy / energyMax).clamp(0.0, 1.0),
+      fill: (s.energy / top).clamp(0.0, 1.0),
       color: WorldColors.energy,
       value: energy,
-      semantic: 'Энергия: $energy из 14',
+      word: 'силы',
+      semantic: 'Сил: $energy из ${energyText(top)}',
       onTap: () => hintEnergy(context, energy: s.energy),
     );
     final Widget happinessMeter = _Meter(
@@ -171,9 +186,18 @@ class WorldHud extends StatelessWidget {
       fill: (s.happiness / 100).clamp(0.0, 1.0),
       color: WorldColors.mood,
       value: '${s.happiness}',
+      word: 'настроение',
       semantic: 'Настроение: ${s.happiness} из 100',
       onTap: () => hintMood(context, mood: s.happiness),
     );
+    // Сдвиг настроения «+2 / −3» на 3 с — виден на итоге смены (7 дней).
+    final Widget mood = HudDelta(
+        value: s.happiness,
+        deltaKey: 'hud:happiness:delta',
+        // Число — у правого края ряда: значок над ним, не поверх.
+        top: -22,
+        right: 0,
+        child: happinessMeter);
     // Альбомная — основная (world_layout.dart): одна строка, чтобы сцене
     // осталась высота. Портрет — две строки, как раньше.
     final Widget content = WorldLayout.isLandscape(context)
@@ -185,7 +209,7 @@ class WorldHud extends StatelessWidget {
               Expanded(flex: 4, child: coins),
               Expanded(flex: 3, child: energyMeter),
               const SizedBox(width: Gap.sm),
-              Expanded(flex: 3, child: happinessMeter),
+              Expanded(flex: 3, child: mood),
               if (trailing != null) trailing!,
             ],
           )
@@ -202,7 +226,7 @@ class WorldHud extends StatelessWidget {
                 children: <Widget>[
                   Expanded(child: energyMeter),
                   const SizedBox(width: Gap.sm),
-                  Expanded(child: happinessMeter),
+                  Expanded(child: mood),
                 ],
               ),
             ],
@@ -348,6 +372,7 @@ class _Meter extends StatelessWidget {
     required this.fill,
     required this.color,
     required this.value,
+    required this.word,
     required this.semantic,
     required this.onTap,
   });
@@ -357,6 +382,10 @@ class _Meter extends StatelessWidget {
   final double fill;
   final Color color;
   final String value;
+
+  /// Слово у значка: «энергия», «настроение» (разбор финала 15.10 — не
+  /// одни значки и числа).
+  final String word;
   final String semantic;
   final VoidCallback onTap;
 
@@ -379,15 +408,35 @@ class _Meter extends StatelessWidget {
                 children: <Widget>[
                   Pictogram(icon, size: 18, color: iconColor),
                   const SizedBox(width: Gap.xs),
+                  // Слово над полоской: в узкой ячейке (портрет 360 dp,
+                  // альбомная HUD) оно не режется, как в строку с полоской.
                   Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: fill,
-                        minHeight: 8,
-                        color: color,
-                        backgroundColor: WorldColors.raised,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(word,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.15,
+                                  color: WorldColors.textSoft)),
+                        ),
+                        const SizedBox(height: 2),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: fill,
+                            minHeight: 8,
+                            color: color,
+                            backgroundColor: WorldColors.raised,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: Gap.xs),

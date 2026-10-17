@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'achievements.dart';
 import 'contract.dart' show ShiftChoice, WorldStage;
+import 'room_grid.dart';
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -517,6 +518,7 @@ class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
     this.achievements = const <AchievementDef>[],
+    this.room = RoomCatalog.empty,
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -657,6 +659,9 @@ class WorldConfig {
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;
+
+  /// Вещи и сетка комнаты (`room_items.json`) и флаг `room.customize`.
+  final RoomCatalog room;
   int get daysPerWeek => dayCycle.daysPerWeek;
   int get satietyStart => dayCycle.satietyStart;
 
@@ -1094,6 +1099,532 @@ class WorldConfig {
         id: 'decor_rug',
         title: 'Круглый ковёр',
         price: 500,
+        happinessByWeek: <int>[3]),
+    // Скины предметов комнаты (29.09) — зеркало economy.json → decor.
+    WorldItem(
+        id: 'skin_cabinet__19a',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19b',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19v',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19g',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20a',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20b',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20v',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20g',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21a',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21b',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21v',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21g',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2a',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2b',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2v',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2g',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3a',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3b',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3v',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3g',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4a',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4b',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4v',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4g',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5a',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5b',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5v',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5g',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6a',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6b',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6v',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6g',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7a',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7b',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7v',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7g',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8a',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8b',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8v',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8g',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10a',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10b',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10v',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10g',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11a',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11b',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11v',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11g',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13a',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13b',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13v',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13g',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14a',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14b',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14v',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14g',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15a',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15b',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15v',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15g',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17a',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17b',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17v',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17g',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18a',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18b',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18v',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18g',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31a',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31b',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31v',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33a',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33b',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33v',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33g',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34a',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34b',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34v',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34g',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35a',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35b',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35v',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35g',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36a',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36b',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36v',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36g',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37b',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37v',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37g',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38a',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38b',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38v',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38g',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40a',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40b',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40g',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41a',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41b',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41v',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41g',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42a',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42b',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42v',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42g',
+        title: 'Мишка в шарфе',
+        price: 700,
         happinessByWeek: <int>[3]),
   ];
 

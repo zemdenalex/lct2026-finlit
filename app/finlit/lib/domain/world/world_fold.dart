@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'skin_id.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_mood.dart';
@@ -68,6 +69,16 @@ class WorldState {
 
   /// id вещи → номер недели покупки.
   final Map<String, int> owned = <String, int>{};
+
+  /// Вещи комнаты ([WorldLedgerKind.roomItemBought]): id → неделя покупки.
+  /// Отдельно от [owned]: у них своё место — сетка, а не слот декора.
+  final Map<String, int> roomOwned = <String, int>{};
+
+  /// Вещь комнаты → левый верхний угол на сетке.
+  final Map<String, RoomCell> roomPlaced = <String, RoomCell>{};
+
+  /// Предмет комнаты → выбранный вариант ([WorldChoiceKind.skinChosen]).
+  final Map<String, String> chosenSkins = <String, String>{};
 
   /// Демо «Открыть все профессии» ([WorldDemoKind.unlockAllJobs]): замки
   /// работ сняты. Владение не меняется — скидки транспорта и перков нет.
@@ -327,12 +338,16 @@ class WorldState {
         satietyFullAt: config.dayCycle.fullAt,
         fridge: Map<String, int>.unmodifiable(fridge),
         doneToday: Set<String>.unmodifiable(doneToday),
+        shiftsTotal: shiftsTotal,
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
         mealsCanEat: mealsCanEat,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
+        roomOwned: Set<String>.unmodifiable(roomOwned.keys),
+        roomPlaced: Map<String, RoomCell>.unmodifiable(roomPlaced),
+        chosenSkins: Map<String, String>.unmodifiable(chosenSkins),
       );
 
   /// Дни: приёмы недели, но не больше «оставшиеся дни × в день − сегодня
@@ -529,12 +544,22 @@ class WorldState {
       if (k == WorldLedgerKind.petBought) activePetId ??= id;
       if (k == WorldLedgerKind.homeBought) homeId = id;
       if (activeGoalId == id) activeGoalId = null;
+    } else if (k == WorldLedgerKind.roomItemBought) {
+      roomOwned[a['itemId']! as String] = e.weekNo;
+    } else if (k == WorldLedgerKind.roomItemPlaced) {
+      roomPlaced[a['itemId']! as String] =
+          (x: a['x']! as int, y: a['y']! as int);
+    } else if (k == WorldLedgerKind.roomItemRemoved) {
+      roomPlaced.remove(a['itemId']! as String);
     } else if (k == WorldLedgerKind.activePetChanged) {
       activePetId = a['petId']! as String;
     } else if (k == WorldChoiceKind.goalChosen) {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
       foodId = a['foodId']! as String;
+    } else if (k == WorldChoiceKind.skinChosen) {
+      final String id = a['itemId']! as String;
+      if (skinObject(id) case final String object) chosenSkins[object] = id;
     } else if (k == WorldLedgerKind.parentBonus) {
       parentBonusThisWeek = true;
     } else if (k == WorldDemoKind.unlockAllJobs) {
@@ -562,6 +587,10 @@ class WorldState {
       mealsToday = 0;
       shiftsToday = 0;
       eventsShownToday = 0;
+      // Событие без ответа живёт до конца своего дня: утро приносит новое
+      // (DEN-23 «до 1 в день»). Иначе одно непосещённое «!» держало очередь
+      // всю неделю. Повтор не раньше `eventRepeatWeeks` — как у показанного.
+      pendingEventId = null;
       doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;

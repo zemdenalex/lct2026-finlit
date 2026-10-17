@@ -90,6 +90,7 @@ abstract final class WorldChecklist {
     final bool earned = s.experience > 0 || has(WorldLedgerKind.jobPayout);
     final bool billPaid = has(WorldLedgerKind.billPaid) || s.weekNo > 1;
     final bool boughtWant = has(WorldLedgerKind.itemOwned) ||
+        has(WorldLedgerKind.roomItemBought) ||
         has(WorldLedgerKind.leisure) ||
         s.owned.any((String id) => !_goalPrefixes.any(id.startsWith));
     final bool goalChosen = s.activeGoalId != null ||

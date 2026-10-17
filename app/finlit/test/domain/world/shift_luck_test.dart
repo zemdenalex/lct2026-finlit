@@ -29,6 +29,9 @@ WorldConfig _withLuck(Map<String, Object?> luck,
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
   eco['day_cycle'] = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
+    // Без объяснений экрана: строка везения в `reason` (в сборке флаг
+    // explain_ui включён — его случай проверяет отдельный тест через [day]).
+    'explain_ui': false,
     'shift_luck': luck,
     ...day,
   };
@@ -188,8 +191,8 @@ void main() {
     expect(hit / all, inInclusiveRange(0.25, 0.45));
   });
 
-  test('события: 31 в сборке, утром — новое, не больше одного в день', () {
-    expect(contentDayConfig.events, hasLength(31));
+  test('события: 45 в сборке, утром — новое, не больше одного в день', () {
+    expect(contentDayConfig.events, hasLength(45));
     final WorldGame w = _living(contentDayConfig);
     int shown = 0;
     for (int d = 0; d < 6; d++) {

@@ -2,6 +2,7 @@
 
     python tools/finni_cutout.py            # every Finni png of the registry, in place under assets/
     python tools/finni_cutout.py --dry      # only report
+    python tools/finni_cutout.py --pockets-only   # 15.10: only the leg pockets, on already cleaned files
     python tools/sync_app_art.py
 
 The cut-out tools remove the background by a flood fill from the image border, so background that the
@@ -26,10 +27,46 @@ BG = np.array([238, 232, 221])  # the cream behind every ChatGPT upload (corners
 TOL = 10  # max channel difference to count as background
 FLAT = 5  # "very close" for the flatness test
 HALO = 14
+CORE = 6  # «ровно фон»: ядро кармана (15.10)
+TALL = 8  # мин. высота кармана, логических px (блик кроссовки ниже)
+POCKET = 30  # мин. площадь кармана после роста, в логических px²
+GROW = 2  # на сколько логических px ядро растёт по пикселям в пределах TOL
 
 
 def near(rgb: np.ndarray, tol: int) -> np.ndarray:
     return np.abs(rgb - BG).max(axis=-1) <= tol
+
+
+def pockets(op: np.ndarray, rgb: np.ndarray, top: int, h: int, k: int) -> np.ndarray:
+    """Карманы фона между ногами, которые не берёт проход по TOL (15.10)."""
+    # 15.10 (фидбек [1561], TG 1607): у енота клин между ногами пережил проход
+    # выше — при TOL 10 он сливается с бликами белых кроссовок в одну область,
+    # и она «не плоская» (0,62 < 0,8). Ядро — пиксели почти точно цвета фона
+    # (CORE): в низу фигуры их связные области — фон, а не кроссовки (у тех
+    # тени и блики, ровного крема нет). Ядро растёт на GROW px по пикселям в
+    # пределах TOL: так уходит и сглаженная кромка клина.
+    core = op & near(rgb, CORE)
+    lab, n = ndimage.label(core)
+    seed = np.zeros_like(op)
+    for i, sl in enumerate(ndimage.find_objects(lab), 1):
+        m = lab[sl] == i
+        cy = (sl[0].start + sl[0].stop) / 2
+        if int(m.sum()) >= 2 * k * k and (cy - top) / h > 0.45:
+            seed[sl] |= m
+    soft = op & near(rgb, TOL)
+    # В низком разрешении (k = 1) кромки нет, а кроссовки — тот же крем без
+    # теней: рост ушёл бы в них.
+    for _ in range(GROW * k if k > 1 else 0):
+        seed |= ndimage.binary_dilation(seed) & soft
+    # Карман — крупная и высокая (между штанинами) область; блики кроссовок —
+    # мелкие или плоские пятна: по площади или по высоте они не проходят.
+    lab, n = ndimage.label(seed)
+    for i, sl in enumerate(ndimage.find_objects(lab), 1):
+        m = lab[sl] == i
+        tall = sl[0].stop - sl[0].start
+        if int(m.sum()) < POCKET * k * k or tall < TALL * k:
+            seed[sl] &= ~m
+    return seed
 
 
 def clean(im: Image.Image) -> tuple[Image.Image, int, int]:
@@ -57,6 +94,7 @@ def clean(im: Image.Image) -> tuple[Image.Image, int, int]:
         low = (cy - top) / h > 0.45
         if flat >= 0.8 and (low or area >= 60 * k * k):
             clear[sl] |= m
+    clear |= pockets(op, rgb, top, h, k)
     a[clear, 3] = 0
     # halo: opaque pixels next to transparency, close to the background colour
     op2 = a[..., 3] > 0
@@ -64,6 +102,22 @@ def clean(im: Image.Image) -> tuple[Image.Image, int, int]:
     a[edge, 3] = 0
     out = Image.fromarray(a.astype(np.uint8), "RGBA")
     return out, before, int((a[..., 3] > 0).sum())
+
+
+def clean_pockets(im: Image.Image) -> tuple[Image.Image, int, int]:
+    """Только [pockets] — для уже очищенных файлов: повторный полный проход
+    снова срезает кайму, и кроссовки у края худеют на пиксель."""
+    a = np.array(im.convert("RGBA")).astype(int)
+    op = a[..., 3] > 0
+    before = int(op.sum())
+    if before == 0:
+        return im, 0, 0
+    ys, _ = np.nonzero(op)
+    top, bottom = ys.min(), ys.max()
+    h = bottom - top + 1
+    k = max(1, round(h / 117))
+    a[pockets(op, a[..., :3], top, h, k), 3] = 0
+    return Image.fromarray(a.astype(np.uint8), "RGBA"), before, int((a[..., 3] > 0).sum())
 
 
 def targets(reg: dict) -> list[tuple[str, str | None]]:
@@ -92,9 +146,22 @@ def targets(reg: dict) -> list[tuple[str, str | None]]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--pockets-only", action="store_true",
+                    help="только карманы между ногами (файлы уже прошли полный проход)")
     a = ap.parse_args()
     reg = json.loads((ASSETS / "registry.json").read_text(encoding="utf-8"))
+    # Запас «lowres» приложение не читает; у енота и ростка там кроссовки того
+    # же ровного крема, что и карман, — их карманный проход съел бы (15.10).
+    lowres = {
+        png
+        for g in ("finni", "finni_walk", "finni_poses")
+        for e in reg.get(g, {}).values()
+        if isinstance(e, dict) and isinstance(e.get("lowres"), dict)
+        for png, _ in targets({"finni": {"x": e["lowres"]}})
+    }
     for png, data in targets(reg):
+        if a.pockets_only and png in lowres:
+            continue
         path = ASSETS / png
         if not path.exists():
             continue
@@ -109,7 +176,7 @@ def main() -> None:
         worst = 0.0
         for x, y, w, h in sorted(rects):
             fr = im.crop((x, y, x + w, y + h))
-            c, b, af = clean(fr)
+            c, b, af = (clean_pockets if a.pockets_only else clean)(fr)
             tb, ta = tb + b, ta + af
             if b:
                 worst = max(worst, 1 - af / b)

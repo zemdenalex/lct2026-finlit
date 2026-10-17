@@ -141,7 +141,7 @@ void main() {
   test('карточка жилья: что даст переезд и сколько очков нужно', () {
     final WorldCatalogItem flat = contentWorld().catalogItem('home_flat')!;
     expect(flat.perk, contains('Переезд в город'));
-    expect(flat.perk, contains('${contentConfig.stageMinPoints[1]} очках'));
+    expect(flat.perk, contains('звёзд будет ${contentConfig.stageMinPoints[1]}'));
     expect(flat.weeklyCost, contentConfig.home('home_flat')!.weeklyCost);
   });
 }

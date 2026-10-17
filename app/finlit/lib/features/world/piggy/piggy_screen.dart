@@ -9,6 +9,8 @@ import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/goal_eta.dart';
+import '../goal_eta_text.dart';
+import '../pic_text.dart';
 import '../shop/shop_kit.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -74,12 +76,34 @@ class _PiggyScreenState extends State<PiggyScreen> {
         if (goal != null)
           'До цели «${goal.title}»: было ${math.max(0, goal.price - s.goal)} '
               '→ станет ${math.max(0, goal.price - s.goal + amount)}.',
+        // ТЗ 2.5.7.5: срок считается — показать, как он сдвинется. Темп тот
+        // же, что в строке срока на экране (до снятия).
+        if (goal != null)
+          if (_etaShift(st.world, goal, s, amount) case final String eta) eta,
       ],
       yes: 'Снять',
       no: 'Оставить',
     );
     if (!yes || !mounted) return;
     _show(st.act((World w) => w.withdrawFromGoal(amount)));
+  }
+
+  /// «Срок до цели: примерно 3 → 4 недели» или null, если срока нет
+  /// (до первого взноса) или цель уже набрана.
+  static String? _etaShift(
+      World w, WorldCatalogItem goal, ResourceSnapshot s, int amount) {
+    final int left = math.max(0, goal.price - s.goal);
+    final GoalEta? e = goalEta(w.weekHistory, left);
+    final int? before = e?.weeks;
+    final int? per = e?.perWeek;
+    if (before == null || per == null || per <= 0) return null;
+    final int after = (left + amount + per - 1) ~/ per;
+    if (after == before) {
+      return 'Срок до цели не изменится: примерно $before '
+          '${Phrases.weekWord(before)}.';
+    }
+    return 'Срок до цели: примерно $before → $after '
+        '${Phrases.weekWord(after)}.';
   }
 
   Future<void> _buy(WorldCatalogItem e) async {
@@ -160,6 +184,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
             entry: e,
             snapshot: s,
             block: w.canDo(WorldAction.chooseGoal, id: e.id),
+            eta: goalEtaShort(goalEta(w.weekHistory, e.price - s.goal)),
             onChoose: () => _choose(e),
             picture: _reg?.item(e.id),
           ),
@@ -349,11 +374,7 @@ String _etaLine(GoalEta e) {
     return 'Если откладывать как сейчас (~${e.perWeek} в неделю) — '
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
-  return switch (e.reason!) {
-    GoalEtaGap.noDeposit =>
-      'Срок посчитаем после первого взноса в копилку — по тому, сколько '
-          'получается откладывать.',
-  };
+  return goalEtaGapText(e.reason!);
 }
 
 /// Перенос монет: сумма ползунком и кнопками −/+, затем действие.
@@ -427,6 +448,12 @@ class _MovePanel extends StatelessWidget {
                     max: max.toDouble(),
                     divisions: math.max(1, max ~/ step),
                     label: '$value',
+                    // TalkBack по умолчанию читает проценты шкалы («50%» при
+                    // половине) — называем монеты (проход демо 16.10).
+                    semanticFormatterCallback: (double v) {
+                      final int n = v.round();
+                      return '$n ${Phrases.coinWord(n)}';
+                    },
                     onChanged: (double v) =>
                         onChanged(v >= max ? max : ((v / step).round() * step)),
                   ),
@@ -459,10 +486,14 @@ class _GoalRow extends StatelessWidget {
     required this.block,
     required this.onChoose,
     this.picture,
+    this.eta,
   });
 
   /// Картинка цели из реестра; нет — строка без картинки.
   final String? picture;
+
+  /// Срок до цели при нынешнем темпе ([goalEtaShort]); null — срока нет.
+  final String? eta;
 
   final WorldCatalogItem entry;
   final ResourceSnapshot snapshot;
@@ -492,41 +523,60 @@ class _GoalRow extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            // Картинка цели (ноутбук, велосипед, питомец…), если есть арт.
-            if (picture case final String p)
-              ItemPicture(p, width: 48, height: 48),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            // Картинка цели и описание — одной группой: иначе на широком
+            // экране (веб 1440) Wrap разносил их по краям, текст уезжал
+            // вправо от картинки.
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(e.title,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: WorldColors.text)),
-                PriceLine(e.price),
-                Text(weekly, style: kitSoft),
-                // Инструмент — вложение: что открывает и за сколько смен
-                // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
-                if (e.category == WorldCatalogCategory.tech ||
-                    e.category == WorldCatalogCategory.transport ||
-                    e.category == WorldCatalogCategory.home)
-                  if (owned && snapshot.toolPayback.containsKey(e.id))
-                    Text(
-                        snapshot.toolPayback[e.id]! >= e.price
-                            ? 'Окупился: принёс ${snapshot.toolPayback[e.id]} '
-                                'сверх работы без него'
-                            : 'Окупилось ${snapshot.toolPayback[e.id]} из '
-                                '${e.price}',
-                        key: ValueKey<String>('payback:${e.id}'),
-                        style: kitSoft)
-                  else if (e.perk case final String perk)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Text(perk,
-                          key: ValueKey<String>('perk:${e.id}'),
-                          style: kitSoft),
-                    ),
+                // Картинка цели (ноутбук, велосипед, питомец…), если есть арт.
+                if (picture case final String p) ...<Widget>[
+                  ItemPicture(p, width: 48, height: 48),
+                  const SizedBox(width: Gap.sm),
+                ],
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(e.title,
+                          style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: WorldColors.text)),
+                      PriceLine(e.price),
+                      Text(weekly, style: kitSoft),
+                      // Срок — при выборе цели (путь ребёнка 16.10, дефект 11).
+                      if (!owned && eta != null)
+                        Text(eta!,
+                            key: ValueKey<String>('row:eta:${e.id}'),
+                            style: kitSoft),
+                      // Инструмент — вложение: что открывает и за сколько смен
+                      // окупится (ноутбук, транспорт; критерии ночи §3 п. 4).
+                      if (e.category == WorldCatalogCategory.tech ||
+                          e.category == WorldCatalogCategory.transport ||
+                          e.category == WorldCatalogCategory.home)
+                        if (owned && snapshot.toolPayback.containsKey(e.id))
+                          Text(
+                              snapshot.toolPayback[e.id]! >= e.price
+                                  ? 'Окупился: принёс ${snapshot.toolPayback[e.id]} '
+                                      'сверх работы без него'
+                                  : 'Окупилось ${snapshot.toolPayback[e.id]} из '
+                                      '${e.price}',
+                              key: ValueKey<String>('payback:${e.id}'),
+                              style: kitSoft)
+                        else if (e.perk case final String perk)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 420),
+                            // PicText: «смены на ⚡ легче» — значок приложения, а
+                            // не пустое место там, где в шрифте нет эмодзи.
+                            child: PicText(perk,
+                                key: ValueKey<String>('perk:${e.id}'),
+                                style: kitSoft),
+                          ),
+                    ],
+                  ),
+                ),
               ],
             ),
             if (owned)

@@ -41,7 +41,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:need'),
           envelope: Envelope.needs,
-          label: 'НУЖНО',
+          label: 'Нужное',
           planned: week.need.planned,
           planMade: week.planMade,
           fact: needFact,
@@ -51,7 +51,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:want'),
           envelope: Envelope.wants,
-          label: 'ХОЧУ',
+          label: 'Хочу',
           planned: week.want.planned,
           planMade: week.planMade,
           fact: actual(week.want.actual, 'потратили'),
@@ -61,7 +61,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:goal'),
           envelope: Envelope.savings,
-          label: 'ЦЕЛЬ',
+          label: 'Копилка',
           planned: week.goal.planned,
           planMade: week.planMade,
           // Взяли из копилки больше, чем положили: не «отложили −50» —
@@ -163,7 +163,7 @@ class _Row extends StatelessWidget {
 String? foodTakeaway(WeekPlanFact w) {
   if (w.food <= 0) return null;
   final String head = w.planMade
-      ? 'Еда: ${w.food} из плана НУЖНО ${w.need.planned}'
+      ? 'Еда: ${w.food} из плана «Нужное» ${w.need.planned}'
       : 'Еда: ${w.food}';
   if (w.treats <= 0) return '$head — без лишнего на вкусное.';
   // Правило текстов 6А: доля — монетами, не процентом.
@@ -180,13 +180,13 @@ String planFactTakeaway(WeekPlanFact w) {
     // Переложить в НУЖНО можно, только если что-то лежало в ХОЧУ или ЦЕЛИ;
     // иначе карманных просто меньше счёта — разницу закрывают смены.
     return w.want.planned + w.goal.planned > 0
-        ? 'Счета вышли на $need больше плана НУЖНО — в следующий раз '
-            'положим туда больше.'
+        ? 'Счета больше плана на $need — в следующий раз '
+            'положим в «Нужное» больше.'
         : 'Счета вышли на $need больше карманных — такую разницу мы '
             'закрываем сменами.';
   }
   if (want > 0) {
-    return 'На ХОЧУ ушло на $want больше плана — добрали из заработка.';
+    return 'На «Хочу» ушло на $want больше плана — добрали из заработка.';
   }
   if (goal > 0) return 'Отложили на $goal больше, чем собирались!';
   if (goal < 0 && w.goal.planned > 0) {

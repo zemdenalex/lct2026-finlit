@@ -33,8 +33,8 @@ MoodReason moodReasonFor({
     final bool changed = causeDelta != 0;
     final MoodReason? cause = switch (causeCode) {
       // Называются всегда.
-      'week.energy_out' =>
-        const MoodReason('mood.tired', 'Силы кончились — Финни устал.'),
+      'week.energy_out' => const MoodReason(
+          'mood.tired', 'Силы кончились — от усталости настроение ниже.'),
       'bills.family_help' => const MoodReason('mood.family_help',
           'Семье пришлось помочь со счетами — Финни неловко.'),
       'bills.from_goal' => const MoodReason('mood.shortfall_goal',
@@ -52,7 +52,7 @@ MoodReason moodReasonFor({
           : const MoodReason(
               'mood.stagnation',
               'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
-                  'больше, отложить на цель или купить мечту — и станет '
+                  'больше, отложить на цель или купить то, на что копишь, — и станет '
                   'веселее.'),
       'week.growth' => causeDelta < 0
           ? _cooling
@@ -69,6 +69,7 @@ MoodReason moodReasonFor({
       'event.goal_discount' =>
         const MoodReason('mood.goal', 'Цель достигнута — Финни очень рад!'),
       'buy.item' ||
+      'buy.room_item' ||
       'event.buy' =>
         const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>
@@ -84,7 +85,7 @@ MoodReason moodReasonFor({
           'Дни идут — радость понемногу тратится, как силы. Отдых, питомец '
               'или обновка её вернут.'),
       'sleep.bonus' =>
-        const MoodReason('mood.slept', 'Финни выспался — настроение лучше.'),
+        const MoodReason('mood.slept', 'Хороший сон — настроение лучше.'),
       'job.payout' => up
           ? null
           : const MoodReason(

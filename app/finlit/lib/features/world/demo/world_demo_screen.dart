@@ -163,8 +163,17 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     if (_state.world.pendingEvent?.id == id) _go(WorldRoutes.event);
   }
 
+  /// «Закончить неделю» — до итогов сразу (ТЗ 2.5.13: этапы подряд без
+  /// ожидания). В режиме дней один `sleep` кончает только день
+  /// (`day.next`), поэтому спим, пока не наступят итоги.
   void _endWeek() {
-    final WorldResult r = _state.act((World w) => w.sleep());
+    final WorldResult r = _state.act((World w) {
+      WorldResult s = w.sleep();
+      while (s.ok && s.reasonCode == 'day.next') {
+        s = w.sleep();
+      }
+      return s;
+    });
     setState(() => _last = r);
   }
 

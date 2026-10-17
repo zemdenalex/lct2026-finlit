@@ -136,8 +136,8 @@ String? _movePerk(WorldConfig c, WorldHome h) {
       s.index < c.stageMinPoints.length ? c.stageMinPoints[s.index] : 0;
   final String pay =
       step == 1 ? '' : ', оплата смен ×${step.toString().replaceAll('.', ',')}';
-  return 'Переезд ${place[s]}: аренда, залог и первая неделя — ${h.price}$pay. '
-      'Откроется при $points очках роста';
+  return 'Переезд ${place[s]}: переезд и первая неделя — ${h.price}$pay. '
+      'Откроется, когда звёзд будет $points';
 }
 
 /// Что открывает техника — из замков работ конфига, которые исполняет мир:

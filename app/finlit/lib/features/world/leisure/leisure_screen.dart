@@ -491,7 +491,7 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.xs),
-          Text(r.reason,
+          PicText(r.reason,
               key: const ValueKey<String>('leisure:reason'),
               style: const TextStyle(fontSize: 16)),
           if (r.ok) ...<Widget>[

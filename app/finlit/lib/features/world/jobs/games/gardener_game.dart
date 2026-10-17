@@ -199,8 +199,9 @@ class _GardenerGameState extends State<GardenerGame> {
       if (!_over) ...<Widget>[
         Text(
           key: const ValueKey<String>('gardener:turn'),
+          // Последний ход — кнопка «Закончить», подсказка называет её же.
           'Ход ${_turn + 1} из ${_c.calmTurns}. Полей сухие грядки '
-          'и нажми «Дальше».',
+          'и нажми «${_turn == _c.calmTurns - 1 ? 'Закончить' : 'Дальше'}».',
           style: land ? gameText(context) : text.bodyMedium,
         ),
         const SizedBox(height: Gap.sm),
@@ -225,7 +226,7 @@ class _GardenerGameState extends State<GardenerGame> {
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  'Ты полил $_watered ${_bedsWord(_watered)} из $_dried.\n'
+                  'Получилось полить $_watered ${_bedsWord(_watered)} из $_dried.\n'
                   '${_c.resultLine(_share)}',
                   style: gameText(context),
                 ),

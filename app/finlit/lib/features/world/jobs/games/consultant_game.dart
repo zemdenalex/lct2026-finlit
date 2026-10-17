@@ -150,7 +150,7 @@ class ConsultantContent {
 const String consultantHelp = 'В магазине перепутались ценники. Сначала '
     'разложи товары по полкам: «Дешевле», «Средняя цена», «Дороже» — и '
     'проверь сканером. Потом покупатель скажет, что ему нужно и сколько у '
-    'него денег: выбери подходящий товар. Дороже — не значит лучше. '
+    'него монет: выбери подходящий товар. Дороже — не значит лучше. '
     'Ошибка не уменьшает оплату.';
 
 /// Порядок показа товаров: не по цене, иначе полки угадываются сами.
@@ -170,7 +170,7 @@ Widget buildConsultantGame(BuildContext context, MiniGameArgs args) =>
 /// Содержание — `jobs.json → jobs.accountant`.
 const String accountantHelp = 'Студсовету нужно выбрать одно из трёх '
     'предложений. Сначала разложи их от дешёвого к дорогому и проверь по '
-    'смете. Потом староста скажет, что нужно и сколько денег в смете: выбери '
+    'смете. Потом староста скажет, что нужно и сколько монет в смете: выбери '
     'подходящее. Дороже — не значит лучше, дешевле — тоже не всегда. '
     'Ошибка не уменьшает оплату.';
 
@@ -211,6 +211,27 @@ class _ConsultantGameState extends State<ConsultantGame> {
 
   bool get _pickedRight => _picked == _set.customer.bestFit;
 
+  /// Ценник виден: после сканера — у всех, до него — один якорь у среднего
+  /// товара, чтобы раскладка была «сравни с ценой», а не угадайка.
+  bool _priceShown(ConsultantItem item) => _scanned || _set.tierOf(item) == 1;
+  /// Вопрос покупателя и ответ на выбор: к ним прокручивается экран смены.
+  /// Путь ребёнка 16.10: после сканера экран оставался внизу и вопроса не
+  /// было видно, а ответ на выбор появлялся ниже края — «нажал, и ничего».
+  final GlobalKey _customerAnchor = GlobalKey();
+  final GlobalKey _outcomeAnchor = GlobalKey();
+
+  void _reveal(GlobalKey key, {required bool top}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? c = key.currentContext;
+      if (c == null || !mounted) return;
+      Scrollable.ensureVisible(c,
+          duration: context.motion(Motion.state),
+          alignmentPolicy: top
+              ? ScrollPositionAlignmentPolicy.explicit
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
   void _put(ConsultantItem item, int tier) => setState(() {
         _shelf[item.id] = tier;
         _wrong.remove(item.id);
@@ -228,7 +249,10 @@ class _ConsultantGameState extends State<ConsultantGame> {
       _mistakes += _wrong.length;
       if (_wrong.isEmpty) _sorted = true;
     });
-    if (_wrong.isEmpty) context.cue(Cue.done);
+    if (_wrong.isEmpty) {
+      context.cue(Cue.done);
+      _reveal(_customerAnchor, top: true);
+    }
   }
 
   void _pick(ConsultantItem item) {
@@ -237,6 +261,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       _picked = item.id;
       if (!_pickedRight) _mistakes++;
     });
+    _reveal(_outcomeAnchor, top: false);
     if (_pickedRight) context.cue(Cue.done);
   }
 
@@ -308,14 +333,14 @@ class _ConsultantGameState extends State<ConsultantGame> {
                     children: <Widget>[
                       Expanded(
                         child: _ItemHead(
-                            item: item, showPrice: _scanned, compact: true),
+                            item: item, showPrice: _priceShown(item), compact: true),
                       ),
                       const SizedBox(width: Gap.sm),
                       shelves(item),
                     ],
                   )
                 else ...<Widget>[
-                  _ItemHead(item: item, showPrice: _scanned, compact: land),
+                  _ItemHead(item: item, showPrice: _priceShown(item), compact: land),
                   const SizedBox(height: Gap.xs),
                   shelves(item),
                 ],
@@ -393,6 +418,7 @@ class _ConsultantGameState extends State<ConsultantGame> {
       ),
     );
     final Widget customer = _Card(
+      key: _customerAnchor,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -461,6 +487,8 @@ class _ConsultantGameState extends State<ConsultantGame> {
           label: const Text('Закончить смену'),
         ),
       ],
+      // Якорь под ответом и кнопкой: прокрутка к нему показывает их целиком.
+      if (_picked != null) SizedBox(key: _outcomeAnchor, height: 1),
     ];
     if (land) {
       // Альбомная: покупатель и ответ слева, товары справа.
