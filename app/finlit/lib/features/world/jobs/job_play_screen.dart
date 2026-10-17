@@ -70,6 +70,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// Итог урока после смены (критерии ночи §4).
   WorldResult? _lesson;
 
+  /// День и силы до смены: после неё мир мог сам закончить день (силы ниже
+  /// самого дешёвого дела — Финни спит, и сразу утро). Тогда внизу итога —
+  /// строка про утро ([_NightNote]).
+  int? _dayBefore;
+  double _energyBefore = 0;
+
   /// Начало урока на итоге смены: к нему прокручивают кнопки выхода, пока
   /// урок ждёт ответа.
   final GlobalKey _lessonAnchor = GlobalKey();
@@ -159,6 +165,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         _chosen != null && _liveChoice(ws, args)?.id == _shownChoice?.id
             ? _chosen
             : null;
+    final int dayBefore = ws.snapshot.dayInWeek;
+    final double energyBefore = ws.snapshot.energy;
     final WorldResult r = ws.act((World w) => w.completeJob(args.jobId,
         variant: args.variant, score: s, choice: chosen?.id));
     final ShiftLuckLine? luck =
@@ -169,6 +177,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       _luck = luck;
       _score = s;
       _lesson = null;
+      _dayBefore = dayBefore;
+      _energyBefore = energyBefore;
       _stage = _Stage.result;
     });
     if (r.ok) context.cue(Cue.earn);
@@ -342,11 +352,31 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                         child: stage,
                       ),
               ),
+              // Портрет: под прокруткой, всегда на экране. Альбомная — в
+              // левой панели под заголовком итога: снизу она закрывала бы
+              // варианты урока справа.
+              if (_stage == _Stage.result && !land)
+                if (_night(ws) case final String night) _NightNote(text: night),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Смена закончила день: строка «сил осталось N — день закончился» и утро
+  /// из итога мира; null — день идёт. Видна под итогом без прокрутки: раньше
+  /// она была последней фразой длинного абзаца внизу итога, а шапка уже
+  /// показывала утренние силы (путь ребёнка rc-7d, D2).
+  String? _night(WorldState ws) {
+    final WorldResult? r = _result;
+    final int? before = _dayBefore;
+    if (r == null || !r.ok || before == null) return null;
+    if (ws.snapshot.dayInWeek == before) return null;
+    final double left = _energyBefore + r.energy;
+    final String morning = _splitNight(r.reason).morning;
+    return 'Сил осталось ${WorldHud.energyText(left < 0 ? 0 : left)} — на '
+        'дела не хватит, день закончился. $morning';
   }
 
   /// Портрет — столбиком, альбомная — две панели: [left] числа и пояснения,
@@ -397,6 +427,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // вопрос и варианты, чтобы они были видны без прокрутки (как прежняя
     // «Начать смену»).
     final bool termsLeft = land && question != null;
+    // Портрет с вопросом: условия — под вариантами. Над ними на 360×800 второй
+    // вариант виднелся на 21 px, и ребёнок жал первый, не видя второго (путь
+    // ребёнка rc-7d, D2). Числа смены и так в строках выше.
+    final bool termsBelow = !land && question != null;
     return _split(
       context,
       const ValueKey<String>('job:offer'),
@@ -433,12 +467,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),
-        if (!termsLeft) terms,
+        if (!termsLeft && !termsBelow) terms,
         if (why != null) ...<Widget>[
           const SizedBox(height: Gap.sm),
           _Note(icon: Icons.lock_rounded, text: why),
         ],
-        if (!termsLeft) const SizedBox(height: Gap.md),
+        if (!termsLeft && !termsBelow) const SizedBox(height: Gap.md),
         if (question != null && _choiceChanged) ...<Widget>[
           const Text('Вопрос изменился',
               key: ValueKey<String>('job:choice:changed'),
@@ -461,6 +495,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Начать смену'),
           ),
+        if (termsBelow) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          terms,
+        ],
       ],
     );
   }
@@ -597,6 +635,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             key: const ValueKey<String>('job:result:title'),
             style: text.titleLarge),
         const SizedBox(height: Gap.sm),
+        if (land)
+          if (_night(ws) case final String night) ...<Widget>[
+            _NightNote(text: night, boxed: true),
+            const SizedBox(height: Gap.sm),
+          ],
         if (!land) ...lesson,
         _Row(
             icon: Pic.coin,
@@ -649,7 +692,9 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               value: '+1',
               valueKey: 'job:result:exp'),
         const SizedBox(height: Gap.sm),
-        _Note(icon: Icons.chat_bubble_rounded, text: r.reason),
+        _Note(
+            icon: Icons.chat_bubble_rounded,
+            text: _night(ws) == null ? r.reason : _splitNight(r.reason).shift),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.md),
@@ -838,5 +883,61 @@ class _WholeWords extends StatelessWidget {
             textScaler: TextScaler.linear(target / size),
           );
         },
+      );
+}
+
+/// Начало хвоста про ночь в итоге мира (`_afterEnergySpent`): «Силы
+/// кончились — наступил вечер, пора спать. Наступило утро — …».
+const String _nightMark = 'Силы кончились — наступил вечер';
+
+/// Итог мира на две части: про смену и про утро. Хвоста нет — утро пустое.
+({String shift, String morning}) _splitNight(String reason) {
+  final int i = reason.indexOf(_nightMark);
+  if (i < 0) return (shift: reason, morning: '');
+  final String tail = reason.substring(i);
+  const String sleep = 'пора спать.';
+  final int j = tail.indexOf(sleep);
+  return (
+    shift: reason.substring(0, i).trimRight(),
+    morning: j < 0 ? tail : tail.substring(j + sleep.length).trim(),
+  );
+}
+
+/// Строка «день закончился» на итоге смены: в портрете — вне прокрутки.
+class _NightNote extends StatelessWidget {
+  const _NightNote({required this.text, this.boxed = false});
+
+  final String text;
+
+  /// В панели итога (альбомная) — рамкой, как заметки итога; иначе —
+  /// полосой у нижнего края экрана.
+  final bool boxed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey<String>('job:result:night'),
+        width: double.infinity,
+        decoration: boxed
+            ? BoxDecoration(
+                color: WorldColors.panel,
+                borderRadius: BorderRadius.circular(Radii.chip),
+                border: Border.all(color: WorldColors.line, width: 1.5),
+              )
+            : const BoxDecoration(
+                color: WorldColors.panel,
+                border: Border(
+                    top: BorderSide(color: WorldColors.line, width: 1.5)),
+              ),
+        padding: boxed
+            ? const EdgeInsets.all(Gap.sm)
+            : const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Icon(Icons.bedtime_rounded, color: WorldColors.gold),
+            const SizedBox(width: Gap.sm),
+            Expanded(child: Text(text, style: gameText(context))),
+          ],
+        ),
       );
 }
