@@ -5,6 +5,7 @@ import '../phrases.dart';
 import 'contract.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
+import 'skin_id.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -147,7 +148,13 @@ class WorldGame implements World {
       if (_state.achievementsEarned.containsKey(d.id)) continue;
       if (_state.achievementProgress(d.metric) < d.target) continue;
       _write(WorldLedgerKind.achievementEarned, 'achievement.earned',
-          args: <String, Object?>{'id': d.id, 'title': d.title});
+          args: <String, Object?>{
+            'id': d.id,
+            'title': d.title,
+            // День получения (экран наград: «день N недели M»); в режиме
+            // «неделя» дней нет — поля нет.
+            if (config.dayCycle.enabled) 'day': _state.dayInWeek,
+          });
     }
   }
 
@@ -187,8 +194,14 @@ class WorldGame implements World {
     final int after =
         night ? (evening - dc.satietyNight).clamp(0, 100) : evening;
     final int sat = after - _state.satiety;
-    final double carry = math.min(math.max(0.0, _state.energy), dc.carryMax);
-    double e = dc.sleepLevel + carry + home;
+    final SleepRule? rule = dc.sleepRule;
+    // Сон по таблице (DEN-26) — от ⚡ до сна; иначе «до уровня» + перенос.
+    // Сытость, голод и бонус жилья — поверх сна в обоих случаях.
+    double e = rule != null
+        ? rule.after(math.max(0.0, _state.energy)) + home
+        : dc.sleepLevel +
+            math.min(math.max(0.0, _state.energy), dc.carryMax) +
+            home;
     int dh = 0;
     final bool hungry = after < dc.hungryAt;
     if (after >= dc.fullAt) e += dc.fullBonus;
@@ -197,6 +210,12 @@ class WorldGame implements World {
       dh = _happinessDelta(dc.hungryHappiness);
     }
     e = roundEnergy(math.max(0.0, math.min(config.energyMax, e)));
+    // Настроение не копится (DEN-18): за ночь — часть пути к нейтральному.
+    if (dc.moodRevert > 0) {
+      final int h = _state.happiness + dh;
+      final int back = ((config.happinessNeutral - h) * dc.moodRevert).round();
+      dh = _happinessDelta(dh + back);
+    }
     return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
   }
 
@@ -326,7 +345,9 @@ class WorldGame implements World {
     if (_state.mealsToday > 0 || _state.mealsLeft == 0) return 0;
     final WorldFood? f = config.food(_state.foodId);
     if (f == null) return 0;
-    return dc.mealBase + (dc.mealPerEnergy * f.energyNow).round();
+    return ((dc.mealBase + (dc.mealPerEnergy * f.energyNow).round()) *
+            dc.homeMealShare)
+        .round();
   }
 
   /// День кончился, неделя идёт: новое утро той же недели.
@@ -346,6 +367,8 @@ class WorldGame implements World {
           'morningEnergy': m.energy,
         });
     _breakfastFromFridge();
+    // DEN-23: событие — до одного в день, каждое утро (если есть подходящее).
+    if (config.dayCycle.eventEachMorning) _maybeShowEvent(weekOpening: true);
     final String hungry =
         m.hungry ? ' Финни голоден: сил меньше — поешь, и станет легче.' : '';
     return WorldResult(
@@ -435,11 +458,15 @@ class WorldGame implements World {
   }
 
   JobOffer _offerFor(WorldJob job) {
-    final double growth =
-        math.pow(config.experienceGrowth, _state.experience).toDouble();
+    final bool days = config.dayCycle.enabled;
+    final double growth = experiencePayMult(
+        base: config.experienceGrowth,
+        experience: _state.experience,
+        daysPerWeek: config.daysPerWeek);
     final double step = _state.stageStep;
-    final int pay =
-        roundTens(job.pay * growth * step * _payMult * _payPerk(job.id));
+    final double raw = job.pay * growth * step * _payMult * _payPerk(job.id);
+    // Дни: вверх до монеты (DEN-21 A); неделя — до десятка, как сдано.
+    final int pay = days ? ceilPay(raw) : roundTens(raw);
     final int left = math.max(
         0,
         math.min(
@@ -454,7 +481,9 @@ class WorldGame implements World {
       variant: job.variant,
       title: job.title,
       basePay: job.pay,
-      experiencePercent: ((growth - 1) * 100).round(),
+      experiencePercent: days
+          ? ((growth - 1) * 100 - 1e-9).ceil()
+          : ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
       efficiencyBonusMax: roundTens(pay * config.efficiencyShare),
@@ -465,6 +494,7 @@ class WorldGame implements World {
       goodHappiness: config.goodShiftHappiness,
       lockedReason: locked,
       blockReason: _jobBlock(locked, left, energyCost),
+      choice: _shiftChoice(job),
     );
   }
 
@@ -738,7 +768,13 @@ class WorldGame implements World {
     final List<WorldEventSpec> all = config.events;
     final int n = all.length;
     if (n == 0) return const <WorldEventSpec>[];
-    final int start = (math.max(1, _state.weekNo) - 1) % n;
+    // Дни: круг сдвигается каждый день, а не раз в неделю.
+    final int slot = config.dayCycle.enabled
+        ? (math.max(1, _state.weekNo) - 1) * config.daysPerWeek +
+            _state.dayInWeek -
+            1
+        : math.max(1, _state.weekNo) - 1;
+    final int start = slot % n;
     final List<WorldEventSpec> ring = <WorldEventSpec>[
       for (int i = 0; i < n; i++) all[(start + i) % n],
     ];
@@ -774,7 +810,71 @@ class WorldGame implements World {
     }
   }
 
-  int _pocketShare(double x) => (config.pocketMoney * x).round();
+  int _pocketShare(double x) => ((config.dayCycle.enabled
+              ? config.dayCycle.eventMoneyBase ?? config.pocketMoney
+              : config.pocketMoney) *
+          x)
+      .round();
+
+  /// Перемешивание зерна (финализатор murmur3): соседние номера записей
+  /// дают несвязанные зёрна.
+  static int _mix32(int v) {
+    int x = (v + 0x9e3779b9) & 0xffffffff;
+    x ^= x >> 16;
+    x = (x * 0x85ebca6b) & 0xffffffff;
+    x ^= x >> 13;
+    x = (x * 0xc2b2ae35) & 0xffffffff;
+    x ^= x >> 16;
+    return x & 0x7fffffff;
+  }
+
+  /// Сценарий везения смены [jobId] или null. Детерминирован: зерно — номер
+  /// записи журнала, как у симуляций событий; перезапуск из журнала даёт тот
+  /// же итог (эффект записан в `jobPayout`).
+  ShiftLuck? _shiftLuck(String jobId) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || dc.luckChance <= 0) return null;
+    final List<ShiftLuck> pool =
+        dc.luck.where((ShiftLuck l) => l.job == jobId).toList();
+    if (pool.isEmpty) return null;
+    // Перемешать зерно: у math.Random с соседними малыми зёрнами первые
+    // значения коррелируют (доля сценариев выходила 0,21 вместо 0,35).
+    final math.Random rng = math.Random(_mix32(_journal.length));
+    if (rng.nextDouble() >= dc.luckChance) return null;
+    final double total =
+        pool.fold(0.0, (double a, ShiftLuck l) => a + l.weight);
+    double r = rng.nextDouble() * total;
+    for (final ShiftLuck l in pool) {
+      r -= l.weight;
+      if (r < 0) return l;
+    }
+    return pool.last;
+  }
+
+  /// Мини-решение смены [job] или null. Детерминировано: зерно — длина
+  /// журнала и id работы, поэтому карточка и `completeJob` (он берёт
+  /// карточку до `_dayPassed`) видят один вопрос, а разные работы в один день
+  /// — разные вопросы. Хеш свой: `String.hashCode` между запусками не обещан.
+  ShiftChoice? _shiftChoice(WorldJob job) {
+    final DayCycle dc = config.dayCycle;
+    if (!dc.enabled || dc.shiftChoiceChance <= 0) return null;
+    final List<ShiftChoice> pool =
+        dc.shiftChoices.where((ShiftChoice q) => q.work == job.id).toList();
+    if (pool.isEmpty) return null;
+    final math.Random rng =
+        math.Random(_mix32(_journal.length * 131 + _stableHash(job.id)));
+    if (rng.nextDouble() >= dc.shiftChoiceChance) return null;
+    return pool[rng.nextInt(pool.length)];
+  }
+
+  /// FNV-1a по кодам символов: одинаков на всех платформах и запусках.
+  static int _stableHash(String s) {
+    int h = 0x811c9dc5;
+    for (final int c in s.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return h;
+  }
 
   int _eventBuyPrice(EventEffects f) =>
       (_priceOf(f.buy!) * (1 - f.discount)).round();
@@ -1317,6 +1417,8 @@ class WorldGame implements World {
         return _offerFor(job).blockReason;
       case WorldAction.buy:
         return _buyBlock(key);
+      case WorldAction.buyRoomItem:
+        return _roomBuyBlock(key);
       case WorldAction.leisure:
         return _leisureBlock(key);
       case WorldAction.sleep:
@@ -1340,6 +1442,11 @@ class WorldGame implements World {
         }
         return BlockReason('event.unknown', 'Такого варианта нет: $id.');
       case WorldAction.parentBonus:
+        // Лимита смен нет (режим дней, DEN-18): лишняя смена ничего не даёт.
+        if (config.maxShiftsPerWeek >= kNoShiftLimit) {
+          return const BlockReason('parent.no_limit',
+              'Сейчас смены в неделю не ограничены — дополнительная смена не нужна.');
+        }
         if (p != WeekPhase.living) return _phaseBlock('parentBonus');
         if (_state.parentBonusThisWeek) return parentBonusDone;
         return null;
@@ -1379,12 +1486,31 @@ class WorldGame implements World {
     if (_state.owned.containsKey(itemId)) {
       return const BlockReason('buy.owned', 'Это у Финни уже есть.');
     }
-    if (_fromWantThenFree(price) == null) {
-      return BlockReason(
+    return _wantShortBlock(price);
+  }
+
+  /// Вещь не по карману из ХОЧУ и заработка — общее у вещей, декора и
+  /// вещей комнаты.
+  BlockReason? _wantShortBlock(int price) => _fromWantThenFree(price) == null
+      ? BlockReason(
           'buy.short', 'Не хватает ${price - _state.want - _state.free}.',
-          nextStep: 'Смена на работе или подождать неделю');
+          nextStep: 'Смена на работе или подождать неделю')
+      : null;
+
+  /// Вещь комнаты: те же фаза, «уже есть» и «не хватает», что у [buy].
+  BlockReason? _roomBuyBlock(String itemId) {
+    if (_state.phase != WeekPhase.living) return _phaseBlock('buy');
+    // Флаг `room.customize` выключен — вещей комнаты в магазине нет: ни
+    // покупки, ни её 😊 (старые сохранения с покупками читаются как есть).
+    if (!config.room.enabled) return roomOffBlock;
+    final RoomItemSpec? it = config.room.item(itemId);
+    if (it == null) {
+      return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
-    return null;
+    if (_state.roomOwned.containsKey(itemId)) {
+      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+    }
+    return _wantShortBlock(it.price);
   }
 
   /// Почему сейчас нельзя поесть [foodId]: фаза → блюдо → приёмы недели →
@@ -1398,8 +1524,13 @@ class WorldGame implements World {
     if (_state.mealsLeft == 0) {
       return BlockReason(
           'eat.limit',
-          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
-              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          // Режим дней: лимит недельный, а сытость — отдельная шкала дня;
+          // «он сыт» здесь неправда, если Финни проголодался к вечеру.
+          config.daysPerWeek > 1
+              ? 'Еда на эту неделю кончилась: Финни уже поел '
+                  '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
+              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+                  '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
     if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
@@ -1418,7 +1549,7 @@ class WorldGame implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома в конце недели'
+              ? 'Смена на работе — или Финни поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -1455,7 +1586,7 @@ class WorldGame implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1514,7 +1645,7 @@ class WorldGame implements World {
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
       nextStep:
-          'Счёт недели от ${_state.weeklyBill} — разложи монеты по конвертам',
+          'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
       goal: gift + rec.goal,
       energy: energy,
@@ -1528,7 +1659,7 @@ class WorldGame implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int have = _state.unallocated;
     final int total = needs + wants + goal;
@@ -1609,9 +1740,9 @@ class WorldGame implements World {
     if (_state.growthPoints >= need) return null;
     return BlockReason(
         'buy.points',
-        'Переезд откроется при $need очках роста — сейчас '
+        'Переезд откроется, когда звёзд будет $need — сейчас '
             '${_state.growthPoints}.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        nextStep: 'Звёзды — за счета своими монетами, план и отложенное');
   }
 
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
@@ -1658,12 +1789,29 @@ class WorldGame implements World {
     );
   }
 
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_state.owned.containsKey(itemId)) {
+      return WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    if (_state.chosenSkins[object] != itemId) {
+      _write(WorldChoiceKind.skinChosen, 'skin.chosen',
+          args: <String, Object?>{'itemId': itemId});
+    }
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
+    );
+  }
+
   /// Конец недели по ⚡ после действия, которое её тратит: ⚡ не хватает ни
   /// на одно действие (`economy.json → week._note`). Ровно 0 — тоже сюда.
   String _afterEnergySpent() {
     if (_state.energy + _eps >= cheapestActionEnergy) return '';
-    if (config.dayCycle.enabled &&
-        _state.dayInWeek < config.daysPerWeek) {
+    if (config.dayCycle.enabled && _state.dayInWeek < config.daysPerWeek) {
       final WorldResult r = _endDay('day.energy_out');
       return ' Силы кончились — наступил вечер, Финни лёг спать. ${r.reason}';
     }
@@ -1674,11 +1822,20 @@ class WorldGame implements World {
 
   @override
   WorldResult completeJob(String jobId,
-      {String? variant, required double score}) {
+      {String? variant, required double score, String? choice}) {
     final BlockReason? block =
         canDo(WorldAction.job, id: jobId, variant: variant);
     if (block != null) return block.refusal;
     final JobOffer o = _offerFor(config.job(jobId, variant)!);
+    // Мини-решение: вопрос — с карточки до `_dayPassed` (тот же журнал, что
+    // видел ребёнок). Вопроса нет — choice не учитывается.
+    final ShiftChoice? q = choice == null ? null : o.choice;
+    final ShiftChoiceOption? opt = q?.option(choice!);
+    if (q != null && opt == null) {
+      return const BlockReason('job.choice_unknown',
+              'Вопрос в этой смене уже другой — открой смену заново.')
+          .refusal;
+    }
     final int happinessBefore = _state.happiness;
     _dayPassed();
     // P1: хорошая смена — бонус (P6), +1 опыт и чуть дороже: сверх карточки
@@ -1687,13 +1844,34 @@ class WorldGame implements World {
     final double s = score.clamp(0.0, 1.0);
     final bool good = o.isGoodScore(s);
     final int bonus = o.bonusFor(s);
-    final int pay = o.pay + bonus;
     final double extra = good
         ? math.max(
             0.0, math.min(o.goodEnergyExtra, _state.energy - o.energyCost))
         : 0.0;
-    final double spent = roundEnergy(o.energyCost + extra);
-    final int dh = good ? _happinessDelta(o.goodHappiness) : 0;
+    final ShiftLuck? luck = _shiftLuck(jobId);
+    // Везение: оплата × pay_x вверх до монеты, ⚡ назад — не больше потраченного.
+    final int luckPay = luck == null ? 0 : ceilPay(o.pay * luck.payX) - o.pay;
+    // Вариант мини-решения: оплата × pay_x вверх до монеты, ⚡ сверх цены —
+    // не больше, чем осталось после смены.
+    final int choicePay = opt == null ? 0 : ceilPay(o.pay * opt.payX) - o.pay;
+    final int pay = o.pay + bonus + luckPay + choicePay;
+    final double base =
+        math.max(0.0, o.energyCost + extra - (luck?.energyBack ?? 0));
+    final double choiceEnergy = opt == null
+        ? 0.0
+        : opt.energy <= 0
+            ? opt.energy
+            : math.min(opt.energy, math.max(0.0, _state.energy - base));
+    final double spent = roundEnergy(math.max(0.0, base + choiceEnergy));
+    final WorldJob job = config.job(jobId, variant)!;
+    // Тип работы (DEN-18): финансы Финни нравятся — интересная финансовая
+    // радует, нудная огорчает, нудная без финансов — сильно.
+    final MoodKind? mood = config.dayCycle.enabled && job.moodKind != null
+        ? config.dayCycle.moodKinds[job.moodKind]
+        : null;
+    final int dh = _happinessDelta((good ? o.goodHappiness : 0) +
+        (mood?.happiness ?? 0) +
+        (opt?.happiness ?? 0));
     final Map<String, Object?> args = <String, Object?>{
       'jobId': jobId,
       if (variant != null) 'variant': variant,
@@ -1713,6 +1891,12 @@ class WorldGame implements World {
           'bonus': bonus,
           'score': score,
           'good': good,
+          if (mood != null) 'mood': job.moodKind,
+          if (luck != null) 'luck': luck.id,
+          if (luckPay != 0) 'luckPay': luckPay,
+          if (opt != null) 'choice': q!.id,
+          if (opt != null) 'choiceOption': opt.id,
+          if (choicePay != 0) 'choicePay': choicePay,
           if (credit != null) 'tool': credit.tool,
           if (credit != null) 'premium': credit.premium,
         });
@@ -1725,7 +1909,20 @@ class WorldGame implements World {
             '$now сверх работы без него — больше, чем он стоил ($price).';
       }
     }
-    final String tail = paidBack + _afterEnergySpent();
+    // Строку везения при explain_ui рисует экран (args.luck) — здесь не
+    // повторяем, иначе ребёнок читает одну фразу дважды.
+    final String lucky = luck == null || config.dayCycle.explainUi
+        ? ''
+        : ' ${luck.text}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
+    // Ответ на мини-решение: при explain_ui его рисует экран (args.choice).
+    final String chosen = opt == null || config.dayCycle.explainUi
+        ? ''
+        : ' ${opt.label}${choicePay > 0 ? ': +$choicePay' : choicePay < 0 ? ': $choicePay' : ''}.';
+    final String tail = lucky +
+        chosen +
+        (mood == null ? '' : ' ${mood.text}') +
+        paidBack +
+        _afterEnergySpent();
     _maybeShowEvent(weekOpening: false);
     return WorldResult(
       ok: true,
@@ -1856,7 +2053,7 @@ class WorldGame implements World {
                 (config.dayCycle.mealPerEnergy * f.energyNow).round()),
         });
     _maybeShowEvent(weekOpening: false);
-    final int mealsLeft = _state.mealsLeft;
+    final int mealsLeft = _state.mealsCanEat;
     final String full =
         gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
     return WorldResult(
@@ -1903,6 +2100,7 @@ class WorldGame implements World {
       config.home(id)?.title ??
       config.cloth(id)?.title ??
       config.decorItem(id)?.title ??
+      config.room.item(id)?.name ??
       (id == config.snackId ? 'Перекус' : id);
 
   int _priceOf(String id) =>
@@ -1912,6 +2110,7 @@ class WorldGame implements World {
       config.home(id)?.price ??
       config.cloth(id)?.price ??
       config.decorItem(id)?.price ??
+      config.room.item(id)?.price ??
       (id == config.snackId ? config.snackPrice : 0);
 
   /// Разбивка цены на ХОЧУ, затем заработок. null — не хватает.
@@ -1949,7 +2148,7 @@ class WorldGame implements World {
         return WorldResult(
           ok: true,
           reasonCode: 'buy.goal',
-          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+          reason: 'Финни переезжает: ${home.title}! Переезд и первая неделя — '
               '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
               'больше, но и всё дороже.',
           goal: -price,
@@ -2004,6 +2203,63 @@ class WorldGame implements World {
       coins: -price,
       happiness: dh,
     );
+  }
+
+  @override
+  RoomCatalog get room => config.room;
+
+  @override
+  WorldResult buyRoomItem(String itemId) {
+    final BlockReason? block = canDo(WorldAction.buyRoomItem, id: itemId);
+    if (block != null) return block.refusal;
+    final RoomItemSpec it = config.room.item(itemId)!;
+    final ({int want, int free}) pay = _fromWantThenFree(it.price)!;
+    final int dh = _happinessDelta(config.room.happinessOnce);
+    _write(WorldLedgerKind.roomItemBought, 'buy.room_item',
+        want: -pay.want,
+        free: -pay.free,
+        happiness: dh,
+        args: <String, Object?>{'itemId': itemId, 'price': it.price});
+    return WorldResult(
+      ok: true,
+      reasonCode: 'buy.room_item',
+      reason: 'Куплено: ${it.name}. Поставить вещь можно в комнате.',
+      coins: -it.price,
+      happiness: dh,
+    );
+  }
+
+  @override
+  BlockReason? canPlaceRoomItem(String itemId, int x, int y) =>
+      roomPlaceBlock(config.room, itemId, x, y,
+          owned: _state.roomOwned.keys, placed: _state.roomPlaced);
+
+  @override
+  WorldResult placeRoomItem(String itemId, int x, int y) {
+    final BlockReason? block = canPlaceRoomItem(itemId, x, y);
+    if (block != null) return block.refusal;
+    if (_state.roomPlaced[itemId] != (x: x, y: y)) {
+      _write(WorldLedgerKind.roomItemPlaced, 'room.placed',
+          args: <String, Object?>{'itemId': itemId, 'x': x, 'y': y});
+    }
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.placed',
+        reason: '${config.room.item(itemId)!.name} — на новом месте.');
+  }
+
+  @override
+  WorldResult removeRoomItem(String itemId) {
+    if (!_state.roomPlaced.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'room.not_placed', 'Эта вещь сейчас не стоит в комнате.');
+    }
+    _write(WorldLedgerKind.roomItemRemoved, 'room.removed',
+        args: <String, Object?>{'itemId': itemId});
+    return WorldResult(
+        ok: true,
+        reasonCode: 'room.removed',
+        reason: 'Вещь убрана: ${_titleOf(itemId)}. Её можно поставить снова.');
   }
 
   @override
@@ -2204,8 +2460,13 @@ class WorldGame implements World {
           'fromGoal': withdrawn,
           'fromFamily': family,
           'downgraded': bills.downgraded,
-          'foodEnergyNext':
-              roundEnergy((bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
+          // Режим дней: домашняя еда уже съедена вечерами (сытость), а ⚡
+          // утра даёт сон по таблице — польза не переносится на неделю
+          // вперёд (иначе до +7 ⚡ в первое утро; front2 17.10).
+          'foodEnergyNext': config.dayCycle.enabled
+              ? 0.0
+              : roundEnergy(
+                  (bills.eatenFood?.energyNow ?? 0) * bills.homeMeals),
         });
     final bool grew = _state.stage != stageBefore;
     if (grew) {
@@ -2214,7 +2475,7 @@ class WorldGame implements World {
     }
 
     final Map<String, String> whyText = <String, String>{
-      'required_covered': 'обязательное закрыто своими деньгами',
+      'required_covered': 'обязательное закрыто своими монетами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
           '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',
@@ -2239,7 +2500,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
-          'Очки роста: +$points'
+          'Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
           '${grew ? ' Финни переезжает дальше!' : ''}'
@@ -2260,10 +2521,10 @@ class WorldGame implements World {
       if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
       // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
       return _state.goal >= h.price
-          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+          ? ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, и в копилке уже хватает. Переехать — '
               'в копилке, если захочешь.'
-          : ' Очков роста хватает на переезд: ${h.title} — залог '
+          : ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, копи в копилке.';
     }
     return '';

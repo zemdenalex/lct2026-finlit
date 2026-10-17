@@ -11,8 +11,10 @@
 library;
 
 import 'achievements.dart';
+import 'room_grid.dart';
 
 export 'achievements.dart';
+export 'room_grid.dart';
 
 /// Стадия роста = где живёт Финни (open-questions T3: деревня → пригород →
 /// Москва). 🟡 Названия на экране ещё обсуждаются командой — в коде только id.
@@ -173,6 +175,17 @@ enum WorldLedgerKind {
   /// Получена награда (D3): `args.id`, `args.title`. Одна запись на награду —
   /// повторно не пишется, переживает перезапуск.
   achievementEarned,
+
+  /// Куплена вещь комнаты (`room_items.json`): из ХОЧУ, потом из заработка,
+  /// как прочие вещи. `args.itemId`, `args.price`.
+  roomItemBought,
+
+  /// Вещь комнаты поставлена (или передвинута) в клетку сетки:
+  /// `args.itemId`, `args.x`, `args.y` — левый верхний угол. Бесплатно.
+  roomItemPlaced,
+
+  /// Вещь комнаты убрана с сетки (остаётся купленной). `args.itemId`.
+  roomItemRemoved,
 }
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
@@ -203,7 +216,10 @@ class ResourceSnapshot {
     this.snacksThisWeek = 0,
     this.mealsThisWeek = 0,
     this.mealsPerWeek = 0,
+    this.mealsCanEat,
     this.toolPayback = const <String, int>{},
+    this.roomOwned = const <String>{},
+    this.roomPlaced = const <String, RoomCell>{},
     this.dayInWeek = 1,
     this.daysPerWeek = 1,
     this.satiety,
@@ -211,7 +227,9 @@ class ResourceSnapshot {
     this.satietyFullAt = 60,
     this.fridge = const <String, int>{},
     this.doneToday = const <String>{},
+    this.shiftsTotal = 0,
     this.achievements = const <AchievementView>[],
+    this.chosenSkins = const <String, String>{},
   });
 
   /// Награды: правило, прогресс n/target, статус (D3).
@@ -225,6 +243,10 @@ class ResourceSnapshot {
   /// `fridge`, `rest`, `job`. Из журнала; утром нового дня — пусто. Без дней
   /// «день» = неделя.
   final Set<String> doneToday;
+
+  /// Смен всего за игру, хороших и нет. Номер раунда мини-игры: после
+  /// неудачной смены следующая даёт другой набор, а не тот же.
+  final int shiftsTotal;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
@@ -326,9 +348,29 @@ class ResourceSnapshot {
   /// цены — вещь окупилась (перепроверка экономики 29.09, Денис 1001).
   final Map<String, int> toolPayback;
 
+  /// Купленные вещи комнаты (`room_items.json`). Старое сохранение без
+  /// записей `roomItemBought` — пусто.
+  final Set<String> roomOwned;
+
+  /// Где стоят вещи комнаты: id → левый верхний угол на сетке. Нет вещи —
+  /// куплена, но не поставлена.
+  final Map<String, RoomCell> roomPlaced;
+
+  /// Вид предмета комнаты, выбранный из купленных вариантов ([World.chooseSkin]):
+  /// предмет (`skin_bed`, `decor_globe`) → id варианта. Из журнала — переживает
+  /// перезапуск. Не выбран — в комнате последний купленный.
+  final Map<String, String> chosenSkins;
+
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
       mealsPerWeek > mealsThisWeek ? mealsPerWeek - mealsThisWeek : 0;
+
+  /// Сколько раз ещё можно поесть самому до конца недели — одно правило
+  /// для справки, карточки и итога еды (finni по проходу демо 17.10): в
+  /// режиме дней не больше, чем позволяют оставшиеся дни (сегодня — если
+  /// сегодня ещё не ел); `null` от мира — как [mealsLeft].
+  final int? mealsCanEat;
+  int get mealsAvailable => mealsCanEat ?? mealsLeft;
 
   /// Доступно сейчас (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное.
   int get available => need + want + free + unallocated;
@@ -423,10 +465,18 @@ class JobOffer {
     this.variant,
     this.lockedReason,
     this.blockReason,
+    this.choice,
   });
 
   /// id работы из `economy.json → jobs`.
   final String jobId;
+
+  /// Мини-решение этой смены ([ShiftChoice]) или null — вопроса нет.
+  /// Ответ — `completeJob(..., choice: option.id)`. 🔴 Вопрос зависит от
+  /// длины журнала: любое действие, которое пишет в журнал (тап по питомцу,
+  /// еда, взнос), может сменить его — читать `offer(jobId).choice` заново
+  /// прямо перед вопросом, а не из сохранённой доски.
+  final ShiftChoice? choice;
 
   /// Уровень у курьера и программиста (`tiers[].id`), иначе null.
   final String? variant;
@@ -455,7 +505,12 @@ class JobOffer {
   final double energyCost;
 
   /// Сколько смен этой работы ещё можно взять на этой неделе.
+  /// [kNoShiftLimit] и больше — лимита нет ([shiftsUnlimited]).
   final int shiftsLeft;
+
+  /// Недельного лимита смен нет (режим дней, `day_cycle.max_shifts_*`: null):
+  /// экран не показывает «смен на неделе».
+  bool get shiftsUnlimited => shiftsLeft >= kNoShiftLimit ~/ 2;
 
   /// Порог «хорошо сделано» для оценки 0..1 (`good_score_min`).
   final double goodScoreMin;
@@ -494,6 +549,57 @@ class JobOffer {
   int bonusFor(double score) {
     final double s = score.clamp(0.0, 1.0);
     return isGoodScore(s) ? roundTens(efficiencyBonusMax * s) : 0;
+  }
+}
+
+/// Вариант ответа в мини-решении смены ([ShiftChoice]): оплата × [payX]
+/// (вверх до монеты), ⚡ [energy] сверх цены смены (не больше, чем осталось;
+/// уже × `energy_scale`), 😊 [happiness].
+class ShiftChoiceOption {
+  const ShiftChoiceOption({
+    required this.id,
+    required this.label,
+    this.payX = 1,
+    this.energy = 0,
+    this.happiness = 0,
+    this.effectHint,
+  });
+
+  final String id;
+  final String label;
+  final double payX;
+  final double energy;
+  final int happiness;
+
+  /// Последствие словами до выбора («больше монет, но меньше сил»):
+  /// строка под кнопкой варианта. null — подсказки нет.
+  final String? effectHint;
+}
+
+/// Мини-решение внутри смены (finni 17.10): вопрос и 2–3 варианта
+/// (`economy.json → day_cycle.shift_choices`). Выпадает с вероятностью
+/// [DayCycle.shiftChoiceChance] в режиме дней; тексты — front2.
+class ShiftChoice {
+  const ShiftChoice({
+    required this.id,
+    required this.work,
+    required this.question,
+    required this.options,
+  });
+
+  final String id;
+
+  /// id работы (`economy.json → jobs`).
+  final String work;
+  final String question;
+  final List<ShiftChoiceOption> options;
+
+  /// Вариант по id или null.
+  ShiftChoiceOption? option(String id) {
+    for (final ShiftChoiceOption o in options) {
+      if (o.id == id) return o;
+    }
+    return null;
   }
 }
 
@@ -537,7 +643,7 @@ const String planAllSpentHint =
 
 /// Строка под конвертами, когда всё разложено: сразу подсказывает, как переложить.
 const String planAllSpentLine =
-    'Всё разложено. Переложить: «−» в одном конверте, «+» в другом.';
+    'Всё разделено. Переложить: «−» в одной части, «+» в другой.';
 
 String energyShown(double e) {
   final double r = (e * 2).round() / 2;
@@ -580,6 +686,10 @@ class BlockReason {
 }
 
 /// Что проверяет [World.canDo]. Аргумент `id` — у каждого свой.
+/// «Лимита смен нет»: так в конфиге записан `null` у `day_cycle.max_shifts_*`
+/// (Денис, DEN-18: смены держат силы и настроение, а не счётчик).
+const int kNoShiftLimit = 1 << 20;
+
 enum WorldAction {
   /// [World.startWeek].
   startWeek,
@@ -623,6 +733,9 @@ enum WorldAction {
 
   /// [World.restAtHome].
   restAtHome,
+
+  /// [World.buyRoomItem], `id` — вещь комнаты. Коды отказа — как у [buy].
+  buyRoomItem,
 }
 
 /// Раздел каталога (карточка A11).
@@ -1206,6 +1319,12 @@ abstract class World {
   /// недели за невыбранные приёмы. Меняет счёт недели.
   WorldResult chooseFood(String foodId);
 
+  /// Выбрать купленный вариант предмета комнаты (`skin_bed__4a`) его видом —
+  /// бесплатно, в любой фазе, не игровой день. Запись `skinChosen` в журнале:
+  /// выбор переживает перезапуск ([ResourceSnapshot.chosenSkins]). Не куплен
+  /// или не вариант — отказ; уже выбран — ничего не пишется.
+  WorldResult chooseSkin(String itemId);
+
   /// Урок после последней смены (критерии ночи §4), или null — урока нет
   /// или он уже решён. Держится до следующей смены или новой недели.
   LessonOffer? get pendingLesson;
@@ -1227,8 +1346,13 @@ abstract class World {
   /// [JobOffer.bonusFor], +1 опыт, сверх цены [JobOffer.goodEnergyExtra] ⚡ и
   /// [JobOffer.goodHappiness] 😊. ⚡ списывается только здесь: вышел из
   /// игры — ничего не потрачено.
+  ///
+  /// [choice] — id варианта мини-решения [JobOffer.choice]: оплата, ⚡ и 😊
+  /// варианта ложатся на смену. Вопроса нет — [choice] не учитывается; id
+  /// не из вопроса — отказ `job.choice_unknown`, ничего не списано; null при
+  /// вопросе — смена как без него.
   WorldResult completeJob(String jobId,
-      {String? variant, required double score});
+      {String? variant, required double score, String? choice});
 
   /// Ползунок «на цель» после смены: из кошелька заработка в ЦЕЛЬ.
   WorldResult depositToGoal(int amount);
@@ -1239,6 +1363,26 @@ abstract class World {
 
   /// Досуг: `park`, `cafe`, `cinema`, `pet_play`.
   WorldResult leisure(String kind);
+
+  /// Вещи и сетка кастомизации комнаты, флаг экрана `room.customize`.
+  RoomCatalog get room;
+
+  /// Купить вещь комнаты: из ХОЧУ, затем из заработка — тот же счёт и те
+  /// же отказы, что у [buy] (фаза, «Не хватает N», уже есть). Запись
+  /// `roomItemBought`.
+  WorldResult buyRoomItem(String itemId);
+
+  /// Почему вещь нельзя поставить левым верхним углом в клетку ([x], [y]),
+  /// или null ([roomPlaceBlock]). Экран подсвечивает по нему клетки.
+  BlockReason? canPlaceRoomItem(String itemId, int x, int y);
+
+  /// Поставить купленную вещь комнаты в клетку (или передвинуть).
+  /// Бесплатно, в любой фазе. Отказ — журнал не меняется. Запись
+  /// `roomItemPlaced`.
+  WorldResult placeRoomItem(String itemId, int x, int y);
+
+  /// Убрать вещь с сетки (остаётся купленной). Запись `roomItemRemoved`.
+  WorldResult removeRoomItem(String itemId);
 
   /// Тап по питомцу: реакция всегда, 😊 — за первый тап в игровой день (T7).
   WorldResult petTap(String petId);

@@ -52,7 +52,7 @@ MoodReason moodReasonFor({
           : const MoodReason(
               'mood.stagnation',
               'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
-                  'больше, отложить на цель или купить мечту — и станет '
+                  'больше, отложить на цель или купить то, на что копишь, — и станет '
                   'веселее.'),
       'week.growth' => causeDelta < 0
           ? _cooling
@@ -69,6 +69,7 @@ MoodReason moodReasonFor({
       'event.goal_discount' =>
         const MoodReason('mood.goal', 'Цель достигнута — Финни очень рад!'),
       'buy.item' ||
+      'buy.room_item' ||
       'event.buy' =>
         const MoodReason('mood.new_thing', 'Обновка радует Финни.'),
       'pet.tap' =>

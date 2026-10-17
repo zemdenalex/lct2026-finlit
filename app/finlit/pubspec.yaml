@@ -20,6 +20,7 @@ dependencies:
   # то есть работает офлайн, если в системе стоит русский голос; если не стоит,
   # приложение просто не предлагает озвучку — см. lib/core/speaker.dart.
   flutter_tts: ^4.2.0
+  audioplayers: ^6.7.1
 
 dev_dependencies:
   flutter_test:
@@ -68,6 +69,8 @@ flutter:
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
     - assets/content/world/
+    # Фоновая мелодия — авторская музыка Насти (lib/core/music.dart).
+    - assets/audio/
     # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
     # распространять её вместе со шрифтом. Показываются на экране лицензий.
     - assets/fonts/OFL-Onest.txt

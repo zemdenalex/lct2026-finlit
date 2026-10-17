@@ -10,8 +10,11 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'dart:math' as math;
+
 import 'achievements.dart';
-import 'contract.dart' show WorldStage;
+import 'contract.dart' show ShiftChoice, WorldStage;
+import 'room_grid.dart';
 import 'world_events.dart';
 
 /// Блюдо (`food.options[]`): приём пищи с тремя шкалами — цена, вкус (😊)
@@ -249,10 +252,15 @@ class WorldJob {
     required this.energy,
     this.variant,
     this.needs,
+    this.moodKind,
   });
 
   final String id;
   final String? variant;
+
+  /// Тип работы для настроения (DEN-18): `fin_fun`, `fin_dull`, `fun`,
+  /// `dull` — [DayCycle.moodKinds]; `null` — без настроения от типа.
+  final String? moodKind;
   final String title;
   final int pay;
   final double energy;
@@ -267,6 +275,81 @@ class WorldJob {
 /// День по энергии (Денис 15.10, D1/D2/D7): неделя делится на дни, у дня своя
 /// ⚡ от сна «до уровня», рядом отдельная шкала сытости. [daysPerWeek] = 1 —
 /// прежняя неделя без дней (запасной флаг): сон кончает неделю, сытости нет.
+/// Сон по таблице Дениса (DEN-20, прочтение pm — карточка DEN-26, ждёт «да»):
+/// после сна = max([floor], x + ⌈([cap] − x) × [fraction]⌉), не больше [cap].
+/// x — ⚡ до сна. При [floor] 10, [cap] 20, [fraction] 1/5: x ≤ 7 → 10,
+/// 8 → 11, 9 → 12, 10–14 → +2, 15–19 → +1, 20 → 20. Сон поощряет тратить
+/// силы, но копить можно: много сил — сон добавляет чуть-чуть.
+class SleepRule {
+  const SleepRule({this.floor = 10, this.cap = 20, this.fraction = 0.2});
+
+  final double floor;
+  final double cap;
+  final double fraction;
+
+  /// ⚡ после сна при [before] до сна.
+  double after(double before) {
+    final double x = before.clamp(0, cap).toDouble();
+    // Без ε: при долях 0,1…0,35 и шаге ⚡ 0,5 произведение не выходит
+    // «чуть больше целого» (проверено перебором), ⌈⌉ точен.
+    final double add = ((cap - x) * fraction).ceilToDouble();
+    final double y = x + (add < 0 ? 0 : add);
+    if (y < floor) return floor;
+    return y > cap ? cap : y;
+  }
+}
+
+/// Рост оплаты от опыта (DEN-21 A, Денис 17.10: «экспоненциален +
+/// округление вверх»): множитель [base] в степени (опыт × 3 / дней в неделе).
+/// Недельный рост одинаков при 3, 5 и 7 днях: за неделю с одной хорошей
+/// сменой в день оплата растёт в [base]³ раз (≈ +3 % при 1,01). В режиме
+/// «неделя» ([daysPerWeek] 1) — [base] в степени опыта, как было.
+double experiencePayMult(
+    {required double base, required int experience, required int daysPerWeek}) {
+  final double perPoint = daysPerWeek > 1 ? 3 / daysPerWeek : 1;
+  return math.pow(base, experience * perPoint).toDouble();
+}
+
+/// Оплата смены в режиме дней: вверх до целой монеты (DEN-21 A), чтобы
+/// каждый пункт опыта был виден сразу.
+int ceilPay(double pay) => (pay - 1e-9).ceil();
+
+/// Вверх до десятка: суммы × `day_cycle.pay_scale` (оплата смен, траты
+/// уроков) — 67,5 → 70, ровные 90 остаются 90.
+int ceilTens(double x) => (x / 10 - 1e-9).ceil() * 10;
+
+/// Везение или невезение на смене (Денис, DEN-23, 17.10): «плохой клиент»,
+/// «чистый код», «отпустили пораньше». Сценарий выпадает с вероятностью
+/// [DayCycle.luckChance], среди сценариев работы — по [weight]. Оплата ×
+/// [payX] (вверх до монеты), [energyBack] ⚡ возвращается. Текст — front2.
+class ShiftLuck {
+  const ShiftLuck({
+    required this.id,
+    required this.job,
+    required this.good,
+    required this.text,
+    this.weight = 1,
+    this.payX = 1,
+    this.energyBack = 0,
+  });
+
+  final String id;
+  final String job;
+  final bool good;
+  final String text;
+  final double weight;
+  final double payX;
+  final double energyBack;
+}
+
+/// Настроение от типа работы (DEN-18): сдвиг 😊 за смену и строка итога.
+class MoodKind {
+  const MoodKind({required this.happiness, required this.text});
+
+  final int happiness;
+  final String text;
+}
+
 class DayCycle {
   const DayCycle({
     this.daysPerWeek = 1,
@@ -289,7 +372,90 @@ class DayCycle {
     this.shopEnergy = 1,
     this.restEnergy = 1,
     this.restHappiness = 2,
+    this.sleepRule,
+    this.energyMax,
+    this.energyScale = 1,
+    this.mealsPerWeek,
+    this.maxShiftsPerWeek,
+    this.maxShiftsPerJobPerWeek,
+    this.moodKinds = const <String, MoodKind>{},
+    this.moodRevert = 0,
+    this.luckChance = 0,
+    this.luck = const <ShiftLuck>[],
+    this.shiftChoiceChance = 0,
+    this.shiftChoices = const <ShiftChoice>[],
+    this.eventsPerWeek,
+    this.eventEachMorning = false,
+    this.explainUi = false,
+    this.payScale = 1,
+    this.homeMealShare = 1,
+    this.eventMoneyBase,
   });
+
+  /// Вероятность сценария везения/невезения на смене; 0 — выключено.
+  /// Возврат ⚡ в [luck] — уже в единицах цен (× `energy_scale` при разборе).
+  final double luckChance;
+  final List<ShiftLuck> luck;
+
+  /// Вероятность мини-решения на смене ([ShiftChoice]); 0 — выключено.
+  /// ⚡ вариантов — уже в единицах цен (× `energy_scale` при разборе).
+  final double shiftChoiceChance;
+  final List<ShiftChoice> shiftChoices;
+
+  /// Событий за неделю не больше (режим дней; DEN-23 «побольше»); `null` —
+  /// общий предел [WorldConfig.eventsPerWeekMax].
+  final int? eventsPerWeek;
+
+  /// Каждое утро — попытка показать событие (до 1 в день с
+  /// [maxEventsPerDay]); иначе — только в начале недели и реактивные.
+  final bool eventEachMorning;
+
+  /// Объяснения модели «7 дней» на экранах (везение на смене, почему
+  /// меняется настроение, как считаются опыт и сон) — `explain_ui`. Нет
+  /// ключа — выключено. Домен читает его в одном месте: при включённом
+  /// флаге строку везения показывает экран, и в `reason` она не дублируется.
+  final bool explainUi;
+
+  /// Масштаб оплаты смен в режиме дней (профиль баланса): база смены ×
+  /// [payScale], вверх до десятка — смен в 7 днях вдвое-втрое больше.
+  final double payScale;
+
+  /// Какую долю сытости блюда даёт вечерняя еда дома (1 — всю; в строгом
+  /// профиле меньше — голод достижим, если не есть самому).
+  final double homeMealShare;
+
+  /// База денежных эффектов событий (доли «карманных» в events.json) в
+  /// режиме дней; `null` — сами карманные. Профиль баланса меняет карманные,
+  /// а суммы событий остаются такими, как их писали (400).
+  final int? eventMoneyBase;
+
+  /// Сдвиг 😊 за смену по типу работы ([WorldJob.moodKind]).
+  final Map<String, MoodKind> moodKinds;
+
+  /// Утром 😊 возвращается к нейтральному на эту долю расстояния (DEN-18:
+  /// настроение «ходит туда-сюда», а не копится). 0 — не возвращается.
+  final double moodRevert;
+
+  /// Масштаб ⚡ в режиме дней (DEN-18: смена берёт 6 при пределе 20): все
+  /// цены и прибавки ⚡ из `economy.json` и `events.json` (работы, досуг,
+  /// «на жизнь», еда, жильё, перенос сна, транспорт, события) умножаются при
+  /// загрузке. Свои числа `day_cycle` (сон, перенос, сытость) — как есть.
+  final double energyScale;
+
+  /// Приёмов еды за неделю в режиме дней; `null` — `food.meals_per_week`.
+  final int? mealsPerWeek;
+
+  /// Смен за неделю и смен одной работы за неделю в режиме дней; `null` —
+  /// `week.max_shifts_per_week` и `week.max_shifts_per_job_per_week`.
+  final int? maxShiftsPerWeek;
+  final int? maxShiftsPerJobPerWeek;
+
+  /// Сон по таблице ([SleepRule]); `null` — прежний сон «до [sleepLevel]
+  /// плюс перенос не больше [carryMax]».
+  final SleepRule? sleepRule;
+
+  /// Предел ⚡ в режиме дней (DEN-18: 20); `null` — общий `energy.max_per_week`.
+  final double? energyMax;
 
   /// Ежедневные дела (контракт §4): холодильник и «отдохнуть дома». Выключено,
   /// пока Денис не решил; выключено — `stockFridge`/`restAtHome` отказывают.
@@ -352,6 +518,7 @@ class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
     this.achievements = const <AchievementDef>[],
+    this.room = RoomCatalog.empty,
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -492,8 +659,12 @@ class WorldConfig {
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;
+
+  /// Вещи и сетка комнаты (`room_items.json`) и флаг `room.customize`.
+  final RoomCatalog room;
   int get daysPerWeek => dayCycle.daysPerWeek;
   int get satietyStart => dayCycle.satietyStart;
+
   /// `happiness.finni_pet`: 😊 за первое касание Финни в игровой день.
   final int finniPetHappiness;
 
@@ -908,7 +1079,8 @@ class WorldConfig {
         id: 'light_star',
         title: 'Ночник-звезда',
         price: 400,
-        happinessByWeek: <int>[3]),    WorldItem(
+        happinessByWeek: <int>[3]),
+    WorldItem(
         id: 'decor_globe',
         title: 'Глобус',
         price: 450,
@@ -927,6 +1099,532 @@ class WorldConfig {
         id: 'decor_rug',
         title: 'Круглый ковёр',
         price: 500,
+        happinessByWeek: <int>[3]),
+    // Скины предметов комнаты (29.09) — зеркало economy.json → decor.
+    WorldItem(
+        id: 'skin_cabinet__19a',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19b',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19v',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__19g',
+        title: 'Тумбочка простая',
+        price: 50,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20a',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20b',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20v',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__20g',
+        title: 'Тумбочка с ящиками',
+        price: 300,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21a',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21b',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21v',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_cabinet__21g',
+        title: 'Тумбочка-шкафчик',
+        price: 500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2a',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2b',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2v',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__2g',
+        title: 'Кровать деревенская резная',
+        price: 900,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3a',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3b',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3v',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__3g',
+        title: 'Кровать деревенская с узором',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4a',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4b',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4v',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__4g',
+        title: 'Кровать городская',
+        price: 250,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5a',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5b',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5v',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__5g',
+        title: 'Кровать городская с ящиками',
+        price: 1500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6a',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6b',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6v',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__6g',
+        title: 'Кровать городская мягкая',
+        price: 2500,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7a',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7b',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7v',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__7g',
+        title: 'Кровать московская',
+        price: 400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8a',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8b',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8v',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_bed__8g',
+        title: 'Кровать московская с полкой',
+        price: 2400,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10a',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10b',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10v',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__10g',
+        title: 'Стол деревенский',
+        price: 120,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11a',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11b',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11v',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__11g',
+        title: 'Стол деревенский с ящиками',
+        price: 720,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13a',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13b',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13v',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__13g',
+        title: 'Стол городской',
+        price: 200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14a',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14b',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14v',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__14g',
+        title: 'Стол городской с компьютером',
+        price: 1200,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15a',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15b',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15v',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__15g',
+        title: 'Стол городской угловой',
+        price: 2000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17a',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17b',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17v',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__17g',
+        title: 'Стол московский с креслом',
+        price: 1800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18a',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18b',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18v',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'skin_desk__18g',
+        title: 'Стол московский угловой',
+        price: 3000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31a',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31b',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__31v',
+        title: 'Ковёр полосатый',
+        price: 100,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33a',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33b',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33v',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_rug__33g',
+        title: 'Ковёр с узором',
+        price: 1000,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34a',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34b',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34v',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__34g',
+        title: 'Глобус',
+        price: 80,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35a',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35b',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35v',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__35g',
+        title: 'Глобус на ножке',
+        price: 480,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36a',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36b',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36v',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_globe__36g',
+        title: 'Глобус большой',
+        price: 800,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37b',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37v',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__37g',
+        title: 'Книги с чашкой',
+        price: 60,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38a',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38b',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38v',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_books__38g',
+        title: 'Книги на подставке',
+        price: 360,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40a',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40b',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__40g',
+        title: 'Мишка',
+        price: 70,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41a',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41b',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41v',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__41g',
+        title: 'Мишка с заплатками',
+        price: 420,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42a',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42b',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42v',
+        title: 'Мишка в шарфе',
+        price: 700,
+        happinessByWeek: <int>[3]),
+    WorldItem(
+        id: 'decor_bear__42g',
+        title: 'Мишка в шарфе',
+        price: 700,
         happinessByWeek: <int>[3]),
   ];
 

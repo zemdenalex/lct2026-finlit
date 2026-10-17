@@ -3,7 +3,13 @@ import 'dart:convert';
 import '../domain/world/contract.dart';
 import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
-    show DayCycle, WorldLesson, WorldLessonChoice;
+    show
+        DayCycle,
+        MoodKind,
+        ShiftLuck,
+        SleepRule,
+        WorldLesson,
+        WorldLessonChoice;
 
 /// Контент нового мира Финни: `economy.json`, `jobs.json`, `events.json`
 /// из корня репозитория `content/`, копия — в `assets/content/world/`.
@@ -27,6 +33,7 @@ class WorldContentLoader {
         economy: await read('$base/economy.json'),
         jobs: await read('$base/jobs.json'),
         events: await read('$base/events.json'),
+        roomItems: await read('$base/room_items.json'),
       );
 }
 
@@ -285,11 +292,15 @@ class JobRate {
     required this.unlocked,
     required this.tiers,
     this.unlockedBy,
+    this.moodKind,
   });
 
   final String id;
   final String name;
   final bool unlocked;
+
+  /// `mood_kind`: тип работы для настроения в режиме дней.
+  final String? moodKind;
 
   /// `transport`, id питомца или возможность техники (`computer`), если
   /// работа закрыта со старта.
@@ -408,6 +419,7 @@ class EconomyContent {
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
+    this.shiftChoicesUi = false,
     this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
@@ -492,8 +504,14 @@ class EconomyContent {
   /// `day_cycle` (необязательный раздел): день по энергии и сытость.
   final DayCycle dayCycle;
 
+  /// `day_cycle.shift_choices_ui`: экран смены показывает мини-решение
+  /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
+  /// задаёт и без него. Нет ключа — false (экран как раньше).
+  final bool shiftChoicesUi;
+
   /// `achievements` (необязательный): награды и прогресс.
   final List<AchievementDef> achievements;
+
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
   final List<PetOption> pets;
@@ -633,9 +651,14 @@ class WorldContent {
     required this.events,
     this.university = UniversityContent.empty,
     this.lessons = const <WorldLesson>[],
+    this.room = RoomCatalog.empty,
   });
 
   final EconomyContent economy;
+
+  /// Кастомизация комнаты: `room_items.json` и флаг `economy.json →
+  /// room.customize`. Нет файла — вещей нет.
+  final RoomCatalog room;
   final Map<String, JobGameContent> jobs;
   final List<WorldEvent> events;
 
@@ -652,14 +675,16 @@ class WorldContent {
           e.key: e.value.data,
       };
 
-  /// Разбирает три файла. Бросает [WorldContentError] с путём до поля.
+  /// Разбирает файлы мира. Бросает [WorldContentError] с путём до поля.
+  /// [roomItems] — `room_items.json`; null — вещей комнаты нет.
   static WorldContent parse({
     required String economy,
     required String jobs,
     required String events,
+    String? roomItems,
   }) {
     final EconomyContent eco = _parseEconomy(
-      _Node.root('economy.json', economy),
+      _Node.root('economy.json', applyBalanceProfile(economy)),
     );
     final Map<String, JobGameContent> games = _parseJobs(
       _Node.root('jobs.json', jobs),
@@ -674,8 +699,79 @@ class WorldContent {
       events: evs,
       university: _parseUniversity(_Node.root('jobs.json', jobs)),
       lessons: _parseLessons(_Node.root('jobs.json', jobs), eco),
+      room: _parseRoom(
+        roomItems == null ? null : _Node.root('room_items.json', roomItems),
+        enabled: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('customize')
+                ?.boolean ??
+            false,
+        eventBadge: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('event_badge')
+                ?.boolean ??
+            false,
+      ),
     );
   }
+}
+
+/// `room_items.json`: сетка комнаты и вещи для неё. Ошибка — с путём.
+RoomCatalog _parseRoom(_Node? r,
+    {required bool enabled, bool eventBadge = false}) {
+  if (r == null) return RoomCatalog(enabled: enabled, eventBadge: eventBadge);
+  final _Node g = r['grid'];
+  final int cols = g['cols'].integer, rows = g['rows'].integer;
+  final _Node cells = g['cells'];
+  final List<String> map = cells.strings;
+  if (map.length != rows) {
+    throw WorldContentError(
+        'room_items.json', 'grid.cells', 'рядов ${map.length}, а rows $rows');
+  }
+  for (int y = 0; y < map.length; y++) {
+    if (map[y].length != cols || !RegExp(r'^[fwt.]*$').hasMatch(map[y])) {
+      throw WorldContentError('room_items.json', 'grid.cells[$y]',
+          'нужно $cols букв из f, w, t, «.»: «${map[y]}»');
+    }
+  }
+  final List<RoomItemSpec> items = <RoomItemSpec>[];
+  final List<_Node> list = r['items'].items;
+  for (int i = 0; i < list.length; i++) {
+    final _Node o = list[i];
+    final String slotName = o['slot_type'].string;
+    final RoomSlotType slot = RoomSlotType.byName(slotName) ??
+        (throw WorldContentError('room_items.json', 'items[$i].slot_type',
+            'неизвестное место «$slotName» (floor, wall, table)'));
+    final int w = o['size_cells']['w'].integer,
+        h = o['size_cells']['h'].integer;
+    if (w < 1 || h < 1 || w > cols || h > rows) {
+      throw WorldContentError('room_items.json', 'items[$i].size_cells',
+          '$w × $h не встаёт в сетку $cols × $rows');
+    }
+    items.add(RoomItemSpec(
+      id: o['id'].string,
+      name: o['name'].string,
+      w: w,
+      h: h,
+      price: o['price'].integer,
+      sprite: o['sprite'].string,
+      slot: slot,
+    ));
+  }
+  return RoomCatalog(
+    enabled: enabled,
+    eventBadge: eventBadge,
+    happinessOnce: r.opt('happiness_once')?.integer ?? 0,
+    grid: RoomGrid(
+      cols: cols,
+      rows: rows,
+      originX: g['origin']['x'].number,
+      originY: g['origin']['y'].number,
+      cell: g['cell'].number,
+      map: map,
+    ),
+    items: items,
+  );
 }
 
 EconomyContent _parseEconomy(_Node r) {
@@ -851,6 +947,7 @@ EconomyContent _parseEconomy(_Node r) {
       unlocked: j['unlocked'].boolean,
       unlockedBy: j.opt('unlocked_by')?.string,
       tiers: tiers,
+      moodKind: j.opt('mood_kind')?.string,
     );
   }
 
@@ -966,6 +1063,8 @@ EconomyContent _parseEconomy(_Node r) {
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,
     dayCycle: _dayCycle(r.opt('day_cycle')),
+    shiftChoicesUi:
+        r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
     achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
@@ -1398,6 +1497,48 @@ class _Node {
   }
 }
 
+/// Лимит смен режима дней: нет ключа — недельный лимит (`null`), ключ со
+/// значением `null` — лимита нет ([kNoShiftLimit]), число — оно.
+int? _limit(_Node n, String key) {
+  final _Node? v = n.opt(key);
+  if (v == null) return null;
+  return v.value == null ? kNoShiftLimit : v.integer;
+}
+
+/// Профиль баланса (finni по решению Дениса «продумать экономику заново»,
+/// 17.10): `balance_profile` выбирает один из `balance_profiles`, и его
+/// значения поверх файла — словари сливаются, числа и строки заменяются.
+/// Нет `balance_profile` или режим «неделя» (`days_per_week` ≤ 1) — файл
+/// как есть. Неизвестный профиль — ошибка.
+String applyBalanceProfile(String economyJson) {
+  final Object? root = jsonDecode(economyJson);
+  if (root is! Map<String, Object?>) return economyJson;
+  final Object? name = root['balance_profile'];
+  if (name == null) return economyJson;
+  // Профили — для экономики дней; запасной режим «неделя» — как сдано.
+  final Object? dc = root['day_cycle'];
+  final Object? days = dc is Map<String, Object?> ? dc['days_per_week'] : null;
+  if (days is! num || days <= 1) return economyJson;
+  final Object? all = root['balance_profiles'];
+  final Object? patch = all is Map<String, Object?> ? all[name] : null;
+  if (patch is! Map<String, Object?>) {
+    throw WorldContentError(
+        'economy.json', 'balance_profile', 'нет профиля «$name»');
+  }
+  Map<String, Object?> merge(Map<String, Object?> a, Map<String, Object?> b) {
+    final Map<String, Object?> out = <String, Object?>{...a};
+    b.forEach((String k, Object? v) {
+      final Object? old = out[k];
+      out[k] = old is Map<String, Object?> && v is Map<String, Object?>
+          ? merge(old, v)
+          : v;
+    });
+    return out;
+  }
+
+  return jsonEncode(merge(root, patch));
+}
+
 /// `day_cycle`: нет раздела — прежняя неделя (`days_per_week` 1).
 DayCycle _dayCycle(_Node? n) {
   if (n == null) return const DayCycle();
@@ -1419,12 +1560,92 @@ DayCycle _dayCycle(_Node? n) {
     mealBase: i('satiety_meal_base', d.mealBase),
     mealPerEnergy: i('satiety_meal_per_energy', d.mealPerEnergy),
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
+    explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
+    payScale: x('pay_scale', d.payScale),
+    homeMealShare: x('home_meal_satiety_share', d.homeMealShare),
+    eventMoneyBase: n.opt('event_money_base')?.integer,
     homeMealDaily: n.opt('home_meal_daily')?.boolean ?? d.homeMealDaily,
     maxShiftsPerDay: n.opt('max_shifts_per_day')?.integer,
     maxEventsPerDay: n.opt('max_events_per_day')?.integer,
     shopEnergy: x('shop_energy', d.shopEnergy),
     restEnergy: x('rest_energy', d.restEnergy),
     restHappiness: i('rest_happiness', d.restHappiness),
+    sleepRule: switch (n.opt('sleep_rule')) {
+      null => null,
+      final _Node s => SleepRule(
+          floor: s.opt('floor')?.number ?? 10,
+          cap: s.opt('cap')?.number ?? 20,
+          fraction: s.opt('fraction')?.number ?? 0.2,
+        ),
+    },
+    energyMax: n.opt('energy_max')?.number,
+    energyScale: x('energy_scale', d.energyScale),
+    mealsPerWeek: n.opt('meals_per_week')?.integer,
+    maxShiftsPerWeek: _limit(n, 'max_shifts_per_week'),
+    maxShiftsPerJobPerWeek: _limit(n, 'max_shifts_per_job_per_week'),
+    moodKinds: <String, MoodKind>{
+      if (n.opt('mood_kinds') case final _Node m)
+        for (final MapEntry<String, Object?> e in m._map.entries)
+          if (!e.key.startsWith('_'))
+            e.key: MoodKind(
+              happiness: m[e.key]['happiness'].integer,
+              text: m[e.key]['text'].string,
+            ),
+    },
+    moodRevert: x('mood_revert', d.moodRevert),
+    luckChance: n.opt('shift_luck')?.opt('chance')?.number ?? 0,
+    luck: <ShiftLuck>[
+      if (n.opt('shift_luck')?.opt('scenarios') case final _Node list)
+        for (final _Node s in list.items)
+          ShiftLuck(
+            id: s['id'].string,
+            job: s['work'].string,
+            good: s['kind'].string == 'good',
+            text: s['text'].string,
+            weight: s.opt('weight')?.number ?? 1,
+            payX: s.opt('pay_x')?.number ?? 1,
+            // ⚡ — до масштаба: × energy_scale.
+            energyBack:
+                (s.opt('energy_back')?.number ?? 0) * x('energy_scale', 1),
+          ),
+    ],
+    shiftChoiceChance: n.opt('shift_choices')?.opt('chance')?.number ?? 0,
+    shiftChoices: <ShiftChoice>[
+      if (n.opt('shift_choices')?.opt('items') case final _Node list)
+        for (final _Node q in list.items) _shiftChoice(q, x('energy_scale', 1)),
+    ],
+    eventsPerWeek: n.opt('events_per_week')?.integer,
+    eventEachMorning: n.opt('event_each_morning')?.boolean ?? false,
+  );
+}
+
+/// `day_cycle.shift_choices.items[]`: вопрос и 2–3 варианта с разными id.
+/// ⚡ варианта — до масштаба: × [energyScale].
+ShiftChoice _shiftChoice(_Node q, double energyScale) {
+  final List<_Node> os = q['options'].items;
+  if (os.length < 2 || os.length > 3) {
+    q['options'].fail('нужно 2–3 варианта, а их ${os.length}');
+  }
+  final List<ShiftChoiceOption> options = <ShiftChoiceOption>[
+    for (final _Node o in os)
+      ShiftChoiceOption(
+        id: o['id'].string,
+        label: o['label'].string,
+        payX: o.opt('pay_x')?.number ?? 1,
+        energy: (o.opt('energy')?.number ?? 0) * energyScale,
+        happiness: o.opt('happiness')?.integer ?? 0,
+        effectHint: o.opt('effect_hint')?.string,
+      ),
+  ];
+  if (options.map((ShiftChoiceOption o) => o.id).toSet().length !=
+      options.length) {
+    q['options'].fail('id вариантов повторяются');
+  }
+  return ShiftChoice(
+    id: q['id'].string,
+    work: q['work'].string,
+    question: q['question'].string,
+    options: options,
   );
 }
 

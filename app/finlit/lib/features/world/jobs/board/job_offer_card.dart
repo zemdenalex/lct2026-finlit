@@ -4,6 +4,7 @@ import '../../../../core/art/asset_registry.dart';
 import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets.dart';
+import '../../../../domain/phrases.dart';
 import '../../../../domain/world/contract.dart';
 import '../../pic_text.dart';
 import '../../world_layout.dart';
@@ -125,8 +126,8 @@ class JobOfferCard extends StatelessWidget {
                   _Fact(
                       key: ValueKey<String>('jobs:energy:$k'),
                       pic: Pic.bolt,
-                      text: 'энергия $energy',
-                      semantic: 'Потратит энергии: $energy'),
+                      text: 'силы $energy',
+                      semantic: 'Потратит сил: $energy'),
                   _Fact(
                       key: ValueKey<String>('jobs:exp:$k'),
                       pic: Pic.chart,
@@ -138,19 +139,21 @@ class JobOfferCard extends StatelessWidget {
                         key: ValueKey<String>('jobs:step:$k'),
                         pic: Pic.city,
                         text: 'ставка ${stageStepText(o.stageStep)}',
-                        semantic: 'Ставка на этой стадии: '
+                        semantic: 'Ставка там, где живёт Финни: '
                             '${stageStepText(o.stageStep)}'),
                   _Fact(
                       key: ValueKey<String>('jobs:bonus:$k'),
                       pic: Pic.star,
                       text: goodShiftText(o),
                       semantic: goodShiftText(o)),
-                  _Fact(
-                      key: ValueKey<String>('jobs:left:$k'),
-                      pic: Pic.week,
-                      text: 'смен на неделе: ${o.shiftsLeft}',
-                      semantic: 'Можно взять ещё ${o.shiftsLeft} смен '
-                          'на этой неделе'),
+                  if (!o.shiftsUnlimited)
+                    _Fact(
+                        key: ValueKey<String>('jobs:left:$k'),
+                        pic: Pic.week,
+                        text: 'смен на неделе: ${o.shiftsLeft}',
+                        semantic: 'Можно взять ещё ${o.shiftsLeft} '
+                            '${Phrases.shiftWord(o.shiftsLeft)} '
+                            'на этой неделе'),
                 ],
               ),
             ],
@@ -171,11 +174,13 @@ class JobOfferCard extends StatelessWidget {
             )
           else
             Semantics(
-              label: 'Сейчас не взять: '
-                  '${<String>[
+              // Правило 3А: значки в причине («Нужно ⚡ 3») — словами для TalkBack.
+              label: PicText('Сейчас не взять: '
+                      '${<String>[
                 if (lock != null) lock,
                 if (other != null) other
-              ].join('. ')}',
+              ].join('. ')}')
+                  .spoken,
               excludeSemantics: true,
               child: Container(
                 key: ValueKey<String>('jobs:blocked:$k'),
@@ -223,7 +228,7 @@ class _ReasonLine extends StatelessWidget {
           Icon(icon, color: WorldColors.textSoft),
           const SizedBox(width: Gap.sm),
           Expanded(
-            child: Text(text,
+            child: PicText(text,
                 style: const TextStyle(fontSize: 16, color: WorldColors.text)),
           ),
         ],
@@ -245,7 +250,8 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: semantic,
+        // Правило 3А: «ещё ⚡ 1» — для TalkBack словами.
+        label: PicText(semantic).spoken,
         excludeSemantics: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 2),

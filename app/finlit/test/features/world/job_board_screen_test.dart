@@ -95,7 +95,7 @@ void main() {
             'Заплатят ${o.pay}',
             reason: k);
         expect(textOf(tester, 'jobs:energy:$k'),
-            'энергия ${energyShown(o.energyCost)}',
+            'силы ${energyShown(o.energyCost)}',
             reason: k);
         expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
             reason: k);
@@ -107,6 +107,21 @@ void main() {
             reason: 'ступень ×1 не показывается');
         expect(
             textOf(tester, 'jobs:left:$k'), 'смен на неделе: ${o.shiftsLeft}',
+            reason: k);
+        // Проход демо 16.10: TalkBack читал «ещё 2 смен». Число и слово
+        // согласованы: 1 смену · 2 смены · 5 смен.
+        final String word = switch (o.shiftsLeft % 10) {
+          1 when o.shiftsLeft % 100 != 11 => 'смену',
+          2 ||
+          3 ||
+          4 when o.shiftsLeft % 100 < 12 || o.shiftsLeft % 100 > 14 =>
+            'смены',
+          _ => 'смен',
+        };
+        expect(
+            find.bySemanticsLabel(
+                RegExp('Можно взять ещё ${o.shiftsLeft} $word на этой неделе')),
+            findsWidgets,
             reason: k);
       }
       expect(energyCostText(2.9), '2,9');

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
+import 'package:finlit/domain/ledger/ledger_entry.dart' show LedgerKind;
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_entry.dart';
@@ -38,7 +39,7 @@ void main() {
     eco['day_cycle'] = <String, Object?>{
       ...(eco['day_cycle'] as Map<String, Object?>? ?? <String, Object?>{}),
       ...dayCycle,
-    };
+    }..removeWhere((String k, Object? v) => v == null);
     String read(String f) =>
         File('${WorldContentLoader.base}/$f').readAsStringSync();
     return worldConfigFromContent(WorldContent.parse(
@@ -50,6 +51,26 @@ void main() {
   /// Числа сборки как есть: `day_cycle` включён (харнесс тестов экранов держит
   /// режим «неделя», поэтому здесь свой конфиг из тех же файлов).
   final WorldConfig shipped = configWith(const <String, Object?>{});
+
+  /// Прежний сон «до уровня + перенос» (3 дня, ⚡ без масштаба): путь мира,
+  /// когда в `day_cycle` нет `sleep_rule`. Тесты этого пути держат его числа
+  /// сами, а не берут из сборки (там с 17.10 — 7 дней и сон по таблице).
+  const Map<String, Object?> legacy = <String, Object?>{
+    'days_per_week': 3,
+    'sleep_rule': null,
+    'energy_max': null,
+    'energy_scale': null,
+    'meals_per_week': null,
+    'max_shifts_per_week': null,
+    'max_shifts_per_job_per_week': null,
+    'max_events_per_day': null,
+    'satiety_full_bonus': 1,
+    'satiety_hungry_malus': 1,
+    'satiety_meal_per_energy': 15,
+    'shop_energy': 1,
+    'rest_energy': 1,
+  };
+  final WorldConfig legacy3 = configWith(legacy);
 
   /// Мир, где неделя началась и план подтверждён: можно действовать.
   WorldGame living(WorldConfig c) {
@@ -82,6 +103,7 @@ void main() {
 
   test('утро: уровень сна + перенос остатка не больше предела', () {
     final WorldConfig c = configWith(<String, Object?>{
+      ...legacy,
       'sleep_level': 4,
       'carry_max': 1,
       'satiety_full_bonus': 0,
@@ -97,6 +119,7 @@ void main() {
 
   test('сытость: еда поднимает, дела и ночь тратят, голод — −⚡ и −😊', () {
     final WorldConfig c = configWith(<String, Object?>{
+      ...legacy,
       'satiety_start': 30,
       'satiety_per_action': 10,
       'satiety_night': 20,
@@ -206,13 +229,39 @@ void main() {
       return w;
     }
 
-    expect(firstEvent(shipped).pendingEvent?.id, 'tired_but_good_shift',
+    expect(firstEvent(legacy3).pendingEvent?.id, 'tired_but_good_shift',
         reason: 'без правила второе событие приходит в тот же день');
     final WorldConfig c =
-        configWith(<String, Object?>{'max_events_per_day': 1});
+        configWith(<String, Object?>{...legacy, 'max_events_per_day': 1});
     final WorldGame w = firstEvent(c);
     expect(w.snapshot.dayInWeek, 1);
     expect(w.pendingEvent, isNull, reason: 'одно событие в день');
+  });
+
+  // Защищает «событие каждое утро» (DEN-23 A: до 1 в день, «нам их нужно
+  // побольше»): событие, к которому ребёнок не пошёл, не держит очередь всю
+  // неделю — следующее утро приносит новое. Было (проход rc-7d 17.10, front3):
+  // «!» у парка в день 1, дальше 6 утр без событий — `pendingEventId`
+  // сбрасывался только выбором или новой неделей. Уронит: утро снова не
+  // снимает вчерашнее событие. Перезапуск из журнала даёт то же событие.
+  test('событие без ответа не держит очередь: утром приходит новое', () {
+    final WorldGame w = living(shipped);
+    final List<String?> mornings = <String?>[w.pendingEvent?.id];
+    for (int d = 1; d < shipped.daysPerWeek; d++) {
+      expect(w.sleep().reasonCode, 'day.next');
+      mornings.add(w.pendingEvent?.id);
+    }
+    expect(mornings.first, 'slot_machine_sim');
+    expect(mornings.whereType<String>().toSet(), hasLength(shipped.daysPerWeek),
+        reason: 'каждое утро — новое событие: $mornings');
+    final int shown = w.journal
+        .where((WorldEntry e) => e.kind == WorldLedgerKind.eventShown)
+        .length;
+    expect(shown, shipped.daysPerWeek);
+    final WorldGame r = WorldGame.fromJson(
+        jsonDecode(jsonEncode(w.toJson())) as List<Object?>,
+        config: w.config);
+    expect(r.pendingEvent?.id, w.pendingEvent?.id);
   });
 
   // Защищает помощник тестов: на дневном мире один вызов доводит до итогов
@@ -232,8 +281,7 @@ void main() {
   // описании формул §5.6).
   test('перенос ⚡ на следующую неделю доходит до первого утра', () {
     double week2Energy(int carry) {
-      final WorldGame w = living(
-          configWith(const <String, Object?>{}, sleepCarryNextWeek: carry));
+      final WorldGame w = living(configWith(legacy, sleepCarryNextWeek: carry));
       expect(sleepWeek(w).reasonCode, 'sleep.bonus',
           reason: 'спим с остатком — бонус сна');
       ok(w.payBills());
@@ -290,5 +338,18 @@ void main() {
     final WorldResult r = w.sleep();
     expect(r.reasonCode, startsWith('sleep.'));
     expect(w.phase, WeekPhase.review);
+  });
+
+  // Защищает (front2 17.10): в режиме дней «польза домашней еды» не уходит
+  // на следующую неделю — вечерняя еда уже дала сытость, утро даёт сон по
+  // таблице. Было: ⚡ блюда × несъеденные приёмы (до +7) в первое утро.
+  // Уронит: foodEnergyNext снова считается по приёмам в днях.
+  test('дни: домашняя еда не переносит ⚡ на следующую неделю', () {
+    final WorldGame w = living(shipped);
+    expect(sleepWeek(w).ok, isTrue);
+    ok(w.payBills());
+    final WorldEntry closed = w.journal
+        .lastWhere((WorldEntry e) => e.kind == LedgerKind.periodClosed);
+    expect(closed.args['foodEnergyNext'], 0.0);
   });
 }

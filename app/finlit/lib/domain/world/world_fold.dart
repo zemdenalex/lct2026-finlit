@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
+import 'skin_id.dart';
 import 'world_config.dart';
 import 'world_entry.dart';
 import 'world_mood.dart';
@@ -66,6 +69,16 @@ class WorldState {
 
   /// id вещи → номер недели покупки.
   final Map<String, int> owned = <String, int>{};
+
+  /// Вещи комнаты ([WorldLedgerKind.roomItemBought]): id → неделя покупки.
+  /// Отдельно от [owned]: у них своё место — сетка, а не слот декора.
+  final Map<String, int> roomOwned = <String, int>{};
+
+  /// Вещь комнаты → левый верхний угол на сетке.
+  final Map<String, RoomCell> roomPlaced = <String, RoomCell>{};
+
+  /// Предмет комнаты → выбранный вариант ([WorldChoiceKind.skinChosen]).
+  final Map<String, String> chosenSkins = <String, String>{};
 
   /// Демо «Открыть все профессии» ([WorldDemoKind.unlockAllJobs]): замки
   /// работ сняты. Владение не меняется — скидки транспорта и перков нет.
@@ -149,6 +162,10 @@ class WorldState {
   /// Полученные награды: id → неделя получения.
   final Map<String, int> achievementsEarned = <String, int>{};
 
+  /// День недели получения награды; нет — режим «неделя» или старое
+  /// сохранение (до 17.10 поля `day` в записи не было).
+  final Map<String, int> achievementsEarnedDay = <String, int>{};
+
   int achievementProgress(AchievementMetric m) => switch (m) {
         AchievementMetric.shifts => shiftsTotal,
         AchievementMetric.goodShifts => experience,
@@ -177,8 +194,10 @@ class WorldState {
               ? AchievementStatus.inProgress
               : AchievementStatus.locked,
       earnedWeek: week,
+      earnedDay: achievementsEarnedDay[d.id],
     );
   }
+
   late int satiety = config.satietyStart;
   int lastTapDay = -1;
 
@@ -319,12 +338,26 @@ class WorldState {
         satietyFullAt: config.dayCycle.fullAt,
         fridge: Map<String, int>.unmodifiable(fridge),
         doneToday: Set<String>.unmodifiable(doneToday),
+        shiftsTotal: shiftsTotal,
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        mealsCanEat: mealsCanEat,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
+        roomOwned: Set<String>.unmodifiable(roomOwned.keys),
+        roomPlaced: Map<String, RoomCell>.unmodifiable(roomPlaced),
+        chosenSkins: Map<String, String>.unmodifiable(chosenSkins),
       );
+
+  /// Дни: приёмы недели, но не больше «оставшиеся дни × в день − сегодня
+  /// съедено»; неделя — приёмы недели.
+  int get mealsCanEat {
+    if (!config.dayCycle.enabled) return mealsLeft;
+    final int byDays =
+        (config.daysPerWeek - dayInWeek + 1) * mealsPerDay - mealsToday;
+    return math.max(0, math.min(mealsLeft, byDays));
+  }
 
   /// Свернуть журнал с нуля.
   static WorldState fold(Iterable<WorldEntry> journal, WorldConfig config) {
@@ -511,12 +544,22 @@ class WorldState {
       if (k == WorldLedgerKind.petBought) activePetId ??= id;
       if (k == WorldLedgerKind.homeBought) homeId = id;
       if (activeGoalId == id) activeGoalId = null;
+    } else if (k == WorldLedgerKind.roomItemBought) {
+      roomOwned[a['itemId']! as String] = e.weekNo;
+    } else if (k == WorldLedgerKind.roomItemPlaced) {
+      roomPlaced[a['itemId']! as String] =
+          (x: a['x']! as int, y: a['y']! as int);
+    } else if (k == WorldLedgerKind.roomItemRemoved) {
+      roomPlaced.remove(a['itemId']! as String);
     } else if (k == WorldLedgerKind.activePetChanged) {
       activePetId = a['petId']! as String;
     } else if (k == WorldChoiceKind.goalChosen) {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
       foodId = a['foodId']! as String;
+    } else if (k == WorldChoiceKind.skinChosen) {
+      final String id = a['itemId']! as String;
+      if (skinObject(id) case final String object) chosenSkins[object] = id;
     } else if (k == WorldLedgerKind.parentBonus) {
       parentBonusThisWeek = true;
     } else if (k == WorldDemoKind.unlockAllJobs) {
@@ -531,6 +574,9 @@ class WorldState {
       carryNextWeek += (a['carry'] as num? ?? 0).toDouble();
     } else if (k == WorldLedgerKind.achievementEarned) {
       achievementsEarned[a['id']! as String] = e.weekNo;
+      if (a['day'] case final int day) {
+        achievementsEarnedDay[a['id']! as String] = day;
+      }
     } else if (k == WorldLedgerKind.familyHelp) {
       familyHelpThisWeek = true;
     } else if (k == WorldLedgerKind.fridgeStocked) {
@@ -541,6 +587,10 @@ class WorldState {
       mealsToday = 0;
       shiftsToday = 0;
       eventsShownToday = 0;
+      // Событие без ответа живёт до конца своего дня: утро приносит новое
+      // (DEN-23 «до 1 в день»). Иначе одно непосещённое «!» держало очередь
+      // всю неделю. Повтор не раньше `eventRepeatWeeks` — как у показанного.
+      pendingEventId = null;
       doneToday.clear();
     } else if (k == WorldLedgerKind.energyOut) {
       phase = WeekPhase.review;
