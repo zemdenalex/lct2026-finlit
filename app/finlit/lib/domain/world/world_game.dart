@@ -499,6 +499,10 @@ class WorldGame implements World {
       lockedReason: locked,
       blockReason: _jobBlock(locked, left, energyCost),
       choice: _shiftChoice(job),
+      moodKind: config.dayCycle.enabled &&
+              config.dayCycle.moodKinds.containsKey(job.moodKind)
+          ? job.moodKind
+          : null,
     );
   }
 

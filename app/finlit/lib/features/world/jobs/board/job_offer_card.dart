@@ -7,6 +7,7 @@ import '../../../../core/widgets.dart';
 import '../../../../domain/phrases.dart';
 import '../../../../domain/world/contract.dart';
 import '../../pic_text.dart';
+import '../../world_explain.dart';
 import '../../world_layout.dart';
 import '../../../../core/world_theme.dart';
 
@@ -75,6 +76,8 @@ class JobOfferCard extends StatelessWidget {
     final String? lock = o.lockedReason;
     final String? other =
         block == null || block.code == 'job.locked' ? null : blockText(block);
+    // C5: какое настроение даст работа — до выбора смены (режим дней).
+    final String? mood = WorldExplain.of(context).jobMood(o.moodKind);
     return Panel(
       key: ValueKey<String>('jobs:card:$k'),
       color: locked ? WorldColors.raised : WorldColors.panel,
@@ -141,6 +144,12 @@ class JobOfferCard extends StatelessWidget {
                         text: 'ставка ${stageStepText(o.stageStep)}',
                         semantic: 'Ставка там, где живёт Финни: '
                             '${stageStepText(o.stageStep)}'),
+                  if (mood != null)
+                    _Fact(
+                        key: ValueKey<String>('jobs:mood:$k'),
+                        pic: Pic.smile,
+                        text: mood,
+                        semantic: mood),
                   _Fact(
                       key: ValueKey<String>('jobs:bonus:$k'),
                       pic: Pic.star,

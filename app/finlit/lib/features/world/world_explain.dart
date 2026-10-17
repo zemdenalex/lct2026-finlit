@@ -148,6 +148,11 @@ class WorldExplain {
     return effect == null || effect.trim().isEmpty ? why : '$why\n\n$effect';
   }
 
+  /// Тип работы для настроения на доске (C5): `job_mood_<kind>`; нет типа,
+  /// текста или объяснения выключены — null.
+  String? jobMood(String? kind) =>
+      kind == null ? null : _text('job_mood_$kind');
+
   /// Опыт одной строкой (карточка смены) и подробно (кнопка).
   String? get xpShort => _text('xp_short');
   String? get xpDetail => _text('xp_detail');

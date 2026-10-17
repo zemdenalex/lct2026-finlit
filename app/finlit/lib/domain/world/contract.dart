@@ -466,6 +466,7 @@ class JobOffer {
     this.lockedReason,
     this.blockReason,
     this.choice,
+    this.moodKind,
   });
 
   /// id работы из `economy.json → jobs`.
@@ -477,6 +478,11 @@ class JobOffer {
   /// еда, взнос), может сменить его — читать `offer(jobId).choice` заново
   /// прямо перед вопросом, а не из сохранённой доски.
   final ShiftChoice? choice;
+
+  /// Тип работы для настроения (C5, `jobs.<id>.mood_kind`: `fin_fun`,
+  /// `fin_dull`, `fun`, `dull`) — только в режиме дней, где он меняет 😊;
+  /// иначе null. Доска показывает его до выбора смены.
+  final String? moodKind;
 
   /// Уровень у курьера и программиста (`tiers[].id`), иначе null.
   final String? variant;
