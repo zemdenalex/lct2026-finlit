@@ -88,6 +88,7 @@ class AchievementView {
     required this.progress,
     required this.status,
     this.earnedWeek,
+    this.earnedDay,
   });
 
   final AchievementDef def;
@@ -99,6 +100,10 @@ class AchievementView {
   /// Неделя получения; `null` — ещё не получена. Для ярлыка «новое» экран
   /// сравнивает с тем, что ребёнок уже видел.
   final int? earnedWeek;
+
+  /// День недели получения (1…дней в неделе); `null` — режим «неделя», ещё не
+  /// получена или старое сохранение без поля `day`.
+  final int? earnedDay;
 
   int get target => def.target;
 }

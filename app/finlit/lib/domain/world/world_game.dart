@@ -147,7 +147,13 @@ class WorldGame implements World {
       if (_state.achievementsEarned.containsKey(d.id)) continue;
       if (_state.achievementProgress(d.metric) < d.target) continue;
       _write(WorldLedgerKind.achievementEarned, 'achievement.earned',
-          args: <String, Object?>{'id': d.id, 'title': d.title});
+          args: <String, Object?>{
+            'id': d.id,
+            'title': d.title,
+            // День получения (экран наград: «день N недели M»); в режиме
+            // «неделя» дней нет — поля нет.
+            if (config.dayCycle.enabled) 'day': _state.dayInWeek,
+          });
     }
   }
 

@@ -61,6 +61,39 @@ void main() {
     expect(view(w, 'good_shifts_5').progress, 2);
   });
 
+  // Защищает «день N недели M» на экране наград (Мастер, 17.10): запись
+  // хранит день; старая запись без `day` читается, день — null. Уронит: поле
+  // не пишется, пишется в режиме «неделя» или старое сохранение не читается.
+  test('день получения: в днях пишется, в «неделе» и старых записях — null',
+      () {
+    final WorldGame d = contentDayWorld();
+    ok(d.startWeek());
+    ok(d.plan(needs: 0, wants: 0, goal: 0));
+    ok(d.sleep());
+    expect(d.snapshot.dayInWeek, 2);
+    final JobOffer o = d.jobBoard.firstWhere((JobOffer j) => !j.blocked);
+    ok(d.completeJob(o.jobId, variant: o.variant, score: 1));
+    expect(view(d, 'first_shift').earnedWeek, 1);
+    expect(view(d, 'first_shift').earnedDay, 2);
+
+    final WorldGame w = living();
+    final JobOffer ow = w.jobBoard.firstWhere((JobOffer j) => !j.blocked);
+    ok(w.completeJob(ow.jobId, variant: ow.variant, score: 1));
+    expect(view(w, 'first_shift').earnedDay, isNull, reason: 'неделя');
+
+    // Старое сохранение: та же запись без `day`.
+    final List<Object?> json =
+        jsonDecode(jsonEncode(d.toJson())) as List<Object?>;
+    for (final Object? e in json) {
+      final Object? args = (e! as Map<String, Object?>)['args'];
+      if (args is Map<String, Object?>) args.remove('day');
+    }
+    final WorldGame old = WorldGame.fromJson(json, config: d.config);
+    expect(old.unreadable, 0);
+    expect(view(old, 'first_shift').status, AchievementStatus.earned);
+    expect(view(old, 'first_shift').earnedDay, isNull);
+  });
+
   test('перезапуск: полученное остаётся, второй записи нет', () {
     final WorldGame w = living();
     final JobOffer o = w.jobBoard.firstWhere((JobOffer j) => !j.blocked);
