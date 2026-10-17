@@ -24,8 +24,10 @@ import '../review/learned_view.dart';
 ///
 /// Альбомная: прогресс слева узкой колонкой, недели справа списком.
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen(
-      {super.key, this.showAchievements = achievementsScreenEnabled});
+  const HistoryScreen({
+    super.key,
+    this.showAchievements = achievementsScreenEnabled,
+  });
 
   /// Кнопка «Награды» (экран наград за флагом).
   final bool showAchievements;
