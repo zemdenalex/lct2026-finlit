@@ -1500,6 +1500,9 @@ class WorldGame implements World {
   /// Вещь комнаты: те же фаза, «уже есть» и «не хватает», что у [buy].
   BlockReason? _roomBuyBlock(String itemId) {
     if (_state.phase != WeekPhase.living) return _phaseBlock('buy');
+    // Флаг `room.customize` выключен — вещей комнаты в магазине нет: ни
+    // покупки, ни её 😊 (старые сохранения с покупками читаются как есть).
+    if (!config.room.enabled) return roomOffBlock;
     final RoomItemSpec? it = config.room.item(itemId);
     if (it == null) {
       return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');

@@ -234,7 +234,7 @@ class _RoomScreenState extends State<RoomScreen>
   /// Кнопка действия у предмета — в том углу сцены, где она не ложится
   /// на Финни (ревью 29.09: «Копилка» сидела у него на лице): справа
   /// вверху, справа внизу, слева под табличкой имени, слева внизу.
-  Widget _nearAt(BoxConstraints box, String object) {
+  Widget _nearAt(BoxConstraints box, String object, {Rect? avoid}) {
     final RoomGeometry? g = _geo;
     final Offset? at = _free;
     final Rect? finni = g == null || at == null ? null : g.finniOnScreen(at);
@@ -268,9 +268,12 @@ class _RoomScreenState extends State<RoomScreen>
     final (Rect r, Alignment a) = spots.firstWhere(
       ((Rect, Alignment) s) =>
           (finni == null || !s.$1.overlaps(finni)) &&
-          (stick == null || !s.$1.overlaps(stick)),
+          (stick == null || !s.$1.overlaps(stick)) &&
+          (avoid == null || !s.$1.overlaps(avoid)),
       orElse: () => spots.firstWhere(
-        ((Rect, Alignment) s) => finni == null || !s.$1.overlaps(finni),
+        ((Rect, Alignment) s) =>
+            (finni == null || !s.$1.overlaps(finni)) &&
+            (avoid == null || !s.$1.overlaps(avoid)),
         orElse: () => spots.first,
       ),
     );
@@ -351,6 +354,10 @@ class _RoomScreenState extends State<RoomScreen>
       _say(r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}');
 
   Future<void> _go(String route) => Navigator.of(context).pushNamed(route);
+
+  /// Событие недели — тот же экран, что из «!» в городе.
+  Future<void> _openEvent() => Navigator.of(context)
+      .pushNamed(WorldRoutes.event, arguments: _state.world.eventBuildingId);
 
   /// Касание предмета комнаты: Финни идёт к нему, потом действие (Денис, 938:
   /// «механика хождения Финни по квартире»). Путь — [RoomScene.roomWalk],
@@ -802,6 +809,10 @@ class _RoomScreenState extends State<RoomScreen>
     // меню, где искать предков уже нельзя.
     final ({bool on, Future<void> Function() toggle})? music =
         musicSwitch(context);
+    // Событие без ответа (флаг `room.event_badge`): раньше его было видно
+    // только по «!» у здания в городе — теперь и в комнате, одно касание.
+    final PendingEvent? waiting =
+        s.world.room.eventBadge && !_arrange ? s.world.pendingEvent : null;
     final List<Widget> tools = <Widget>[
       HelpButton(key: const ValueKey<String>('room:help'), onPressed: _help),
       PopupMenuButton<String>(
@@ -1118,6 +1129,14 @@ class _RoomScreenState extends State<RoomScreen>
             final BoxConstraints box = BoxConstraints.tight(
               Size(area.maxWidth, h),
             );
+            final Rect? badgeAt = waiting == null
+                ? null
+                : Rect.fromLTWH(
+                    area.maxWidth - Gap.xs - TapSize.min,
+                    inset + Gap.xs,
+                    TapSize.min,
+                    TapSize.min,
+                  );
             _stickRect =
                 walk && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
             final Offset? pad = _padCenter;
@@ -1150,7 +1169,17 @@ class _RoomScreenState extends State<RoomScreen>
                         )
                       else
                         scene,
-                      if (nearFree != null && !_arrange) _nearAt(box, nearFree),
+                      if (nearFree != null && !_arrange)
+                        _nearAt(box, nearFree, avoid: badgeAt),
+                      // «Событие ждёт» — поверх сцены под показателями
+                      // справа, а не в их ряду: там фишки сжимались и
+                      // подписи мельчали (text_size_test).
+                      if ((waiting, badgeAt)
+                          case (final PendingEvent e, final Rect r))
+                        Positioned.fromRect(
+                          rect: r,
+                          child: _EventBadge(event: e, onTap: _openEvent),
+                        ),
                       // Невидимое место на пустом полу: сюда можно положить
                       // палец наверняка (и Финни под него не заходит).
                       if (_stickRect case final Rect r when walk)
@@ -2176,6 +2205,52 @@ class _TrayItem extends StatelessWidget {
                         size: 18, color: WorldColors.gold),
                   ),
               ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Кнопка «Событие ждёт» в ряду инструментов комнаты: золотой круг с «!»,
+/// как у здания в городе. 48 dp; TalkBack читает название события.
+class _EventBadge extends StatelessWidget {
+  const _EventBadge({required this.event, required this.onTap});
+
+  final PendingEvent event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Событие ждёт: ${event.title}',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: SizedBox(
+          width: TapSize.min,
+          height: TapSize.min,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkResponse(
+              key: const ValueKey<String>('room:event'),
+              onTap: onTap,
+              radius: TapSize.min / 2,
+              child: const Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: WorldColors.gold,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Icon(
+                      Icons.priority_high_rounded,
+                      size: 24,
+                      color: WorldColors.panel,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

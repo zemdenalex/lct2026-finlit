@@ -735,6 +735,7 @@ class FakeWorld implements World {
         return _buyBlock(key);
       case WorldAction.buyRoomItem:
         if (_phase != WeekPhase.living) return _phaseBlock('buy');
+        if (!config.room.enabled) return roomOffBlock;
         final RoomItemSpec? it = config.room.item(key);
         if (it == null) {
           return BlockReason('buy.unknown', 'Такого в магазине нет: $key.');

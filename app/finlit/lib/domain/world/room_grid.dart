@@ -108,6 +108,10 @@ class RoomGrid {
   }
 }
 
+/// Отказ покупки вещи комнаты, пока кастомизация выключена (`room.customize`).
+const BlockReason roomOffBlock =
+    BlockReason('room.off', 'Вещей для комнаты пока нет в магазине.');
+
 /// Всё про кастомизацию комнаты: включена ли (флаг `room.customize` в
 /// `economy.json`), сетка, вещи и 😊 за новую вещь.
 class RoomCatalog {
@@ -116,9 +120,15 @@ class RoomCatalog {
     this.grid = RoomGrid.none,
     this.items = const <RoomItemSpec>[],
     this.happinessOnce = 0,
+    this.eventBadge = false,
   });
 
   static const RoomCatalog empty = RoomCatalog();
+
+  /// Флаг экрана `room.event_badge`: в комнате кнопка «Событие ждёт», пока
+  /// у мира есть событие без ответа (раньше его было видно только по «!»
+  /// у здания в городе). Не про кастомизацию: от [enabled] не зависит.
+  final bool eventBadge;
 
   /// Флаг экрана: вкладка «Комната» в магазине и режим расстановки.
   /// Домен работает и без него (сохранения с прежними записями читаются).
