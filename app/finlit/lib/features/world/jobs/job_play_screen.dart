@@ -71,8 +71,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   WorldResult? _lesson;
 
   /// День и силы до смены: после неё мир мог сам закончить день (силы ниже
-  /// самого дешёвого дела — Финни спит, и сразу утро). Тогда внизу итога —
-  /// строка про утро ([_NightNote]).
+  /// самого дешёвого дела — Финни спит, и сразу утро). Тогда под итогом —
+  /// строка «уже утро» ([_NightNote]).
   int? _dayBefore;
   double _energyBefore = 0;
 
@@ -356,7 +356,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               // левой панели под заголовком итога: снизу она закрывала бы
               // варианты урока справа.
               if (_stage == _Stage.result && !land)
-                if (_night(ws) case final String night) _NightNote(text: night),
+                if (_night(ws) case (:final String short, full: _))
+                  _NightNote(text: short),
             ],
           ),
         ),
@@ -364,19 +365,26 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     );
   }
 
-  /// Смена закончила день: строка «сил осталось N — день закончился» и утро
-  /// из итога мира; null — день идёт. Видна под итогом без прокрутки: раньше
-  /// она была последней фразой длинного абзаца внизу итога, а шапка уже
-  /// показывала утренние силы (путь ребёнка rc-7d, D2).
-  String? _night(WorldState ws) {
+  /// Смена закончила день: [short] — строка «уже утро» под итогом, без
+  /// прокрутки; [full] — почему, в абзаце итога вместо «Силы кончились».
+  /// null — день идёт. Раньше утро было только последней фразой длинного
+  /// абзаца внизу итога, а шапка уже показывала утренние силы (путь ребёнка
+  /// rc-7d, D2). Строка короткая: на 360×640 при шрифте 1,3 она не должна
+  /// закрывать урок — он обязателен.
+  ({String short, String full})? _night(WorldState ws) {
     final WorldResult? r = _result;
     final int? before = _dayBefore;
     if (r == null || !r.ok || before == null) return null;
-    if (ws.snapshot.dayInWeek == before) return null;
+    final ResourceSnapshot s = ws.snapshot;
+    if (s.dayInWeek == before) return null;
     final double left = _energyBefore + r.energy;
-    final String morning = _splitNight(r.reason).morning;
-    return 'Сил осталось ${WorldHud.energyText(left < 0 ? 0 : left)} — на '
-        'дела не хватит, день закончился. $morning';
+    final ({String shift, String morning}) parts = _splitNight(r.reason);
+    return (
+      short: 'Уже утро: день ${s.dayInWeek} из ${s.daysPerWeek}',
+      full: '${parts.shift} Сил осталось '
+          '${WorldHud.energyText(left < 0 ? 0 : left)} — на дела не хватит, '
+          'поэтому день закончился. ${parts.morning}',
+    );
   }
 
   /// Портрет — столбиком, альбомная — две панели: [left] числа и пояснения,
@@ -636,8 +644,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             style: text.titleLarge),
         const SizedBox(height: Gap.sm),
         if (land)
-          if (_night(ws) case final String night) ...<Widget>[
-            _NightNote(text: night, boxed: true),
+          if (_night(ws) case (:final String short, full: _)) ...<Widget>[
+            _NightNote(text: short, boxed: true),
             const SizedBox(height: Gap.sm),
           ],
         if (!land) ...lesson,
@@ -694,7 +702,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         const SizedBox(height: Gap.sm),
         _Note(
             icon: Icons.chat_bubble_rounded,
-            text: _night(ws) == null ? r.reason : _splitNight(r.reason).shift),
+            text: _night(ws)?.full ?? r.reason),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.md),
@@ -936,7 +944,10 @@ class _NightNote extends StatelessWidget {
           children: <Widget>[
             const Icon(Icons.bedtime_rounded, color: WorldColors.gold),
             const SizedBox(width: Gap.sm),
-            Expanded(child: Text(text, style: gameText(context))),
+            Expanded(
+                child: Text(text,
+                    style: gameText(context).copyWith(
+                        fontWeight: FontWeight.w700, color: WorldColors.gold))),
           ],
         ),
       );

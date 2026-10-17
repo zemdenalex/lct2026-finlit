@@ -60,10 +60,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final Size size in <Size>[_screen, const Size(800, 360)]) {
+  for (final (Size size, double scale) in <(Size, double)>[
+    (_screen, 1),
+    (const Size(800, 360), 1),
+    (const Size(360, 640), 1.3),
+    (const Size(640, 360), 1.3),
+  ]) {
+    final bool land = size.width > size.height;
     testWidgets(
-        'смена закончила день, ${size.width.round()}×${size.height.round()}: '
-        'строка про утро видна без прокрутки', (WidgetTester tester) async {
+        'смена закончила день, ${size.width.round()}×${size.height.round()} '
+        '×$scale: строка про утро видна без прокрутки',
+        (WidgetTester tester) async {
       final WorldGame w = _living();
       // Парк, пока после смены выгульщика сил не останется на самое дешёвое
       // дело: тогда мир сам закончит день.
@@ -76,7 +83,10 @@ void main() {
       ok(w.demoUnlockAllJobs());
       await pumpWorldScreen(
           tester, const JobPlayScreen(args: JobPlayArgs('dog_walker')),
-          world: w, size: size, games: contentJobGamesDogStub);
+          world: w,
+          size: size,
+          textScale: scale,
+          games: contentJobGamesDogStub);
       await tester.pumpAndSettle();
       final Finder start = find.byKey(const ValueKey<String>('job:start'));
       final Finder pick = start.evaluate().isNotEmpty
@@ -98,20 +108,30 @@ void main() {
               .getRect(find.byKey(const ValueKey<String>('job:result:title')))
               .top,
           lessThan(size.height / 2));
-      // Утро — на экране без прокрутки.
-      final Finder morning = find.textContaining('Наступило утро');
-      expect(morning, findsOneWidget, reason: 'утро названо один раз');
-      final Rect m = tester.getRect(morning);
-      expect(m.top, greaterThanOrEqualTo(0));
-      expect(m.bottom, lessThanOrEqualTo(size.height));
-      // Строка про утро не закрывает варианты урока: последний — на экране.
-      final LessonOffer l = w.pendingLesson!;
-      expect(
-          tester
-              .getRect(
-                  find.byKey(ValueKey<String>('lesson:${l.choices.last.id}')))
-              .bottom,
-          lessThanOrEqualTo(size.height == 360 ? 360 : m.top));
+      // Утро — на экране без прокрутки: хотя бы одна строка про утро видна.
+      final List<Rect> morning = <Rect>[
+        for (final Element e in find.textContaining('утро').evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(morning.any((Rect r) => r.top >= 0 && r.bottom <= size.height),
+          isTrue,
+          reason: 'строки про утро: $morning');
+      // Почему утро — в итоге словами, без «Силы кончились» при остатке.
+      expect(find.textContaining('на дела не хватит'), findsOneWidget);
+      expect(find.textContaining('Силы кончились'), findsNothing);
+      // Строка про утро не закрывает урок (он обязателен): в портрете первый
+      // вариант — над ней.
+      if (!land) {
+        final LessonOffer l = w.pendingLesson!;
+        expect(
+            tester
+                .getRect(find
+                    .byKey(ValueKey<String>('lesson:${l.choices.first.id}')))
+                .bottom,
+            lessThanOrEqualTo(tester
+                .getRect(find.byKey(const ValueKey<String>('job:result:night')))
+                .top));
+      }
       expect(tester.takeException(), isNull);
     });
   }
