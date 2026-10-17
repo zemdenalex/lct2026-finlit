@@ -294,7 +294,8 @@ class _CityScreenState extends State<CityScreen> {
             .firstOrNull;
     if (g == null || to == null) {
       return Text(_hint(ev),
-          key: const ValueKey<String>('city:hint'),
+          // Ключ — как было: только у подсказки нижней полосы портрета.
+          key: lines == null ? null : const ValueKey<String>('city:hint'),
           maxLines: lines,
           overflow: lines == null ? null : TextOverflow.ellipsis,
           textAlign: lines == null ? null : TextAlign.end,
@@ -502,7 +503,10 @@ class _CityScreenState extends State<CityScreen> {
                       // у здания её место занимает «войти».
                       child: near == null
                           ? _hintLine(
-                              ev, text.bodyMedium?.copyWith(fontSize: 15),
+                              ev,
+                              widget.guide
+                                  ? text.bodyMedium?.copyWith(fontSize: 15)
+                                  : text.bodyMedium,
                               lines: 2)
                           : FittedBox(
                               fit: BoxFit.scaleDown,
@@ -1525,7 +1529,7 @@ class _NameLabel extends StatelessWidget {
               children: <Widget>[
                 if (closed) ...<Widget>[
                   const Pictogram(Pic.lock,
-                      size: 13, color: WorldColors.textSoft),
+                      size: 14, color: WorldColors.textSoft),
                   const SizedBox(width: 3),
                 ],
                 // Узкая коробка — подпись ужимается, а не режется.
@@ -1535,7 +1539,7 @@ class _NameLabel extends StatelessWidget {
                     child: Text(building.name,
                         maxLines: 1,
                         style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: WorldColors.text)),
                   ),

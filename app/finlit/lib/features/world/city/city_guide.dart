@@ -46,7 +46,9 @@ CityGuide? cityGuide(World w) {
     return const CityGuide('home', 'сил нет, пора спать');
   }
   final int money = s.need + s.want + s.free;
-  if (money < s.weeklyBill && w.jobBoard.any((JobOffer o) => !o.blocked)) {
+  // Как в комнате: не хватает на счета — на смену, даже если смены сейчас
+  // закрыты (доска сама скажет почему).
+  if (money < s.weeklyBill) {
     return CityGuide(
         'job-centre', 'не хватает ${s.weeklyBill - money} на счета');
   }
