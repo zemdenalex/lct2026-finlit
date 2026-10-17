@@ -79,7 +79,8 @@ want() {  # want <case> <expected substring | OK> <cmd...>
   if [ "$exp" = OK ]; then
     if [ $rc -eq 0 ] && grep -q '^STAGE OK' <<<"$out"; then echo "PASS  $name"; return; fi
   elif [ $rc -ne 0 ] && grep -qF "STAGE FAILED: " <<<"$out" && grep -qF "$exp" <<<"$out"; then
-    echo "PASS  $name  (...$(grep -m1 "STAGE FAILED" <<<"$out" | rev | cut -c1-90 | rev))"; return
+    local l; l=$(grep -m1 "STAGE FAILED" <<<"$out"); [ ${#l} -gt 90 ] && l="...${l: -90}"
+    echo "PASS  $name  ($l)"; return
   fi
   echo "FAIL  $name  (rc=$rc, expected '$exp', got: $(tail -1 <<<"$out" | cut -c1-140))"
   FAILED=$((FAILED + 1)); FAILED_NAMES="$FAILED_NAMES $name"
