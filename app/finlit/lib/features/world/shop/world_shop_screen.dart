@@ -59,7 +59,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     // Съеденный сейчас приём больше не войдёт в счёт недели по цене
     // домашнего меню.
     final int after = now - (s.mealsLeft > 0 ? home?.price ?? 0 : 0);
-    final int leftAfter = s.mealsLeft - 1;
+    // Одно правило «сколько ещё можно поесть» (дни учтены), как в справке.
+    final int leftAfter = s.mealsAvailable - 1;
     final bool full =
         s.energy + food.energy > WorldHud.energyMaxOf(st.world) + 1e-9;
     final bool yes = await confirmAction(
@@ -249,7 +250,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final Widget? phase = foods.isEmpty
         ? null
         : _phaseNote(w.canDo(WorldAction.eat, id: foods.first.id));
-    final int left = s.mealsLeft;
+    final int left = s.mealsAvailable;
     return _list(<Widget>[
       _intro(
           PayFrom.need,

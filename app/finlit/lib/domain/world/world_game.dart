@@ -1408,6 +1408,11 @@ class WorldGame implements World {
         }
         return BlockReason('event.unknown', 'Такого варианта нет: $id.');
       case WorldAction.parentBonus:
+        // Лимита смен нет (режим дней, DEN-18): лишняя смена ничего не даёт.
+        if (config.maxShiftsPerWeek >= kNoShiftLimit) {
+          return const BlockReason('parent.no_limit',
+              'Сейчас смены в неделю не ограничены — дополнительная смена не нужна.');
+        }
         if (p != WeekPhase.living) return _phaseBlock('parentBonus');
         if (_state.parentBonusThisWeek) return parentBonusDone;
         return null;
@@ -1966,7 +1971,7 @@ class WorldGame implements World {
                 (config.dayCycle.mealPerEnergy * f.energyNow).round()),
         });
     _maybeShowEvent(weekOpening: false);
-    final int mealsLeft = _state.mealsLeft;
+    final int mealsLeft = _state.mealsCanEat;
     final String full =
         gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
     return WorldResult(
