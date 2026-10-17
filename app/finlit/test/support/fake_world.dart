@@ -525,6 +525,10 @@ class FakeWorld implements World {
   @override
   bool get parentBonusThisWeek => _parentBonusThisWeek;
 
+  /// Тестовый мир — без ступеней сложности.
+  @override
+  int? xpStage(String jobId) => null;
+
   @override
   WorldResult parentExtraShift() {
     final BlockReason? block = canDo(WorldAction.parentBonus);

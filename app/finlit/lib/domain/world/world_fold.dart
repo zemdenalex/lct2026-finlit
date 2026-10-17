@@ -30,6 +30,7 @@ class WorldState {
   WorldState._(this.config)
       : happiness = config.happinessStart,
         happinessAtWeekStart = config.happinessStart,
+        happinessAtDayStart = config.happinessStart,
         foodId = config.startFoodId,
         homeId = config.startHomeId,
         rentHomeId = config.startHomeId;
@@ -50,6 +51,10 @@ class WorldState {
   double energy = 0;
   int happiness;
   int happinessAtWeekStart;
+
+  /// 😊 на утро текущего дня (после ночного возврата к нейтральному) —
+  /// для оплаты и ⚡ смены при `day_cycle.mood_pay_daily` (C6, вариант A).
+  int happinessAtDayStart;
 
   // ── рост ──
   int growthPoints = 0;
@@ -176,7 +181,19 @@ class WorldState {
         AchievementMetric.lessonsDone => lessonsDone,
         AchievementMetric.petsOwned => petsOwnedTotal,
         AchievementMetric.stage => stage.index,
+        AchievementMetric.distinctJobs => jobsTried.length,
+        AchievementMetric.luckyShifts => luckyShifts,
+        AchievementMetric.shiftChoices => shiftChoicesMade,
+        AchievementMetric.daysPlayed => daysPlayed,
+        AchievementMetric.workDays => workDays,
       };
+
+  // Счётчики дневных наград (C7) — за всю игру, из журнала.
+  final Set<String> jobsTried = <String>{};
+  int luckyShifts = 0;
+  int shiftChoicesMade = 0;
+  int daysPlayed = 0;
+  int workDays = 0;
 
   List<AchievementView> get achievementViews => <AchievementView>[
         for (final AchievementDef d in config.achievements)
@@ -407,6 +424,9 @@ class WorldState {
       moodCauseCode = e.reasonCode;
       moodCauseDelta = e.happiness;
     }
+    if (k == WorldLedgerKind.weekStarted || k == WorldLedgerKind.dayEnded) {
+      daysPlayed++;
+    }
     if (k == WorldLedgerKind.weekStarted) {
       // Прошлая неделя для проверки роста — только если она была.
       earnedLastWeek = weekNo == 0 ? null : earnedThisWeek;
@@ -416,6 +436,7 @@ class WorldState {
       phase = WeekPhase.planning;
       rentHomeId = homeId;
       happinessAtWeekStart = happiness;
+      happinessAtDayStart = happiness;
       endedBy = null;
       billsPaid = false;
       shiftsThisWeek = 0;
@@ -452,6 +473,14 @@ class WorldState {
       shiftsToday++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
+      jobsTried.add(job);
+      if (shiftsToday == 1) workDays++;
+      if (a['choiceOption'] != null) shiftChoicesMade++;
+      final Object? luckId = a['luck'];
+      if (luckId is String &&
+          config.dayCycle.luck.any((ShiftLuck l) => l.id == luckId && l.good)) {
+        luckyShifts++;
+      }
       incomeThisWeek += e.free;
       earnedThisWeek += e.free;
       day++;
@@ -584,6 +613,8 @@ class WorldState {
       fridge[id] = (fridge[id] ?? 0) + (a['count']! as int);
     } else if (k == WorldLedgerKind.dayEnded) {
       dayInWeek = a['dayInWeek']! as int;
+      // Утро нового дня: 😊 уже с ночным возвратом (запись несёт его сдвиг).
+      happinessAtDayStart = happiness;
       mealsToday = 0;
       shiftsToday = 0;
       eventsShownToday = 0;

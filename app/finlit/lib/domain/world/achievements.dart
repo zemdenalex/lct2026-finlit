@@ -33,7 +33,24 @@ enum AchievementMetric {
   petsOwned('pets_owned'),
 
   /// Стадия: 1 — город, 2 — Москва.
-  stage('stage');
+  stage('stage'),
+
+  // ── Режим дней (C7, флаг `achievements_days`) ──
+
+  /// Разных работ, на которых была хоть одна смена.
+  distinctJobs('distinct_jobs'),
+
+  /// Смен с удачей (сценарий везения `good`).
+  luckyShifts('lucky_shifts'),
+
+  /// Ответов на вопрос в смене (мини-решение).
+  shiftChoices('shift_choices'),
+
+  /// Прожитых игровых дней (утр: начало недели и каждое новое утро).
+  daysPlayed('days_played'),
+
+  /// Дней, в которые была хоть одна смена.
+  workDays('work_days');
 
   const AchievementMetric(this.key);
   final String key;

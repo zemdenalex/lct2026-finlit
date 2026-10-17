@@ -209,26 +209,50 @@ void main() {
     expect(pad, findsNothing, reason: 'палец поднят — джойстик пропал');
   });
 
-  testWidgets('«Анимации» выкл. — джойстика нет, ходьбы нет',
-      (WidgetTester tester) async {
-    await pump(tester, animations: false);
-    expect(stick, findsNothing);
-  });
+  // Джойстик — ввод, не анимация (pm 17.10): без анимаций он есть, Финни
+  // идёт шагами раз в 250 мс, без тикера. Уронит: комната снова прячет
+  // джойстик за `motionOn` или ведёт ход тикером.
+  for (final (String name, bool reduce) in <(String, bool)>[
+    ('«Анимации» выкл. в игре', false),
+    ('«Уменьшить движение» в телефоне', true),
+  ]) {
+    testWidgets('$name — джойстик есть, Финни идёт шагами',
+        (WidgetTester tester) async {
+      if (reduce) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+      await pump(tester, animations: reduce);
+      expect(stick, findsOneWidget);
+      final Offset start = inRoom(tester);
+      final TestGesture g = await hold(tester, const Offset(1, 0), 200);
+      expect((inRoom(tester) - start).distance, lessThan(0.5),
+          reason: 'до первого шага (250 мс) не плавно');
+      // Кадров не просит никто — проверяем только при «Уменьшить движение»:
+      // при «Анимации» выкл. в игре кнопка «Сейчас» (FilledButton
+      // `room:now`, Material, 200 мс) ещё анимирует смену вида, когда
+      // Финни пошёл, — это не ход и не джойстик.
+      if (reduce) {
+        expect(tester.binding.transientCallbackCount, 0,
+            reason: 'ход без анимаций не просит кадров');
+      }
+      for (int t = 0; t < 200; t += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(inRoom(tester).dx, greaterThan(start.dx), reason: 'Финни идёт');
+      await g.up();
+      await tester.pump();
+    });
+  }
 
   // ───────────────────────────── город ─────────────────────────────
 
-  Future<void> pumpCity(WidgetTester tester,
-      {Size size = portrait, bool animations = true}) async {
+  Future<void> pumpCity(WidgetTester tester, {Size size = portrait}) async {
     await tester.runAsync(() async {
-      AppState? app;
-      if (!animations) {
-        app = AppState(MemoryStorage());
-        await app.boot();
-        await app.updateProfile(app.game.profile
-            .copyWith(settings: const GameSettings(animationsOn: false)));
-      }
       await pumpWorldScreen(tester, const CityScreen(),
-          world: livingWorld(worldKinds.last), size: size, app: app);
+          world: livingWorld(worldKinds.last), size: size);
       for (int i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();
@@ -324,11 +348,8 @@ void main() {
     expect(find.byType(WorldShopScreen), findsOneWidget);
   });
 
-  testWidgets('город: «Анимации» выкл. — джойстика нет',
-      (WidgetTester tester) async {
-    await pumpCity(tester, animations: false);
-    expect(cityStick, findsNothing);
-  });
+  // «Анимации» выкл. в городе — city_joystick_motion_test.dart: джойстик
+  // виден, ход шагами.
 
   // Ревью 29.09: Финни уходил наполовину за край и прятался под джойстиком.
   for (final MapEntry<String, Size> o in bothOrientations.entries) {

@@ -88,6 +88,16 @@
     {"id": "move_town", "title": "Переезд", "topic": "finni", "hint": "Переехать в город", "metric": "stage", "target": 1},
     {"id": "move_moscow", "title": "Москва", "topic": "finni", "hint": "Дорасти до квартиры в Москве", "metric": "stage", "target": 2}
   ],
+  "_achievements_days_note": "Награды под 7 дней и работы (C7 / DEN-6, finni 17.10), за флагом achievements_days: в режиме дней к achievements добавляются эти. Метрики: distinct_jobs — разных работ со сменой, lucky_shifts — смен с удачей, shift_choices — ответов на вопрос в смене, days_played — прожитых дней, work_days — дней со сменой. Названия без рода (правило 5А).",
+  "achievements_days": false,
+  "achievements_days_items": [
+    {"id": "jobs_3", "title": "Разные работы", "topic": "work", "hint": "Поработай на трёх разных работах", "metric": "distinct_jobs", "target": 3},
+    {"id": "jobs_5", "title": "Пять профессий", "topic": "work", "hint": "Поработай на пяти разных работах", "metric": "distinct_jobs", "target": 5},
+    {"id": "lucky", "title": "Везёт!", "topic": "work", "hint": "Получи удачу на смене", "metric": "lucky_shifts", "target": 1},
+    {"id": "own_choice", "title": "Своё решение", "topic": "knowledge", "hint": "Ответь на вопрос в смене", "metric": "shift_choices", "target": 1},
+    {"id": "days_7", "title": "Семь дней", "topic": "finni", "hint": "Проживи с Финни семь дней", "metric": "days_played", "target": 7},
+    {"id": "work_days_5", "title": "Рабочие дни", "topic": "work", "hint": "Поработай в пять разных дней", "metric": "work_days", "target": 5}
+  ],
   "_balance_note": "Профили баланса 7 дней (finni 17.10, по решению Дениса «продумать экономику заново»): balance_profile выбирает один из balance_profiles; его значения ложатся поверх файла при загрузке (словари сливаются, числа заменяются). Рычаги: карманные, pay_scale (оплата смен × доля, вверх до десятка), satiety_night, home_meal_satiety_share (доля сытости вечерней еды дома). Числа и прогоны — docs/final/ekonomika-7-dnej-varianty.md.",
   "balance_profile": "mid",
   "balance_profiles": {
@@ -209,6 +219,12 @@
     "daily_activities": false,
     "_explain_ui_note": "Объяснения модели «7 дней» на экранах (front, 17.10): везение на смене в итоге, «?» у настроения, «Как это считается» у опыта, сон в диалоге «Спать». Тексты — content/explain.json. false — экраны как до 7 дней.",
     "explain_ui": true,
+    "_mood_pay_daily_note": "C6 / DEN-36 (finni 17.10), вариант A за флагом: true — оплата и ⚡ смены считаются от настроения утра этого дня (после ночного возврата к 50), а не начала недели. false — как было (P7: начало недели). Недельное угасание радости — от начала недели в обоих случаях.",
+    "mood_pay_daily": false,
+    "_xp_stages_note": "C2 / DEN-35 вариант A (finni 17.10), за флагом: xp_stages — ступени сложности кассира, консультанта, бухгалтера и садовника от опыта (хорошие смены). Ступень = сколько порогов xp_stage_min опыт достиг; выбирается сама, наибольшая открытая. Содержание ступеней — jobs.json → jobs.<работа>.stages (ступень 1 — базовое). Пороги 0 / 2 / 5: при одной хорошей смене в день третья ступень — на 6-й день, при двух — на 3–4-й. Оплата и ⚡ от ступени не зависят. Курьер и программист — свои уровни за вещь, как раньше.",
+    "xp_stages": false,
+    "xp_stage_min": [0, 2, 5],
+    "xp_stage_jobs": ["cashier", "consultant", "accountant", "gardener"],
     "shop_energy": 2,
     "rest_energy": 2,
     "rest_happiness": 2

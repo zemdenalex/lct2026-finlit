@@ -47,10 +47,18 @@ Map<String, Object?> _petDog(Map<String, Object?> e) =>
 String _economy([String? profile]) {
   final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
-  if (p == null && dog == null) return _read('economy.json');
+  final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
+  if (p == null && dog == null && !daily) return _read('economy.json');
   final Map<String, Object?> e = _economyRaw();
   if (p != null) e['balance_profile'] = p;
   if (dog != null) _petDog(e)['price'] = int.parse(dog);
+  // SIM_MOOD_DAILY=1 — C6 вариант A: оплата от настроения утра дня.
+  if (daily) {
+    e['day_cycle'] = <String, Object?>{
+      ...(e['day_cycle']! as Map<String, Object?>),
+      'mood_pay_daily': true,
+    };
+  }
   return jsonEncode(e);
 }
 
@@ -233,6 +241,10 @@ class Stats {
   int? reachDog;
   final List<int?> daysFish = <int?>[];
   final List<int?> daysDog = <int?>[];
+  // C2: игровой день (с 1), когда опыт впервые дошёл до порога ступени 2 и 3
+  // (`day_cycle.xp_stage_min`), по границам дней журнала.
+  final List<int?> daysXp2 = <int?>[];
+  final List<int?> daysXp3 = <int?>[];
   int shiftIncome = 0;
   int eventMoney = 0;
   int familyMoney = 0;
@@ -264,6 +276,8 @@ class Stats {
         'bedN': bedN,
         'daysFish': daysFish,
         'daysDog': daysDog,
+        'daysXp2': daysXp2,
+        'daysXp3': daysXp3,
         'shiftIncome': shiftIncome,
         'eventMoney': eventMoney,
         'familyMoney': familyMoney,
@@ -299,6 +313,8 @@ class Stats {
     bedN += i('bedN');
     daysFish.addAll(l('daysFish'));
     daysDog.addAll(l('daysDog'));
+    daysXp2.addAll(l('daysXp2'));
+    daysXp3.addAll(l('daysXp3'));
     shiftIncome += i('shiftIncome');
     eventMoney += i('eventMoney');
     familyMoney += i('familyMoney');
@@ -348,6 +364,8 @@ class Stats {
         'choice_money_per_week': weeks == 0 ? 0 : _r(choicePay / weeks),
         'days_to_fish_400': _median(daysFish),
         'days_to_dog': _median(daysDog),
+        'days_to_xp_stage2': _median(daysXp2),
+        'days_to_xp_stage3': _median(daysXp3),
         'bill_avg': bills.isEmpty
             ? 0
             : _r(bills.reduce((int a, int b) => a + b) / bills.length),
@@ -453,11 +471,15 @@ WorldGame runStrategy(
     today = 0;
   }
 
+  int dayNo = 0;
+  int? xp2, xp3;
+  final List<int> xpMin = cfg.dayCycle.xpStageMin;
   for (final WorldEntry e in w.journal) {
     fold.apply(e);
     if (_opensDay(e)) {
       closeDay();
       open = true;
+      dayNo++;
       final ResourceSnapshot s = fold.snapshot;
       hungry = s.hungry;
       mood = s.happiness;
@@ -467,8 +489,13 @@ WorldGame runStrategy(
       open = false;
     } else if (e.kind == WorldLedgerKind.jobPayout) {
       today++;
+      final int xp = fold.snapshot.experience;
+      if (xpMin.length > 1 && xp2 == null && xp >= xpMin[1]) xp2 = dayNo;
+      if (xpMin.length > 2 && xp3 == null && xp >= xpMin[2]) xp3 = dayNo;
     }
   }
+  st.daysXp2.add(xp2);
+  st.daysXp3.add(xp3);
   if (Platform.environment['SIM_DUMP'] == name) {
     for (final WorldEntry e in w.journal) {
       if (e.weekNo > 2) break;
@@ -521,8 +548,7 @@ void main() {
     for (final String name in <String>['spender', 'hoarder']) {
       for (int seed = 0; seed < 4; seed++) {
         final Stats st = Stats();
-        final List<WorldEntry> j =
-            runStrategy(cfg, name, seed, 3, st).journal;
+        final List<WorldEntry> j = runStrategy(cfg, name, seed, 3, st).journal;
         final List<int> mornings = <int>[
           for (int i = 0; i < j.length; i++)
             if (j[i].kind == WorldLedgerKind.weekStarted ||

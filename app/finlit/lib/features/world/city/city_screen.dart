@@ -427,19 +427,19 @@ class _CityScreenState extends State<CityScreen> {
           Positioned.fill(child: _map(ev)),
           Positioned(left: 0, top: 0, child: _backButton()),
           // Джойстик — поверх карты справа внизу, как в портрете.
-          if (context.motionOnListening)
-            Positioned(
-              right: Gap.sm,
-              bottom: Gap.sm,
-              child: Opacity(
-                opacity: _stickOpacity,
-                child: Joystick(
-                  key: const ValueKey<String>('city:joystick'),
-                  size: 96,
-                  onChanged: (Offset d) => _stick.value = d,
-                ),
+          // Джойстик — ввод: виден и без анимаций (тогда ход шагами).
+          Positioned(
+            right: Gap.sm,
+            bottom: Gap.sm,
+            child: Opacity(
+              opacity: _stickOpacity,
+              child: Joystick(
+                key: const ValueKey<String>('city:joystick'),
+                size: 96,
+                onChanged: (Offset d) => _stick.value = d,
               ),
             ),
+          ),
         ],
       );
 
@@ -452,7 +452,6 @@ class _CityScreenState extends State<CityScreen> {
   /// места» (список — листом) и «войти» у здания. Полоса ≤ 12 % высоты.
   Widget _portrait(BuildContext context, CityBuilding? ev) {
     final TextTheme text = Theme.of(context).textTheme;
-    final bool on = context.motionOnListening;
     final CityBuilding? near = _near;
     return Scaffold(
       body: SafeArea(
@@ -485,19 +484,19 @@ class _CityScreenState extends State<CityScreen> {
               child: Stack(
                 children: <Widget>[
                   Positioned.fill(child: _map(ev)),
-                  if (on)
-                    Positioned(
-                      right: Gap.sm,
-                      bottom: Gap.sm,
-                      child: Opacity(
-                        opacity: _stickOpacity,
-                        child: Joystick(
-                          key: const ValueKey<String>('city:joystick'),
-                          size: 96,
-                          onChanged: (Offset d) => _stick.value = d,
-                        ),
+                  // Джойстик — ввод: виден и без анимаций (ход шагами).
+                  Positioned(
+                    right: Gap.sm,
+                    bottom: Gap.sm,
+                    child: Opacity(
+                      opacity: _stickOpacity,
+                      child: Joystick(
+                        key: const ValueKey<String>('city:joystick'),
+                        size: 96,
+                        onChanged: (Offset d) => _stick.value = d,
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -817,7 +816,7 @@ class _CityMapState extends State<_CityMap>
   }
 
   void _onStick() {
-    _drive.set(widget.stick.value);
+    _drive.set(widget.stick.value, stepped: !context.motionOn);
     if (!_drive.moving && _moving) setState(() => _moving = false);
   }
 
@@ -920,8 +919,16 @@ class _CityMapState extends State<_CityMap>
     final Offset d = dir * (_speed * seconds);
     Offset to = from + d;
     if (widget.smooth) {
-      // Мимо домов, вдоль косых кромок; шаг не длиннее CityWalk.maxStep.
-      to = _cw.step(from, d);
+      // Мимо домов, вдоль косых кромок; шаг не длиннее CityWalk.maxStep —
+      // длинный (без анимаций шаг раз в 250 мс) идёт частями, иначе Финни
+      // шёл бы втрое медленнее. Упёрся — дальше не идёт.
+      final int parts = (d.distance / CityWalk.maxStep).ceil();
+      to = from;
+      for (int i = 0; i < parts; i++) {
+        final Offset next = _cw.step(to, d / parts.toDouble());
+        if (next == to) break;
+        to = next;
+      }
     } else if (_geo.onGround(from)) {
       // Стоит у края земли (у крайнего здания) — ходить можно, лишь бы шаг
       // вёл на землю или вдоль неё; вне земли шаг не делается.
