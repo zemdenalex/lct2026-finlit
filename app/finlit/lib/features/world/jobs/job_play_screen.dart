@@ -242,7 +242,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   Widget build(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     final JobPlayArgs? args = _args;
-    final MiniGame game = miniGameFor(args?.jobId ?? '');
+    final MiniGame game =
+        miniGameFor(args?.jobId ?? '', context.read<JobGames>());
     final JobOffer? offer =
         args == null ? null : ws.world.offer(args.jobId, variant: args.variant);
     final String title = offer?.title ?? 'Смена';

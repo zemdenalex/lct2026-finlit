@@ -65,7 +65,7 @@ void main() {
         await tester.pumpWidget(RepaintBoundary(
           key: key,
           child: Provider<JobGames>.value(
-            value: contentJobGames,
+            value: contentJobGamesDogStub,
             child: Provider<OnboardingScript>.value(
               value: contentScript,
               child: ChangeNotifierProvider<WorldState>.value(

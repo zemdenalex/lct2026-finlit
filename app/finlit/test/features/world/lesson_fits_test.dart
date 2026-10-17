@@ -25,7 +25,7 @@ void main() {
       ok(world.demoUnlockAllJobs());
       await pumpWorldScreen(
           tester, const JobPlayScreen(args: JobPlayArgs('dog_walker')),
-          world: world, textScale: scale);
+          world: world, textScale: scale, games: contentJobGamesDogStub);
       final Finder start = find.byKey(const ValueKey<String>('job:start'));
       await tester.ensureVisible(start);
       await tester.pumpAndSettle();

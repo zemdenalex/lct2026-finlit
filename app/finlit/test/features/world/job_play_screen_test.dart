@@ -297,7 +297,7 @@ void main() {
     ok(world.demoUnlockAllJobs()); // выгульщик — смена одной кнопкой
     await pumpWorldScreen(
         tester, const JobPlayScreen(args: JobPlayArgs('dog_walker')),
-        world: world, textScale: 1.3);
+        world: world, textScale: 1.3, games: contentJobGamesDogStub);
     await _tap(tester, 'job:start');
     await _tap(tester, 'game:placeholder:do');
     expect(

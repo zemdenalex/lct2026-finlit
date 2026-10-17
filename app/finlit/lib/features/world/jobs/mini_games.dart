@@ -5,6 +5,7 @@ import '../world_layout.dart';
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
+import 'games/dog_walker_game.dart';
 import 'games/gardener_game.dart';
 import 'games/programmer_game.dart';
 import 'job_games.dart';
@@ -133,6 +134,7 @@ const Map<String, MiniGame> miniGames = <String, MiniGame>{
   'gardener': MiniGame(help: gardenerHelp, build: buildGardenerGame),
   'courier': MiniGame(help: courierHelp, build: buildCourierGame),
   'programmer': MiniGame(help: programmerHelp, build: buildProgrammerGame),
+  'dog_walker': MiniGame(help: dogWalkerHelp, build: buildDogWalkerGame),
 };
 
 /// Игра для работы без своей мини-игры: одна кнопка «Сделать» (оценка 1).
@@ -141,7 +143,12 @@ const MiniGame placeholderGame = MiniGame(
   build: _buildPlaceholder,
 );
 
-MiniGame miniGameFor(String jobId) => miniGames[jobId] ?? placeholderGame;
+/// Игра работы [jobId]. Выгульщик собак при выключенном флаге
+/// `day_cycle.dog_walk_game` ([JobGames.dogWalkGame]) — снова заглушка.
+MiniGame miniGameFor(String jobId, JobGames games) =>
+    jobId == 'dog_walker' && !games.dogWalkGame
+        ? placeholderGame
+        : miniGames[jobId] ?? placeholderGame;
 
 Widget _buildPlaceholder(BuildContext context, MiniGameArgs args) =>
     _PlaceholderGame(args: args);

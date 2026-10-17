@@ -195,7 +195,8 @@ void main() {
     testWidgets('вопрос вместо «Начать смену», вариант уходит в completeJob',
         (WidgetTester tester) async {
       final _AskingWorld w = _askingWorld();
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       expect(find.byKey(const ValueKey<String>('job:choice')), findsOneWidget);
       expect(_texts(tester, 'job:choice:question'), _gift.question);
       expect(find.byKey(const ValueKey<String>('job:start')), findsNothing,
@@ -225,7 +226,8 @@ void main() {
     testWidgets('без вопроса — как раньше: «Начать смену», choice null',
         (WidgetTester tester) async {
       final _AskingWorld w = _askingWorld()..question = null;
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       expect(find.byKey(const ValueKey<String>('job:choice')), findsNothing);
       await _tap(tester, 'job:start');
       await _tap(tester, 'game:placeholder:do');
@@ -237,7 +239,8 @@ void main() {
     testWidgets('вопрос сменился до нажатия — смена не начинается, новый виден',
         (WidgetTester tester) async {
       final _AskingWorld w = _askingWorld();
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       // Мир сменил вопрос без перерисовки (как запись журнала из другого
       // места): кнопка старого вопроса ещё на экране.
       w.question = _rain;
@@ -256,7 +259,8 @@ void main() {
     testWidgets('подсказка словами и значки вместе; TalkBack — всё словами',
         (WidgetTester tester) async {
       final _AskingWorld w = _askingWorld()..question = _hinted;
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       expect(
           tester
               .widget<Text>(find.descendant(
@@ -278,7 +282,8 @@ void main() {
     testWidgets('вопрос сменился во время игры — смена без ответа, без отказа',
         (WidgetTester tester) async {
       final _AskingWorld w = _askingWorld();
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       await _tap(tester, 'job:choice:two');
       w.question = _rain;
       await _tap(tester, 'game:placeholder:do');
@@ -295,7 +300,10 @@ void main() {
         final SemanticsHandle h = tester.ensureSemantics();
         final _AskingWorld w = _askingWorld()..question = _rain;
         await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
-            world: w, size: s.value, textScale: 1.3);
+            world: w,
+            size: s.value,
+            textScale: 1.3,
+            games: contentJobGamesDogStub);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byKey(const ValueKey<String>('job:choice:wait')),
@@ -329,7 +337,10 @@ void main() {
     for (final ShiftChoice q in all) {
       final _AskingWorld w = _askingWorld()..question = q;
       await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
-          world: w, size: landscape, textScale: 1.3);
+          world: w,
+          size: landscape,
+          textScale: 1.3,
+          games: contentJobGamesDogStub);
       await tester.pumpAndSettle();
       for (final String key in <String>[
         'job:choice:question',
@@ -355,7 +366,8 @@ void main() {
           (ShiftChoiceOption o) => o.payX != 1,
           orElse: () => q.options.first);
 
-      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog), world: w);
+      await pumpWorldScreen(tester, const JobPlayScreen(args: _dog),
+          world: w, games: contentJobGamesDogStub);
       expect(_texts(tester, 'job:choice:question'), q.question);
       final String shown = _picText(tester, 'job:choice:${opt.id}');
 

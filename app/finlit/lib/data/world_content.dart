@@ -420,6 +420,7 @@ class EconomyContent {
     required this.petDailyTouchHappiness,
     this.dayCycle = const DayCycle(),
     this.shiftChoicesUi = false,
+    this.dogWalkGame = dogWalkGameDefault,
     this.backgroundMusic = true,
     this.achievements = const <AchievementDef>[],
     required this.finniPetHappiness,
@@ -509,6 +510,14 @@ class EconomyContent {
   /// (`JobOffer.choice`). Флаг экрана, не правило мира: движок вопрос
   /// задаёт и без него. Нет ключа — false (экран как раньше).
   final bool shiftChoicesUi;
+
+  /// `day_cycle.dog_walk_game`: у выгульщика собак мини-игра «прогулка»
+  /// (`jobs.json → jobs.dog_walker`); false — прежняя заглушка «Сделать».
+  /// Флаг экрана, не правило мира. Нет ключа — [dogWalkGameDefault].
+  final bool dogWalkGame;
+
+  /// Значение [dogWalkGame] без ключа в файле — то же, что в сборке.
+  static const bool dogWalkGameDefault = true;
 
   /// `audio.background_music`: фоновая мелодия есть в игре (DEN-34). false —
   /// плеер не создаётся, «Музыки» нет ни в настройках, ни в меню комнаты;
@@ -1071,6 +1080,8 @@ EconomyContent _parseEconomy(_Node r) {
     dayCycle: _dayCycle(r.opt('day_cycle')),
     shiftChoicesUi:
         r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
+    dogWalkGame: r.opt('day_cycle')?.opt('dog_walk_game')?.boolean ??
+        EconomyContent.dogWalkGameDefault,
     backgroundMusic: r.opt('audio')?.opt('background_music')?.boolean ?? true,
     achievements: _achievements(r.opt('achievements')),
     finniPetHappiness: hap['finni_pet'].integer,
@@ -1348,6 +1359,42 @@ Map<String, JobGameContent> _parseJobs(_Node r, EconomyContent eco) {
           }
           if (correct != 1) {
             o['parcels'].fail('нужна ровно одна верная посылка');
+          }
+        }
+      case 'dog_walker':
+        final Set<String> items = j['items'].keys.toSet();
+        final Set<String> blocks = j['blocks'].keys.toSet();
+        for (final String k in <String>{...items, ...blocks}) {
+          if (k.length != 1 || 'SG.'.contains(k)) {
+            j.fail('«$k» — клетка обозначается одной буквой, не S, G или .');
+          }
+        }
+        if (items.intersection(blocks).isNotEmpty) {
+          j['blocks'].fail('буква и предмет, и препятствие');
+        }
+        for (final String k in items) {
+          j['items'][k]['name'].string;
+          j['items'][k]['found'].string;
+        }
+        for (final String k in blocks) {
+          j['blocks'][k]['name'].string;
+          j['blocks'][k]['note'].string;
+        }
+        final List<_Node> levels = j['levels'].items;
+        if (levels.isEmpty) j['levels'].fail('нужна хотя бы одна прогулка');
+        final Set<String> levelIds = <String>{};
+        for (final _Node l in levels) {
+          if (!levelIds.add(l['id'].string)) {
+            l['id'].fail('повтор id прогулки');
+          }
+          l['title'].string;
+          _checkMap(
+              l['map'], l['maze'].integers, <String>{...items, ...blocks});
+          if (!l['map'].strings.join().split('').any(items.contains)) {
+            l['map'].fail('на тропинке нечего собрать');
+          }
+          if (l['best_steps'].integer < 1) {
+            l['best_steps'].fail('нужен хотя бы один шаг');
           }
         }
       case 'programmer':

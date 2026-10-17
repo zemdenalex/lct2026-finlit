@@ -72,7 +72,17 @@ WorldGame contentDayWorld({
 /// Содержание мини-игр из того же `jobs.json`, что едет в сборку.
 final JobGames contentJobGames = JobGames.fromData(shippedContent.jobData,
     university: shippedContent.university,
-    shiftChoicesUi: shippedContent.economy.shiftChoicesUi);
+    shiftChoicesUi: shippedContent.economy.shiftChoicesUi,
+    dogWalkGame: shippedContent.economy.dogWalkGame);
+
+/// [contentJobGames] с выключенной прогулкой выгульщика
+/// (`day_cycle.dog_walk_game = false`): смена — одной кнопкой «Сделать».
+/// Для тестов урока и мини-решения, где сама игра не нужна.
+final JobGames contentJobGamesDogStub = JobGames.fromData(
+    shippedContent.jobData,
+    university: shippedContent.university,
+    shiftChoicesUi: shippedContent.economy.shiftChoicesUi,
+    dogWalkGame: false);
 
 /// Сценки знакомства из того же `onboarding.json`, что едет в сборку.
 final OnboardingScript contentScript =

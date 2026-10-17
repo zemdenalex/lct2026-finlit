@@ -178,6 +178,8 @@
     },
     "_shift_choices_ui_note": "Флаг экрана смены (front): true — вопрос мини-решения показывается на карточке смены, ответ уходит в completeJob(choice:); false или нет ключа — экран как раньше, смена без ответа.",
     "shift_choices_ui": true,
+    "_dog_walk_game_note": "Флаг мини-игры выгульщика (front): true — прогулка по клеткам (jobs.json → jobs.dog_walker); false — прежняя заглушка «Сделать» (оценка 1). Нет ключа — true, как в сборке.",
+    "dog_walk_game": true,
     "events_per_week": 7,
     "event_each_morning": true,
     "_event_money_base_note": "Суммы событий — доли этой базы, а не карманных: профиль баланса меняет карманные, а события остаются такими, как написаны (при 400).",
@@ -1696,7 +1698,7 @@
       "energy": 1,
       "unlocked": false,
       "unlocked_by": "pet_dog",
-      "_note": "Открывается собакой. Настя v13: 220 за работу, 1⚡; «к демо под вопросом». Мини-игра — после 29.09."
+      "_note": "Открывается собакой. Настя v13: 220 за работу, 1⚡; «к демо под вопросом». Мини-игра — прогулка по клеткам (jobs.json → jobs.dog_walker, флаг day_cycle.dog_walk_game)."
     }
   },
   "jobs_pay_growth": {

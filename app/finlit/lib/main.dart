@@ -34,7 +34,8 @@ Future<void> main() async {
   // Содержание мини-игр профессий — из того же прочитанного jobs.json.
   final JobGames jobGames = JobGames.fromData(saved.content.jobData,
       university: saved.content.university,
-      shiftChoicesUi: saved.content.economy.shiftChoicesUi);
+      shiftChoicesUi: saved.content.economy.shiftChoicesUi,
+      dogWalkGame: saved.content.economy.dogWalkGame);
   // Реплики сценок знакомства (`onboarding.json`) — тоже до первого кадра:
   // первый запуск идёт прямо в знакомство.
   // Битый файл не останавливает запуск — будет знакомство без реплик.

@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../data/world_content.dart' show UniversityContent;
+import '../../../data/world_content.dart'
+    show EconomyContent, UniversityContent;
 
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
 import 'games/courier_game.dart';
+import 'games/dog_walker_game.dart';
 import 'games/gardener_game.dart';
 import 'games/programmer_game.dart';
 
@@ -27,15 +29,18 @@ class JobGames {
     required this.gardener,
     required this.courier,
     required this.programmer,
+    required this.dogWalker,
     this.university = UniversityContent.empty,
     this.shiftChoicesUi = false,
+    this.dogWalkGame = EconomyContent.dogWalkGameDefault,
   });
 
   /// [jobs] — `jobs.json → jobs` по id профессии; [university] —
   /// `jobs.json → university` (карточки вуза на доске).
   factory JobGames.fromData(Map<String, Map<String, Object?>> jobs,
       {UniversityContent university = UniversityContent.empty,
-      bool shiftChoicesUi = false}) {
+      bool shiftChoicesUi = false,
+      bool dogWalkGame = EconomyContent.dogWalkGameDefault}) {
     Map<String, Object?> of(String id) {
       final Map<String, Object?>? d = jobs[id];
       if (d == null) throw StateError('jobs.json: нет мини-игры «$id»');
@@ -49,8 +54,10 @@ class JobGames {
       gardener: GardenerContent.fromData(of('gardener')),
       courier: CourierContent.fromData(of('courier')),
       programmer: ProgrammerContent.fromData(of('programmer')),
+      dogWalker: DogWalkContent.fromData(of('dog_walker')),
       university: university,
       shiftChoicesUi: shiftChoicesUi,
+      dogWalkGame: dogWalkGame,
     );
   }
 
@@ -61,6 +68,10 @@ class JobGames {
   /// day_cycle.shift_choices_ui`; нет ключа — false, экран как раньше).
   final bool shiftChoicesUi;
 
+  /// Мини-игра выгульщика собак (`economy.json → day_cycle.dog_walk_game`);
+  /// false — прежняя заглушка «Сделать» ([miniGameFor]).
+  final bool dogWalkGame;
+
   final CashierContent cashier;
   final ConsultantContent consultant;
 
@@ -69,6 +80,7 @@ class JobGames {
   final GardenerContent gardener;
   final CourierContent courier;
   final ProgrammerContent programmer;
+  final DogWalkContent dogWalker;
 }
 
 // Перевод проверенного JSON в типы. Числа — через `num`: `5` и `5.0` в
