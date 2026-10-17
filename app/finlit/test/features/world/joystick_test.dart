@@ -209,11 +209,42 @@ void main() {
     expect(pad, findsNothing, reason: 'палец поднят — джойстик пропал');
   });
 
-  testWidgets('«Анимации» выкл. — джойстика нет, ходьбы нет',
-      (WidgetTester tester) async {
-    await pump(tester, animations: false);
-    expect(stick, findsNothing);
-  });
+  // Джойстик — ввод, не анимация (pm 17.10): без анимаций он есть, Финни
+  // идёт шагами раз в 250 мс, без тикера. Уронит: комната снова прячет
+  // джойстик за `motionOn` или ведёт ход тикером.
+  for (final (String name, bool reduce) in <(String, bool)>[
+    ('«Анимации» выкл. в игре', false),
+    ('«Уменьшить движение» в телефоне', true),
+  ]) {
+    testWidgets('$name — джойстик есть, Финни идёт шагами',
+        (WidgetTester tester) async {
+      if (reduce) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+      await pump(tester, animations: reduce);
+      expect(stick, findsOneWidget);
+      final Offset start = inRoom(tester);
+      final TestGesture g = await hold(tester, const Offset(1, 0), 200);
+      expect((inRoom(tester) - start).distance, lessThan(0.5),
+          reason: 'до первого шага (250 мс) не плавно');
+      // Кадров не просит никто — только при «Уменьшить движение»: отклик
+      // нажатия предмета под пальцем (room_scene, 90 мс) смотрит лишь на
+      // флаг телефона и при «Анимации» выкл. в игре ещё идёт.
+      if (reduce) {
+        expect(tester.binding.transientCallbackCount, 0,
+            reason: 'ход без анимаций не просит кадров');
+      }
+      for (int t = 0; t < 200; t += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(inRoom(tester).dx, greaterThan(start.dx), reason: 'Финни идёт');
+      await g.up();
+      await tester.pump();
+    });
+  }
 
   // ───────────────────────────── город ─────────────────────────────
 
