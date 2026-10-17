@@ -76,7 +76,7 @@ void main() {
     for (int st = 1; st <= 3; st++) {
       final CashierContent c = contentJobGames.forStage(st).cashier;
       for (final CashierPurchase p in c.purchases) {
-        expect(p.change, greaterThan(0), reason: '${p.item}');
+        expect(p.change, greaterThan(0), reason: p.item);
         expect(<int>[10, 50, 100], contains(p.paidWith));
       }
       for (int k = 1; k < c.purchases.length; k++) {
