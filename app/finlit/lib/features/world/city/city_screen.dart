@@ -147,38 +147,23 @@ class _CityScreenState extends State<CityScreen> {
   /// а не поверх карты и списка — ничего нажимаемого не закрывает (ревью
   /// 29.09). С выключенными «Анимациями» джойстика нет — ходьбы нет (ТЗ
   /// 3.6.7); здания, значки и список мест работают как раньше.
+  /// Альбомная: под списком мест — только «войти» у здания, рядом с которым
+  /// стоит Финни. Джойстик — на карте ([_landMap]): в столбце он отнимал
+  /// 96 dp у списка, и при высоте 360 не было видно ни одного места целиком.
   Widget? _stickBar() {
-    final bool on = context.motionOnListening;
     final CityBuilding? near = _near;
-    if (!on && near == null) return null;
+    if (near == null) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.sm, Gap.xs),
-      child: SizedBox(
-        height: 96,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: near == null
-                    ? const SizedBox.shrink()
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _EnterButton(
-                          key: const ValueKey<String>('city:near'),
-                          building: near,
-                          onTap: () => _open(near),
-                        ),
-                      ),
-              ),
-            ),
-            if (on)
-              Joystick(
-                key: const ValueKey<String>('city:joystick'),
-                size: 96,
-                onChanged: (Offset d) => _stick.value = d,
-              ),
-          ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: _EnterButton(
+            key: const ValueKey<String>('city:near'),
+            building: near,
+            onTap: () => _open(near),
+          ),
         ),
       ),
     );
@@ -441,6 +426,20 @@ class _CityScreenState extends State<CityScreen> {
         children: <Widget>[
           Positioned.fill(child: _map(ev)),
           Positioned(left: 0, top: 0, child: _backButton()),
+          // Джойстик — поверх карты справа внизу, как в портрете.
+          if (context.motionOnListening)
+            Positioned(
+              right: Gap.sm,
+              bottom: Gap.sm,
+              child: Opacity(
+                opacity: _stickOpacity,
+                child: Joystick(
+                  key: const ValueKey<String>('city:joystick'),
+                  size: 96,
+                  onChanged: (Offset d) => _stick.value = d,
+                ),
+              ),
+            ),
         ],
       );
 
@@ -742,6 +741,13 @@ class _CityMapState extends State<_CityMap>
   /// Поле вокруг карты, если окно больше неё: карта по центру окна.
   Offset _inset = Offset.zero;
 
+  /// Поле вокруг карты в альбомной (px экрана); 0 — портрет.
+  double _pad = 0;
+
+  /// Сколько от края окна до центра Финни держит камера у края поля: чуть
+  /// больше половины ширины спрайта (он заметно уже своей высоты).
+  static double _edgeRoom(double k) => 0.6 * _CityMap.finniHeight * k;
+
   /// Двигатель джойстика — создаётся при первом касании ручки. 🔴 Не
   /// `late final`: иначе dispose() создавал бы тикер уже после
   /// деактивации (TickerMode ищет предка — падение на Flutter 3.41.7, CI
@@ -823,14 +829,25 @@ class _CityMapState extends State<_CityMap>
   void _follow(Offset p, {bool animate = false, bool centre = false}) {
     final Duration ease =
         animate ? context.motion(CityCamera.ease) : Duration.zero;
-    for (final (ScrollController cam, double at)
-        in <(ScrollController, double)>[
-      (_camX, p.dx * _k + _inset.dx),
-      (_camY, p.dy * _k + _inset.dy),
+    final Size base = _geo.base;
+    for (final (ScrollController cam, double at, double map, double inset)
+        in <(ScrollController, double, double, double)>[
+      (_camX, p.dx * _k + _inset.dx, base.width * _k, _inset.dx),
+      (_camY, p.dy * _k + _inset.dy, base.height * _k, _inset.dy),
     ]) {
       if (!cam.hasClients) continue;
       final ScrollPosition pos = cam.position;
       final double vp = pos.viewportDimension, now = pos.pixels;
+      // Края карты — упор, как без поля; за край — только чтобы точка не
+      // была ближе к краю окна, чем [_edgeRoom] (альбомная, [_pad] > 0).
+      double lo = pos.minScrollExtent, hi = pos.maxScrollExtent;
+      if (_pad > 0) {
+        final double mapLo = map >= vp ? inset : inset - (vp - map) / 2;
+        final double mapHi = map >= vp ? inset + map - vp : mapLo;
+        final double room = _edgeRoom(_k);
+        lo = math.max(lo, math.min(mapLo, at - room));
+        hi = math.min(hi, math.max(mapHi, at + room - vp));
+      }
       double to;
       if (centre) {
         to = at - vp / 2;
@@ -843,7 +860,7 @@ class _CityMapState extends State<_CityMap>
                 ? now + (at - hi)
                 : now;
       }
-      to = to.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      to = to.clamp(lo, math.max(lo, hi));
       if ((to - now).abs() < 0.5) continue;
       if (ease == Duration.zero) {
         cam.jumpTo(to);
@@ -1154,8 +1171,15 @@ class _CityMapState extends State<_CityMap>
           final Size view = Size(
               c.hasBoundedWidth ? c.maxWidth : base.width * k,
               c.hasBoundedHeight ? c.maxHeight : base.height * k);
-          _inset = Offset(math.max(0, (view.width - base.width * k) / 2),
-              math.max(0, (view.height - base.height * k) / 2));
+          // Альбомная: поле вокруг карты (той же травой опушки), чтобы камера
+          // могла отойти за край карты, когда Финни у самого края поля, — он
+          // виден целиком, а не наполовину за кадром (rc-7d f93d06b, кадр
+          // d04). В остальное время камера упирается в край карты ([_follow]).
+          // Портрет — как было.
+          final double pad = view.width > view.height ? _edgeRoom(k) : 0;
+          _pad = pad;
+          _inset = Offset(math.max(pad, (view.width - base.width * k) / 2),
+              math.max(pad, (view.height - base.height * k) / 2));
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
             Positioned.fill(
@@ -1402,8 +1426,8 @@ class _CityMapState extends State<_CityMap>
               child: ColoredBox(
                 color: CityGround.of(widget.stage).outside,
                 child: SizedBox(
-                  width: math.max(view.width, base.width * k),
-                  height: math.max(view.height, base.height * k),
+                  width: math.max(view.width, base.width * k + 2 * pad),
+                  height: math.max(view.height, base.height * k + 2 * pad),
                   child: Center(child: map),
                 ),
               ),
