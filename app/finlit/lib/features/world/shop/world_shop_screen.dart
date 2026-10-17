@@ -13,6 +13,8 @@ import '../world_layout.dart';
 import '../world_state.dart';
 import '../pic_text.dart';
 import 'shop_kit.dart';
+import '../home/room_skins.dart';
+import '../world_routes.dart';
 import '../../../core/world_theme.dart';
 
 /// S4 — магазин: еда (НУЖНО), «Хочу» (перекус, вещи для комнаты), одежда
@@ -27,7 +29,8 @@ import '../../../core/world_theme.dart';
 class WorldShopScreen extends StatefulWidget {
   const WorldShopScreen({super.key, this.initialTab = 0});
 
-  /// Открытая вкладка: 0 — еда, 1 — «Хочу», 2 — одежда.
+  /// Открытая вкладка: 0 — продукты, 1 — уют и декор, 2 — одежда,
+  /// 3 — мебель, 4 — техника и транспорт, 5 — зоомагазин.
   final int initialTab;
 
   @override
@@ -58,16 +61,17 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final int after = now - (s.mealsLeft > 0 ? home?.price ?? 0 : 0);
     // Одно правило «сколько ещё можно поесть» (дни учтены), как в справке.
     final int leftAfter = s.mealsAvailable - 1;
-    final bool full = s.energy + food.energy > WorldHud.energyMax + 1e-9;
+    final bool full =
+        s.energy + food.energy > WorldHud.energyMaxOf(st.world) + 1e-9;
     final bool yes = await confirmAction(
       context,
       title: '${food.title} — съесть сейчас?',
       lines: <String>[
-        'Цена: ${food.price} — обязательная трата, из конверта НУЖНО '
+        'Цена: ${food.price} — обязательная трата, из части «Нужное» '
             '(не хватит — из заработка).',
         s.need >= food.price
-            ? 'В НУЖНО сейчас ${s.need}, останется ${s.need - food.price}.'
-            : 'В НУЖНО сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+            ? 'В части «Нужное» сейчас ${s.need}, останется ${s.need - food.price}.'
+            : 'В части «Нужное» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
                 'заработка.',
         if (effectText(food) case final String fx) fx,
         if (full) '⚡ почти полная — лишняя польза не сохранится.',
@@ -88,6 +92,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final WorldState st = _state;
     if (!await confirmBuy(context, st.world, e) || !mounted) return;
     final WorldResult r = st.act((World w) => w.buy(e.id));
+    // Купленный вариант предмета сразу становится его видом в комнате.
+    if (r.ok) st.chooseSkin(e.id);
     setState(() => _last = r);
   }
 
@@ -164,6 +170,122 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     );
   }
 
+  /// Какой цвет открыт на карточке варианта: код → id плитки.
+  final Map<String, String> _pick = <String, String>{};
+
+  /// Позиции каталога одной карточкой на код: цвета одного кода — точки.
+  List<List<WorldCatalogItem>> _families(List<WorldCatalogItem> items) {
+    final Map<String, List<WorldCatalogItem>> by =
+        <String, List<WorldCatalogItem>>{};
+    for (final WorldCatalogItem i in items) {
+      (by[skinFamily(i.id)] ??= <WorldCatalogItem>[]).add(i);
+    }
+    return by.values.toList();
+  }
+
+  /// Карточка варианта: открытый цвет, точки цветов, «Купить» / «Выбрать».
+  Widget _familyCard(World w, List<WorldCatalogItem> fam) {
+    if (fam.length == 1 && skinObject(fam.first.id) == null) {
+      return _itemCard(w, fam.first);
+    }
+    final WorldState st = _state;
+    final String key = skinFamily(fam.first.id);
+    final Set<String> owned = w.snapshot.owned;
+    // Открыт выбранный ребёнком цвет, иначе купленный, иначе первый.
+    final WorldCatalogItem e = fam.firstWhere(
+        (WorldCatalogItem i) => i.id == _pick[key],
+        orElse: () => fam.firstWhere(
+            (WorldCatalogItem i) => owned.contains(i.id),
+            orElse: () => fam.first));
+    final bool have = owned.contains(e.id);
+    final String? object = skinObject(e.id);
+    final bool worn =
+        object != null && equippedSkins(owned, st.chosenSkins)[object] == e.id;
+    final BlockReason? block = have ? null : w.canDo(WorldAction.buy, id: e.id);
+    final Widget dots = Wrap(
+      spacing: Gap.xs,
+      runSpacing: Gap.xs,
+      children: <Widget>[
+        for (final WorldCatalogItem v in fam)
+          Semantics(
+            button: true,
+            selected: v.id == e.id,
+            label: 'Цвет ${fam.indexOf(v) + 1}',
+            child: InkWell(
+              key: ValueKey<String>('color:${v.id}'),
+              customBorder: const CircleBorder(),
+              onTap: () => setState(() => _pick[key] = v.id),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: Color(_reg?.swatch(v.id) ?? 0xFF9E9E9E),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: v.id == e.id
+                              ? WorldColors.text
+                              : WorldColors.textSoft,
+                          width: v.id == e.id ? 3 : 1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    return _Card(
+      key: ValueKey<String>('card:$key'),
+      entry: e,
+      picture: _reg?.item(e.id),
+      scales: fam.length > 1 ? dots : null,
+      block: isPhaseBlock(block) ? null : block,
+      mark: worn
+          ? const MarkLine(Icons.home_rounded, 'Сейчас в комнате')
+          : have
+              ? const MarkLine(Icons.check_rounded, 'Куплено')
+              : null,
+      action: worn
+          ? null
+          : have
+              ? OutlinedButton(
+                  key: ValueKey<String>('choose:${e.id}'),
+                  style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                  onPressed: () => setState(() => st.chooseSkin(e.id)),
+                  child: const Text('Выбрать'),
+                )
+              : OutlinedButton(
+                  key: ValueKey<String>('buy:${e.id}'),
+                  style: OutlinedButton.styleFrom(minimumSize: kitButton),
+                  onPressed: block == null ? () => _buy(e) : null,
+                  child: const Text('Купить'),
+                ),
+    );
+  }
+
+  /// Зоомагазин — свой экран с питомцами; вкладка ведёт туда.
+  Widget _petsTab() => _list(<Widget>[
+        const Text(
+            'Питомцы живут в зоомагазине: там видно, сколько стоит корм и '
+            'что питомец даёт.',
+            style: kitText),
+        const SizedBox(height: Gap.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            key: const ValueKey<String>('shop:pets'),
+            style: FilledButton.styleFrom(minimumSize: kitButton),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(WorldRoutes.petShop),
+            child: const Text('В зоомагазин'),
+          ),
+        ),
+      ]);
+
   Widget _list(List<Widget> children) => ListView(
         padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.lg),
         children: children,
@@ -231,6 +353,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   Widget _foodCard(World w, WorldCatalogItem f,
       {required bool home, required Widget scales}) {
     final BlockReason? block = w.canDo(WorldAction.eat, id: f.id);
+    final ResourceSnapshot s = w.snapshot;
+    // Сколько блюда в холодильнике: куплено на дни вперёд (дела дня), иначе
+    // у домашнего блюда — приёмы недели, которые Финни съест дома.
+    final int stock =
+        s.fridge[f.id] ?? (home && s.fridge.isEmpty ? s.mealsLeft : 0);
     final BlockReason? homeBlock =
         home ? null : w.canDo(WorldAction.chooseFood, id: f.id);
     return _Card(
@@ -240,7 +367,25 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       priceSuffix: 'за раз',
       scales: scales,
       block: isPhaseBlock(block) ? null : block,
-      mark: home ? const MarkLine(Icons.home_rounded, 'Едим дома') : null,
+      // Эксперт 16.10: «Едим дома» (состояние) и «Есть дома» (кнопка)
+      // читались одинаково. Теперь у выбранного блюда — отметка с галочкой и
+      // сколько его в холодильнике, у остальных — кнопка с другим глаголом.
+      mark: home || stock > 0
+          ? Column(
+              key: ValueKey<String>('food:home:${f.id}'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (home)
+                  const MarkLine(Icons.check_circle_rounded, 'Дома едим это',
+                      color: WorldColors.needs),
+                if (stock > 0)
+                  Text('В холодильнике: $stock ${_portionWord(stock)}',
+                      key: ValueKey<String>('food:fridge:${f.id}'),
+                      style: kitSoft),
+              ],
+            )
+          : null,
       action: Wrap(
         spacing: Gap.sm,
         runSpacing: Gap.xs,
@@ -257,15 +402,27 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             child: const Text('Съесть'),
           ),
           if (!home)
-            TextButton(
+            OutlinedButton.icon(
               key: ValueKey<String>('home:${f.id}'),
-              style: TextButton.styleFrom(minimumSize: kitButton),
+              // Контур тоньше и спокойнее, чем у «Съесть»: второе действие.
+              style: OutlinedButton.styleFrom(
+                  minimumSize: kitButton,
+                  side: const BorderSide(
+                      color: WorldColors.textSoft, width: 1.5)),
               onPressed: homeBlock == null ? () => _chooseHome(f) : null,
-              child: const Text('Есть дома'),
+              icon: const Icon(Icons.home_rounded, size: 20),
+              label: const Text('Готовить дома'),
             ),
         ],
       ),
     );
+  }
+
+  static String _portionWord(int n) {
+    final int m10 = n % 10, m100 = n % 100;
+    if (m10 == 1 && m100 != 11) return 'порция';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'порции';
+    return 'порций';
   }
 
   /// Домашнее меню: что Финни ест в итогах за приёмы, которые не выбрали
@@ -278,15 +435,17 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final int after = now + (food.price - (cur?.price ?? 0)) * s.mealsLeft;
     final bool yes = await confirmAction(
       context,
-      title: '${food.title} — есть дома?',
+      title: '${food.title} — готовить дома?',
       lines: <String>[
         'Приёмы, которые ты не выберешь сам, Финни съест дома: '
-            '${food.price} за раз, из конверта НУЖНО в конце недели.',
+            '${food.price} за раз, из части «Нужное» в конце недели.',
         if (effectText(food) case final String fx) fx,
-        'Польза дома придёт на следующую неделю.',
+        s.daysPerWeek > 1
+            ? 'Дома Финни ест вечером, если днём сам не поел.'
+            : 'Польза дома придёт на следующую неделю.',
       ],
       preview: BillPreview(now: now, after: after, when: 'с этой недели'),
-      yes: 'Есть дома',
+      yes: 'Готовить дома',
     );
     if (!yes || !mounted) return;
     final WorldResult r = st.act((World w) => w.chooseFood(food.id));
@@ -294,16 +453,23 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     setState(() => _last = r);
   }
 
-  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro) {
+  Widget _itemsTab(World w, List<WorldCatalogItem> items, String intro,
+      {PayFrom from = PayFrom.want}) {
     final ResourceSnapshot s = w.snapshot;
     final Widget? phase = items.isEmpty
         ? null
         : _phaseNote(w.canDo(WorldAction.buy, id: items.first.id));
     return _list(<Widget>[
-      _intro(PayFrom.want, intro, 'В ХОЧУ ${s.want}, в заработке ${s.free}.'),
+      _intro(
+          from,
+          intro,
+          from == PayFrom.goal
+              ? 'В копилке ${s.goal}.'
+              : 'В «Хочу» ${s.want}, в заработке ${s.free}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
-        for (final WorldCatalogItem e in items) _itemCard(w, e),
+        for (final List<WorldCatalogItem> f in _families(items))
+          _familyCard(w, f),
       ]),
     ]);
   }
@@ -341,8 +507,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final ResourceSnapshot s = st.snapshot;
     // Вкладка «Комната» — только с флагом room.customize.
     final bool roomTab = w.room.enabled;
+    final List<WorldCatalogItem> decor =
+        catalogOf(w, WorldCatalogCategory.decor);
+    bool furniture(WorldCatalogItem i) =>
+        skinObject(i.id)?.startsWith('skin_') ?? false;
     return DefaultTabController(
-      length: roomTab ? 4 : 3,
+      length: roomTab ? 7 : 6,
       initialIndex: widget.initialTab,
       child: WorldPage(
         id: 'shop',
@@ -350,14 +520,16 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         snapshot: s,
         helpTitle: 'Магазин',
         result: _last,
-        help: 'Еда — обязательная трата: её оплачивает конверт НУЖНО. Финни '
+        help: 'Еда — обязательная трата: её оплачивает часть «Нужное». Финни '
             'ест несколько раз в неделю, и что съесть — выбираешь ты. У '
             'каждого блюда три стороны: цена, польза (⚡ сразу) и вкус (😊). '
             'Вкусное бывает дорогим и не очень полезным, дешёвое — не очень '
             'вкусным. Лучшего блюда нет — есть то, что нужно сейчас.\n\n'
-            'Не выберешь — Финни поест дома простой едой в конце недели: она '
-            'уже в счёте недели, а её ⚡ перейдёт на следующую неделю.\n\n'
-            '«Хочу» и одежда — необязательные покупки: платим из ХОЧУ, потом '
+            '${s.daysPerWeek > 1 ? 'Не поел днём — вечером Финни поест дома '
+                'простой едой: она уже в счёте недели.' : 'Не выберешь — Финни '
+                'поест дома простой едой в конце недели: она уже в счёте '
+                'недели, а её ⚡ перейдёт на следующую неделю.'}\n\n'
+            '«Хочу» и одежда — необязательные покупки: платим из части «Хочу», потом '
             'из заработка. Перед покупкой видно цену, что она даёт и каким '
             'будет счёт недели.\n\n'
             'Не хватает монет — ничего не спишется, Финни подскажет, что '
@@ -367,10 +539,9 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               ? Colors.transparent
               : WorldColors.panel,
           child: TabBar(
-            // Четыре вкладки на 360 dp не помещаются целыми словами —
-            // ряд прокручивается, слова не режутся.
-            isScrollable: roomTab,
-            tabAlignment: roomTab ? TabAlignment.start : null,
+            // Шесть отделов не встают в 360 dp — лента прокручивается.
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             labelPadding: WorldLayout.isLandscape(context)
                 ? const EdgeInsets.symmetric(horizontal: Gap.xs)
                 : null,
@@ -380,15 +551,27 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
               kitTab(context,
                   key: const ValueKey<String>('tab:food'),
                   icon: Icons.restaurant_rounded,
-                  text: 'Еда'),
+                  text: 'Продукты'),
               kitTab(context,
                   key: const ValueKey<String>('tab:want'),
                   icon: Icons.favorite_rounded,
-                  text: 'Хочу'),
+                  text: 'Уют и декор'),
               kitTab(context,
                   key: const ValueKey<String>('tab:clothes'),
                   icon: Icons.checkroom_rounded,
                   text: 'Одежда'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:furniture'),
+                  icon: Icons.bed_rounded,
+                  text: 'Мебель'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:tech'),
+                  icon: Icons.pedal_bike_rounded,
+                  text: 'Техника и транспорт'),
+              kitTab(context,
+                  key: const ValueKey<String>('tab:pets'),
+                  icon: Icons.pets_rounded,
+                  text: 'Зоомагазин'),
               if (roomTab)
                 kitTab(context,
                     key: const ValueKey<String>('tab:room'),
@@ -397,21 +580,39 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             ],
           ),
         ),
-        body: TabBarView(
-          children: <Widget>[
-            _foodTab(w),
-            _itemsTab(
-              w,
-              <WorldCatalogItem>[
-                ...catalogOf(w, WorldCatalogCategory.snack),
-                ...catalogOf(w, WorldCatalogCategory.decor),
-              ],
-              'необязательно: перекус и вещи для комнаты',
-            ),
-            _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
-                'необязательно: радость от обновки со временем угасает'),
-            if (roomTab) _roomTab(w),
-          ],
+        body: _OnTabChange(
+          // Итог покупки — про отдел, где купили: на другой вкладке он
+          // закрывал список (проход RC 17.10, находка 8).
+          onChange: () {
+            if (_last != null) setState(() => _last = null);
+          },
+          child: TabBarView(
+            children: <Widget>[
+              _foodTab(w),
+              _itemsTab(
+                w,
+                <WorldCatalogItem>[
+                  ...catalogOf(w, WorldCatalogCategory.snack),
+                  ...decor.where((WorldCatalogItem i) => !furniture(i)),
+                ],
+                'необязательно: перекус и вещи для комнаты',
+              ),
+              _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
+                  'необязательно: радость от обновки со временем угасает'),
+              _itemsTab(w, decor.where(furniture).toList(),
+                  'необязательно: купленный вид сразу встаёт в комнату'),
+              _itemsTab(
+                  w,
+                  <WorldCatalogItem>[
+                    ...catalogOf(w, WorldCatalogCategory.tech),
+                    ...catalogOf(w, WorldCatalogCategory.transport),
+                  ],
+                  'цель накопления: открывает новую работу',
+                  from: PayFrom.goal),
+              _petsTab(),
+              if (roomTab) _roomTab(w),
+            ],
+          ),
         ),
       ),
     );
@@ -505,59 +706,108 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: Gap.sm),
-        child: Panel(
-          padding: const EdgeInsets.all(Gap.sm),
-          // В сетке карточки ряда одной высоты: описание сверху, кнопка —
-          // по низу карточки.
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _head(context),
-                  if (scales != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: scales,
-                    )
-                  else if (effectText(entry) case final String fx)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: PicText(fx, style: kitBody(context)),
-                    ),
-                  if (locked != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: MarkLine(Icons.lock_rounded, locked!,
-                          color: WorldColors.textSoft),
-                    ),
-                  if (block != null)
-                    Padding(
-                      key: ValueKey<String>('block:${entry.id}'),
-                      padding: const EdgeInsets.only(top: Gap.xs),
-                      child: BlockNote(block!),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: Gap.xs),
-                child: Wrap(
-                  spacing: Gap.sm,
-                  runSpacing: Gap.xs,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+        // Своя ветка TalkBack у каждой карточки: без неё тексты всех
+        // карточек отдела сливались в одну подпись в 1000+ знаков
+        // (проход RC 17.10, находка 9) — блюдо нельзя было пройти по одному.
+        child: Semantics(
+          container: true,
+          child: Panel(
+            padding: const EdgeInsets.all(Gap.sm),
+            // В сетке карточки ряда одной высоты: описание сверху, кнопка —
+            // по низу карточки.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    if (mark != null) mark!,
-                    if (action != null) action!,
-                    if (WorldLayout.isLandscape(context))
-                      if (_picture(context) case final Widget pic) pic,
+                    _head(context),
+                    if (scales != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: scales,
+                      )
+                    else if (effectText(entry) case final String fx)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: PicText(fx, style: kitBody(context)),
+                      ),
+                    if (locked != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: MarkLine(Icons.lock_rounded, locked!,
+                            color: WorldColors.textSoft),
+                      ),
+                    if (block != null)
+                      Padding(
+                        key: ValueKey<String>('block:${entry.id}'),
+                        padding: const EdgeInsets.only(top: Gap.xs),
+                        child: BlockNote(block!),
+                      ),
                   ],
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.xs),
+                  child: Wrap(
+                    spacing: Gap.sm,
+                    runSpacing: Gap.xs,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      if (mark != null) mark!,
+                      if (action != null) action!,
+                      if (WorldLayout.isLandscape(context))
+                        if (_picture(context) case final Widget pic) pic,
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
+}
+
+/// Зовёт [onChange], когда в [DefaultTabController] над ним меняется вкладка
+/// (нажатием на ярлык или смахиванием).
+class _OnTabChange extends StatefulWidget {
+  const _OnTabChange({required this.onChange, required this.child});
+
+  final VoidCallback onChange;
+  final Widget child;
+
+  @override
+  State<_OnTabChange> createState() => _OnTabChangeState();
+}
+
+class _OnTabChangeState extends State<_OnTabChange> {
+  TabController? _tabs;
+  int? _index;
+
+  void _changed() {
+    final TabController? t = _tabs;
+    if (t == null || t.index == _index) return;
+    _index = t.index;
+    widget.onChange();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final TabController t = DefaultTabController.of(context);
+    if (t == _tabs) return;
+    _tabs?.removeListener(_changed);
+    _tabs = t..addListener(_changed);
+    _index = t.index;
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

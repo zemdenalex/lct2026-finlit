@@ -130,7 +130,7 @@ void main() {
   testWidgets('вкладка «Комната»: карточка с ценой, «Купить» покупает',
       (WidgetTester tester) async {
     final WorldGame w = _world();
-    await _pump(tester, const WorldShopScreen(initialTab: 3), w);
+    await _pump(tester, const WorldShopScreen(initialTab: 6), w);
     expect(_k('card:room_toybox'), findsOneWidget);
     expect(_k('where:room_toybox'), findsOneWidget);
     await _tap(tester, 'buy:room_toybox');
@@ -195,7 +195,7 @@ void main() {
     testWidgets('вкладка «Комната» · ${o.key} · шрифт ×1,3: без исключений',
         (WidgetTester tester) async {
       final SemanticsHandle sem = tester.ensureSemantics();
-      await _pump(tester, const WorldShopScreen(initialTab: 3), _world(),
+      await _pump(tester, const WorldShopScreen(initialTab: 6), _world(),
           size: o.value, textScale: 1.3);
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

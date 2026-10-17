@@ -8,6 +8,8 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/goal_eta.dart';
+import '../goal_eta_text.dart';
 import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -162,21 +164,21 @@ class EnvelopeCards extends StatelessWidget {
               key: const ValueKey<String>('envelope:need'),
               color: WorldColors.needs,
               bg: WorldColors.needsBg,
-              title: 'НУЖНО',
+              title: 'Нужное',
               text: need),
           const SizedBox(height: Gap.xs),
           _Decision(
               key: const ValueKey<String>('envelope:want'),
               color: WorldColors.wants,
               bg: WorldColors.wantsBg,
-              title: 'ХОЧУ',
+              title: 'Хочу',
               text: want),
           const SizedBox(height: Gap.xs),
           _Decision(
               key: const ValueKey<String>('envelope:goal'),
               color: WorldColors.goal,
               bg: WorldColors.goalBg,
-              title: 'ЦЕЛЬ',
+              title: 'Копилка',
               text: goal),
         ],
       );
@@ -550,9 +552,9 @@ class _PlanEditorState extends State<PlanEditor> {
             spacing: Gap.md,
             runSpacing: Gap.xs,
             children: <Widget>[
-              _Sum('НУЖНО', snapshot.need, WorldColors.needs),
-              _Sum('ХОЧУ', snapshot.want, WorldColors.wants),
-              _Sum('ЦЕЛЬ', snapshot.goal, WorldColors.goal),
+              _Sum('Нужное', snapshot.need, WorldColors.needs),
+              _Sum('Хочу', snapshot.want, WorldColors.wants),
+              _Sum('Копилка', snapshot.goal, WorldColors.goal),
             ],
           ),
         ],
@@ -567,7 +569,7 @@ class _PlanEditorState extends State<PlanEditor> {
     final List<Widget> steppers = <Widget>[
       _Stepper(
         id: 'need',
-        title: 'НУЖНО',
+        title: 'Нужное',
         // Счета — в реплике Финни («Счета недели — …»): строка конверта
         // короткая, копилке под «На неделю» хватает места на 360 dp.
         hint: ui.envelopesShort.need,
@@ -577,11 +579,12 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(v, wants, goal),
       ),
       _Stepper(
         id: 'want',
-        title: 'ХОЧУ',
+        title: 'Хочу',
         hint: ui.envelopesShort.want,
         color: WorldColors.wants,
         value: wants,
@@ -589,11 +592,12 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(needs, v, goal),
       ),
       _Stepper(
         id: 'goal',
-        title: 'ЦЕЛЬ',
+        title: 'Копилка',
         hint: ui.envelopesShort.goal,
         color: WorldColors.goal,
         value: goal,
@@ -601,6 +605,7 @@ class _PlanEditorState extends State<PlanEditor> {
         column: row,
         canAdd: left >= step,
         onFull: _onFull,
+        digits: '$pool'.length,
         onSet: (int v) => onChange(needs, wants, v),
       ),
     ];
@@ -618,14 +623,17 @@ class _PlanEditorState extends State<PlanEditor> {
         ),
         const SizedBox(height: Gap.xs),
         if (row)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (int i = 0; i < steppers.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: Gap.xs),
-                Expanded(child: steppers[i]),
+          // Одной высоты (скриншот Саши 15.10: «ЦЕЛЬ» была ниже соседей).
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < steppers.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: Gap.xs),
+                  Expanded(child: steppers[i]),
+                ],
               ],
-            ],
+            ),
           )
         else
           ...steppers,
@@ -674,6 +682,7 @@ class _Stepper extends StatelessWidget {
     required this.canAdd,
     required this.onFull,
     required this.onSet,
+    this.digits = 2,
   });
 
   final String id;
@@ -688,6 +697,10 @@ class _Stepper extends StatelessWidget {
   /// «+», когда раскладывать уже нечего.
   final VoidCallback onFull;
   final ValueChanged<int> onSet;
+
+  /// Цифр в самой большой сумме (всё, что пришло): место под число одно на
+  /// все три конверта — «390» не мельче «10» (скриншот Саши 15.10).
+  final int digits;
 
   static const TextStyle _hintStyle =
       TextStyle(fontSize: 14, height: 1.2, color: WorldColors.textSoft);
@@ -719,7 +732,10 @@ class _Stepper extends StatelessWidget {
             child: Text('$value',
                 maxLines: 1,
                 textAlign: TextAlign.center,
-                style: AppType.number(18, color: WorldColors.text)),
+                // Одна сумма шрифта на все три конверта — по самой длинной
+                // возможной сумме, а не ужатие каждого числа отдельно.
+                style: AppType.number(column && digits >= 3 ? 13 : 18,
+                    color: WorldColors.text)),
           ),
         ),
         _RoundButton(
@@ -733,11 +749,15 @@ class _Stepper extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.xs),
       child: Panel(
-        padding: const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: 2),
+        // Заголовок не на рамке: скругление съедало верхний край «НУЖНО».
+        padding: column
+            ? const EdgeInsets.fromLTRB(Gap.xs, Gap.xs + 2, Gap.xs, Gap.xs)
+            : const EdgeInsets.symmetric(horizontal: Gap.xs, vertical: 2),
         edge: color,
         child: column
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   label,
                   FittedBox(fit: BoxFit.scaleDown, child: buttons),
@@ -784,11 +804,15 @@ class GoalPicker extends StatelessWidget {
     required this.chosen,
     required this.reason,
     required this.onChoose,
+    this.history = const <WeekPlanFact>[],
   });
 
   /// Подписи — из `onboarding.json → ui`.
   final OnboardingScript ui;
   final int saved;
+
+  /// Недели мира ([World.weekHistory]) — для срока до цели ([goalEta]).
+  final List<WeekPlanFact> history;
 
   /// Цели с названием и ценой — из каталога мира ([onboardingGoals]).
   final List<WorldCatalogItem> goals;
@@ -797,39 +821,63 @@ class GoalPicker extends StatelessWidget {
   final ValueChanged<String> onChoose;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Flexible(child: Text(ui.t('in_piggy'), style: _text)),
-              const SizedBox(width: Gap.sm),
-              Coins(saved, size: 22),
-            ],
-          ),
-          const SizedBox(height: Gap.sm),
-          Wrap(
-            spacing: Gap.sm,
-            runSpacing: Gap.sm,
-            children: <Widget>[
-              // Цена видна до выбора (ТЗ 2.5.7.2).
-              for (final WorldCatalogItem g in goals)
-                ChoiceChip(
-                  key: ValueKey<String>('goal:${g.id}'),
-                  label: PicText('${g.title} · ${g.price} 💰',
-                      style: const TextStyle(fontSize: 18)),
-                  selected: chosen == g.id,
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Gap.sm, vertical: Gap.sm),
-                  onSelected: (_) => onChoose(g.id),
-                ),
-            ],
-          ),
-          if (reason != null) ...<Widget>[
-            const SizedBox(height: Gap.sm),
-            Text(reason!, style: _text),
+  Widget build(BuildContext context) {
+    // Срок до каждой цели — тем же расчётом, что в копилке (ТЗ 2.5.7.4).
+    final Map<String, String?> eta = <String, String?>{
+      for (final WorldCatalogItem g in goals)
+        g.id: goalEtaShort(goalEta(history, g.price - saved)),
+    };
+    final bool noEta = eta.values.every((String? e) => e == null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Flexible(child: Text(ui.t('in_piggy'), style: _text)),
+            const SizedBox(width: Gap.sm),
+            Coins(saved, size: 22),
           ],
+        ),
+        const SizedBox(height: Gap.sm),
+        Wrap(
+          spacing: Gap.sm,
+          runSpacing: Gap.sm,
+          children: <Widget>[
+            // Цена видна до выбора (ТЗ 2.5.7.2).
+            for (final WorldCatalogItem g in goals)
+              ChoiceChip(
+                key: ValueKey<String>('goal:${g.id}'),
+                label: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    PicText('${g.title} · ${g.price} 💰',
+                        style: const TextStyle(fontSize: 18)),
+                    if (eta[g.id] case final String e)
+                      Text(e,
+                          key: ValueKey<String>('goal:eta:${g.id}'),
+                          style: const TextStyle(
+                              fontSize: 14, color: WorldColors.textSoft)),
+                  ],
+                ),
+                selected: chosen == g.id,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Gap.sm, vertical: Gap.sm),
+                onSelected: (_) => onChoose(g.id),
+              ),
+          ],
+        ),
+        if (noEta) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          Text(goalEtaNoDeposit,
+              key: const ValueKey<String>('goal:eta:none'), style: _text),
         ],
-      );
+        if (reason != null) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          Text(reason!, style: _text),
+        ],
+      ],
+    );
+  }
 }

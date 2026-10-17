@@ -8,6 +8,7 @@ import '../glossary/glossary_screen.dart';
 import 'adult/world_adult_screen.dart';
 import 'city/city_screen.dart';
 import 'demo/world_demo_screen.dart';
+import 'daily/daily_layer.dart';
 import 'dev/sprite_test_screen.dart';
 import 'event/event_screen.dart';
 import 'history/history_screen.dart';
@@ -22,6 +23,7 @@ import 'world_state.dart';
 import 'settings/world_settings_screen.dart';
 import 'shop/pet_shop_screen.dart';
 import 'shop/world_shop_screen.dart';
+import 'tutorial/tutorial_gate.dart';
 
 /// Маршруты нового мира (поток B). Номера экранов — `docs/game/`.
 ///
@@ -64,7 +66,8 @@ class JobPlayArgs {
 final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.onboarding: (_) =>
       const WorldTheme(child: WorldOnboardingScreen()),
-  WorldRoutes.room: (_) => const WorldTheme(child: RoomScreen()),
+  WorldRoutes.room: (_) => const WorldTheme(
+      child: TutorialGate(child: DailyLayer(child: RoomScreen()))),
   WorldRoutes.city: (_) => const WorldTheme(child: CityScreen()),
   WorldRoutes.shop: (_) => const WorldTheme(child: WorldShopScreen()),
   WorldRoutes.petShop: (_) => const WorldTheme(child: PetShopScreen()),

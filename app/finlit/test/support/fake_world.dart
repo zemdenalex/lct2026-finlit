@@ -9,6 +9,7 @@ import 'package:finlit/domain/world/week_history.dart';
 import 'package:finlit/domain/world/world_catalog.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_mood.dart';
+import 'package:finlit/domain/world/skin_id.dart';
 
 /// Фейковый мир в памяти — чтобы экраны (поток B) строились до домена.
 ///
@@ -163,6 +164,7 @@ class FakeWorld implements World {
   int _happinessAtWeekStart = _happinessStart;
   int _growthPoints = 0;
   int _experience = 0;
+  int _shiftsTotal = 0;
   String _foodId = _simpleFood;
   String _homeId = 'home_room';
   String _rentHomeId = 'home_room';
@@ -173,6 +175,7 @@ class FakeWorld implements World {
 
   /// Что куплено и на какой неделе.
   final Map<String, int> _owned = <String, int>{};
+  final Map<String, String> _chosenSkins = <String, String>{};
 
   /// Вещи комнаты и их места на сетке — правила у домена те же
   /// ([roomPlaceBlock]).
@@ -304,8 +307,8 @@ class FakeWorld implements World {
         : 0;
     if (_growthPoints >= need) return null;
     return BlockReason('buy.points',
-        'Переезд откроется при $need очках роста — сейчас $_growthPoints.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        'Переезд откроется, когда звёзд будет $need — сейчас $_growthPoints.',
+        nextStep: 'Звёзды — за счета своими деньгами, план и отложенное');
   }
 
   WorldStage _stageAt(int points) {
@@ -374,6 +377,7 @@ class FakeWorld implements World {
         growthPoints: _growthPoints,
         stage: _stage,
         experience: _experience,
+        shiftsTotal: _shiftsTotal,
         shiftsThisWeek: _shiftsThisWeek,
         weeklyBill: _weeklyBill,
         owned: Set<String>.unmodifiable(_owned.keys),
@@ -393,6 +397,7 @@ class FakeWorld implements World {
         mealsPerWeek: config.mealsPerWeek,
         roomOwned: Set<String>.unmodifiable(_roomOwned),
         roomPlaced: Map<String, RoomCell>.unmodifiable(_roomPlaced),
+        chosenSkins: Map<String, String>.unmodifiable(_chosenSkins),
       );
 
   /// Множители — по 😊 на начало недели (P7), как в домене.
@@ -821,8 +826,11 @@ class FakeWorld implements World {
     if (_mealsLeft == 0) {
       return BlockReason(
           'eat.limit',
-          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
-              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          config.daysPerWeek > 1
+              ? 'Еда на эту неделю кончилась: Финни уже поел '
+                  '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
+              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+                  '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
     final int pockets = _need + _free + _want;
@@ -836,7 +844,7 @@ class FakeWorld implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома в конце недели'
+              ? 'Смена на работе — или Финни поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -1159,8 +1167,8 @@ class FakeWorld implements World {
       'want_cafe_empty_want',
       'planning',
       'cinema',
-      'В ХОЧУ пусто, а хочется в кафе',
-      'Друзья зовут в кафе, но конверт ХОЧУ уже пустой. В копилке кое-что '
+      'В «Хочу» пусто, а хочется в кафе',
+      'Друзья зовут в кафе, но в «Хочу» уже пусто. В копилке кое-что '
           'есть.',
       2,
       <_FakeChoice>[
@@ -1171,14 +1179,14 @@ class FakeWorld implements World {
                 'видно, на сколько.',
             leisure: 'cafe',
             payFromGoal: true,
-            nextStep: 'В следующем плане можно положить в ХОЧУ побольше.'),
+            nextStep: 'В следующем плане можно положить в «Хочу» побольше.'),
         _FakeChoice('park_free', 'Позвать в парк — там бесплатно',
             '{nick}, в парке тоже нормально потусили! И копилка целая.',
             leisure: 'park'),
         _FakeChoice(
             'next_week',
             'Подождать до новых карманных',
-            'Окей, {nick}, на следующей неделе положим в ХОЧУ побольше — и в '
+            'Окей, {nick}, на следующей неделе положим в «Хочу» побольше — и в '
                 'кафе!',
             flag: 'want_bigger_next_plan'),
       ],
@@ -1195,7 +1203,7 @@ class FakeWorld implements World {
         _FakeChoice(
             'cheap_one',
             'Купить простой рюкзак',
-            '{nick}, новый рюкзак есть, и недорого. Минус из НУЖНО — значит, '
+            '{nick}, новый рюкзак есть, и недорого. Минус из части «Нужное» — значит, '
                 'план немного поменялся.',
             billX: 0.4),
         _FakeChoice('good_from_savings', 'Купить хороший из копилки',
@@ -1258,7 +1266,7 @@ class FakeWorld implements World {
             'later',
             'Сходить на следующей неделе',
             'Ладно, {nick}, запланируем кино на следующую неделю. Отложим на '
-                'билет в ХОЧУ?',
+                'билет в «Хочу»?',
             happiness: -2,
             flag: 'cinema_planned'),
       ],
@@ -1276,7 +1284,7 @@ class FakeWorld implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1332,7 +1340,7 @@ class FakeWorld implements World {
           ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
               '${config.startGift} уже в копилке.'
           : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
-      nextStep: 'Счёт недели от $_weeklyBill — разложи монеты по конвертам',
+      nextStep: 'Счёт недели от $_weeklyBill — раздели монеты на три части',
       coins: _pocketMoney,
       goal: goalDelta,
       energy: _energy,
@@ -1346,7 +1354,7 @@ class FakeWorld implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int total = needs + wants + goal;
     if (total > _unallocated) {
@@ -1410,6 +1418,21 @@ class FakeWorld implements World {
       reasonCode: 'food.chosen',
       reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: $_weeklyBill.',
+    );
+  }
+
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_owned.containsKey(itemId)) {
+      return const WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    _chosenSkins[object] = itemId;
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
     );
   }
 
@@ -1546,6 +1569,7 @@ class FakeWorld implements World {
     final int start = _happiness;
     _dayPassed();
     final int before = _happiness;
+    _shiftsTotal++;
     if (good) {
       _happiness = (_happiness + o.goodHappiness).clamp(0, 100);
       _experience++;
@@ -1672,7 +1696,7 @@ class FakeWorld implements World {
         ok: true,
         reasonCode: 'buy.goal',
         reason: config.home(itemId) != null && _stage.index > 0
-            ? 'Финни переезжает: $title! Залог и первая неделя — $price. '
+            ? 'Финни переезжает: $title! Переезд и первая неделя — $price. '
                 'Дальше ${_homes[itemId]!.rent} в неделю: жизнь лучше и платят '
                 'больше, но и всё дороже.'
             : 'Цель достигнута: $title!$food',
@@ -2038,7 +2062,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: familyHelped ? 'bills.family_help' : 'bills.paid',
-      reason: 'Счета недели — $due.$shortfall Очки роста: +$points'
+      reason: 'Счета недели — $due.$shortfall Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
           '${growth == weekGrowthUp ? ' Неделя роста: +$growthDelta 😊.' : ''}'
           '${growth == weekGrowthFlat ? ' Неделя без роста: $growthDelta 😊.' : ''}'

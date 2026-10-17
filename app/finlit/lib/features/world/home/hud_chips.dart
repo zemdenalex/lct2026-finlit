@@ -58,7 +58,8 @@ class HudChips extends StatelessWidget {
         icon: Pic.bolt,
         iconColor: WorldColors.energy,
         value: energy,
-        semantic: 'Энергия: $energy из 14',
+        semantic:
+            'Сил: $energy из ${WorldHud.energyText(WorldHud.energyMaxIn(context))}',
         onTap: () => WorldHud.hintEnergy(context, energy: s.energy),
       ),
       HudChip(

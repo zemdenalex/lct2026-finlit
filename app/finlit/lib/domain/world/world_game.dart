@@ -5,6 +5,7 @@ import '../phrases.dart';
 import 'contract.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
+import 'skin_id.dart';
 import 'week_bills.dart';
 import 'week_history.dart';
 import 'world_catalog.dart';
@@ -1520,8 +1521,13 @@ class WorldGame implements World {
     if (_state.mealsLeft == 0) {
       return BlockReason(
           'eat.limit',
-          'На этой неделе Финни уже поел ${config.mealsPerWeek} '
-              '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
+          // Режим дней: лимит недельный, а сытость — отдельная шкала дня;
+          // «он сыт» здесь неправда, если Финни проголодался к вечеру.
+          config.daysPerWeek > 1
+              ? 'Еда на эту неделю кончилась: Финни уже поел '
+                  '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
+              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+                  '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
     if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
@@ -1540,7 +1546,7 @@ class WorldGame implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома в конце недели'
+              ? 'Смена на работе — или Финни поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -1577,7 +1583,7 @@ class WorldGame implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: разложи карманные по конвертам.',
+            'Сначала план недели: раздели карманные на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1636,7 +1642,7 @@ class WorldGame implements World {
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0 ? ' По челленджу в копилку ушло ${rec.goal}.' : ''),
       nextStep:
-          'Счёт недели от ${_state.weeklyBill} — разложи монеты по конвертам',
+          'Счёт недели от ${_state.weeklyBill} — раздели монеты на три части',
       coins: config.pocketMoney + rec.coins,
       goal: gift + rec.goal,
       energy: energy,
@@ -1650,7 +1656,7 @@ class WorldGame implements World {
     if (block != null) return block.refusal;
     if (needs < 0 || wants < 0 || goal < 0) {
       return const WorldResult.refused(
-          'plan.negative', 'В конверт нельзя положить меньше нуля.');
+          'plan.negative', 'Меньше нуля положить нельзя.');
     }
     final int have = _state.unallocated;
     final int total = needs + wants + goal;
@@ -1731,9 +1737,9 @@ class WorldGame implements World {
     if (_state.growthPoints >= need) return null;
     return BlockReason(
         'buy.points',
-        'Переезд откроется при $need очках роста — сейчас '
+        'Переезд откроется, когда звёзд будет $need — сейчас '
             '${_state.growthPoints}.',
-        nextStep: 'Очки роста — за счета своими деньгами, план и отложенное');
+        nextStep: 'Звёзды — за счета своими монетами, план и отложенное');
   }
 
   /// Уже есть: сама вещь, любой транспорт вместо транспорта, техника, чьи
@@ -1777,6 +1783,24 @@ class WorldGame implements World {
       reasonCode: 'food.chosen',
       reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: ${_state.weeklyBill}.',
+    );
+  }
+
+  @override
+  WorldResult chooseSkin(String itemId) {
+    final String? object = skinObject(itemId);
+    if (object == null || !_state.owned.containsKey(itemId)) {
+      return WorldResult.refused(
+          'skin.not_owned', 'Сначала купи этот вариант в магазине.');
+    }
+    if (_state.chosenSkins[object] != itemId) {
+      _write(WorldChoiceKind.skinChosen, 'skin.chosen',
+          args: <String, Object?>{'itemId': itemId});
+    }
+    return WorldResult(
+      ok: true,
+      reasonCode: 'skin.chosen',
+      reason: 'В комнате теперь ${_titleOf(itemId)}.',
     );
   }
 
@@ -2121,7 +2145,7 @@ class WorldGame implements World {
         return WorldResult(
           ok: true,
           reasonCode: 'buy.goal',
-          reason: 'Финни переезжает: ${home.title}! Залог и первая неделя — '
+          reason: 'Финни переезжает: ${home.title}! Переезд и первая неделя — '
               '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
               'больше, но и всё дороже.',
           goal: -price,
@@ -2448,7 +2472,7 @@ class WorldGame implements World {
     }
 
     final Map<String, String> whyText = <String, String>{
-      'required_covered': 'обязательное закрыто своими деньгами',
+      'required_covered': 'обязательное закрыто своими монетами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
           '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',
@@ -2473,7 +2497,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: bills.familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: 'Счета недели — ${bills.total}.$shortfall '
-          'Очки роста: +$points'
+          'Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
           '${grew ? ' Финни переезжает дальше!' : ''}'
@@ -2494,10 +2518,10 @@ class WorldGame implements World {
       if (to == null || _alreadyHas(h.id) || _moveBlock(h.id) != null) continue;
       // Ревью 2b58bdb §8.3: «копи», когда в копилке уже хватает, — неправда.
       return _state.goal >= h.price
-          ? ' Очков роста хватает на переезд: ${h.title} — залог '
+          ? ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, и в копилке уже хватает. Переехать — '
               'в копилке, если захочешь.'
-          : ' Очков роста хватает на переезд: ${h.title} — залог '
+          : ' Звёзд хватает на переезд: ${h.title} — цена '
               '${h.price}, копи в копилке.';
     }
     return '';

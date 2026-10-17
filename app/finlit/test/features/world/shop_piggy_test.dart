@@ -5,6 +5,7 @@ import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
+import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,7 +62,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
 String _text(WidgetTester tester, String key) => tester
     .widgetList<Text>(find.descendant(
         of: find.byKey(ValueKey<String>(key)), matching: find.byType(Text)))
-    .map((Text t) => t.data)
+    .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
     .join(' ');
 
 void main() {
@@ -74,7 +75,7 @@ void main() {
       await _pump(tester, const PiggyScreen(), w);
       final Finder f = find.byKey(const ValueKey<String>('perk:tech_laptop'));
       await tester.scrollUntilVisible(f, 200, scrollable: _list.first);
-      expect(tester.widget<Text>(f).data,
+      expect(tester.widget<PicText>(f).text,
           allOf(contains('Программист'), contains('Окупится примерно за')));
       expect(tester.takeException(), isNull);
     });
@@ -105,27 +106,28 @@ void main() {
           .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
           .join(' ');
       expect(dialog, contains('${fish.price}'));
-      expect(dialog, contains('НУЖНО'));
+      expect(dialog, contains('Нужное'));
       final int need = w.snapshot.need;
-      expect(dialog, contains('В НУЖНО сейчас $need'),
+      expect(dialog, contains('В части «Нужное» сейчас $need'),
           reason: 'остаток конверта до еды (ревью 28d9a1f)');
       String hudEnergy() => tester
-          .getSemantics(find.bySemanticsLabel(RegExp('^Энергия: ')).first)
+          .getSemantics(find.bySemanticsLabel(RegExp('^Сил: ')).first)
           .label;
       final double before = w.snapshot.energy;
-      expect(hudEnergy(), 'Энергия: ${energyShown(before)} из 14');
+      expect(hudEnergy(), 'Сил: ${energyShown(before)} из 14');
       await _tap(tester, 'confirm:yes');
       expect(w.snapshot.mealsThisWeek, 1);
       // ⚡ сразу видно в HUD (критерии §2 п. 4).
       expect(w.snapshot.energy, closeTo(before + fish.energy, 1e-9));
       await _step(tester);
-      expect(hudEnergy(), 'Энергия: ${energyShown(w.snapshot.energy)} из 14');
+      expect(hudEnergy(), 'Сил: ${energyShown(w.snapshot.energy)} из 14');
       // «Почему» — в итоге действия (§2 п. 6).
       expect(
           tester
-              .widget<Text>(find.byKey(const ValueKey<String>('result:reason'),
+              .widget<PicText>(find.byKey(
+                  const ValueKey<String>('result:reason'),
                   skipOffstage: false))
-              .data,
+              .text,
           contains('полезная'));
       expect(tester.takeException(), isNull);
     });
@@ -182,7 +184,7 @@ void main() {
       // На этой неделе рыбка ещё не ест.
       expect(w.snapshot.weeklyBill, int.parse(m[1]!));
 
-      expect(w.sleep().ok, isTrue);
+      expect(sleepWeek(w).ok, isTrue);
       expect(w.payBills().ok, isTrue);
       expect(w.startWeek().ok, isTrue);
       expect(w.snapshot.weeklyBill, promised);
@@ -197,7 +199,7 @@ void main() {
       final ResourceSnapshot before = w.snapshot;
       final int price = w.catalogItem('poster_city')!.price;
 
-      await tester.tap(find.text('Хочу'));
+      await tester.tap(find.text('Уют и декор'));
       await _step(tester);
       final Finder buy = find.byKey(const ValueKey<String>('buy:poster_city'));
       await tester.scrollUntilVisible(buy, 200, scrollable: _list.first);
@@ -325,6 +327,49 @@ void main() {
       expect(w.snapshot.free, 50);
     });
 
+    // Ловит (проход демо 16.10): ползунок для TalkBack говорит «50» при
+    // сумме 0 — читает проценты шкалы, а не монеты.
+    testWidgets('ползунок для TalkBack называет сумму, а не проценты',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final World w = _savedWorld(kind);
+      await _pump(tester, const PiggyScreen(), w);
+      String said() => tester
+          .getSemantics(find.byKey(const ValueKey<String>('withdraw:slider')))
+          .getSemanticsData()
+          .value;
+      expect(said(), '0 ${Phrases.coinWord(0)}');
+      for (int i = 0; i < 3; i++) {
+        await _tap(tester, 'withdraw:plus');
+      }
+      expect(said(), '30 ${Phrases.coinWord(30)}');
+      sem.dispose();
+    });
+
+    // Ловит (ТЗ 2.5.7.5): при снятии с цели не видно, как сдвинется срок,
+    // хотя срок на экране считается.
+    testWidgets('снятие: в подтверждении — как изменится срок до цели',
+        (WidgetTester tester) async {
+      final World w = kind.make();
+      ok(w.startWeek());
+      ok(w.plan(needs: 0, wants: 0, goal: 100));
+      ok(w.chooseGoal('pet_dog'));
+      await _pump(tester, const PiggyScreen(), w);
+      final int left = w.catalogItem('pet_dog')!.price - w.snapshot.goal;
+      final int before = (left / 100).ceil();
+      final int after = ((left + 50) / 100).ceil();
+      expect(after, greaterThan(before), reason: 'настройка: срок сдвинется');
+      for (int i = 0; i < 5; i++) {
+        await _tap(tester, 'withdraw:plus');
+      }
+      await _tap(tester, 'withdraw:go');
+      expect(
+          find.textContaining('Срок до цели: примерно $before → $after '
+              '${Phrases.weekWord(after)}'),
+          findsOneWidget);
+      await _tap(tester, 'confirm:no');
+    });
+
     // Ловит: вёрстка ломается на маленьком телефоне с крупным шрифтом.
     for (final (String name, Widget screen) in <(String, Widget)>[
       ('магазин', const WorldShopScreen()),
@@ -341,7 +386,11 @@ void main() {
           expect(find.byType(SpriteAnim), findsWidgets);
         }
         if (screen is WorldShopScreen) {
-          for (final String tab in <String>['Хочу', 'Одежда']) {
+          for (final String tab in <String>[
+            'Уют и декор',
+            'Одежда',
+            'Мебель'
+          ]) {
             await tester.tap(find.text(tab));
             await _step(tester);
             expect(tester.takeException(), isNull);
@@ -373,6 +422,29 @@ void main() {
                 .bottom,
             lessThanOrEqualTo(48));
         expect(tester.takeException(), isNull);
+      });
+
+      // Ловит (проход RC 17.10, находка 8): итог покупки оставался над
+      // списком и на другой вкладке, закрывая ~120 px чужого отдела.
+      testWidgets('итог покупки уходит при смене вкладки',
+          (WidgetTester tester) async {
+        final World w = kind.make();
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+        await _pump(tester, const WorldShopScreen(), w);
+        final String food = w.catalog
+            .firstWhere(
+                (WorldCatalogItem i) => i.category == WorldCatalogCategory.food)
+            .id;
+        await _tap(tester, 'eat:$food');
+        await _tap(tester, 'confirm:yes');
+        expect(
+            find.byKey(const ValueKey<String>('result:card')), findsOneWidget);
+        // Как смахивание: вкладку меняет контроллер.
+        DefaultTabController.of(tester.element(find.byType(TabBarView)))
+            .animateTo(2);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('result:card')), findsNothing);
       });
 
       testWidgets('зоомагазин: питомцы по два в ряд, покупка работает',
@@ -436,7 +508,11 @@ void main() {
           await _pump(tester, screen, w, textScale: 1.3, size: landscape);
           expect(tester.takeException(), isNull);
           if (screen is WorldShopScreen) {
-            for (final String tab in <String>['Хочу', 'Одежда']) {
+            for (final String tab in <String>[
+              'Уют и декор',
+              'Одежда',
+              'Мебель'
+            ]) {
               await tester.tap(find.text(tab));
               await _step(tester);
               expect(tester.takeException(), isNull);

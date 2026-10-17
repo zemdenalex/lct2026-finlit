@@ -275,19 +275,21 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey<String>('room:finni')));
       await _step(tester);
-      final String reason = world.snapshot.moodReason.text;
-      expect(reason, isNotEmpty);
-      expect(
-          find.descendant(
-              of: find.byType(SnackBar), matching: find.text(reason)),
-          findsOneWidget);
+      // Вариант A (15.10) и поглаживание (16.10): фраза мира о касании —
+      // строкой над Финни, не снекбаром; причина настроения — от мира.
+      expect(world.snapshot.moodReason.code, 'mood.petted');
+      expect(find.byWidgetPredicate((Widget w) {
+        final Key? k = w.key;
+        return k is ValueKey<String> && k.value.startsWith('finni:reaction:');
+      }), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     // Ловит: итоги недели молчат, почему у Финни такое настроение (S11).
     testWidgets('итоги недели показывают причину настроения',
         (WidgetTester tester) async {
       final World world = _livingWorld(kind);
-      ok(world.sleep());
+      ok(sleepWeek(world));
       await pumpWorldScreen(tester, const WeekReviewScreen(),
           world: world, size: landscape);
       final Finder pay = find.byKey(const ValueKey<String>('review:pay'));
@@ -512,7 +514,7 @@ void main() {
       ok(world.plan(needs: 0, wants: 0, goal: 200));
       ok(world.chooseGoal('pet_fish'));
       ok(world.buy('pet_fish'));
-      ok(world.sleep());
+      ok(sleepWeek(world));
       ok(world.payBills());
       ok(world.startWeek()); // неделя 2: рыбка, купленная в неделе 1, ест
       final String food =
@@ -531,7 +533,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey<String>('plan:confirm')));
       await _step(tester);
-      ok(world.sleep());
+      ok(sleepWeek(world));
       await pumpWorldScreen(tester, const WeekReviewScreen(),
           world: world, size: landscape);
       await tester.pump();
@@ -563,8 +565,9 @@ void main() {
       expect(tester.widget(find.byKey(const ValueKey<String>('room:now'))),
           isA<FilledButton>());
       expect(find.byType(FilledButton), findsOneWidget);
+      // Под шагом — его причина второй строкой («сил на дела не осталось»).
       expect(_textIn(tester, 'room:now'),
-          cityGold ? isNot(contains('спать')) : 'Сейчас: спать');
+          cityGold ? isNot(contains('спать')) : startsWith('Сейчас: спать'));
     });
   }
 

@@ -29,6 +29,9 @@ WorldConfig _withLuck(Map<String, Object?> luck,
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
   eco['day_cycle'] = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
+    // Без объяснений экрана: строка везения в `reason` (в сборке флаг
+    // explain_ui включён — его случай проверяет отдельный тест через [day]).
+    'explain_ui': false,
     'shift_luck': luck,
     ...day,
   };
