@@ -218,7 +218,7 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   void _stick(Offset dir) {
-    _drive.set(dir);
+    _drive.set(dir, stepped: !context.motionOn);
     if (!_drive.moving && _moving) setState(() => _moving = false);
   }
 
@@ -984,16 +984,15 @@ class _RoomScreenState extends State<RoomScreen>
             },
           ),
         );
-    // Джойстик (Денис, 1001) — поверх сцены в левом нижнем углу; с
-    // выключенными «Анимациями» его нет: ходьбы нет (ТЗ 3.6.7). Предметы и
-    // кнопки внизу работают как раньше. У предмета — кнопка его действия.
-    final bool stick = context.motionOnListening;
+    // Джойстик (Денис, 1001) — ввод, а не анимация: есть и с выключенными
+    // «Анимациями» / «Уменьшить движение», тогда Финни идёт шагами (ТЗ
+    // 3.6.7: без плавного хода). Предметы и кнопки внизу работают как
+    // раньше. У предмета — кнопка его действия.
     final String? nearFree = _nearFree;
     // Джойстик — вне сцены (ревью 29.09: в углу сцены он закрывал Финни и
     // дверь): в портрете слева от «Сейчас», в альбомной — в правом
     // столбце. У предмета — кнопка его действия, не на Финни.
     // Джойстик — плавающий: касание пола и ход пальцем (см. [_padStart]).
-    final bool joystick = stick;
     // Полоса цели: цена · накоплено · осталось (ТЗ 2.5.7.2).
     final String? goalId = snap.activeGoalId;
     final WorldCatalogItem? goal =
@@ -1143,8 +1142,7 @@ class _RoomScreenState extends State<RoomScreen>
                     TapSize.min,
                     TapSize.min,
                   );
-            _stickRect =
-                walk && joystick ? _stickSpot(Size(area.maxWidth, h)) : null;
+            _stickRect = walk ? _stickSpot(Size(area.maxWidth, h)) : null;
             final Offset? pad = _padCenter;
             return Stack(
               fit: StackFit.expand,
@@ -1158,8 +1156,8 @@ class _RoomScreenState extends State<RoomScreen>
                     fit: StackFit.expand,
                     children: <Widget>[
                       // Касание предмета — его действие; ход пальцем по полу
-                      // — плавающий джойстик (ходьба). Без «Анимаций» — нет.
-                      if (withStick && joystick)
+                      // — плавающий джойстик (ходьба), и без «Анимаций».
+                      if (withStick)
                         GestureDetector(
                           onPanStart: walk
                               ? (DragStartDetails d) =>
