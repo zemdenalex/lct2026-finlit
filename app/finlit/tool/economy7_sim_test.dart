@@ -76,7 +76,54 @@ class _ChildWorld extends WorldGame {
       final ShiftChoice? q = offer(jobId, variant: variant)?.choice;
       if (q != null) c = q.options[_choiceRng.nextInt(q.options.length)].id;
     }
-    return super.completeJob(jobId, variant: variant, score: score, choice: c);
+    final WorldResult r =
+        super.completeJob(jobId, variant: variant, score: score, choice: c);
+    _checkReach(this);
+    return r;
+  }
+
+  // Порог «можно купить» проверяется после каждого хода с деньгами, а не
+  // только утром: утро стратегии пропускает дни, которые движок закрыл сам.
+  @override
+  WorldResult resolveEvent(String choiceId) {
+    final WorldResult r = super.resolveEvent(choiceId);
+    _checkReach(this);
+    return r;
+  }
+
+  @override
+  WorldResult startWeek() {
+    final WorldResult r = super.startWeek();
+    _checkReach(this);
+    return r;
+  }
+
+  @override
+  WorldResult sleep() {
+    final WorldResult r = super.sleep();
+    _checkReach(this);
+    return r;
+  }
+}
+
+/// Статистика текущего прогона — для [_checkReach] из [_ChildWorld].
+Stats? _runStats;
+
+/// День, когда копилка + кошелёк дошли до цены рыбки (400) и собаки
+/// ([_dog]) или питомец уже куплен. День — по календарю игры
+/// ((неделя − 1) × дней в неделе + день недели), не по числу утр стратегии:
+/// счётчик утр отставал в 2–3 раза (до 087b22c включительно).
+void _checkReach(WorldGame w) {
+  final Stats? st = _runStats;
+  if (st == null) return;
+  final ResourceSnapshot s = w.snapshot;
+  final int day = (s.weekNo - 1) * w.config.daysPerWeek + s.dayInWeek;
+  final int worth = s.goal + s.free + s.want;
+  if (st.reachFish == null && (worth >= 400 || s.owned.contains('pet_fish'))) {
+    st.reachFish = day;
+  }
+  if (st.reachDog == null && (worth >= _dog || s.owned.contains('pet_dog'))) {
+    st.reachDog = day;
   }
 }
 
@@ -178,9 +225,8 @@ class Stats {
   final List<int> bills = <int>[];
   double bedEnergySum = 0;
   int bedN = 0;
-  // По прогону: день, когда «можно купить» рыбку (400) и собаку (_dogPrice) —
-  // копилка + кошелёк дошли до цены или питомец уже куплен.
-  int runDay = 0;
+  // По прогону: день календаря, когда «можно купить» рыбку и собаку
+  // ([_checkReach]).
   int? reachFish;
   int? reachDog;
   final List<int?> daysFish = <int?>[];
@@ -310,14 +356,7 @@ final int _dog = _dogPrice;
 
 void _morningStats(WorldGame w, Stats st, int prevHappy) {
   final ResourceSnapshot s = w.snapshot;
-  st.runDay++;
-  final int worth = s.goal + s.free + s.want;
-  if (st.reachFish == null && (worth >= 400 || s.owned.contains('pet_fish'))) {
-    st.reachFish = st.runDay;
-  }
-  if (st.reachDog == null && (worth >= _dog || s.owned.contains('pet_dog'))) {
-    st.reachDog = st.runDay;
-  }
+  _checkReach(w);
   if (s.hungry) st.hungryMornings++;
   st.minHappy = math.min(st.minHappy, s.happiness);
   st.maxHappy = math.max(st.maxHappy, s.happiness);
@@ -331,9 +370,9 @@ void runStrategy(WorldConfig cfg, String name, int seed, int weeks, Stats st) {
   _choiceRng = math.Random(seed * 53 + 11);
   final WorldGame w = _ChildWorld(config: cfg);
   st.runs++;
-  st.runDay = 0;
   st.reachFish = null;
   st.reachDog = null;
+  _runStats = st;
   if (name == 'correct') {
     final WorldAutopilot ap = WorldAutopilot(w);
     int lastKey = -1;
