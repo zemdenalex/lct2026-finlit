@@ -120,8 +120,11 @@ class HudStrip extends StatelessWidget {
                             ? 'Сил: $energy из ${WorldHud.energyText(top)}. Сытость: '
                                 '${(fed * 100).round()} из 100'
                             : 'Сил: $energy из ${WorldHud.energyText(top)}',
-                        onTap: () =>
-                            WorldHud.hintEnergy(context, energy: s.energy),
+                        onTap: () => WorldHud.hintEnergy(context,
+                            energy: s.energy,
+                            satiety: day.look == HudLook.doubleBar
+                                ? (fed * 100).round()
+                                : null),
                       ),
                     ),
                     sep(),
@@ -282,27 +285,29 @@ class _StripValue extends StatelessWidget {
                         color: Color(0xE6FFFFFF),
                         shadows: HudStrip.textShadow)),
               ),
+              // Вариант B HUD дня: под силами вторая полоска — сытость. Обе
+              // тоньше (3 dp, зазор 1), чтобы ячейка не вылезала из ряда
+              // 48 dp с настоящими значками (Денис, чат 1900).
               if (fill case final double f) ...<Widget>[
-                const SizedBox(height: 2),
+                SizedBox(height: fill2 == null ? 2 : 1),
                 FractionallySizedBox(
                   widthFactor: 0.7,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(3),
                     child: LinearProgressIndicator(
                       value: f.clamp(0.0, 1.0),
-                      minHeight: 4,
+                      minHeight: fill2 == null ? 4 : 3,
                       color: color,
                       backgroundColor: const Color(0x40FFFFFF),
                     ),
                   ),
                 ),
               ],
-              // Вариант B HUD дня: вторая полоска — сытость.
               if (fill2 case final double f2) ...<Widget>[
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 FractionallySizedBox(
                   widthFactor: 0.7,
-                  child: ValueBar(f2, fedColor, height: 4),
+                  child: ValueBar(f2, fedColor, height: 3),
                 ),
               ],
             ],
