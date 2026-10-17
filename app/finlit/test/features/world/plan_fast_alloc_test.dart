@@ -351,6 +351,64 @@ void main() {
     });
   });
 
+  // Крупный шрифт (ТЗ 3.6, масштаб 1,3) на 360 dp и в альбомной: совет и
+  // ввод числа не ломают раскладку (переполнение — исключение в тесте).
+  group('шрифт 1,3', () {
+    for (final MapEntry<String, Size> o in bothOrientations.entries) {
+      testWidgets('знакомство · ${o.key}: совет и ввод числа',
+          (WidgetTester tester) async {
+        await _toPlanScene(tester, dayWorldKind, size: o.value, textScale: 1.3);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(_advice);
+        await tester.tap(_advice);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text(planAllSpentLine), findsOneWidget);
+      });
+    }
+
+    testWidgets('лист плана и окно ввода · портрет 360×640',
+        (WidgetTester tester) async {
+      final World w = dayWorldKind.make();
+      ok(w.startWeek());
+      await pumpWorldScreen(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (BuildContext c) => TextButton(
+              onPressed: () => showPlanSheet(c, c.read<WorldState>()),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        world: w,
+        textScale: 1.3,
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_advice);
+      await tester.tap(_advice);
+      await tester.pump();
+      expect(
+          _sheet(tester, 'Нужное') +
+              _sheet(tester, 'Хочу') +
+              _sheet(tester, 'Копилка'),
+          w.snapshot.unallocated);
+      final Finder want = find.byKey(const ValueKey<String>('amount:want'));
+      await tester.ensureVisible(want);
+      await tester.tap(want);
+      await tester.pumpAndSettle();
+      await tester.enterText(_field, '99999');
+      await tester.pump();
+      expect(
+          find.byKey(const ValueKey<String>('amount:capped')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(_ok);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('TalkBack', () {
     testWidgets('метки «Нужное: меньше/больше» на месте; касание — один шаг',
         (WidgetTester tester) async {
