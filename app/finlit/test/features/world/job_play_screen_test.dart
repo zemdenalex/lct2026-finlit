@@ -44,21 +44,23 @@ String _feedback(WidgetTester tester, String key) {
 /// Кассир, смена 0: 10 − 7 = 3, затем 10 − 9 = 1 (вход — только «до 10»,
 /// эксперт 16.10). Обе с ошибкой; первая сдача — другой верной комбинацией
 /// (1 + 1 + 1 вместо 2 + 1).
+/// Первая смена кассира (C3, от простого к сложному): 10 − 9 = 1, затем
+/// 10 − 8 = 2.
 Future<void> _playCashierWithMistakes(WidgetTester tester) async {
-  await _coins(tester, <int>[1]);
-  await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), contains('Не хватает 2'));
-  expect(_feedback(tester, 'cashier:feedback'), contains('10 − 7 = 3'));
-  // Исправляем, не выбрасывая монету: 1 + 1 + 1 — не «жадный» набор.
-  await _coins(tester, <int>[1, 1]);
-  await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
-  await _tap(tester, 'cashier:next');
-
   await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
   await _tap(tester, 'cashier:undo');
+  await _coins(tester, <int>[1]);
+  await _tap(tester, 'cashier:give');
+  expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
+  await _tap(tester, 'cashier:next');
+
+  await _coins(tester, <int>[1]);
+  await _tap(tester, 'cashier:give');
+  expect(_feedback(tester, 'cashier:feedback'), contains('Не хватает 1'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('10 − 8 = 2'));
+  // Исправляем, не выбрасывая монету: 1 + 1 — не «жадный» набор.
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
@@ -84,7 +86,7 @@ void main() {
         contentJobGames.cashier
             .purchasesFor(0)
             .map((CashierPurchase p) => p.change),
-        <int>[3, 1]);
+        <int>[1, 2]);
     for (final CashierPurchase p in contentJobGames.cashier.purchases) {
       expect(p.change, inInclusiveRange(1, 100));
     }
@@ -108,10 +110,10 @@ void main() {
         tester,
         CashierGame(
             content: contentJobGames.cashier, onDone: (double s) => score = s));
-    await _coins(tester, <int>[2, 1]);
+    await _coins(tester, <int>[1]);
     await _tap(tester, 'cashier:give');
     await _tap(tester, 'cashier:next');
-    await _coins(tester, <int>[1]);
+    await _coins(tester, <int>[2]);
     await _tap(tester, 'cashier:give');
     await _tap(tester, 'cashier:next');
     expect(score, 1);
@@ -214,10 +216,10 @@ void main() {
           tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
           world: world);
       await _tap(tester, 'job:start');
-      await _coins(tester, <int>[2, 1]);
+      await _coins(tester, <int>[1]);
       await _tap(tester, 'cashier:give');
       await _tap(tester, 'cashier:next');
-      await _coins(tester, <int>[1]);
+      await _coins(tester, <int>[2]);
       await _tap(tester, 'cashier:give');
       await _tap(tester, 'cashier:next');
 
