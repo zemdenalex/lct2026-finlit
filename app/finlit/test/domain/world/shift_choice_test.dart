@@ -113,7 +113,7 @@ void main() {
     final ShiftChoice courier = contentDayConfig.dayCycle.shiftChoices
         .firstWhere((ShiftChoice q) => q.id == 'courier_extra');
     expect(courier.option('take')!.effectHint,
-        'намного больше монет, сил намного меньше');
+        'намного больше монет, устанешь намного сильнее');
     final ShiftChoice test =
         _withChoices(_takeOrder).dayCycle.shiftChoices.single;
     expect(test.option('take')!.effectHint, isNull);
