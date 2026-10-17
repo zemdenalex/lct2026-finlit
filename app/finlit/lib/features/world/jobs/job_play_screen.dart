@@ -365,8 +365,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           style: TextButton.styleFrom(
               minimumSize: const Size(TapSize.min, TapSize.min)),
           onPressed: () => showHelp(context, 'Как считается опыт', detail),
-          icon: const Pictogram(Pic.question,
-              size: 22, color: WorldColors.gold),
+          icon:
+              const Pictogram(Pic.question, size: 22, color: WorldColors.gold),
           label: const Text('Как это считается'),
         ),
       ),

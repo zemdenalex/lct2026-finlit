@@ -50,16 +50,17 @@ Future<void> main() async {
         child: Provider<WorldExplain>.value(
           value: explain,
           child: MultiProvider(
-          providers: <ChangeNotifierProvider<ChangeNotifier>>[
-            ChangeNotifierProvider<AppState>(create: (_) => AppState(storage)),
-            ChangeNotifierProvider<WorldState>(
-              create: (_) => WorldState.persistent(
-                saved.world,
-                freshWorld: saved.freshWorld,
-                onReset: saved.forget,
+            providers: <ChangeNotifierProvider<ChangeNotifier>>[
+              ChangeNotifierProvider<AppState>(
+                  create: (_) => AppState(storage)),
+              ChangeNotifierProvider<WorldState>(
+                create: (_) => WorldState.persistent(
+                  saved.world,
+                  freshWorld: saved.freshWorld,
+                  onReset: saved.forget,
+                ),
               ),
-            ),
-          ],
+            ],
             child: const FinniApp(),
           ),
         ),

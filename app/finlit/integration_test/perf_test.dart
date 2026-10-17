@@ -75,14 +75,14 @@ Future<Widget> _app() async {
       child: Provider<WorldExplain>.value(
         value: explain,
         child: MultiProvider(
-        providers: <ChangeNotifierProvider<ChangeNotifier>>[
-          ChangeNotifierProvider<AppState>(
-              create: (_) => AppState(MemoryStorage())),
-          ChangeNotifierProvider<WorldState>(
-              create: (_) => WorldState(saved.world)),
-        ],
-        child: const FinniApp(),
-      ),
+          providers: <ChangeNotifierProvider<ChangeNotifier>>[
+            ChangeNotifierProvider<AppState>(
+                create: (_) => AppState(MemoryStorage())),
+            ChangeNotifierProvider<WorldState>(
+                create: (_) => WorldState(saved.world)),
+          ],
+          child: const FinniApp(),
+        ),
       ),
     ),
   );

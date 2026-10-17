@@ -375,8 +375,7 @@ void main() {
         (WidgetTester tester) async {
       await pumpWorldScreen(
           tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-          world: _dayWorld(luck: <String>['cashier_bad_till']),
-          textScale: 1.3);
+          world: _dayWorld(luck: <String>['cashier_bad_till']), textScale: 1.3);
       await _playCashier(tester);
       expect(find.byKey(const ValueKey<String>('job:result:luck')),
           findsOneWidget);

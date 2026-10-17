@@ -200,20 +200,20 @@ Future<WorldState> pumpWorldScreen(
       child: Provider<WorldExplain>.value(
         value: explain ?? explainFor(w),
         child: ChangeNotifierProvider<WorldState>.value(
-        value: ws,
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          routes: worldRoutes,
-          builder: (BuildContext context, Widget? child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+          value: ws,
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            routes: worldRoutes,
+            builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+            // Экран в теме мира, как его строят маршруты `/w/…`: проверки
+            // контраста и раскладки должны видеть то же, что ребёнок.
+            home: WorldTheme(child: screen),
           ),
-          // Экран в теме мира, как его строят маршруты `/w/…`: проверки
-          // контраста и раскладки должны видеть то же, что ребёнок.
-          home: WorldTheme(child: screen),
         ),
-      ),
       ),
     ),
   );
