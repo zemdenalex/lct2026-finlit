@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
@@ -8,8 +10,9 @@ import '../../core/world_theme.dart';
 ///
 /// Дополнение к касаниям (Денис, 1001: «разработка хождения и джойстика,
 /// простого 2.5d»): кнопки и касания предметов остаются для TalkBack, сам
-/// джойстик от TalkBack скрыт. Экран не показывает его при выключенных
-/// «Анимациях» (ТЗ 3.6.7: без хода).
+/// джойстик от TalkBack скрыт. Джойстик — ввод, а не анимация: он виден и
+/// при выключенных «Анимациях» / «Уменьшить движение»; тогда без анимации
+/// только ход ([JoystickDriver.set] со `stepped`: шагами, без тикера).
 class Joystick extends StatefulWidget {
   const Joystick({super.key, required this.onChanged, this.size = 104});
 
@@ -102,11 +105,32 @@ class JoystickDriver {
   Offset _dir = Offset.zero;
   Duration _last = Duration.zero;
 
+  /// Шаг при выключенных анимациях: Финни переставляется раз в столько, без
+  /// плавного хода (ТЗ 3.6.7), но идёт, куда ведут.
+  static const Duration stepEvery = Duration(milliseconds: 250);
+
+  Timer? _steps;
+
   /// Ручка отведена — Финни идёт.
   bool get moving => _dir != Offset.zero;
 
-  void set(Offset dir) {
+  /// [stepped] — анимации выключены: ход шагами по таймеру, без тикера.
+  void set(Offset dir, {bool stepped = false}) {
     _dir = dir.distance < 0.15 ? Offset.zero : dir;
+    if (stepped) {
+      if (_ticker.isActive) _ticker.stop();
+      if (moving) {
+        _steps ??= Timer.periodic(stepEvery, (_) {
+          if (moving) onStep(stepEvery.inMicroseconds / 1e6, _dir);
+        });
+      } else {
+        _steps?.cancel();
+        _steps = null;
+      }
+      return;
+    }
+    _steps?.cancel();
+    _steps = null;
     if (moving && !_ticker.isActive) {
       _last = Duration.zero;
       _ticker.start();
@@ -123,6 +147,7 @@ class JoystickDriver {
   }
 
   void dispose() {
+    _steps?.cancel();
     if (_ticker.isActive) _ticker.stop();
     _ticker.dispose();
   }

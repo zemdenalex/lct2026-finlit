@@ -217,18 +217,10 @@ void main() {
 
   // ───────────────────────────── город ─────────────────────────────
 
-  Future<void> pumpCity(WidgetTester tester,
-      {Size size = portrait, bool animations = true}) async {
+  Future<void> pumpCity(WidgetTester tester, {Size size = portrait}) async {
     await tester.runAsync(() async {
-      AppState? app;
-      if (!animations) {
-        app = AppState(MemoryStorage());
-        await app.boot();
-        await app.updateProfile(app.game.profile
-            .copyWith(settings: const GameSettings(animationsOn: false)));
-      }
       await pumpWorldScreen(tester, const CityScreen(),
-          world: livingWorld(worldKinds.last), size: size, app: app);
+          world: livingWorld(worldKinds.last), size: size);
       for (int i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();
@@ -324,11 +316,8 @@ void main() {
     expect(find.byType(WorldShopScreen), findsOneWidget);
   });
 
-  testWidgets('город: «Анимации» выкл. — джойстика нет',
-      (WidgetTester tester) async {
-    await pumpCity(tester, animations: false);
-    expect(cityStick, findsNothing);
-  });
+  // «Анимации» выкл. в городе — city_joystick_motion_test.dart: джойстик
+  // виден, ход шагами.
 
   // Ревью 29.09: Финни уходил наполовину за край и прятался под джойстиком.
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
