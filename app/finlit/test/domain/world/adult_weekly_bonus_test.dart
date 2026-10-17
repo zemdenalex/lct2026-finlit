@@ -9,6 +9,7 @@ import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_game_loader.dart';
+import '../../support/world_harness.dart' show weekMode;
 
 /// DEN-27, вариант A (рекомендованный, за флагом): бонус взрослого в режиме
 /// дней — монеты раз в игровую неделю, когда взрослый зашёл в раздел и
@@ -19,21 +20,22 @@ import '../../support/world_game_loader.dart';
 /// (перезапуск даёт другие монеты) или включается без флага. Почему не
 /// ловят прежние: `parent_bonus_test` проверяет вариант «+1 смена» в
 /// недельном режиме, где монеты бонус не меняет вовсе.
-Future<WorldGame> _world({bool on = true, int coins = 20}) => openWorldGame(
-    read: (String p) async {
-      final String s = await File(p).readAsString();
-      if (!p.endsWith('economy.json')) return s;
-      final Map<String, Object?> e = jsonDecode(s) as Map<String, Object?>;
-      final Map<String, Object?> adult =
-          (e['adult'] as Map<String, Object?>?) ?? <String, Object?>{};
-      e['adult'] = <String, Object?>{
-        ...adult,
-        'weekly_bonus': on,
-        'weekly_bonus_coins': coins,
-      };
-      return jsonEncode(e);
-    },
-    storage: MemoryStorage());
+Future<WorldGame> _world({bool on = true, int coins = 20, bool week = false}) =>
+    openWorldGame(
+        read: (String p) async {
+          final String s = await File(p).readAsString();
+          if (!p.endsWith('economy.json')) return s;
+          final Map<String, Object?> e = jsonDecode(s) as Map<String, Object?>;
+          final Map<String, Object?> adult =
+              (e['adult'] as Map<String, Object?>?) ?? <String, Object?>{};
+          e['adult'] = <String, Object?>{
+            ...adult,
+            'weekly_bonus': on,
+            'weekly_bonus_coins': coins,
+          };
+          return week ? weekMode(jsonEncode(e)) : jsonEncode(e);
+        },
+        storage: MemoryStorage());
 
 void _living(WorldGame w) {
   expect(w.startWeek().ok, isTrue);
@@ -133,6 +135,29 @@ void main() {
     expect(w.parentExtraShift().ok, isFalse);
     expect(w.snapshot.free, before);
     expect(_bonuses(w), isEmpty);
+  });
+
+  test('флаг выключен, запасная неделя — прежняя «+1 смена», монет нет',
+      () async {
+    final WorldGame w = await _world(on: false, week: true);
+    _living(w);
+    final int before = w.snapshot.free;
+    final int limit = w.shiftsLimitThisWeek;
+    final WorldResult r = w.parentExtraShift();
+    expect(r.ok, isTrue, reason: r.reason);
+    expect(r.reasonCode, parentBonusCode);
+    expect(w.shiftsLimitThisWeek, limit + 1);
+    expect(w.snapshot.free, before);
+  });
+
+  test('флаг включён в запасной неделе — монеты, лимит смен прежний', () async {
+    final WorldGame w = await _world(week: true);
+    _living(w);
+    final int limit = w.shiftsLimitThisWeek;
+    final int before = w.snapshot.free;
+    expect(w.parentExtraShift().ok, isTrue);
+    expect(w.snapshot.free, before + 20);
+    expect(w.shiftsLimitThisWeek, limit);
   });
 
   test('сборка: флаг выключен по умолчанию, сумма 20', () {
