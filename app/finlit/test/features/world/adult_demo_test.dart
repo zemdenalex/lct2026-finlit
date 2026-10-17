@@ -160,6 +160,19 @@ void main() {
     expect(jobsButton(), isNotNull, reason: 'сброс снимает демо-запись');
   });
 
+  // Ловит (ревью front2, 17.10): в режиме дней «Закончить неделю» звала
+  // один `sleep` — кончался только день, а демо по ТЗ 2.5.13 проходит этапы
+  // подряд: одно нажатие — сразу итоги недели.
+  testWidgets('демо, режим дней: «Закончить неделю» — сразу итоги',
+      (WidgetTester tester) async {
+    final WorldGame w = contentDayWorld()..startWeek();
+    ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+    expect(w.snapshot.daysPerWeek, greaterThan(1), reason: 'контент: дни');
+    await pumpWorldScreen(tester, const WorldDemoScreen(), world: w);
+    await _tap(tester, 'demo:sleep');
+    expect(w.phase, WeekPhase.review);
+  });
+
   // Ловит: «Показать событие» (ТЗ 2.5.8.5) не даёт выбрать событие вне
   // расписания или S10 после выбора показывает не его (пусто или событие по
   // расписанию).
