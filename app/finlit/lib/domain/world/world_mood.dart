@@ -40,9 +40,9 @@ MoodReason moodReasonFor({
       'bills.from_goal' => const MoodReason('mood.shortfall_goal',
           'На счета не хватило — пришлось взять из копилки. Финни переживает.'),
       'bills.downgraded' => const MoodReason(
-          'mood.shortfall_food', 'На счета не хватило — Финни ел простую еду.'),
+          'mood.shortfall_food', 'На счета не хватило — еда была простой.'),
       'week.tired' => const MoodReason('mood.tired_week',
-          'Силы кончились раньше сна — Финни не отдохнул как следует.'),
+          'Силы кончились раньше сна — отдохнуть как следует не вышло.'),
       // Рост и застой называются, только если не спорят с лицом Финни:
       // неделя роста, после которой 😊 всё же упало, — «остыла»; застой, после
       // которого 😊 выросло, — «удалась». Итог роста всё равно есть в
@@ -51,7 +51,7 @@ MoodReason moodReasonFor({
           ? _weekGood
           : const MoodReason(
               'mood.stagnation',
-              'Неделя прошла так же, как прошлая, — Финни заскучал. Заработать '
+              'Неделя прошла так же, как прошлая, — Финни скучно. Заработать '
                   'больше, отложить на цель или купить то, на что копишь, — и станет '
                   'веселее.'),
       'week.growth' => causeDelta < 0
@@ -64,10 +64,10 @@ MoodReason moodReasonFor({
       // обычных досуга и покупок: последней 😊 меняет именно эта запись.
       'leisure.done' ||
       'event.leisure' =>
-        const MoodReason('mood.leisure', 'Финни отдохнул — настроение лучше.'),
+        const MoodReason('mood.leisure', 'Отдых удался — настроение лучше.'),
       'buy.goal' ||
       'event.goal_discount' =>
-        const MoodReason('mood.goal', 'Цель достигнута — Финни очень рад!'),
+        const MoodReason('mood.goal', 'Цель достигнута — вот это радость!'),
       'buy.item' ||
       'buy.room_item' ||
       'event.buy' =>
@@ -75,10 +75,9 @@ MoodReason moodReasonFor({
       'pet.tap' =>
         const MoodReason('mood.pet', 'Питомец рядом — Финни веселее.'),
       'finni.pet' =>
-        const MoodReason('mood.petted', 'Финни погладили — ему приятно.'),
+        const MoodReason('mood.petted', 'Финни погладили — как приятно!'),
       'meal.eaten' => up
-          ? const MoodReason(
-              'mood.meal', 'Финни вкусно поел — настроение лучше.')
+          ? const MoodReason('mood.meal', 'Вкусная еда — настроение лучше.')
           : null,
       'day.passed' => const MoodReason(
           'mood.days',
@@ -89,20 +88,20 @@ MoodReason moodReasonFor({
       'job.payout' => up
           ? null
           : const MoodReason(
-              'mood.hard_shift', 'Финни постарался на смене и немного устал.'),
+              'mood.hard_shift', 'Трудная смена — настроение чуть ниже.'),
       'week.closed' => up ? _weekGood : _cooling,
       'event.choice' => up
           ? const MoodReason(
-              'mood.event_good', 'Финни доволен тем, как всё вышло.')
+              'mood.event_good', 'Всё вышло хорошо — Финни радостно.')
           : const MoodReason('mood.event_bad',
-              'Финни немного расстроен из-за того, что случилось.'),
+              'Из-за того, что случилось, Финни немного грустно.'),
       _ => null,
     };
     if (cause != null) return cause;
   }
   if (phase == WeekPhase.onboarding) {
     return const MoodReason(
-        'mood.new_home', 'Финни только переехал — всё новое и интересно.');
+        'mood.new_home', 'Новый дом — всё новое и интересно.');
   }
   if (happiness >= 70) {
     return const MoodReason('mood.high', 'Финни в отличном настроении.');

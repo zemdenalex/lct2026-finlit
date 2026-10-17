@@ -528,6 +528,7 @@ class FakeWorld implements World {
   /// Тестовый мир — без ступеней сложности.
   @override
   int? xpStage(String jobId) => null;
+
   /// Тестовый мир — бонус прежний, «+1 смена».
   @override
   int get parentBonusCoins => 0;
@@ -1822,7 +1823,7 @@ class FakeWorld implements World {
       reasonCode: 'leisure.done',
       reason: gain < raw
           ? '${l.title}. Весело, но на этой неделе отдых радует уже меньше.$tail'
-          : '${l.title} — Финни отдохнул.$tail',
+          : '${l.title} — отдых удался.$tail',
       coins: -l.price,
       energy: -cost,
       happiness: _happiness - before,

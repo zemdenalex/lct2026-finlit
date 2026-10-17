@@ -305,7 +305,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'rest.done',
-      reason: 'Финни отдохнул дома — настроение лучше.$tail',
+      reason: 'Отдых дома удался — настроение лучше.$tail',
       energy: -cost,
       happiness: dh,
     );
@@ -2329,7 +2329,7 @@ class WorldGame implements World {
       reasonCode: 'leisure.done',
       reason: capped < raw
           ? '${l.title}. Весело, но на этой неделе отдых радует уже меньше.$tail'
-          : '${l.title} — Финни отдохнул.$tail',
+          : '${l.title} — отдых удался.$tail',
       coins: -l.price,
       energy: -cost,
       happiness: _state.happiness - happinessBefore,
