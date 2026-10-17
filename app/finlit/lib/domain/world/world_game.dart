@@ -441,11 +441,15 @@ class WorldGame implements World {
   }
 
   JobOffer _offerFor(WorldJob job) {
-    final double growth =
-        math.pow(config.experienceGrowth, _state.experience).toDouble();
+    final bool days = config.dayCycle.enabled;
+    final double growth = experiencePayMult(
+        base: config.experienceGrowth,
+        experience: _state.experience,
+        daysPerWeek: config.daysPerWeek);
     final double step = _state.stageStep;
-    final int pay =
-        roundTens(job.pay * growth * step * _payMult * _payPerk(job.id));
+    final double raw = job.pay * growth * step * _payMult * _payPerk(job.id);
+    // Дни: вверх до монеты (DEN-21 A); неделя — до десятка, как сдано.
+    final int pay = days ? ceilPay(raw) : roundTens(raw);
     final int left = math.max(
         0,
         math.min(
@@ -460,7 +464,9 @@ class WorldGame implements World {
       variant: job.variant,
       title: job.title,
       basePay: job.pay,
-      experiencePercent: ((growth - 1) * 100).round(),
+      experiencePercent: days
+          ? ((growth - 1) * 100 - 1e-9).ceil()
+          : ((growth - 1) * 100).round(),
       stageStep: step,
       pay: pay,
       efficiencyBonusMax: roundTens(pay * config.efficiencyShare),

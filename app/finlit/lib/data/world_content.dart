@@ -1399,6 +1399,14 @@ class _Node {
   }
 }
 
+/// Лимит смен режима дней: нет ключа — недельный лимит (`null`), ключ со
+/// значением `null` — лимита нет ([kNoShiftLimit]), число — оно.
+int? _limit(_Node n, String key) {
+  final _Node? v = n.opt(key);
+  if (v == null) return null;
+  return v.value == null ? kNoShiftLimit : v.integer;
+}
+
 /// `day_cycle`: нет раздела — прежняя неделя (`days_per_week` 1).
 DayCycle _dayCycle(_Node? n) {
   if (n == null) return const DayCycle();
@@ -1437,8 +1445,8 @@ DayCycle _dayCycle(_Node? n) {
     energyMax: n.opt('energy_max')?.number,
     energyScale: x('energy_scale', d.energyScale),
     mealsPerWeek: n.opt('meals_per_week')?.integer,
-    maxShiftsPerWeek: n.opt('max_shifts_per_week')?.integer,
-    maxShiftsPerJobPerWeek: n.opt('max_shifts_per_job_per_week')?.integer,
+    maxShiftsPerWeek: _limit(n, 'max_shifts_per_week'),
+    maxShiftsPerJobPerWeek: _limit(n, 'max_shifts_per_job_per_week'),
   );
 }
 

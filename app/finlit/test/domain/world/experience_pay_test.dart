@@ -1,0 +1,46 @@
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/domain/world/world_game.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/world_harness.dart';
+
+/// Опыт (DEN-21 A, Денис 17.10: «экспоненциален + округление вверх»):
+/// оплата × 1,01^(опыт × 3/D), в режиме дней — вверх до монеты. Защищает
+/// таблицу множителя и то, что первая же хорошая смена видна в оплате.
+/// Уронит: показатель без 3/D (при 7 днях рост втрое быстрее), округление
+/// до десятка или вниз (опыт +1 не меняет оплату).
+void main() {
+  test('множитель опыта: таблица при 7, 3 и 1 днях', () {
+    double m(int exp, int days) =>
+        experiencePayMult(base: 1.01, experience: exp, daysPerWeek: days);
+    expect(m(0, 7), 1.0);
+    expect(m(7, 7), closeTo(1.030301, 1e-9), reason: 'неделя по смене в день');
+    expect(m(14, 7), closeTo(1.0615201506, 1e-9));
+    expect(m(3, 3), closeTo(1.030301, 1e-9), reason: 'тот же недельный рост');
+    expect(m(1, 7), closeTo(1.0042735, 1e-7));
+    expect(m(2, 1), closeTo(1.0201, 1e-9), reason: 'неделя: 1,01^опыт');
+  });
+
+  test('оплата вверх до монеты', () {
+    expect(ceilPay(301.28), 302);
+    expect(ceilPay(300), 300, reason: 'целое не растёт');
+    expect(ceilPay(309.09), 310);
+  });
+
+  test('режим дней: после хорошей смены оплата консультанта 300 → 302', () {
+    final WorldGame w = contentDayWorld();
+    ok(w.startWeek());
+    ok(w.plan(needs: 0, wants: 0, goal: 0));
+    final JobOffer before = w.offer('consultant')!;
+    expect(before.pay, 300);
+    // Лимита смен в неделю нет (finni по DEN-18): в json `null`.
+    expect(w.config.maxShiftsPerWeek, kNoShiftLimit);
+    expect(before.shiftsUnlimited, isTrue);
+    ok(w.completeJob('consultant', score: before.goodScoreMin));
+    expect(w.snapshot.experience, 1);
+    final JobOffer after = w.offer('consultant')!;
+    expect(after.pay, 302, reason: '300 × 1,01^(3/7) = 301,28 → вверх');
+    expect(after.experiencePercent, 1, reason: '+0,43 % вверх до процента');
+  });
+}

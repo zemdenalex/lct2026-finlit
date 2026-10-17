@@ -455,7 +455,12 @@ class JobOffer {
   final double energyCost;
 
   /// Сколько смен этой работы ещё можно взять на этой неделе.
+  /// [kNoShiftLimit] и больше — лимита нет ([shiftsUnlimited]).
   final int shiftsLeft;
+
+  /// Недельного лимита смен нет (режим дней, `day_cycle.max_shifts_*`: null):
+  /// экран не показывает «смен на неделе».
+  bool get shiftsUnlimited => shiftsLeft >= kNoShiftLimit ~/ 2;
 
   /// Порог «хорошо сделано» для оценки 0..1 (`good_score_min`).
   final double goodScoreMin;
@@ -580,6 +585,10 @@ class BlockReason {
 }
 
 /// Что проверяет [World.canDo]. Аргумент `id` — у каждого свой.
+/// «Лимита смен нет»: так в конфиге записан `null` у `day_cycle.max_shifts_*`
+/// (Денис, DEN-18: смены держат силы и настроение, а не счётчик).
+const int kNoShiftLimit = 1 << 20;
+
 enum WorldAction {
   /// [World.startWeek].
   startWeek,

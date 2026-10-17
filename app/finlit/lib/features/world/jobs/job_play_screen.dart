@@ -293,11 +293,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           value: WorldHud.energyText(offer.energyCost),
           valueKey: 'job:offer:energy',
         ),
-        _Row(
-          icon: Pic.week,
-          label: 'Смен на неделе осталось',
-          value: '${offer.shiftsLeft}',
-        ),
+        if (!offer.shiftsUnlimited)
+          _Row(
+            icon: Pic.week,
+            label: 'Смен на неделе осталось',
+            value: '${offer.shiftsLeft}',
+          ),
       ],
       <Widget>[
         if (!land) const SizedBox(height: Gap.xs),

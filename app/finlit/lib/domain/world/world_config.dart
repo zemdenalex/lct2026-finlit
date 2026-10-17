@@ -10,6 +10,8 @@
 /// переносом: `energy.base_per_week` → [energyBasePerWeek] и т. д.
 library;
 
+import 'dart:math' as math;
+
 import 'achievements.dart';
 import 'contract.dart' show WorldStage;
 import 'world_events.dart';
@@ -290,6 +292,21 @@ class SleepRule {
     return y > cap ? cap : y;
   }
 }
+
+/// Рост оплаты от опыта (DEN-21 A, Денис 17.10: «экспоненциален +
+/// округление вверх»): множитель [base] в степени (опыт × 3 / дней в неделе).
+/// Недельный рост одинаков при 3, 5 и 7 днях: за неделю с одной хорошей
+/// сменой в день оплата растёт в [base]³ раз (≈ +3 % при 1,01). В режиме
+/// «неделя» ([daysPerWeek] 1) — [base] в степени опыта, как было.
+double experiencePayMult(
+    {required double base, required int experience, required int daysPerWeek}) {
+  final double perPoint = daysPerWeek > 1 ? 3 / daysPerWeek : 1;
+  return math.pow(base, experience * perPoint).toDouble();
+}
+
+/// Оплата смены в режиме дней: вверх до целой монеты (DEN-21 A), чтобы
+/// каждый пункт опыта был виден сразу.
+int ceilPay(double pay) => (pay - 1e-9).ceil();
 
 class DayCycle {
   const DayCycle({
