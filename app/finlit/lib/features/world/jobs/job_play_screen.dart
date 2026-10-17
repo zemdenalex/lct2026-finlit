@@ -471,7 +471,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   List<Widget> _xpStageLine(
       BuildContext context, WorldState ws, JobPlayArgs? args) {
     final int? stage = args == null ? null : ws.world.xpStage(args.jobId);
-    if (stage == null) return const <Widget>[];
+    // Ступень 1 — базовая: «задания сложнее» на ней неправда (BG-10).
+    if (stage == null || stage <= 1) return const <Widget>[];
     final String title =
         WorldExplain.of(context).texts['xp_stage_title'] ?? 'Ступень {n}';
     return <Widget>[
