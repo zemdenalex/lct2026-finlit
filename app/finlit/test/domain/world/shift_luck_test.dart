@@ -83,14 +83,14 @@ void main() {
     final JobOffer o = w.offer('consultant')!;
     final double before = w.snapshot.energy;
     final WorldResult r = w.completeJob('consultant', score: 0);
-    expect(r.coins, 330, reason: '300 × 1,1');
-    expect(r.reason, contains('Тестовая удача. +30.'));
+    expect(r.coins, 154, reason: '140 (профиль mid) × 1,1');
+    expect(r.reason, contains('Тестовая удача. +14.'));
     expect(before - w.snapshot.energy, closeTo(o.energyCost - 2, 1e-9),
         reason: 'energy_back 1 × energy_scale 2');
     final WorldEntry pay = w.journal
         .lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout);
     expect(pay.args['luck'], 'test_good');
-    expect(pay.args['luckPay'], 30);
+    expect(pay.args['luckPay'], 14);
   });
 
   // Экран с explain_ui сам рисует строку везения по args.luck (front3):
@@ -113,7 +113,7 @@ void main() {
     });
     final WorldGame w = _living(c);
     final WorldResult r = w.completeJob('consultant', score: 0);
-    expect(r.coins, 330);
+    expect(r.coins, 154);
     expect(r.reason, isNot(contains('Тестовая удача')));
     expect(
         w.journal

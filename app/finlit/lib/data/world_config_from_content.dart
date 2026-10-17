@@ -107,7 +107,10 @@ WorldConfig worldConfigFromContent(WorldContent content) {
           id: rate.id,
           variant: t.id.isEmpty ? null : t.id,
           title: t.id.isEmpty ? rate.name : '${rate.name} · ${t.name ?? t.id}',
-          pay: t.pay,
+          // Профиль баланса: оплата × pay_scale вверх до десятка (дни).
+          pay: dc.enabled && dc.payScale != 1
+              ? ((t.pay * dc.payScale) / 10 - 1e-9).ceil() * 10
+              : t.pay,
           energy: t.energy * s,
           needs: t.unlockedBy ?? rate.unlockedBy,
           moodKind: rate.moodKind,
