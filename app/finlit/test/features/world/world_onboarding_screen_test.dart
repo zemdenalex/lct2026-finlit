@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:finlit/features/world/goal_eta_text.dart';
 import 'package:finlit/app_state.dart';
 import 'package:finlit/data/onboarding_store.dart';
 import 'package:finlit/data/storage.dart';
@@ -426,10 +427,12 @@ void main() {
       expect(tester.getSemantics(bar).label, 'Шаг 3 из $_steps');
     });
 
-    // Путь ребёнка 16.10, дефект 11: при выборе цели не было срока.
-    // Уронит: срок пропал или посчитан не тем темпом; до первого взноса
-    // вместо срока нет объяснения.
-    testWidgets('цель: срок до каждой цели по тому, что отложено в плане',
+    // Путь ребёнка 16.10, дефект 11, и вариант A 17.10: в знакомстве ни одна
+    // неделя ещё не закончилась — числа нет («Котёнок ~79 недель» от 20 из
+    // плана вводило в заблуждение), но и не «после первого взноса»: взнос
+    // в плане уже есть. Уронит: срок по идущей неделе вернулся; объяснение
+    // про взнос при взносе.
+    testWidgets('цель: взнос в плане — срок посчитаем в конце недели',
         (WidgetTester tester) async {
       final WorldState ws = await pumpWorldScreen(
           tester, const WorldOnboardingScreen(),
@@ -443,13 +446,12 @@ void main() {
         await tester.pump();
       }
       await _confirmPlan(tester);
-      final int left = 400 - ws.snapshot.goal; // Рыбка 400
-      final int weeks = (left + 49) ~/ 50;
-      final Finder eta =
-          find.byKey(const ValueKey<String>('goal:eta:pet_fish'));
-      await tester.ensureVisible(eta);
-      expect(tester.widget<Text>(eta).data, startsWith('примерно $weeks '));
-      expect(find.byKey(const ValueKey<String>('goal:eta:none')), findsNothing);
+      expect(ws.snapshot.goal, greaterThan(0), reason: 'настройка: взнос есть');
+      expect(find.byKey(const ValueKey<String>('goal:eta:pet_fish')),
+          findsNothing);
+      final Finder none = find.byKey(const ValueKey<String>('goal:eta:none'));
+      await tester.ensureVisible(none);
+      expect(tester.widget<Text>(none).data, goalEtaWeekNotOver);
     });
 
     testWidgets('цель: без взноса в копилку — объяснение вместо срока',
@@ -460,8 +462,9 @@ void main() {
       await _talkToPlan(tester);
       await _fillNeeds(tester); // всё в «Нужное», в копилку ничего
       await _confirmPlan(tester);
-      expect(
-          find.byKey(const ValueKey<String>('goal:eta:none')), findsOneWidget);
+      final Finder none = find.byKey(const ValueKey<String>('goal:eta:none'));
+      expect(none, findsOneWidget);
+      expect(tester.widget<Text>(none).data, goalEtaNoDeposit);
       expect(find.byKey(const ValueKey<String>('goal:eta:pet_fish')),
           findsNothing);
     });
