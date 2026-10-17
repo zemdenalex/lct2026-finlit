@@ -485,6 +485,17 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   /// Счёт недели, отказ или итог оплаты; в портрете — и кнопки.
   List<Widget> _billsStep(ResourceSnapshot now, {required bool compact}) {
     final int bill = _before.weeklyBill;
+    // «Счета недели = жильё + еда по плану» — то же число, что в плане
+    // (finni по проходу демо 17.10): приёмы, которые Финни съел сам, уже
+    // оплачены сразу и из остатка счёта выпали; показываем их отдельно.
+    final int homePrice = context
+            .read<WorldState>()
+            .world
+            .catalogItem(_before.foodId ?? '')
+            ?.price ??
+        0;
+    final int eatenAtHomePrice = homePrice * _before.mealsThisWeek;
+    final int weekBill = bill + eatenAtHomePrice;
     final int money = WeekReviewScreen.money(_before);
     final int short = _short;
     final WorldResult? r = _bills;
@@ -509,8 +520,10 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         key: const ValueKey<String>('review:bills'),
         icon: Icons.receipt_long_rounded,
         tone: short > 0 && !_paid ? _Tone.warn : _Tone.info,
-        title: 'Счета недели: $bill 💰',
-        text: 'Из них ${billPartsText(_billParts)}. Своих монет было $money 💰'
+        title: 'Счета недели: $weekBill 💰',
+        text: '${eatenAtHomePrice > 0 ? 'Еду на $eatenAtHomePrice Финни поел '
+                'сам — она уже оплачена. Осталось $bill: ' : 'Из них '}'
+            '${billPartsText(_billParts)}. Своих монет было $money 💰'
             '${short > 0 ? ' — не хватает $short.' : ' — хватает.'}',
       ),
       const SizedBox(height: Gap.sm),

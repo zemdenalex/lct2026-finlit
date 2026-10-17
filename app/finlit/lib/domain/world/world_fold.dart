@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import 'contract.dart';
 import 'world_config.dart';
@@ -329,8 +331,18 @@ class WorldState {
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
         mealsPerWeek: config.mealsPerWeek,
+        mealsCanEat: mealsCanEat,
         toolPayback: Map<String, int>.unmodifiable(toolPayback),
       );
+
+  /// Дни: приёмы недели, но не больше «оставшиеся дни × в день − сегодня
+  /// съедено»; неделя — приёмы недели.
+  int get mealsCanEat {
+    if (!config.dayCycle.enabled) return mealsLeft;
+    final int byDays =
+        (config.daysPerWeek - dayInWeek + 1) * mealsPerDay - mealsToday;
+    return math.max(0, math.min(mealsLeft, byDays));
+  }
 
   /// Свернуть журнал с нуля.
   static WorldState fold(Iterable<WorldEntry> journal, WorldConfig config) {

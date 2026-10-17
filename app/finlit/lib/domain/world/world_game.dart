@@ -1942,7 +1942,7 @@ class WorldGame implements World {
                 (config.dayCycle.mealPerEnergy * f.energyNow).round()),
         });
     _maybeShowEvent(weekOpening: false);
-    final int mealsLeft = _state.mealsLeft;
+    final int mealsLeft = _state.mealsCanEat;
     final String full =
         gain + _eps < f.energyNow ? ' (⚡ уже почти полная)' : '';
     return WorldResult(

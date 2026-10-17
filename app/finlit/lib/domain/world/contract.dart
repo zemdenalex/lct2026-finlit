@@ -203,6 +203,7 @@ class ResourceSnapshot {
     this.snacksThisWeek = 0,
     this.mealsThisWeek = 0,
     this.mealsPerWeek = 0,
+    this.mealsCanEat,
     this.toolPayback = const <String, int>{},
     this.dayInWeek = 1,
     this.daysPerWeek = 1,
@@ -329,6 +330,13 @@ class ResourceSnapshot {
   /// Приёмов пищи до конца недели: их Финни съест дома, если не выбрать.
   int get mealsLeft =>
       mealsPerWeek > mealsThisWeek ? mealsPerWeek - mealsThisWeek : 0;
+
+  /// Сколько раз ещё можно поесть самому до конца недели — одно правило
+  /// для справки, карточки и итога еды (finni по проходу демо 17.10): в
+  /// режиме дней не больше, чем позволяют оставшиеся дни (сегодня — если
+  /// сегодня ещё не ел); `null` от мира — как [mealsLeft].
+  final int? mealsCanEat;
+  int get mealsAvailable => mealsCanEat ?? mealsLeft;
 
   /// Доступно сейчас (💰 в HUD) = НУЖНО + ХОЧУ + заработок + неразложенное.
   int get available => need + want + free + unallocated;
