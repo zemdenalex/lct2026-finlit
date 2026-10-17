@@ -352,6 +352,10 @@ class _RoomScreenState extends State<RoomScreen>
 
   Future<void> _go(String route) => Navigator.of(context).pushNamed(route);
 
+  /// Событие недели — тот же экран, что из «!» в городе.
+  Future<void> _openEvent() => Navigator.of(context)
+      .pushNamed(WorldRoutes.event, arguments: _state.world.eventBuildingId);
+
   /// Касание предмета комнаты: Финни идёт к нему, потом действие (Денис, 938:
   /// «механика хождения Финни по квартире»). Путь — [RoomScene.roomWalk],
   /// меньше секунды (ТЗ §3.4). «Анимации» выкл. — сразу действие, Финни
@@ -802,7 +806,12 @@ class _RoomScreenState extends State<RoomScreen>
     // меню, где искать предков уже нельзя.
     final ({bool on, Future<void> Function() toggle})? music =
         musicSwitch(context);
+    // Событие без ответа (флаг `room.event_badge`): раньше его было видно
+    // только по «!» у здания в городе — теперь и в комнате, одно касание.
+    final PendingEvent? waiting =
+        s.world.room.eventBadge && !_arrange ? s.world.pendingEvent : null;
     final List<Widget> tools = <Widget>[
+      if (waiting != null) _EventBadge(event: waiting, onTap: _openEvent),
       HelpButton(key: const ValueKey<String>('room:help'), onPressed: _help),
       PopupMenuButton<String>(
         key: const ValueKey<String>('room:menu'),
@@ -2176,6 +2185,52 @@ class _TrayItem extends StatelessWidget {
                         size: 18, color: WorldColors.gold),
                   ),
               ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Кнопка «Событие ждёт» в ряду инструментов комнаты: золотой круг с «!»,
+/// как у здания в городе. 48 dp; TalkBack читает название события.
+class _EventBadge extends StatelessWidget {
+  const _EventBadge({required this.event, required this.onTap});
+
+  final PendingEvent event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Событие ждёт: ${event.title}',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: SizedBox(
+          width: TapSize.min,
+          height: TapSize.min,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkResponse(
+              key: const ValueKey<String>('room:event'),
+              onTap: onTap,
+              radius: TapSize.min / 2,
+              child: const Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: WorldColors.gold,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Icon(
+                      Icons.priority_high_rounded,
+                      size: 24,
+                      color: WorldColors.panel,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

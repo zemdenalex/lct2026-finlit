@@ -706,14 +706,20 @@ class WorldContent {
                 ?.opt('customize')
                 ?.boolean ??
             false,
+        eventBadge: _Node.root('economy.json', economy)
+                .opt('room')
+                ?.opt('event_badge')
+                ?.boolean ??
+            false,
       ),
     );
   }
 }
 
 /// `room_items.json`: сетка комнаты и вещи для неё. Ошибка — с путём.
-RoomCatalog _parseRoom(_Node? r, {required bool enabled}) {
-  if (r == null) return RoomCatalog(enabled: enabled);
+RoomCatalog _parseRoom(_Node? r,
+    {required bool enabled, bool eventBadge = false}) {
+  if (r == null) return RoomCatalog(enabled: enabled, eventBadge: eventBadge);
   final _Node g = r['grid'];
   final int cols = g['cols'].integer, rows = g['rows'].integer;
   final _Node cells = g['cells'];
@@ -754,6 +760,7 @@ RoomCatalog _parseRoom(_Node? r, {required bool enabled}) {
   }
   return RoomCatalog(
     enabled: enabled,
+    eventBadge: eventBadge,
     happinessOnce: r.opt('happiness_once')?.integer ?? 0,
     grid: RoomGrid(
       cols: cols,
