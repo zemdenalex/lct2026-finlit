@@ -69,7 +69,7 @@ flutter:
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
     - assets/content/world/
-    # Фоновая мелодия — авторская музыка Насти (lib/core/music.dart).
+    # Фоновая мелодия — «Peaceful Days», Juhani Junkala, CC0 1.0 (lib/core/music.dart).
     - assets/audio/
     # Тексты OFL едут в сборке, а не только в репозитории: лицензия требует
     # распространять её вместе со шрифтом. Показываются на экране лицензий.

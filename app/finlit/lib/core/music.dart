@@ -7,9 +7,9 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../domain/models/profile.dart';
 
-/// Фоновая мелодия — авторская музыка Насти (финал, 15.10): короткий
-/// отрывок по кругу. Файлы — `assets/audio/`, нарезка и громкость —
-/// `docs/final/music` команды (ffmpeg, Ogg Vorbis: Opus в Ogg Android
+/// Фоновая мелодия — «Peaceful Days», Juhani Junkala (SubspaceAudio),
+/// CC0 1.0, opengameart.org/content/jrpg-pack-4-calm: 64 с по кругу.
+/// Файлы — `assets/audio/` (ffmpeg, Ogg Vorbis: Opus в Ogg Android
 /// читает только с 10-й версии, а у нас 8.0+).
 abstract class MusicSink {
   Future<void> play(String asset);
@@ -69,8 +69,8 @@ class AudioplayersSink implements MusicSink {
 class BackgroundMusic extends StatefulWidget {
   const BackgroundMusic({super.key, required this.child, this.sink});
 
-  /// Мелодия. Пока пример (отрывок Larghetto Насти); трек меняется заменой
-  /// файла, код не трогается.
+  /// Мелодия («Peaceful Days», CC0 1.0); трек меняется заменой файла, код
+  /// не трогается.
   static const String track = 'assets/audio/music.ogg';
 
   final Widget child;
