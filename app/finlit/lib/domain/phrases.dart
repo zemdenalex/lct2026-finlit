@@ -25,6 +25,10 @@ abstract final class Phrases {
   /// «взять ещё 1 смену / 2 смены / 5 смен».
   static String shiftWord(int n) => _pick(n, 'смену', 'смены', 'смен');
 
+  /// «1 процент / 2 процента / 5 процентов» — для озвучки (BG-05).
+  static String percentWord(int n) =>
+      _pick(n, 'процент', 'процента', 'процентов');
+
   static String _pick(int n, String one, String few, String many) {
     final int m10 = n.abs() % 10;
     final int m100 = n.abs() % 100;

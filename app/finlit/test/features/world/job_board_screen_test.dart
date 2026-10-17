@@ -123,6 +123,27 @@ void main() {
                 RegExp('Можно взять ещё ${o.shiftsLeft} $word на этой неделе')),
             findsWidgets,
             reason: k);
+        // BG-05 = D27 (баг-прогон 18.10): TalkBack читал «Заплатят 141
+        // монет», «Прибавка за опыт: 1 процентов».
+        String pick(int n, String one, String few, String many) =>
+            n % 100 >= 11 && n % 100 <= 14
+                ? many
+                : n % 10 == 1
+                    ? one
+                    : n % 10 >= 2 && n % 10 <= 4
+                        ? few
+                        : many;
+        expect(
+            find.bySemanticsLabel(
+                'Заплатят ${o.pay} ${pick(o.pay, 'монетка', 'монетки', 'монеток')}'),
+            findsWidgets,
+            reason: k);
+        final int pct = o.experiencePercent;
+        expect(
+            find.bySemanticsLabel('Прибавка за опыт: $pct '
+                '${pick(pct, 'процент', 'процента', 'процентов')}'),
+            findsWidgets,
+            reason: k);
       }
       expect(energyCostText(2.9), '2,9');
       expect(energyCostText(3), '3');

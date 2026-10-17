@@ -106,7 +106,7 @@ class JobOfferCard extends StatelessWidget {
               ),
               const SizedBox(height: Gap.sm),
               Semantics(
-                label: 'Заплатят ${o.pay} монет',
+                label: 'Заплатят ${o.pay} ${Phrases.coinWord(o.pay)}',
                 excludeSemantics: true,
                 child: Row(
                   children: <Widget>[
@@ -135,8 +135,8 @@ class JobOfferCard extends StatelessWidget {
                       key: ValueKey<String>('jobs:exp:$k'),
                       pic: Pic.chart,
                       text: 'опыт +${o.experiencePercent} %',
-                      semantic:
-                          'Прибавка за опыт: ${o.experiencePercent} процентов'),
+                      semantic: 'Прибавка за опыт: ${o.experiencePercent} '
+                          '${Phrases.percentWord(o.experiencePercent)}'),
                   if (showStageStep(o.stageStep))
                     _Fact(
                         key: ValueKey<String>('jobs:step:$k'),

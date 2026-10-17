@@ -330,7 +330,8 @@ class _GoalPanel extends StatelessWidget {
               key: const ValueKey<String>('piggy:numbers'), style: kitText),
           const SizedBox(height: Gap.xs),
           Semantics(
-            label: 'Накоплено ${(fill * 100).round()} процентов',
+            label: 'Накоплено ${(fill * 100).round()} '
+                '${Phrases.percentWord((fill * 100).round())}',
             excludeSemantics: true,
             child: Row(
               children: <Widget>[
