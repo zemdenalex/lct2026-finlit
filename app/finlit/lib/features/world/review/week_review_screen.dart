@@ -26,6 +26,21 @@ import '../pic_text.dart';
 /// 🟡 Дыра контракта, которую экран обходит: нет причин по каждому очку
 /// роста — показана фраза `payBills().reason` целиком (в ней мир
 /// перечисляет причины).
+/// Неделя кончилась сном (правило 5Б Насти: «выспался / выспалась» в роде
+/// героя; пол не выбран — фраза без рода).
+String sleptText(String hero, FinniGender? gender) => heroGendered(gender,
+    neutral: 'Неделя закончилась. Если силы остались, сон был ещё лучше.',
+    boy: 'Если к ночи оставались силы, $hero выспался ещё лучше.',
+    girl: 'Если к ночи оставались силы, $hero выспалась ещё лучше.');
+
+/// Сколько еды герой уже съел и оплатил сам — начало строки счетов
+/// (правило 5Б: «поел сам / поела сама»; пол не выбран — без рода).
+String eatenAtHomeText(int price, String hero, FinniGender? gender) =>
+    heroGendered(gender,
+        neutral: 'Еда на $price уже съедена и оплачена.',
+        boy: 'Еду на $price $hero поел сам — она уже оплачена.',
+        girl: 'Еду на $price $hero поела сама — она уже оплачена.');
+
 class WeekReviewScreen extends StatefulWidget {
   const WeekReviewScreen({super.key});
 
@@ -414,12 +429,13 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             title: 'Кончилась ⚡',
             text: 'Сил не осталось ни на одно дело — неделя кончилась сама. '
                 'Это не штраф, просто без бонуса сна.'),
-        WeekEnd.sleep => const _Box(
-            key: ValueKey<String>('review:ended'),
+        WeekEnd.sleep => _Box(
+            key: const ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,
             tone: _Tone.info,
             title: 'Ночь прошла',
-            text: 'Неделя закончилась. Если силы остались, сон был ещё лучше.'),
+            text: sleptText(context.read<WorldState>().finniName,
+                context.read<WorldState>().profile.gender)),
         null => const _Box(
             key: ValueKey<String>('review:ended'),
             icon: Icons.bedtime_rounded,
@@ -515,8 +531,9 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
         icon: Icons.receipt_long_rounded,
         tone: short > 0 && !_paid ? _Tone.warn : _Tone.info,
         title: 'Счета недели: $weekBill 💰',
-        text: '${eatenAtHomePrice > 0 ? 'Еду на $eatenAtHomePrice Финни поел '
-                'сам — она уже оплачена. Осталось $bill: ' : 'Из них '}'
+        text:
+            '${eatenAtHomePrice > 0 ? '${eatenAtHomeText(eatenAtHomePrice, context.read<WorldState>().finniName, context.read<WorldState>().profile.gender)} '
+                'Осталось $bill: ' : 'Из них '}'
             '${billPartsText(_billParts)}. Своих было $money 💰'
             '${short > 0 ? ' — не хватает $short.' : ' — хватает.'}',
       ),

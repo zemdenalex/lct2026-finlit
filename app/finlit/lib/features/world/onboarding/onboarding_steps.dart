@@ -204,12 +204,23 @@ class _Decision extends StatelessWidget {
         edge: color,
         padding:
             const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
-        child: Text.rich(
-          TextSpan(children: <InlineSpan>[
-            TextSpan(text: '$title  ', style: AppType.title(16, color: color)),
-            TextSpan(text: text),
-          ]),
-          style: _soft.copyWith(color: WorldColors.text),
+        // Правило 1Б Насти (18.10): «конверт» — образ методики, и в
+        // обучении его один раз показывают картинкой — здесь, у трёх частей.
+        child: Row(
+          children: <Widget>[
+            Pictogram(Pic.envelope, size: 28, color: color),
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: <InlineSpan>[
+                  TextSpan(
+                      text: '$title  ', style: AppType.title(16, color: color)),
+                  TextSpan(text: text),
+                ]),
+                style: _soft.copyWith(color: WorldColors.text),
+              ),
+            ),
+          ],
         ),
       );
 }

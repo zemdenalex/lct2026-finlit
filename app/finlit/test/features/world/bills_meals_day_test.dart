@@ -40,8 +40,10 @@ void main() {
     expect(
         find.descendant(
             of: box,
-            matching: _text('Еду на $price Финни поел сам — она уже '
-                'оплачена. Осталось ${planBill - price}')),
+            // Пол героя не выбран — без рода (правило 5Б, иначе «поел сам»
+            // / «поела сама»: hero_gender_lines_test).
+            matching: _text('Еда на $price уже съедена и оплачена. '
+                'Осталось ${planBill - price}')),
         findsOneWidget);
   });
 
