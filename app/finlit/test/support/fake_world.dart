@@ -1017,7 +1017,7 @@ class FakeWorld implements World {
       id: e.id,
       topic: e.topic,
       title: e.title,
-      text: e.text,
+      text: heroText(e.text, _hero),
       buildingId: e.buildingId,
       choices: <PendingEventChoice>[
         for (final _FakeChoice c in e.choices)
@@ -1137,7 +1137,7 @@ class FakeWorld implements World {
       'savings',
       'park',
       'Друг в парке зовёт испытать удачу',
-      'В парке стоит автомат с призами. Друг зовёт попробовать, а Финни '
+      'В парке стоит автомат с призами. Друг зовёт попробовать, а {name} '
           'предлагает сначала посмотреть, как он работает, — понарошку.',
       1,
       <_FakeChoice>[

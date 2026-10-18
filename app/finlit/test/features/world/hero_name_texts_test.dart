@@ -8,6 +8,7 @@ import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_world.dart';
 import '../../support/world_harness.dart';
 
 /// Имя героя в текстах (баг-прогон 18.10, BG-01).
@@ -132,6 +133,16 @@ void main() {
     ok(w.completeJob('cashier', score: 1));
     final LessonOffer l = w.pendingLesson!;
     _expectHero('урок кассира', l.situation, named: true);
+
+    // Копия мира для экранов (FakeWorld): событие недели 1 — автомат в парке.
+    final FakeWorld f = FakeWorld(
+        onboarding: const OnboardingProgress(
+            nickname: _nick,
+            finniName: _name,
+            step: OnboardingProgress.stepDone));
+    ok(f.startWeek());
+    ok(f.plan(needs: f.snapshot.unallocated, wants: 0, goal: 0));
+    _expectHero('событие FakeWorld', f.pendingEvent!.text, named: true);
   });
 
   testWidgets('доска работ и подсказка настроения: имя героя',
