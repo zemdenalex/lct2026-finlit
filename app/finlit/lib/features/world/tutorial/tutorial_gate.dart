@@ -65,12 +65,28 @@ class _TutorialGateState extends State<TutorialGate>
     _on = _look != TutorialLook.off && at >= 0 && isFirstVisit(_world);
     _index = at < 0 ? 0 : at;
     if (_on) _ticker = createTicker(_track)..start();
+    _focus();
   }
 
   @override
   void dispose() {
     _ticker?.dispose();
+    tutorialRoomFocus.value = null;
     super.dispose();
+  }
+
+  /// Камера комнаты — на предмет текущего шага (после кадра: слушатели
+  /// строятся заново, а сейчас идёт сборка).
+  void _focus() {
+    final String? id = _on && _index < _steps.length
+        ? _steps[_index]
+            .targets
+            .map(roomObjectOfTarget)
+            .firstWhere((String? o) => o != null, orElse: () => null)
+        : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) tutorialRoomFocus.value = id;
+    });
   }
 
   /// Каждый кадр — где сейчас цель (Финни ходит, камера едет).
@@ -132,12 +148,14 @@ class _TutorialGateState extends State<TutorialGate>
       _target = null;
       _lookedAt = -1000;
     });
+    _focus();
   }
 
   void _finish() {
     _progress[_world] = -1;
     _ticker?.stop();
     setState(() => _on = false);
+    _focus();
   }
 
   @override
@@ -252,8 +270,14 @@ class _Buttons extends StatelessWidget {
                 style: TextButton.styleFrom(
                     minimumSize: const Size(0, TapSize.min),
                     padding: const EdgeInsets.symmetric(horizontal: Gap.xs)),
-                child: const Text('Пропустить',
-                    maxLines: 1, style: TextStyle(color: WorldColors.textSoft)),
+                // На 360 dp при шрифте ×1,3 «Пропустить» резалось до
+                // «Пропустит» — ужимается целиком, а не режется.
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Пропустить',
+                      maxLines: 1,
+                      style: TextStyle(color: WorldColors.textSoft)),
+                ),
               ),
             ),
             const SizedBox(width: Gap.sm),
@@ -264,7 +288,10 @@ class _Buttons extends StatelessWidget {
                 style: FilledButton.styleFrom(
                     minimumSize: const Size(0, TapSize.min),
                     padding: const EdgeInsets.symmetric(horizontal: Gap.sm)),
-                child: Text(beat.last ? 'Играть' : 'Дальше', maxLines: 1),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(beat.last ? 'Играть' : 'Дальше', maxLines: 1),
+                ),
               ),
             ),
           ],

@@ -791,6 +791,7 @@ class RoomScene extends StatelessWidget {
     this.showName = true,
     this.cover = false,
     this.finniNear,
+    this.cameraFocus,
     this.walkTime,
     this.finniFree,
     this.finniMoving = false,
@@ -889,6 +890,10 @@ class RoomScene extends StatelessWidget {
   /// S1 — предмет, по которому ребёнок нажал (Финни идёт туда, потом
   /// действие); подсветки при этом нет.
   final String? finniNear;
+
+  /// Предмет, который камера держит целиком в кадре, не двигая Финни
+  /// (шаг обучалки о двери, [tutorialRoomFocus]). Слабее [finniNear].
+  final String? cameraFocus;
 
   /// Сколько идёт Финни. null — по расстоянию (сценки знакомства). Выключены
   /// «Анимации» — ноль в любом случае.
@@ -1714,7 +1719,12 @@ class RoomScene extends StatelessWidget {
                   viewport: vw,
                   world: rw,
                   target: feet.dx * k,
-                  focus: nearRect == null ? null : onScreen(nearRect),
+                  focus: nearRect != null
+                      ? onScreen(nearRect)
+                      : switch (focusRectOf(cameraFocus, slots, placed)) {
+                          final Rect r => onScreen(r),
+                          null => null,
+                        },
                   edges: <RoomEdgeTarget>[
                     for (final (String id, String label, VoidCallback? tap)
                         in <(String, String, VoidCallback?)>[
