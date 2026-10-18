@@ -70,6 +70,7 @@ class HistoryScreen extends StatelessWidget {
       context,
       week: shareWeek(ws.world.weekHistory),
       petName: ws.profile.finniName,
+      enabled: parentShareOn(ws.world),
     );
     final Widget summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
