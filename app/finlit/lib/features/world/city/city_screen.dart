@@ -1399,28 +1399,33 @@ class _CityMapState extends State<_CityMap>
               child: Stack(clipBehavior: Clip.none, children: layers),
             ),
           );
-          // Камера: окно на карту; края карты — упор. Листает её камера
-          // за Финни, не палец.
-          return SingleChildScrollView(
-            key: const ValueKey<String>('city:cam-y'),
-            controller: _camY,
-            // Перетаскивание пальцем — джойстик ([FloatingJoystick]): окно
-            // двигает только камера.
-            physics: const NeverScrollableScrollPhysics(),
+          // Камера: окно на карту; края карты — упор (ClampingScrollPhysics).
+          // Листает её камера за Финни, не палец: перетаскивание забирает
+          // джойстик ([FloatingJoystick]) — у обоих окон нет устройств для
+          // драга (dragDevices пуст). Physics остаётся прокручиваемой, чтобы
+          // окно оставалось прокручиваемым контейнером в семантике: здания,
+          // обрезанные краем окна, — частично за краем, а не цели в 24 dp,
+          // и TalkBack может листать карту своими действиями.
+          return ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(dragDevices: <ui.PointerDeviceKind>{}),
             child: SingleChildScrollView(
-              key: const ValueKey<String>('city:cam-x'),
-              controller: _camX,
-              scrollDirection: Axis.horizontal,
-              // Перетаскивание пальцем — джойстик ([FloatingJoystick]): окно
-              // двигает только камера.
-              physics: const NeverScrollableScrollPhysics(),
-              // Окно больше карты — поля той же травой, что опушка.
-              child: ColoredBox(
-                color: CityGround.of(widget.stage).outside,
-                child: SizedBox(
-                  width: math.max(view.width, base.width * k + 2 * pad),
-                  height: math.max(view.height, base.height * k + 2 * pad),
-                  child: Center(child: map),
+              key: const ValueKey<String>('city:cam-y'),
+              controller: _camY,
+              physics: const ClampingScrollPhysics(),
+              child: SingleChildScrollView(
+                key: const ValueKey<String>('city:cam-x'),
+                controller: _camX,
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                // Окно больше карты — поля той же травой, что опушка.
+                child: ColoredBox(
+                  color: CityGround.of(widget.stage).outside,
+                  child: SizedBox(
+                    width: math.max(view.width, base.width * k + 2 * pad),
+                    height: math.max(view.height, base.height * k + 2 * pad),
+                    child: Center(child: map),
+                  ),
                 ),
               ),
             ),
