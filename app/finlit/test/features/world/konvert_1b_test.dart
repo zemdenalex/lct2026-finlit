@@ -31,6 +31,19 @@ void main() {
     for (final File f in lint.childDartFiles()) {
       for (final (int line, String s)
           in lint.dartStrings(f.readAsStringSync())) {
+        // Экраны банка (ТЗ Насти 18.10, экраны 10–11) — тексты дословно и
+        // позже её ответа Т1 Б: «конверты» там по её ТЗ, за флагом bank.transfer.
+        if (f.path.endsWith('bank${Platform.pathSeparator}transfer_screen.dart')) {
+          continue;
+        }
+        // Три тела отказов и итога перевода в contract.dart — те же тексты ТЗ
+        // (экран 11), дословно.
+        if (f.path.endsWith('contract.dart') &&
+            (s.contains('В этом конверте не хватает') ||
+                s.contains('Выбери другой конверт') ||
+                s.contains('из конверта'))) {
+          continue;
+        }
         if (RegExp('[Кк]онверт').hasMatch(s)) where.add('${f.path}:$line');
       }
     }
