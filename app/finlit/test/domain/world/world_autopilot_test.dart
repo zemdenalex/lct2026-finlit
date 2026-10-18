@@ -29,9 +29,11 @@ void main() {
   // миром, недели идут, в неделе больше одного утра. Уронит: автопилот ждёт,
   // что «Спать» кончает неделю, и зацикливается или стоит на месте.
   // Защищает: кнопка демо «Дойти до 3-й стадии» (S16) работает и в модели
-  // дней — Москва не позже 5-й недели, без отказов. Уронит: автопилот тратит
-  // ⚡ дня на дешёвую работу или ест всю неделю за утро — до Москвы не дойдёт.
-  test('демо «Дойти до 3-й стадии» в модели дней: Москва к 5-й неделе',
+  // дней — Москва без отказов, не позже 14-й недели (цены переездов 5000 /
+  // 12000 с 18.10, сначала питомец: замер — 12-я; при 1200 / 2000 была 5-я).
+  // Уронит:
+  // автопилот тратит ⚡ дня на дешёвую работу или ест всю неделю за утро.
+  test('демо «Дойти до 3-й стадии» в модели дней: Москва к 14-й неделе',
       () async {
     final WorldGame w = await _dayWorld();
     final List<AutopilotStep> steps =
@@ -41,7 +43,16 @@ void main() {
     final WorldEntry moscow = w.journal.firstWhere((WorldEntry e) =>
         e.kind == WorldLedgerKind.stageChanged &&
         e.args['stage'] == WorldStage.moscow.name);
-    expect(moscow.weekNo, lessThanOrEqualTo(5));
+    expect(moscow.weekNo, lessThanOrEqualTo(14));
+  });
+
+  // Режим «неделя» (не сборка): кнопка демо всё равно доходит до Москвы в
+  // пределах [WorldAutopilot.playToStage] — замер 21-я неделя.
+  test('демо «Дойти до 3-й стадии» в режиме «неделя»: Москва в пределе',
+      () async {
+    final WorldGame w = await _world();
+    WorldAutopilot(w).playToStage(WorldStage.moscow);
+    expect(w.snapshot.stage, WorldStage.moscow);
   });
 
   test('автопилот в модели дней: 3 недели без отказов, дни внутри недели',
@@ -65,13 +76,14 @@ void main() {
     ('неделя', _world),
     ('дни', _dayWorld),
   ]) {
-    // Защищает: «Дойти до 3-й стадии» в демо — настоящей игрой за 5 недель
-    // (ТЗ 2.6 «рост ≥ 3», 2.5.13.2), и неделя показывает все системы.
+    // Защищает: 5 недель автопилота показывают все системы (ТЗ 2.5.13.2), в
+    // режиме дней — с питомцем (1-я неделя) и переездом в город (замер: 5-я
+    // неделя при цене 5000).
+    // Москва — отдельными тестами «Дойти до 3-й стадии» выше (цены 18.10).
     // Уронит: автопилот не закрывает счёт своими деньгами (семья → нет очка),
     // съедает ⚡ до «Спать», не откладывает; или очки появились мимо журнала —
     // тогда восстановление из JSON даст другую стадию.
-    test(
-        'A8: автопилот на мире из content/ доходит до 3-й стадии к 5-й неделе · $mode',
+    test('A8: автопилот на мире из content/ — все системы за 5 недель · $mode',
         () async {
       final WorldGame w = await make();
       final List<AutopilotStep> steps = WorldAutopilot(w).playWeeks(5);
@@ -80,12 +92,11 @@ void main() {
         expect(s.result.ok, isTrue, reason: '$s');
       }
       final List<WorldEntry> j = w.journal;
-      final WorldEntry moscow = j.firstWhere(
-          (WorldEntry e) =>
-              e.kind == WorldLedgerKind.stageChanged &&
-              e.args['stage'] == WorldStage.moscow.name,
-          orElse: () => fail('3-й стадии нет'));
-      expect(moscow.weekNo, lessThanOrEqualTo(5));
+      if (mode == 'дни') {
+        expect(
+            w.snapshot.stage.index, greaterThanOrEqualTo(WorldStage.town.index),
+            reason: 'переезд в город за 5 недель');
+      }
 
       bool has(Enum kind, [String? code]) => j.any((WorldEntry e) =>
           e.kind == kind && (code == null || e.reasonCode == code));
@@ -112,7 +123,7 @@ void main() {
           config: w.config);
       expect(restored.unreadable, 0);
       expect(restored.snapshot.growthPoints, w.snapshot.growthPoints);
-      expect(restored.snapshot.stage, WorldStage.moscow);
+      expect(restored.snapshot.stage, w.snapshot.stage);
     });
 
     // Защищает: баланс не меняется без объяснения и в демо (ТЗ 2.5.4.3) —

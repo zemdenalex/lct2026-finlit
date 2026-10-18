@@ -48,7 +48,11 @@ String _economy([String? profile]) {
   final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
   final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
-  if (p == null && dog == null && !daily) return _read('economy.json');
+  // SIM_HOME_PRICES=1200,2000 — цены переездов (город, Москва) поверх файла.
+  final String? homes = Platform.environment['SIM_HOME_PRICES'];
+  if (p == null && dog == null && !daily && homes == null) {
+    return _read('economy.json');
+  }
   final Map<String, Object?> e = _economyRaw();
   if (p != null) e['balance_profile'] = p;
   if (dog != null) _petDog(e)['price'] = int.parse(dog);
@@ -58,6 +62,15 @@ String _economy([String? profile]) {
       ...(e['day_cycle']! as Map<String, Object?>),
       'mood_pay_daily': true,
     };
+  }
+  if (homes != null) {
+    final List<int> v = homes.split(',').map(int.parse).toList();
+    for (final Object? h in ((e['homes']! as Map<String, Object?>)['options']!
+        as List<Object?>)) {
+      final Map<String, Object?> m = h! as Map<String, Object?>;
+      if (m['id'] == 'home_flat') m['price'] = v[0];
+      if (m['id'] == 'home_house') m['price'] = v[1];
+    }
   }
   return jsonEncode(e);
 }
@@ -131,6 +144,24 @@ void _checkReach(WorldGame w) {
   final int worth = s.goal + s.free + s.want;
   if (st.reachFish == null && (worth >= 400 || s.owned.contains('pet_fish'))) {
     st.reachFish = day;
+  }
+  // Переезды (цены 18.10): хватает монет (копилка + кошелёк) и открылось
+  // очками роста (growth.stages[].min_points).
+  for (final (String id, int stage) in <(String, int)>[
+    ('home_flat', 1),
+    ('home_house', 2),
+  ]) {
+    final int price = w.config.home(id)!.price;
+    final bool flat = stage == 1;
+    final bool money = worth >= price || s.owned.contains(id);
+    final bool points = s.growthPoints >= w.config.stageMinPoints[stage];
+    if (flat) {
+      if (money) st.reachFlat ??= day;
+      if (points) st.pointsFlat ??= day;
+    } else {
+      if (money) st.reachMoscow ??= day;
+      if (points) st.pointsMoscow ??= day;
+    }
   }
   if (st.reachDog == null && (worth >= _dog || s.owned.contains('pet_dog'))) {
     st.reachDog = day;
@@ -239,6 +270,14 @@ class Stats {
   // ([_checkReach]).
   int? reachFish;
   int? reachDog;
+  int? reachFlat;
+  int? reachMoscow;
+  int? pointsFlat;
+  int? pointsMoscow;
+  final List<int?> daysFlat = <int?>[];
+  final List<int?> daysMoscow = <int?>[];
+  final List<int?> daysPtsFlat = <int?>[];
+  final List<int?> daysPtsMoscow = <int?>[];
   final List<int?> daysFish = <int?>[];
   final List<int?> daysDog = <int?>[];
   // C2: игровой день (с 1), когда опыт впервые дошёл до порога ступени 2 и 3
@@ -276,6 +315,10 @@ class Stats {
         'bedN': bedN,
         'daysFish': daysFish,
         'daysDog': daysDog,
+        'daysFlat': daysFlat,
+        'daysMoscow': daysMoscow,
+        'daysPtsFlat': daysPtsFlat,
+        'daysPtsMoscow': daysPtsMoscow,
         'daysXp2': daysXp2,
         'daysXp3': daysXp3,
         'shiftIncome': shiftIncome,
@@ -313,6 +356,10 @@ class Stats {
     bedN += i('bedN');
     daysFish.addAll(l('daysFish'));
     daysDog.addAll(l('daysDog'));
+    daysFlat.addAll(l('daysFlat'));
+    daysMoscow.addAll(l('daysMoscow'));
+    daysPtsFlat.addAll(l('daysPtsFlat'));
+    daysPtsMoscow.addAll(l('daysPtsMoscow'));
     daysXp2.addAll(l('daysXp2'));
     daysXp3.addAll(l('daysXp3'));
     shiftIncome += i('shiftIncome');
@@ -321,6 +368,22 @@ class Stats {
     shifts += i('shifts');
     choiceShifts += i('choiceShifts');
     choicePay += i('choicePay');
+  }
+
+  /// Доля прогонов, дошедших до цели не позже дня [d].
+  static double _share(List<int?> xs, int d) => xs.isEmpty
+      ? 0
+      : _r(xs.where((int? x) => x != null && x <= d).length / xs.length);
+
+  /// Доля, где к дню [d] есть и монеты, и очки (переезд возможен).
+  static double _shareBoth(List<int?> a, List<int?> b, int d) {
+    if (a.isEmpty) return 0;
+    int n = 0;
+    for (int i = 0; i < a.length && i < b.length; i++) {
+      final int? x = a[i], y = b[i];
+      if (x != null && y != null && x <= d && y <= d) n++;
+    }
+    return _r(n / a.length);
   }
 
   static Object? _median(List<int?> xs) {
@@ -364,6 +427,20 @@ class Stats {
         'choice_money_per_week': weeks == 0 ? 0 : _r(choicePay / weeks),
         'days_to_fish_400': _median(daysFish),
         'days_to_dog': _median(daysDog),
+        'days_to_flat_money': _median(daysFlat),
+        'days_to_moscow_money': _median(daysMoscow),
+        'days_to_flat_points': _median(daysPtsFlat),
+        'days_to_moscow_points': _median(daysPtsMoscow),
+        'reach_by_day': <String, Object?>{
+          for (final int d in <int>[7, 14, 21])
+            '$d': <String, double>{
+              'dog': _share(daysDog, d),
+              'flat_money': _share(daysFlat, d),
+              'flat_move': _shareBoth(daysFlat, daysPtsFlat, d),
+              'moscow_money': _share(daysMoscow, d),
+              'moscow_move': _shareBoth(daysMoscow, daysPtsMoscow, d),
+            },
+        },
         'days_to_xp_stage2': _median(daysXp2),
         'days_to_xp_stage3': _median(daysXp3),
         'bill_avg': bills.isEmpty
@@ -388,6 +465,10 @@ WorldGame runStrategy(
   st.runs++;
   st.reachFish = null;
   st.reachDog = null;
+  st.reachFlat = null;
+  st.reachMoscow = null;
+  st.pointsFlat = null;
+  st.pointsMoscow = null;
   _runStats = st;
   if (name == 'correct') {
     final WorldAutopilot ap = WorldAutopilot(w);
@@ -510,6 +591,10 @@ WorldGame runStrategy(
   st.weeks += w.weekHistory.length;
   st.daysFish.add(st.reachFish);
   st.daysDog.add(st.reachDog);
+  st.daysFlat.add(st.reachFlat);
+  st.daysMoscow.add(st.reachMoscow);
+  st.daysPtsFlat.add(st.pointsFlat);
+  st.daysPtsMoscow.add(st.pointsMoscow);
   for (final WorldEntry e in w.journal) {
     if (e.kind == WorldLedgerKind.jobPayout) {
       st.shiftIncome += e.free;
