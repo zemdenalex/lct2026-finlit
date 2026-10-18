@@ -500,12 +500,81 @@ class RoomGeometry {
     required this.unit,
     this.k = 1,
     this.origin = Offset.zero,
+    this.blocked = const <Rect>[],
   });
 
   final Rect walk;
   final Map<String, Rect> objects;
   final Offset feet;
   final double unit;
+
+  /// Где ногам стоять нельзя: места мебели на полу (кровать, тумба,
+  /// холодильник, стол) с запасом [footRoom] — px фона. Место питомца —
+  /// плоский коврик: по нему ходят (в «городе» он лежит у двери). Без них ноги
+  /// заходили в кровать и коврик: зона ходьбы — один прямоугольник, а
+  /// кровать стоит в его левом краю, и Финни «проваливался» в неё (Настя,
+  /// 18.10).
+  final List<Rect> blocked;
+
+  /// Запас вокруг мебели в долях высоты фона: тело Финни шире точки ног.
+  static const double footRoom = 0.04;
+
+  /// Полоса пола у стены за мебелью в долях высоты фона: там Финни стоит
+  /// за изголовьем кровати (сортировка по y ног) — путь к двери и копилке
+  /// идёт по ней. Глубже — уже сама кровать.
+  static const double backStrip = 0.03;
+
+  /// Место мебели [r] на полу для ног (px фона, [unit] — высота фона): по
+  /// бокам запас [footRoom] — тело шире ног; спереди — четверть его; сзади
+  /// у стены — полоса [backStrip] свободна.
+  static Rect footprint(Rect r, double unit) {
+    final double side = unit * footRoom;
+    return Rect.fromLTRB(r.left - side, r.top + unit * backStrip,
+        r.right + side, r.bottom + side / 4);
+  }
+
+  /// Ноги в [p] не в мебели.
+  bool free(Offset p) => !blocked.any((Rect r) => r.contains(p));
+
+  /// Шаг из [from] к [to] в зоне ходьбы: в мебель не заходит, вдоль неё
+  /// скользит (по одной оси), упёрся — стоит.
+  Offset move(Offset from, Offset to) {
+    Offset inWalk(Offset o) => Offset(
+          o.dx.clamp(walk.left, walk.right).toDouble(),
+          o.dy.clamp(walk.top, walk.bottom).toDouble(),
+        );
+    for (final Offset o in <Offset>[
+      inWalk(to),
+      inWalk(Offset(to.dx, from.dy)),
+      inWalk(Offset(from.dx, to.dy)),
+    ]) {
+      if (free(o)) return o;
+    }
+    return free(from) ? from : place(from);
+  }
+
+  /// Ближайшее к [p] место в зоне ходьбы вне мебели: из прямоугольника
+  /// мебели — к его ближайшему краю. Места нет — [p].
+  Offset place(Offset p) {
+    Offset inWalk(Offset o) => Offset(
+          o.dx.clamp(walk.left, walk.right).toDouble(),
+          o.dy.clamp(walk.top, walk.bottom).toDouble(),
+        );
+    Offset at = inWalk(p);
+    for (int i = 0; i < 4 && !free(at); i++) {
+      final Rect r = blocked.firstWhere((Rect r) => r.contains(at));
+      final List<Offset> out = <Offset>[
+        Offset(r.right + 0.5, at.dy),
+        Offset(r.left - 0.5, at.dy),
+        Offset(at.dx, r.bottom + 0.5),
+        Offset(at.dx, r.top - 0.5),
+      ].map(inWalk).toList()
+        ..sort((Offset a, Offset b) =>
+            (a - at).distance.compareTo((b - at).distance));
+      at = out.firstWhere((Offset o) => !r.contains(o), orElse: () => at);
+    }
+    return free(at) ? at : p;
+  }
 
   /// Масштаб и сдвиг фона в сцене: px фона → px сцены.
   final double k;
@@ -531,10 +600,13 @@ class RoomGeometry {
   String? nearest(Offset at) {
     // Расстояние — до места у предмета (низ по центру), а не до его
     // прямоугольника: зона кровати в арте широкая и накрывала дверь рядом.
+    // Место у предмета внутри мебели ([blocked], у кровати — её низ) ногам
+    // недоступно: тогда — ближайшее свободное к нему ([place]).
     String? best;
     double bestD = unit * 0.18;
     for (final MapEntry<String, Rect> e in objects.entries) {
-      final double d = (e.value.bottomCenter - at).distance;
+      final Offset b = e.value.bottomCenter;
+      final double d = ((free(b) ? b : place(b)) - at).distance;
       if (d <= bestD) {
         bestD = d;
         best = e.key;
@@ -549,10 +621,12 @@ class RoomGeometry {
       other.walk == walk &&
       other.feet == feet &&
       other.unit == unit &&
+      listEquals(other.blocked, blocked) &&
       mapEquals(other.objects, objects);
 
   @override
-  int get hashCode => Object.hash(walk, feet, unit, objects.length);
+  int get hashCode =>
+      Object.hash(walk, feet, unit, objects.length, blocked.length);
 }
 
 /// Всё, что комнате нужно прочитать из бандла, одним ожиданием.
@@ -1040,7 +1114,26 @@ class RoomScene extends StatelessWidget {
                 (layoutWalk != null || (finniNear ?? focus) == 'door')
             ? nearRect.bottom.clamp(walkArea.top, walkArea.bottom).toDouble()
             : home.dy;
-        final Offset stand = Offset(finniX, standY);
+        // Мебель на полу (общая раскладка) — ноги в неё не заходят ни
+        // джойстиком, ни у предмета.
+        // Места мебели есть только у общей раскладки ([RoomSlots.furniture]).
+        final List<Rect> blocked = <Rect>[
+          for (final String id in <String>[
+            'bed',
+            'bedside_cabinet',
+            'fridge',
+            'desk_chair',
+          ])
+            if (slots.furniture[id] case final Rect r)
+              RoomGeometry.footprint(r, sh),
+        ];
+        final Offset stand = RoomGeometry(
+          walk: walkArea,
+          objects: const <String, Rect>{},
+          feet: Offset.zero,
+          unit: sh,
+          blocked: blocked,
+        ).place(Offset(finniX, standY));
         final Duration walk = context.motion(
           walkTime ??
               Duration(
@@ -1066,6 +1159,7 @@ class RoomScene extends StatelessWidget {
           unit: sh,
           k: k,
           origin: Offset(left, top),
+          blocked: blocked,
         );
         if (onGeometry != null) {
           WidgetsBinding.instance.addPostFrameCallback(
@@ -1631,6 +1725,7 @@ class RoomScene extends StatelessWidget {
                               unit: geometry.unit,
                               k: geometry.k,
                               origin: geometry.origin.translate(x, 0),
+                              blocked: geometry.blocked,
                             ),
                           ),
                   child: SizedBox(width: rw, height: h, child: world),
