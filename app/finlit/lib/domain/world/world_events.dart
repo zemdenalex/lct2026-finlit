@@ -134,9 +134,11 @@ class EventEffects {
     this.lossSavingsX = 0,
   });
 
-  /// Потеря «сколько есть» (мошенники, 18.10): до доли карманных из «Хочу»
-  /// и свободных монет ([lossX]) или из копилки ([lossSavingsX]). Вариант
-  /// не блокируется нехваткой — нет монет, нечего и терять.
+  /// Потеря (мошенники, 18.10): доля всех монет, что **лежат** («Нужно»,
+  /// «Хочу», свободные — [lossX], `loss_wallet_share`; берётся из «Хочу»,
+  /// затем свободных, затем «Нужно»), или доля копилки
+  /// ([lossSavingsX], `loss_savings_share`), до монеты. Вариант не
+  /// блокируется нехваткой: нет монет — нечего и терять.
   final double lossX;
   final double lossSavingsX;
 
@@ -183,8 +185,8 @@ class EventEffects {
     'shift',
     'recurring',
     'simulation',
-    'loss_pocket_x',
-    'loss_savings_pocket_x',
+    'loss_wallet_share',
+    'loss_savings_share',
   };
 
   static const Set<String> _knownRecurring = <String>{
@@ -236,12 +238,12 @@ class EventEffects {
       recurring: r,
       recurringWeeks: weeks,
       simulation: m['simulation'] == null ? null : _str(m, 'simulation', path),
-      lossX: _loss(m, 'loss_pocket_x', path),
-      lossSavingsX: _loss(m, 'loss_savings_pocket_x', path),
+      lossX: _loss(m, 'loss_wallet_share', path),
+      lossSavingsX: _loss(m, 'loss_savings_share', path),
     );
   }
 
-  /// Доля потери: от 0 до 1 (больше карманных не теряется).
+  /// Доля потери: от 0 до 1 (больше, чем лежит, не теряется).
   static double _loss(Map<String, Object?> m, String key, String path) {
     final double v = _optNum(m, key, path) ?? 0;
     if (v < 0 || v > 1) {

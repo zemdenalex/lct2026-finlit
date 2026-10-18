@@ -96,8 +96,8 @@ void main() {
           reason: '$id: «спросить взрослого»');
       final List<Map<String, Object?>> fooled = opts.where((o) {
         final Map<String, Object?> fx = _fx(o);
-        return _n(fx, 'loss_pocket_x') > 0 ||
-            _n(fx, 'loss_savings_pocket_x') > 0;
+        return _n(fx, 'loss_wallet_share') > 0 ||
+            _n(fx, 'loss_savings_share') > 0;
       }).toList();
       expect(fooled, hasLength(1), reason: '$id: поддаться — один вариант');
       expect(_n(_fx(fooled.single), 'happiness'), lessThan(0));
@@ -126,19 +126,25 @@ void main() {
     final int mood = w.snapshot.happiness;
     ok(w.resolveEvent('tell_code'));
     expect(w.snapshot.available, lessThan(coins), reason: 'монеты пропали');
+    // Ощутимо: около трети всех монет («Нужно», «Хочу», свободные).
+    expect(coins - w.snapshot.available, greaterThanOrEqualTo(coins * 0.25));
+    expect(coins - w.snapshot.available, lessThanOrEqualTo(coins * 0.35));
     expect(w.snapshot.happiness, lessThan(mood));
   });
 
-  test('монет нет — вариант доступен, терять нечего', () {
+  test('«Хочу» пустое — вариант доступен, монеты уходят из «Нужно»', () {
     final WorldGame w = contentDayWorld();
     expect(_firstShown(w, 'scam_sms_code', keepWant: false), isNotNull);
     expect(w.snapshot.want + w.snapshot.free, 0);
+    final int need = w.snapshot.need;
     final PendingEventChoice tell = w.pendingEvent!.choices
         .singleWhere((PendingEventChoice c) => c.id == 'tell_code');
     expect(tell.available, isTrue, reason: 'нехватка не блокирует');
     final int mood = w.snapshot.happiness;
     ok(w.resolveEvent('tell_code'));
     expect(w.snapshot.want + w.snapshot.free, 0);
+    expect(w.snapshot.need, lessThan(need), reason: 'забрали из «Нужно»');
+    expect(w.snapshot.need, greaterThanOrEqualTo(0));
     expect(w.snapshot.happiness, lessThan(mood));
   });
 
@@ -172,13 +178,13 @@ void main() {
     for (final double bad in <double>[-0.1, 1.5]) {
       expect(
           () => EventEffects.fromJson(
-              <String, Object?>{'loss_pocket_x': bad}, 'events[0]'),
+              <String, Object?>{'loss_wallet_share': bad}, 'events[0]'),
           throwsFormatException,
           reason: '$bad');
     }
     expect(
         EventEffects.fromJson(
-                <String, Object?>{'loss_savings_pocket_x': 0.25}, 'e')
+                <String, Object?>{'loss_savings_share': 0.25}, 'e')
             .lossSavingsX,
         0.25);
   });
