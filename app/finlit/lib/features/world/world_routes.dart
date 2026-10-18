@@ -52,6 +52,10 @@ abstract final class WorldRoutes {
   /// «Взрослым», после него — [demo].
   static const String demoGate = '/w/demo-gate';
 
+  /// Барьер перед «Начать игру заново» в «Настройках» (ТЗ §3.5.5): тот же
+  /// пример; верный ответ закрывает экран с `true`, затем — подтверждение.
+  static const String resetGate = '/w/reset-gate';
+
   /// Звук и анимации (ТЗ 3.6.7) — открывается из комнаты без барьера.
   static const String settings = '/w/settings'; // S15
 
@@ -90,6 +94,8 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.demoGate: (_) => const WorldTheme(
       child: WorldAdultScreen(
           title: 'Режим проверки', afterUnlock: WorldRoutes.demo)),
+  WorldRoutes.resetGate: (_) => const WorldTheme(
+      child: WorldAdultScreen(title: 'Начать игру заново', popOnUnlock: true)),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
   WorldRoutes.glossary: (BuildContext context) => WorldTheme(
           child: GlossaryScreen(allOpen: true, learned: <String>{

@@ -14,6 +14,18 @@ import '../world_state.dart';
 /// «Настройках». У FakeWorld (без файлов) — как раньше.
 bool adultSectionOn(World w) => w is! WorldGame || w.config.adultSection;
 
+/// «Начать игру заново» из «Настроек» (ТЗ §3.5.5): сначала тот же пример
+/// на умножение, что у «Режима проверки» ([WorldRoutes.resetGate]), потом
+/// [confirmWorldReset]. Назад или неверный ответ — ничего не стирается.
+Future<void> gatedWorldReset(BuildContext context) async {
+  // Маршруты из таблицы — MaterialPageRoute<dynamic>: `pushNamed<bool>`
+  // упал бы на приведении типа, поэтому результат сверяется с true.
+  final Object? passed =
+      await Navigator.of(context).pushNamed(WorldRoutes.resetGate);
+  if (passed != true || !context.mounted) return;
+  await confirmWorldReset(context);
+}
+
 /// «Начать игру заново» с подтверждением: стереть всё и начать со
 /// знакомства. Один диалог для «Взрослым» и «Настроек».
 Future<void> confirmWorldReset(BuildContext context) async {

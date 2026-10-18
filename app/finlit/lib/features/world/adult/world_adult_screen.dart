@@ -39,7 +39,11 @@ import '../../../core/world_theme.dart';
 /// Показано то, что есть.
 class WorldAdultScreen extends StatefulWidget {
   const WorldAdultScreen(
-      {super.key, this.random, this.title = 'Взрослым', this.afterUnlock});
+      {super.key,
+      this.random,
+      this.title = 'Взрослым',
+      this.afterUnlock,
+      this.popOnUnlock = false});
 
   /// Для тестов — предсказуемый пример.
   final Random? random;
@@ -50,6 +54,11 @@ class WorldAdultScreen extends StatefulWidget {
   /// Куда после верного ответа вместо раздела (DEN-27: режим проверки из
   /// «Настроек» за тем же примером); null — сам раздел.
   final String? afterUnlock;
+
+  /// Только барьер: верный ответ закрывает экран с `true` (ТЗ §3.5.5 —
+  /// «Начать игру заново» в «Настройках» за тем же примером); раздел не
+  /// открывается.
+  final bool popOnUnlock;
 
   static const Key questionKey = ValueKey<String>('adult:question');
   static const Key answerKey = ValueKey<String>('adult:answer');
@@ -129,11 +138,17 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
 
   Future<void> _tryUnlock() async {
     if (int.tryParse(_answer.text.trim()) == _left * _right) {
-      WorldDemoSession.adultOpened = true;
+      if (widget.popOnUnlock) {
+        Navigator.of(context).pop(true);
+        return;
+      }
       if (widget.afterUnlock case final String route) {
         await Navigator.of(context).pushReplacementNamed(route);
         return;
       }
+      // Чек-лист «Проверки», шаг 12: отмечается, только когда открыт сам
+      // раздел S14, а не барьер перед режимом проверки или сбросом.
+      WorldDemoSession.adultOpened = true;
       setState(() {
         _unlocked = true;
         _wrong = false;
