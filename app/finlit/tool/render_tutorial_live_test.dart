@@ -27,14 +27,19 @@ void main() {
     'port': Size(360, 640),
     'land': Size(640, 360),
     'tab': Size(800, 1280),
+    'tab768': Size(768, 1024),
   };
+  // Шрифт системы: SCALE=1.3 — кадры крупного шрифта (имя с «-1.3»).
+  final double scale =
+      double.tryParse(Platform.environment['SCALE'] ?? '') ?? 1;
   for (final TutorialLook look in <TutorialLook>[
     TutorialLook.spotlight,
     TutorialLook.dialog,
     TutorialLook.hints,
   ]) {
     for (final MapEntry<String, Size> sz in sizes.entries) {
-      final String base = '${look.name}-${sz.key}';
+      final String base =
+          '${look.name}-${sz.key}${scale == 1 ? '' : '-$scale'}';
       if (only.isNotEmpty && !base.contains(only)) continue;
       testWidgets(base, (WidgetTester tester) async {
         final WorldGame w = contentDayWorld(
@@ -52,14 +57,16 @@ void main() {
                   key: shot,
                   child: TutorialGate(look: look, child: const RoomScreen())),
               world: w,
-              size: sz.value * 2);
+              size: sz.value * 2,
+              textScale: scale);
           tester.view.devicePixelRatio = 2;
           for (int i = 0; i < 10; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 40));
             await tester.pump(const Duration(milliseconds: 50));
           }
           for (int i = 0; i < tutorialSteps.length; i++) {
-            for (int j = 0; j < 4; j++) {
+            // Камера едет к предмету шага (дверь) — дождаться.
+            for (int j = 0; j < 15; j++) {
               await Future<void>.delayed(const Duration(milliseconds: 30));
               await tester.pump(const Duration(milliseconds: 30));
             }

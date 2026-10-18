@@ -4,6 +4,7 @@ import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/tutorial/tutorial_gate.dart';
 import 'package:finlit/features/world/tutorial/tutorial_steps.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -94,6 +95,15 @@ void main() {
               reason: '${st.id}: карточка $c не влезла');
           expect(next.hitTestable(), findsOneWidget,
               reason: '${st.id}: «Дальше» не нажать');
+          // «Пропустить» целиком: на 360 dp ×1,3 резалось до «Пропустит».
+          expect(
+              tester
+                  .renderObject<RenderParagraph>(find.descendant(
+                      of: find.byKey(const ValueKey<String>('tutorial:skip')),
+                      matching: find.byType(RichText)))
+                  .didExceedMaxLines,
+              isFalse,
+              reason: '${st.id}: «Пропустить» обрезано');
           final String text = <String>[
             for (final Element e in find
                 .descendant(of: card, matching: find.byType(RichText))

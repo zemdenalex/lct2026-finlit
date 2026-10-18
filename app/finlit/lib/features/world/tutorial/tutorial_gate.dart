@@ -270,8 +270,14 @@ class _Buttons extends StatelessWidget {
                 style: TextButton.styleFrom(
                     minimumSize: const Size(0, TapSize.min),
                     padding: const EdgeInsets.symmetric(horizontal: Gap.xs)),
-                child: const Text('Пропустить',
-                    maxLines: 1, style: TextStyle(color: WorldColors.textSoft)),
+                // На 360 dp при шрифте ×1,3 «Пропустить» резалось до
+                // «Пропустит» — ужимается целиком, а не режется.
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Пропустить',
+                      maxLines: 1,
+                      style: TextStyle(color: WorldColors.textSoft)),
+                ),
               ),
             ),
             const SizedBox(width: Gap.sm),
@@ -282,7 +288,10 @@ class _Buttons extends StatelessWidget {
                 style: FilledButton.styleFrom(
                     minimumSize: const Size(0, TapSize.min),
                     padding: const EdgeInsets.symmetric(horizontal: Gap.sm)),
-                child: Text(beat.last ? 'Играть' : 'Дальше', maxLines: 1),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(beat.last ? 'Играть' : 'Дальше', maxLines: 1),
+                ),
               ),
             ),
           ],
