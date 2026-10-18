@@ -1539,6 +1539,15 @@ abstract class World {
   /// журнал не пополняется. Сброс игры снимает эффект вместе с журналом.
   WorldResult demoUnlockAllJobs();
 
+  /// Демо «Открыть город» (pm 18.10, «Режим проверки»): переезд в жильё
+  /// города без монет и очки роста до порога города одной записью
+  /// `demo.openCity`, затем `stage.changed`. Уже в городе — отказ
+  /// `demo.city.done`. Сброс игры стирает вместе с журналом.
+  WorldResult demoOpenCity();
+
+  /// Демо «Дать монеты»: +[amount] свободных монет записью `demo.coins`.
+  WorldResult demoGiveCoins(int amount);
+
   /// Все события мира по порядку конфига (`events.json → events[]`) — список
   /// демо «Показать событие»: id и заголовок.
   List<({String id, String title})> get demoEvents;

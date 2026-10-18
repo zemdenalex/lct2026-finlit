@@ -656,6 +656,59 @@ class WorldGame implements World {
     );
   }
 
+  /// Жильё города (стадия [WorldStage.town]) из конфига, если есть.
+  WorldHome? get _cityHome {
+    for (final WorldHome h in config.homes) {
+      if (h.stage == WorldStage.town) return h;
+    }
+    return null;
+  }
+
+  @override
+  WorldResult demoOpenCity() {
+    final WorldHome? home = _cityHome;
+    if (home == null) {
+      return const WorldResult.refused('demo.city.none', 'Города в мире нет.');
+    }
+    if (_state.stage.index >= WorldStage.town.index) {
+      return const WorldResult.refused(
+          'demo.city.done', 'Финни уже живёт в городе или дальше.');
+    }
+    final int need = config.stageMinPoints.length > WorldStage.town.index
+        ? config.stageMinPoints[WorldStage.town.index]
+        : 0;
+    final int add = need > _state.growthPoints ? need - _state.growthPoints : 0;
+    final WorldStage before = _state.stage;
+    _write(WorldDemoKind.openCity, 'demo.city',
+        args: <String, Object?>{'homeId': home.id, 'points': add});
+    if (_state.stage != before) {
+      _write(WorldLedgerKind.stageChanged, 'stage.changed',
+          args: <String, Object?>{'stage': _state.stage.name});
+    }
+    return WorldResult(
+      ok: true,
+      reasonCode: 'demo.city',
+      reason: '$_hero переехал в город: ${home.title}, без монет. Аренда — '
+          '${home.weeklyCost} в неделю.',
+      nextStep: 'Город (S5)',
+    );
+  }
+
+  @override
+  WorldResult demoGiveCoins(int amount) {
+    if (amount <= 0) {
+      return const WorldResult.refused('demo.coins.zero', 'Нечего давать.');
+    }
+    _write(WorldDemoKind.coins, 'demo.coins',
+        free: amount, args: <String, Object?>{'amount': amount});
+    return WorldResult(
+      ok: true,
+      reasonCode: 'demo.coins',
+      reason: 'Демо: +$amount свободных монет.',
+      coins: amount,
+    );
+  }
+
   @override
   List<({String id, String title})> get demoEvents =>
       <({String id, String title})>[

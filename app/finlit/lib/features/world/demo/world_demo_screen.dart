@@ -122,6 +122,16 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     setState(() => _last = r);
   }
 
+  void _openCity() {
+    final WorldResult r = _state.act((World w) => w.demoOpenCity());
+    setState(() => _last = r);
+  }
+
+  void _coins(int n) {
+    final WorldResult r = _state.act((World w) => w.demoGiveCoins(n));
+    setState(() => _last = r);
+  }
+
   /// Список всех событий → выбранное становится событием недели → S10.
   Future<void> _pickEvent() async {
     final List<({String id, String title})> all = _state.world.demoEvents;
@@ -240,6 +250,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final World w = st.world;
     final PendingEvent? event = w.pendingEvent;
     final bool engine = w is WorldGame;
+    final bool inCity = s.stage.index >= WorldStage.town.index;
     final Set<String>? kinds = w is WorldGame
         ? w.journal.map((WorldEntry e) => e.kind.name).toSet()
         : null;
@@ -336,6 +347,24 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
                     'и 😊 не меняются, покупок нет.',
             onPressed: w.allJobsUnlocked ? null : _unlockJobs,
           ),
+          _Action(
+            id: 'city',
+            icon: Icons.location_city_rounded,
+            title: inCity ? 'Финни уже в городе' : 'Открыть город',
+            text: inCity
+                ? 'Переезд уже был. Снимет только «Начать игру заново».'
+                : 'Переезд в город без монет: стадия, город и аренда — как '
+                    'после покупки жилья.',
+            onPressed: inCity || !engine ? null : _openCity,
+          ),
+          for (final int n in const <int>[1000, 5000])
+            _Action(
+              id: 'coins$n',
+              icon: Icons.savings_rounded,
+              title: 'Дать $n монет',
+              text: 'Свободные монеты сразу, запись в журнале.',
+              onPressed: engine ? () => _coins(n) : null,
+            ),
           _Action(
             id: 'events',
             icon: Icons.priority_high_rounded,
