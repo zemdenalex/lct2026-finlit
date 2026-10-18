@@ -77,12 +77,13 @@ int _progress(WorldGame w, String id) => w.snapshot.achievements
     .progress;
 
 void main() {
-  test('сборка: флаг выключен; с флагом — не меньше 16 наград, id разные',
+  test(
+      'сборка: флаг включён (DEN-6 A); с флагом — не меньше 16 наград, id разные',
       () async {
     final Map<String, Object?> e =
         jsonDecode(File('assets/content/world/economy.json').readAsStringSync())
             as Map<String, Object?>;
-    expect(e['achievements_days'], isFalse);
+    expect(e['achievements_days'], isTrue);
     final WorldGame off = await _world(on: false);
     expect(off.config.achievements, hasLength(12));
     final WorldGame on = await _world();

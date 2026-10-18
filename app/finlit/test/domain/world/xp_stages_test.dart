@@ -87,8 +87,8 @@ void main() {
     expect(m.first, 0);
     expect(m[1], greaterThan(m[0]));
     expect(m[2], greaterThan(m[1]));
-    expect((_eco()['day_cycle']! as Map<String, Object?>)['xp_stages'], isFalse,
-        reason: 'в сборке флаг выключен');
+    expect((_eco()['day_cycle']! as Map<String, Object?>)['xp_stages'], isTrue,
+        reason: 'в сборке флаг включён (DEN-35 B, Денис 18.10)');
   });
 
   test('одна хорошая смена в день: ступень 3 не позже 6-го дня, не в 1-й',
