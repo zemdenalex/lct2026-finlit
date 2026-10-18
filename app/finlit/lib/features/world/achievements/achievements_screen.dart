@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/world_game.dart';
 import '../home/world_hud.dart';
@@ -27,6 +28,15 @@ class AchievementsScreen extends StatelessWidget {
   static String conditionLine(AchievementView v) => switch (v.status) {
         AchievementStatus.earned => v.def.hint,
         _ => '${v.def.hint} · ${v.progress} из ${v.target}',
+      };
+
+  /// Что даёт награда (DEN-32): бафф словами; без баффа — null.
+  static String? effectLine(AchievementEffect? e) => switch (e) {
+        MoodBuff(:final int happiness, :final int days) =>
+          'Даёт +$happiness 😊 на $days ${Phrases.dayWord(days)}',
+        EnergyMaxBuff(:final double value) =>
+          'Даёт +${energyShown(value)} ⚡ к запасу сил навсегда',
+        null => null,
       };
 
   /// Строка про выдачу; у невыданной награды её нет.
@@ -103,6 +113,7 @@ class _AchievementTile extends StatelessWidget {
     final AchievementView v = view;
     final bool got = v.status == AchievementStatus.earned;
     final String? when = AchievementsScreen.earnedLine(v);
+    final String? effect = AchievementsScreen.effectLine(v.def.effect);
     return Semantics(
       container: true,
       child: Container(
@@ -132,6 +143,14 @@ class _AchievementTile extends StatelessWidget {
               AchievementsScreen.conditionLine(v),
               style: const TextStyle(fontSize: 16, color: WorldColors.textSoft),
             ),
+            if (effect != null) ...<Widget>[
+              const SizedBox(height: Gap.xs),
+              PicText(
+                key: ValueKey<String>('achievements:effect:${v.def.id}'),
+                effect,
+                style: const TextStyle(fontSize: 16, color: WorldColors.text),
+              ),
+            ],
             if (when != null) ...<Widget>[
               const SizedBox(height: Gap.xs),
               Text(

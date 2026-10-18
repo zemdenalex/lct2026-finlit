@@ -226,4 +226,58 @@ void main() {
       expect(find.byType(HistoryScreen), findsOneWidget);
     });
   });
+
+  // DEN-32: награда с баффом говорит, что даёт; без баффа строки нет.
+  // Уронит: строка не показана, бафф назван не тем числом или днём.
+  group('что даёт награда', () {
+    test('строки баффов', () {
+      expect(
+          AchievementsScreen.effectLine(const MoodBuff(happiness: 3, days: 3)),
+          'Даёт +3 😊 на 3 дня');
+      expect(
+          AchievementsScreen.effectLine(const MoodBuff(happiness: 2, days: 1)),
+          'Даёт +2 😊 на 1 день');
+      expect(AchievementsScreen.effectLine(const EnergyMaxBuff(value: 1)),
+          'Даёт +1 ⚡ к запасу сил навсегда');
+      expect(AchievementsScreen.effectLine(null), isNull);
+    });
+
+    for (final Size size in const <Size>[Size(360, 640), Size(640, 360)]) {
+      testWidgets(
+          'экран: строка у наград с баффом, шрифт 1,3 · '
+          '${size.width.toInt()}×${size.height.toInt()}',
+          (WidgetTester tester) async {
+        final WorldConfig c =
+            (await tester.runAsync(() => loadWorldConfig((String p) async {
+                  final String s = await File(p).readAsString();
+                  if (!p.endsWith('economy.json')) return s;
+                  final Map<String, Object?> e =
+                      jsonDecode(s) as Map<String, Object?>;
+                  e['achievements_days'] = true;
+                  return jsonEncode(e);
+                })))!;
+        final WorldGame w = WorldGame(config: c);
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+        await pumpWorldScreen(tester, const AchievementsScreen(),
+            world: w, size: size, textScale: 1.3);
+        expect(tester.takeException(), isNull);
+        final AchievementDef days7 =
+            c.achievements.singleWhere((AchievementDef d) => d.id == 'days_7');
+        final Finder line =
+            find.byKey(const ValueKey<String>('achievements:effect:days_7'));
+        await tester.scrollUntilVisible(line, 200,
+            scrollable: find.descendant(
+                of: find.byKey(const ValueKey<String>('achievements:list')),
+                matching: find.byType(Scrollable)));
+        expect(line, findsOneWidget);
+        expect(AchievementsScreen.effectLine(days7.effect), contains('⚡'));
+        expect(
+            find.byKey(
+                const ValueKey<String>('achievements:effect:first_shift')),
+            findsNothing,
+            reason: 'у наград без баффа строки нет');
+      });
+    }
+  });
 }

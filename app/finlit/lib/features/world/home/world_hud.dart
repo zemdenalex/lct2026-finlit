@@ -43,7 +43,7 @@ class WorldHud extends StatelessWidget {
   /// Верх шкалы ⚡ этого мира: в неделе из 7 дней — 20 (economy.json,
   /// `day_cycle.energy_max`), в недельном режиме — 14.
   static double energyMaxOf(World? w) =>
-      w is WorldGame ? w.config.energyMax : energyMax;
+      w is WorldGame ? w.energyMaxNow : energyMax;
 
   /// То же по миру над экраном (без мира — [energyMax]).
   static double energyMaxIn(BuildContext context) =>

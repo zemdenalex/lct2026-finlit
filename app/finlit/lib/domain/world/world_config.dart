@@ -287,8 +287,10 @@ class SleepRule {
   final double cap;
   final double fraction;
 
-  /// ⚡ после сна при [before] до сна.
-  double after(double before) {
+  /// ⚡ после сна при [before] до сна. [capBonus] — постоянный бафф наград
+  /// (DEN-32): потолок сна выше на столько же, как и предел ⚡.
+  double after(double before, {double capBonus = 0}) {
+    final double cap = this.cap + capBonus;
     final double x = before.clamp(0, cap).toDouble();
     // Без ε: при долях 0,1…0,35 и шаге ⚡ 0,5 произведение не выходит
     // «чуть больше целого» (проверено перебором), ⌈⌉ точен.
@@ -1150,22 +1152,22 @@ class WorldConfig {
     WorldItem(
         id: 'skin_cabinet__19a',
         title: 'Тумбочка простая',
-        price: 50,
+        price: 100,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_cabinet__19b',
         title: 'Тумбочка простая',
-        price: 50,
+        price: 100,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_cabinet__19v',
         title: 'Тумбочка простая',
-        price: 50,
+        price: 100,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_cabinet__19g',
         title: 'Тумбочка простая',
-        price: 50,
+        price: 100,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_cabinet__20a',
@@ -1290,22 +1292,22 @@ class WorldConfig {
     WorldItem(
         id: 'skin_bed__6a',
         title: 'Кровать городская мягкая',
-        price: 2500,
+        price: 4500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__6b',
         title: 'Кровать городская мягкая',
-        price: 2500,
+        price: 4500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__6v',
         title: 'Кровать городская мягкая',
-        price: 2500,
+        price: 4500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__6g',
         title: 'Кровать городская мягкая',
-        price: 2500,
+        price: 4500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__7a',
@@ -1330,22 +1332,22 @@ class WorldConfig {
     WorldItem(
         id: 'skin_bed__8a',
         title: 'Кровать московская с полкой',
-        price: 2400,
+        price: 4000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__8b',
         title: 'Кровать московская с полкой',
-        price: 2400,
+        price: 4000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__8v',
         title: 'Кровать московская с полкой',
-        price: 2400,
+        price: 4000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_bed__8g',
         title: 'Кровать московская с полкой',
-        price: 2400,
+        price: 4000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__10a',
@@ -1430,22 +1432,22 @@ class WorldConfig {
     WorldItem(
         id: 'skin_desk__15a',
         title: 'Стол городской угловой',
-        price: 2000,
+        price: 3500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__15b',
         title: 'Стол городской угловой',
-        price: 2000,
+        price: 3500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__15v',
         title: 'Стол городской угловой',
-        price: 2000,
+        price: 3500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__15g',
         title: 'Стол городской угловой',
-        price: 2000,
+        price: 3500,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__17a',
@@ -1470,22 +1472,22 @@ class WorldConfig {
     WorldItem(
         id: 'skin_desk__18a',
         title: 'Стол московский угловой',
-        price: 3000,
+        price: 5000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__18b',
         title: 'Стол московский угловой',
-        price: 3000,
+        price: 5000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__18v',
         title: 'Стол московский угловой',
-        price: 3000,
+        price: 5000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'skin_desk__18g',
         title: 'Стол московский угловой',
-        price: 3000,
+        price: 5000,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_rug__31a',
@@ -1525,22 +1527,22 @@ class WorldConfig {
     WorldItem(
         id: 'decor_globe__34a',
         title: 'Глобус простой',
-        price: 80,
+        price: 130,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34b',
         title: 'Глобус простой',
-        price: 80,
+        price: 130,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34v',
         title: 'Глобус простой',
-        price: 80,
+        price: 130,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__34g',
         title: 'Глобус простой',
-        price: 80,
+        price: 130,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_globe__35a',
@@ -1585,17 +1587,17 @@ class WorldConfig {
     WorldItem(
         id: 'decor_books__37b',
         title: 'Книги с чашкой',
-        price: 60,
+        price: 110,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_books__37v',
         title: 'Книги с чашкой',
-        price: 60,
+        price: 110,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_books__37g',
         title: 'Книги с чашкой',
-        price: 60,
+        price: 110,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_books__38a',
@@ -1620,17 +1622,17 @@ class WorldConfig {
     WorldItem(
         id: 'decor_bear__40a',
         title: 'Мишка',
-        price: 70,
+        price: 120,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_bear__40b',
         title: 'Мишка',
-        price: 70,
+        price: 120,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_bear__40g',
         title: 'Мишка',
-        price: 70,
+        price: 120,
         happinessByWeek: <int>[3]),
     WorldItem(
         id: 'decor_bear__41a',

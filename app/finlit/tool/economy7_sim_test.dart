@@ -49,7 +49,8 @@ String _economy([String? profile]) {
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
   final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
   final String? live = Platform.environment['SIM_MOOD_LIVE'];
-  if (p == null && dog == null && !daily && live == null) {
+  final bool ach = Platform.environment['SIM_ACH_DAYS'] == '1';
+  if (p == null && dog == null && !daily && !ach && live == null) {
     return _read('economy.json');
   }
   final Map<String, Object?> e = _economyRaw();
@@ -69,6 +70,8 @@ String _economy([String? profile]) {
       'mood_pay_live': live == '1',
     };
   }
+  // SIM_ACH_DAYS=1 — награды дней с баффами (C7 + DEN-32) поверх файла.
+  if (ach) e['achievements_days'] = true;
   return jsonEncode(e);
 }
 
@@ -271,6 +274,9 @@ class Stats {
   int choicePay = 0;
   int moodEnergyPlus = 0;
   int moodEnergyMinus = 0;
+  // DEN-32: пик ⚡ за игру и предел ⚡ в конце (с баффом наград).
+  double energyPeak = 0;
+  double energyMaxEnd = 0;
 
   /// Всё, из чего считается сводка, — чтобы порции склеивались точно
   /// (медиану из медиан не получить).
@@ -306,6 +312,8 @@ class Stats {
         'choicePay': choicePay,
         'moodEnergyPlus': moodEnergyPlus,
         'moodEnergyMinus': moodEnergyMinus,
+        'energyPeak': energyPeak,
+        'energyMaxEnd': energyMaxEnd,
       };
 
   void addRaw(Map<String, Object?> r) {
@@ -345,6 +353,10 @@ class Stats {
     choicePay += i('choicePay');
     moodEnergyPlus += (r['moodEnergyPlus'] as num?)?.toInt() ?? 0;
     moodEnergyMinus += (r['moodEnergyMinus'] as num?)?.toInt() ?? 0;
+    energyPeak =
+        math.max(energyPeak, (r['energyPeak'] as num? ?? 0).toDouble());
+    energyMaxEnd =
+        math.max(energyMaxEnd, (r['energyMaxEnd'] as num? ?? 0).toDouble());
   }
 
   static Object? _median(List<int?> xs) {
@@ -389,6 +401,8 @@ class Stats {
         'mood_energy_plus_share': shifts == 0 ? 0 : _r(moodEnergyPlus / shifts),
         'mood_energy_minus_share':
             shifts == 0 ? 0 : _r(moodEnergyMinus / shifts),
+        'energy_peak': energyPeak,
+        'energy_max_end': energyMaxEnd,
         'days_to_fish_400': _median(daysFish),
         'days_to_dog': _median(daysDog),
         'days_to_xp_stage2': _median(daysXp2),
@@ -541,6 +555,15 @@ WorldGame runStrategy(
     st.moodEnergyPlus += w.moodEnergyPlus;
     st.moodEnergyMinus += w.moodEnergyMinus;
   }
+  // DEN-32: ⚡ по журналу ни разу не выше предела (с баффом — 21, не больше).
+  double run = 0;
+  for (final WorldEntry e in w.journal) {
+    run += e.energy;
+    st.energyPeak = math.max(st.energyPeak, run);
+  }
+  expect(st.energyPeak, lessThanOrEqualTo(w.energyMaxNow + 1e-6));
+  expect(w.energyMaxNow, lessThanOrEqualTo(w.config.energyMax + 1));
+  st.energyMaxEnd = math.max(st.energyMaxEnd, w.energyMaxNow);
   for (final WorldEntry e in w.journal) {
     if (e.kind == WorldLedgerKind.jobPayout) {
       st.shiftIncome += e.free;

@@ -1858,6 +1858,29 @@ List<AchievementDef> _achievements(_Node? n) {
             (throw FormatException(
                 'achievements: метрика ${a['metric'].string} не известна')),
         target: a['target'].integer,
+        effect: _achievementEffect(a.opt('effect')),
       ),
   ];
+}
+
+/// `effect` награды (DEN-32): `{"type": "mood", "happiness": 3, "days": 3}`
+/// или `{"type": "energy_max", "value": 1}`. Границы — чтобы опечатка в
+/// файле не сломала баланс: 😊 1–10, дней 1–7, ⚡ 1–3.
+AchievementEffect? _achievementEffect(_Node? n) {
+  if (n == null) return null;
+  switch (n['type'].string) {
+    case 'mood':
+      final int h = n['happiness'].integer;
+      final int d = n['days'].integer;
+      if (h < 1 || h > 10 || d < 1 || d > 7) {
+        n.fail('effect mood: happiness 1–10, days 1–7');
+      }
+      return MoodBuff(happiness: h, days: d);
+    case 'energy_max':
+      final double v = n['value'].number;
+      if (v < 1 || v > 3) n.fail('effect energy_max: value 1–3');
+      return EnergyMaxBuff(value: v);
+    default:
+      n.fail('effect: type mood | energy_max');
+  }
 }

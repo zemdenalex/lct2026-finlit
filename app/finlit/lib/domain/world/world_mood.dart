@@ -74,6 +74,8 @@ MoodReason moodReasonFor({
       'event.buy' =>
         const MoodReason('mood.new_thing', 'Обновка — настроение лучше.'),
       'pet.tap' => const MoodReason('mood.pet', 'Питомец рядом — веселее.'),
+      'achievement.earned' =>
+        const MoodReason('mood.award', 'Новая награда — радостно!'),
       'finni.pet' =>
         const MoodReason('mood.petted', 'Погладили — как приятно!'),
       'meal.eaten' => up

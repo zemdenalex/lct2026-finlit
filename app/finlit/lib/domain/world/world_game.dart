@@ -147,7 +147,10 @@ class WorldGame implements World {
     for (final AchievementDef d in config.achievements) {
       if (_state.achievementsEarned.containsKey(d.id)) continue;
       if (_state.achievementProgress(d.metric) < d.target) continue;
+      final AchievementEffect? fx = d.effect;
       _write(WorldLedgerKind.achievementEarned, 'achievement.earned',
+          // DEN-32: временный бафф радует сразу.
+          happiness: fx is MoodBuff ? _happinessDelta(fx.happiness) : 0,
           args: <String, Object?>{
             'id': d.id,
             'title': d.title,
@@ -157,6 +160,9 @@ class WorldGame implements World {
           });
     }
   }
+
+  /// Предел ⚡ сейчас: из конфига плюс постоянные баффы наград (DEN-32).
+  double get energyMaxNow => config.energyMax + _state.energyMaxBonus;
 
   /// Изменение 😊, которое реально случится с учётом границ 0–100.
   int _happinessDelta(int raw) =>
@@ -198,7 +204,9 @@ class WorldGame implements World {
     // Сон по таблице (DEN-26) — от ⚡ до сна; иначе «до уровня» + перенос.
     // Сытость, голод и бонус жилья — поверх сна в обоих случаях.
     double e = rule != null
-        ? rule.after(math.max(0.0, _state.energy)) + home
+        ? rule.after(math.max(0.0, _state.energy),
+                capBonus: _state.energyMaxBonus) +
+            home
         : dc.sleepLevel +
             math.min(math.max(0.0, _state.energy), dc.carryMax) +
             home;
@@ -209,13 +217,17 @@ class WorldGame implements World {
       e -= dc.hungryMalus;
       dh = _happinessDelta(dc.hungryHappiness);
     }
-    e = roundEnergy(math.max(0.0, math.min(config.energyMax, e)));
+    e = roundEnergy(math.max(0.0, math.min(energyMaxNow, e)));
     // Настроение не копится (DEN-18): за ночь — часть пути к нейтральному.
     if (dc.moodRevert > 0) {
       final int h = _state.happiness + dh;
       final int back = ((config.happinessNeutral - h) * dc.moodRevert).round();
       dh = _happinessDelta(dh + back);
     }
+    // DEN-32: временные баффы наград — после ночного возврата, чтобы он их
+    // не съел.
+    final int buff = _state.moodBuffMorning;
+    if (buff != 0) dh = _happinessDelta(dh + buff);
     return (energy: e, happiness: dh, satiety: sat, hungry: hungry);
   }
 
@@ -320,10 +332,8 @@ class WorldGame implements World {
     }
     final WorldFood? f = config.food(_state.fridge.keys.first);
     if (f == null) return;
-    final double gain = roundEnergy(math.max(
-        0.0,
-        math.min(config.energyMax, _state.energy + f.energyNow) -
-            _state.energy));
+    final double gain = roundEnergy(math.max(0.0,
+        math.min(energyMaxNow, _state.energy + f.energyNow) - _state.energy));
     _write(WorldLedgerKind.mealEaten, 'meal.fridge',
         energy: gain,
         happiness: _happinessDelta(f.happiness),
@@ -1188,7 +1198,7 @@ class WorldGame implements World {
     }
     final double de = roundEnergy(f.energy < 0
         ? -math.min(-f.energy, _state.energy)
-        : math.min(f.energy, math.max(0.0, config.energyMax - _state.energy)));
+        : math.min(f.energy, math.max(0.0, energyMaxNow - _state.energy)));
     final int extra = _pocketShare(f.requiredExtraX);
     final EventEffects? rec = f.recurring;
     // Цены досуга и смены — как на кнопке, до записи выбора: 😊 выбора
@@ -1674,7 +1684,7 @@ class WorldGame implements World {
     final bool first = p == WeekPhase.onboarding;
     final int weekNo = _state.weekNo + 1;
     final double homeEnergy = config.home(_state.homeId)?.energyPerWeek ?? 0;
-    double energy = roundEnergy(math.min(config.energyMax,
+    double energy = roundEnergy(math.min(energyMaxNow,
         config.energyBasePerWeek + homeEnergy + _state.carryNextWeek));
     int morningJoy = 0;
     int satiety = 0;
@@ -2113,10 +2123,8 @@ class WorldGame implements World {
     final int fromFree = math.min(_state.free, left);
     left -= fromFree;
     final int fromWant = left;
-    final double gain = roundEnergy(math.max(
-        0.0,
-        math.min(config.energyMax, _state.energy + f.energyNow) -
-            _state.energy));
+    final double gain = roundEnergy(math.max(0.0,
+        math.min(energyMaxNow, _state.energy + f.energyNow) - _state.energy));
     final int dh = _happinessDelta(f.happiness);
     _write(WorldLedgerKind.mealEaten, 'meal.eaten',
         need: -fromNeed,
@@ -2251,7 +2259,7 @@ class WorldGame implements World {
     if (itemId == config.snackId) {
       final ({int want, int free}) pay = _fromWantThenFree(price)!;
       final double gain = roundEnergy(
-          math.min(config.energyMax, _state.energy + config.snackEnergyNow) -
+          math.min(energyMaxNow, _state.energy + config.snackEnergyNow) -
               _state.energy);
       _write(LedgerKind.purchase, 'buy.snack',
           want: -pay.want,

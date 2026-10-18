@@ -70,6 +70,16 @@ void main() {
             matchesGoldenFile(
                 '../build/kadry-achievements-days/$name-niz.png'));
       }
+      // DEN-32: строки баффов («Даёт +3 😊 на 3 дня», «+1 ⚡ навсегда»).
+      final Finder fx =
+          find.byKey(const ValueKey<String>('achievements:effect:jobs_3'));
+      await tester.scrollUntilVisible(fx, 200, scrollable: list.first);
+      await Scrollable.ensureVisible(tester.element(fx), alignment: 0.1);
+      await _frames(tester);
+      await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+              '../build/kadry-achievements-days/$name-baffy.png'));
     });
   }
 }
