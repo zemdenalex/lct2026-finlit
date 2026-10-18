@@ -148,9 +148,9 @@ void main() {
   test('урок: доля вне 0..1 — ошибка с путём', () async {
     await expectFieldError(
       'jobs.json',
-      <Object>['lessons', 'accountant', 'choices', 1, 'effects', 'goal_share'],
+      <Object>['lessons', 'accountant', 0, 'choices', 1, 'effects', 'goal_share'],
       (_) => 2,
-      'lessons.accountant.choices[1].effects.goal_share: доля от 0 до 1',
+      'lessons.accountant[0].choices[1].effects.goal_share: доля от 0 до 1',
     );
   });
 

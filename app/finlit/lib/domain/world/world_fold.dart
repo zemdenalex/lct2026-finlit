@@ -112,6 +112,13 @@ class WorldState {
   /// Урок после последней смены ждёт выбора: работа и оплата смены.
   String? lessonJobId;
   int lessonPay = 0;
+
+  /// Какой по счёту урок работы ждёт (C8): номер смены с мини-игрой этой
+  /// работы за всю игру, с 0. Уроки чередуются по кругу.
+  int lessonIndex = 0;
+
+  /// Смен с мини-игрой по работам за всю игру — для чередования уроков.
+  final Map<String, int> lessonShiftsByJob = <String, int>{};
   int incomeThisWeek = 0;
 
   /// Заработок недели для проверки роста (P7): оплата смен и деньги событий,
@@ -513,6 +520,9 @@ class WorldState {
       if (e.reasonCode == 'job.payout') {
         lessonJobId = job;
         lessonPay = e.free;
+        final int n = lessonShiftsByJob[job] ?? 0;
+        lessonIndex = n;
+        lessonShiftsByJob[job] = n + 1;
       }
     } else if (k == WorldLedgerKind.leisure) {
       leisureHappinessThisWeek += e.happiness;
