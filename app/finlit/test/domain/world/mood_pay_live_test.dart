@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:finlit/data/storage.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -159,6 +160,18 @@ void main() {
     expect(at[80]!.moodNow!.energyDelta, -1);
     expect(at[50]!.moodNow!.mood, 50);
     expect(at[20]!.moodNow!.mood, lessThanOrEqualTo(20));
+  });
+
+  // finni 18.10: пороги ⚡ 40 / 60 (при 30 / 70 игра их почти не достигала);
+  // лицо Финни — своё, 30 / 70.
+  test('пороги ⚡ сборки: 😊 ≤ 40 → +1, ≥ 60 → −1, между — 0', () async {
+    final MoodLive live = (await _world()).config.dayCycle.moodLive;
+    expect(live.energyDelta(40), 1);
+    expect(live.energyDelta(41), 0);
+    expect(live.energyDelta(59), 0);
+    expect(live.energyDelta(60), -1);
+    expect(live.energyDelta(0), 1);
+    expect(live.energyDelta(100), -1);
   });
 
   test('тип настроения смены не меняет её собственную оплату', () async {

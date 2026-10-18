@@ -1762,8 +1762,8 @@ class MoodLive {
     this.payPerPoint = 0.006,
     this.payMin = 0.8,
     this.payMax = 1.2,
-    this.sadAt = 30,
-    this.happyAt = 70,
+    this.sadAt = 40,
+    this.happyAt = 60,
     this.energyStep = 1,
     this.minJobEnergy = 1,
   });
