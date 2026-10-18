@@ -725,8 +725,10 @@ class _CityMapState extends State<_CityMap>
   /// Ручка отведена — кадры ходьбы.
   bool _moving = false;
 
-  /// Масштаб карты — постоянный для варианта ([CityCamera.scale]).
-  double get _k => CityCamera.scale(_geo.variant);
+  /// Масштаб карты — постоянный для варианта и размера экрана
+  /// ([CityCamera.scale]): на планшете и компьютере крупнее.
+  double get _k => CityCamera.scale(_geo.variant,
+      shortSide: MediaQuery.sizeOf(context).shortestSide);
 
   /// Камера (Денис, 29.09: «как в paper mario экран должен следовать за
   /// финни»): карта крупнее окна, окно — две прокрутки. Палец листает
