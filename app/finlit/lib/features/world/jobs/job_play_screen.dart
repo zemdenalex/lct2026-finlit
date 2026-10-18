@@ -221,9 +221,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
           key: const ValueKey<String>('lesson:title'),
           style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: Gap.xs),
+      // Ситуация — кеглем вариантов под ней ([gameTextCompact], 16).
       Text(l.situation,
           key: const ValueKey<String>('lesson:situation'),
-          style: gameText(context)),
+          style: gameTextCompact),
       const SizedBox(height: Gap.sm),
       // Варианты — одним блоком: к нему прокручивают кнопки выхода, и
       // на экране оказываются все варианты, а не только заголовок.

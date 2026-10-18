@@ -14,10 +14,18 @@ import 'job_games.dart';
 import '../../../core/world_theme.dart';
 
 /// Основной текст смены: в портрете крупный (`bodyLarge`), в альбомной —
-/// 16 sp (минимум ТЗ 3.6.4), чтобы поле и кнопки влезли в 360 dp высоты.
+/// [gameTextCompact], чтобы поле и кнопки влезли в 360 dp высоты.
 TextStyle gameText(BuildContext context) => WorldLayout.isLandscape(context)
-    ? const TextStyle(fontSize: 16, height: 1.3, color: WorldColors.text)
+    ? gameTextCompact
     : Theme.of(context).textTheme.bodyLarge!;
+
+/// 16 sp (минимум ТЗ 3.6.4) в любой ориентации — кеглем кнопок-вариантов
+/// под текстом. Вопрос смены и ситуация урока в портрете: с нижним меню
+/// (−60 dp) на 360×640 при шрифте 1,3 при 20 sp второй вариант уходил под
+/// меню, а первый вариант урока — под строку «Уже утро»
+/// (job_day_end_visible_test, lesson_fits_test).
+const TextStyle gameTextCompact =
+    TextStyle(fontSize: 16, height: 1.3, color: WorldColors.text);
 
 /// Подпись узкой кнопки в альбомной. 🔴 Семейство — явно: в стилях
 /// компонентов ThemeData.fontFamily не подставляется.

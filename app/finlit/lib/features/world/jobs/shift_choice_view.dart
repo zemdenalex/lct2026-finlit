@@ -6,7 +6,7 @@ import '../../../domain/world/contract.dart';
 import '../../../domain/world/world_config.dart' show ceilPay;
 import '../pic_text.dart';
 import '../world_layout.dart';
-import 'mini_games.dart' show gameText;
+import 'mini_games.dart' show gameText, gameTextCompact;
 
 /// Мини-решение смены на экране (finni 17.10): вопрос «по пути» и 2–3
 /// варианта с последствиями. Вопрос и числа — из [JobOffer.choice] и
@@ -126,10 +126,10 @@ class ShiftChoiceBlock extends StatelessWidget {
         else ...<Widget>[
           Text(question.question,
               key: const ValueKey<String>('job:choice:question'),
-              style: gameText(context)),
+              style: gameTextCompact),
           const SizedBox(height: Gap.xs),
           Text(shiftChoicePrompt,
-              style: gameText(context).copyWith(color: WorldColors.textSoft)),
+              style: gameTextCompact.copyWith(color: WorldColors.textSoft)),
         ],
         const SizedBox(height: Gap.sm),
         for (final ShiftChoiceOption o in question.options) ...<Widget>[
