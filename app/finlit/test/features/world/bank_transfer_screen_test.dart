@@ -293,10 +293,14 @@ void main() {
         (WidgetTester tester) async {
       final WorldGame w = bankWorld();
       await pumpWorldScreen(tester, const HistoryScreen(), world: w);
-      expect(_k('history:w1:transfer'), findsNothing);
+      expect(_k('history:w1:transfer:0'), findsNothing);
+      // Два перевода за неделю — две строки (ключи не совпадают).
       ok(w.transfer(from: MoneyPart.want, to: MoneyPart.goal, amount: 30));
+      ok(w.transfer(from: MoneyPart.want, to: MoneyPart.goal, amount: 10));
       await pumpWorldScreen(tester, const HistoryScreen(), world: w);
+      expect(tester.takeException(), isNull);
       expect(find.text('Перевод: Хочу → Копилка, 30 монет'), findsOneWidget);
+      expect(find.text('Перевод: Хочу → Копилка, 10 монет'), findsOneWidget);
     });
   });
 }

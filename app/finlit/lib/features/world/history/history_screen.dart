@@ -290,11 +290,11 @@ class _WeekCard extends StatelessWidget {
       ),
       // Переводы в банке (флаг `bank.transfer`): не покупки и не события,
       // своей строкой; нет переводов — строки нет, неделя как раньше.
-      for (final String t in w.transfers)
+      for (int i = 0; i < w.transfers.length; i++)
         Padding(
-          key: ValueKey<String>('history:w${w.weekNo}:transfer'),
+          key: ValueKey<String>('history:w${w.weekNo}:transfer:$i'),
           padding: const EdgeInsets.only(top: Gap.xs),
-          child: Text(t,
+          child: Text(w.transfers[i],
               style: const TextStyle(fontSize: 16, color: WorldColors.text)),
         ),
       if (w.parentBonus) _line(_parentLine(context)),
