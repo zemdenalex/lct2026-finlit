@@ -962,7 +962,7 @@ class _CityMapState extends State<_CityMap>
   static const int _walkMaxMs = 850;
 
   Duration _walkTime(CityBuilding from, CityBuilding to) {
-    final double t = (_stand(to) - _stand(from)).distance / _geo.base.width;
+    final double t = (_stand(to) - _stand(from)).distance / _geo.walkSpan;
     return Duration(
         milliseconds:
             (_walkMinMs + (_walkMaxMs - _walkMinMs) * t.clamp(0.0, 1.0))
@@ -980,7 +980,7 @@ class _CityMapState extends State<_CityMap>
   /// Время пути длиной [length] px — в тех же пределах, что от здания к
   /// зданию.
   Duration _walkTimeFor(double length) {
-    final double t = length / _geo.base.width;
+    final double t = length / _geo.walkSpan;
     return Duration(
         milliseconds:
             (_walkMinMs + (_walkMaxMs - _walkMinMs) * t.clamp(0.0, 1.0))

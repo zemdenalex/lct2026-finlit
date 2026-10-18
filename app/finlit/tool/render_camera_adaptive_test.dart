@@ -54,14 +54,26 @@ void main() {
     ('room-town', const RoomScreen(), () => _livingAt(WorldStage.town)),
     ('room-moscow', const RoomScreen(), () => _livingAt(WorldStage.moscow)),
     ('city', const CityScreen(smoothWalk: true), _living),
+    (
+      'city-town',
+      const CityScreen(smoothWalk: true),
+      () => _livingAt(WorldStage.town)
+    ),
+    (
+      'city-moscow',
+      const CityScreen(smoothWalk: true),
+      () => _livingAt(WorldStage.moscow)
+    ),
   ]) {
     if (only.isNotEmpty && !name.startsWith(only)) continue;
-    for (final Size size in const <Size>[
-      Size(360, 640),
-      Size(360, 800),
-      Size(640, 360),
-      Size(768, 1024),
-      Size(1440, 900),
+    for (final Size size in <Size>[
+      // Обзор всей карты (FULL=1): окно больше карты города.
+      if (Platform.environment['FULL'] != null) const Size(2900, 1500),
+      const Size(360, 640),
+      const Size(360, 800),
+      const Size(640, 360),
+      const Size(768, 1024),
+      const Size(1440, 900),
     ]) {
       final String tag = '${size.width.toInt()}x${size.height.toInt()}';
       testWidgets('$name-$tag', (WidgetTester tester) async {

@@ -70,11 +70,14 @@ class CityWalk {
 
   /// Дверь здания [id]: справа от переднего угла, как раньше; если там нет
   /// земли (Магазин у правого края поля) — слева от угла.
+  /// У зданий из [CityGeometry.doorLeft] — слева, где была и до того, как
+  /// поле выросло.
   Offset door(String id) {
     final Offset a = geo.anchor(geo.cells[id]!);
     final Offset right = a + Offset(geo.tileW * 0.26, 2);
-    if (free(right)) return right;
     final Offset left = a + Offset(-geo.tileW * 0.26, 2);
+    if (geo.doorLeft.contains(id) && free(left)) return left;
+    if (free(right)) return right;
     return free(left) ? left : right;
   }
 
