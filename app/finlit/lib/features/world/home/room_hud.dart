@@ -14,16 +14,17 @@ import 'world_hud.dart';
 /// Цвета макета Алины «Комната · HUD · меню» (`ref/final/alina-ui-2026-10-18/
 /// alina-01-komnata-hud-nav.jpg`), сняты пипеткой с макета.
 abstract final class AlinaColors {
-  /// «День N из 7», активный пункт меню.
-  static const Color gold = Color(0xFFF5C877);
+  /// «День N из 7», активный пункт меню — [WorldColors.goldText].
+  static const Color gold = WorldColors.goldText;
 
-  /// Кнопка действия: верх и низ заливки, текст.
-  static const Color buttonTop = Color(0xFFFACD70);
-  static const Color buttonBottom = Color(0xFFE6B865);
-  static const Color buttonText = Color(0xFF3A2C07);
+  /// Кнопка действия: заливка и текст — золото мира ([WorldColors.gold],
+  /// [WorldColors.onGold]); три оттенка золота на всю игру (спека §2.1).
+  static const Color buttonTop = WorldColors.gold;
+  static const Color buttonBottom = WorldColors.goldEdge;
+  static const Color buttonText = WorldColors.onGold;
 
   /// Точка «всё хорошо».
-  static const Color okDot = Color(0xFFC9DA8C);
+  static const Color okDot = WorldColors.fullness;
 
   /// Затемнение сцены под верхней строкой и под меню: текст макета лежит
   /// прямо на сцене, без плашки. Тёмно-коричневый пола макета (#603830).
