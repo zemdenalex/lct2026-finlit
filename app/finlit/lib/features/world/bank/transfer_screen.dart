@@ -126,7 +126,10 @@ class _TransferScreenState extends State<TransferScreen> {
       });
 
   /// Ошибка ТЗ для текущего выбора, или null.
-  String? _error(ResourceSnapshot s) {
+  String? _error(World w, ResourceSnapshot s) {
+    // Неделя не идёт (план, итоги) — причина мира сразу, а не после касания.
+    final BlockReason? block = w.canDo(WorldAction.transfer);
+    if (block != null) return block.text;
     if (_from == _to) return transferSame.text;
     if (_blocked || _amount > _from.of(s)) return transferTooMuch.text;
     return _refused;
@@ -184,7 +187,7 @@ class _TransferScreenState extends State<TransferScreen> {
     final WorldState st = context.watch<WorldState>();
     final ResourceSnapshot s = st.snapshot;
     final int fromHas = _from.of(s);
-    final String? error = _error(s);
+    final String? error = _error(st.world, s);
     final bool first =
         st.world.weekHistory.every((WeekPlanFact w) => w.transfers.isEmpty);
     final bool can = error == null && _amount > 0 && !_busy;

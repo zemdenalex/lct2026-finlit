@@ -275,6 +275,20 @@ void main() {
       });
     }
 
+    testWidgets('неделя ещё не началась — причина сразу, кнопка погашена',
+        (WidgetTester tester) async {
+      final WorldGame w = WorldGame(
+          config: bankConfig(on: true),
+          onboarding:
+              const OnboardingProgress(step: OnboardingProgress.stepDone));
+      ok(w.startWeek());
+      await pumpWorldScreen(tester, const TransferScreen(), world: w);
+      await _tap(tester, 'transfer:plus');
+      await tester.pump();
+      expect(find.text(w.canDo(WorldAction.transfer)!.text), findsOneWidget);
+      expect(tester.widget<FilledButton>(_k('transfer:go')).onPressed, isNull);
+    });
+
     testWidgets('история недели: строка перевода; без переводов её нет',
         (WidgetTester tester) async {
       final WorldGame w = bankWorld();
