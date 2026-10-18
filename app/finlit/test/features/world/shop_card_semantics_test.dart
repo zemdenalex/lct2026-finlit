@@ -61,12 +61,31 @@ void main() {
           world: w);
     });
     await tester.pump(const Duration(seconds: 1));
+    final Finder dots = find.byWidgetPredicate((Widget x) =>
+        x.key is ValueKey<String> &&
+        (x.key! as ValueKey<String>).value.startsWith('color:'));
+    // Нижнее меню (стиль Алины) забрало 60 dp: первая карточка с цветами —
+    // ниже первого экрана, ленивый список её не строит. Докрутить, чтобы
+    // правило 48 dp проверяло сами точки на экране, а не карточки над ними.
+    final Finder list = find
+        .descendant(
+            of: find.byType(WorldShopScreen),
+            matching: find.byWidgetPredicate((Widget s) =>
+                s is Scrollable && s.axisDirection == AxisDirection.down))
+        .first;
+    for (int i = 0; i < 30 && dots.evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pump();
+    }
+    expect(dots, findsWidgets, reason: 'вкладка «Мебель» с цветами');
+    await tester.ensureVisible(dots.first);
+    await tester.pump();
+    final Rect dot = tester.getRect(dots.first);
     expect(
-        find.byWidgetPredicate((Widget x) =>
-            x.key is ValueKey<String> &&
-            (x.key! as ValueKey<String>).value.startsWith('color:')),
-        findsWidgets,
-        reason: 'вкладка «Мебель» с цветами');
+        dot.bottom,
+        lessThanOrEqualTo(
+            tester.getRect(find.byKey(const ValueKey<String>('dock'))).top),
+        reason: 'точка над нижним меню: $dot');
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     h.dispose();
   });
