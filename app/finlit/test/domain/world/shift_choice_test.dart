@@ -13,7 +13,7 @@ import '../../support/world_harness.dart';
 
 /// Мини-решения внутри смены (finni 17.10): вопрос с 2 вариантами на смене.
 ///
-/// Защищает: в сборке 21 вопрос, по 3 на каждую из 7 работ; вопрос на
+/// Защищает: в сборке 28 вопросов, по 4 на каждую из 7 работ; вопрос на
 /// карточке и в `completeJob` один и тот же (зерно — журнал и работа), путь
 /// повторяется; вариант меняет оплату (× pay_x вверх до монеты), ⚡ (сверх
 /// цены, не больше оставшегося) и 😊; чужой id — отказ без списаний; без
@@ -85,17 +85,17 @@ WorldEntry _payout(WorldGame w) =>
     w.journal.lastWhere((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout);
 
 void main() {
-  test('сборка: 21 вопрос, по 3 на каждую из 7 работ, ⚡ × energy_scale', () {
+  test('сборка: 28 вопросов, по 4 на каждую из 7 работ, ⚡ × energy_scale', () {
     final DayCycle dc = contentDayConfig.dayCycle;
     expect(dc.shiftChoiceChance, 0.5);
-    expect(dc.shiftChoices, hasLength(21));
+    expect(dc.shiftChoices, hasLength(28));
     final Set<String> jobs = <String>{
       for (final WorldJob j in contentDayConfig.jobs) j.id
     };
     expect(jobs, hasLength(7));
     for (final String job in jobs) {
       expect(
-          dc.shiftChoices.where((ShiftChoice q) => q.work == job), hasLength(3),
+          dc.shiftChoices.where((ShiftChoice q) => q.work == job), hasLength(4),
           reason: job);
     }
     final ShiftChoice courier =

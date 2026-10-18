@@ -192,7 +192,7 @@ void main() {
   });
 
   test('события: 45 в сборке, утром — новое, не больше одного в день', () {
-    expect(contentDayConfig.events, hasLength(48));
+    expect(contentDayConfig.events, hasLength(52));
     final WorldGame w = _living(contentDayConfig);
     int shown = 0;
     for (int d = 0; d < 6; d++) {
