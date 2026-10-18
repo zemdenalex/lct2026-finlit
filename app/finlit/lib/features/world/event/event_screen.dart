@@ -121,7 +121,6 @@ class _EventScreenState extends State<EventScreen> {
           ];
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна тексту.
         toolbarHeight: land ? 48 : null,

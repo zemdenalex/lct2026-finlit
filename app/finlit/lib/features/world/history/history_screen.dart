@@ -162,7 +162,6 @@ class HistoryScreen extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         toolbarHeight: land ? 48 : null,
         leading: IconButton(

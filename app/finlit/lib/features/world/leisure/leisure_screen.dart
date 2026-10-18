@@ -183,7 +183,6 @@ class _LeisureScreenState extends State<LeisureScreen> {
         );
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна карточкам.
         toolbarHeight: land ? 48 : null,

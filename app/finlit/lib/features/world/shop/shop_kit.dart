@@ -406,7 +406,6 @@ class WorldPage extends StatelessWidget {
     final bool land = WorldLayout.isLandscape(context);
     final Widget? resultCard = result == null ? null : ResultCard(result!);
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         // Альбомная — основная: низкая шапка, высота нужна списку.

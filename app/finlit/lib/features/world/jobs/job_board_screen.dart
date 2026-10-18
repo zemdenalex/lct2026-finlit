@@ -140,7 +140,6 @@ class JobBoardScreen extends StatelessWidget {
     flushSingles();
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         toolbarHeight: land ? 48 : null,
         leading: IconButton(

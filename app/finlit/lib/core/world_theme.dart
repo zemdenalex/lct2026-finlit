@@ -257,7 +257,9 @@ ThemeData _buildWorldTheme() {
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: scheme,
-    scaffoldBackgroundColor: WorldColors.night,
+    // Фон экрана рисует [WorldBackdrop] (затемнённая комната, шаг 2 стиля
+    // Алины): Scaffold и шапка прозрачные поверх него.
+    scaffoldBackgroundColor: Colors.transparent,
     canvasColor: WorldColors.panel,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     // Плотность всегда стандартная: на вебе с компьютера Flutter сам берёт
@@ -296,7 +298,8 @@ ThemeData _buildWorldTheme() {
     ),
     appBarTheme: AppBarTheme(
       centerTitle: false,
-      backgroundColor: WorldColors.panel,
+      // Заголовок лежит прямо на фоне экрана (её `.page-heading`).
+      backgroundColor: Colors.transparent,
       foregroundColor: WorldColors.text,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
@@ -465,10 +468,60 @@ ThemeData _buildWorldTheme() {
   );
 }
 
+/// Фон экранов мира — затемнённая комната (стиль Алины, pages.css:L2
+/// `.game:not(.in-room):before`): картинка комнаты на весь экран и поверх
+/// градиент [WorldColors.backdropTop] → [WorldColors.backdropBottom]
+/// (91–97 % непрозрачности). Комната только угадывается; текст читается и
+/// над самой светлой стеной (`world_palette_test`).
+///
+/// Комната и город рисуют свою сцену поверх — фон под ними не виден.
+class WorldBackdrop extends StatelessWidget {
+  const WorldBackdrop({super.key, required this.child});
+
+  final Widget child;
+
+  /// Комната деревни (первая стадия) — одна на все экраны: так её
+  /// раскодирует кэш картинок один раз. Какую комнату брать (по стадии или
+  /// одну) — вкусовое, вопрос в `stil-alina-flutter.md`.
+  static const String image = 'assets/art/hires/room/gen-village@3x.webp';
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const ColoredBox(
+            key: ValueKey<String>('world:backdrop'),
+            color: WorldColors.night,
+          ),
+          Image.asset(
+            image,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.none,
+            excludeFromSemantics: true,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  WorldColors.backdropTop,
+                  WorldColors.backdropBottom,
+                ],
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+}
+
 /// Оборачивает экран мира в его тему.
 ///
 /// Маршруты `/w/…` строятся через [WorldTheme], поэтому кнопки, диалоги и
 /// листы внутри них — тёмные с золотом, а старые экраны остаются как были.
+/// Под экраном — [WorldBackdrop].
 class WorldTheme extends StatelessWidget {
   const WorldTheme({super.key, required this.child});
 
@@ -479,7 +532,7 @@ class WorldTheme extends StatelessWidget {
         data: buildWorldTheme(),
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: WorldColors.text),
-          child: child,
+          child: WorldBackdrop(child: child),
         ),
       );
 }

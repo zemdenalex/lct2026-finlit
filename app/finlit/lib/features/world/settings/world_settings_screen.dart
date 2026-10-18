@@ -72,7 +72,6 @@ class WorldSettingsScreen extends StatelessWidget {
     final bool music = BackgroundMusic.available(context);
     final bool adult = adultOn(context);
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, как у «Взрослым».
         toolbarHeight: land ? 48 : null,

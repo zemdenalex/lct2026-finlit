@@ -57,7 +57,6 @@ class AchievementsScreen extends StatelessWidget {
         .where((AchievementView v) => v.status == AchievementStatus.earned)
         .length;
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         toolbarHeight: WorldLayout.isLandscape(context) ? 48 : null,
         leading: IconButton(

@@ -377,7 +377,6 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     }
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна итогам.
         toolbarHeight: land ? 48 : null,
