@@ -48,6 +48,22 @@ String goodShiftText(JobOffer o) {
 String blockText(BlockReason b) =>
     b.nextStep == null ? b.text : '${b.text} ${b.nextStep}';
 
+/// DEN-36 A: что настроение **сейчас** делает с этой сменой — одной строкой
+/// («Настроение 25 сейчас: плата −15 % (−21 монетка), сил уйдёт на 1
+/// больше»). Числа — из [MoodPayNow] мира, экран их не считает.
+String moodNowText(MoodPayNow m) {
+  final int c = m.payCoins;
+  final String pay = m.payPercent == 0 || c == 0
+      ? 'плата обычная'
+      : 'плата ${m.payPercent > 0 ? '+' : '−'}${m.payPercent.abs()} % '
+          '(${c > 0 ? '+' : '−'}${c.abs()} ${Phrases.coinWord(c.abs())})';
+  final double e = m.energyDelta;
+  final String energy = e == 0
+      ? 'силы как обычно'
+      : 'сил уйдёт на ${energyShown(e.abs())} ${e > 0 ? 'больше' : 'меньше'}';
+  return 'Настроение ${m.mood} сейчас: $pay, $energy';
+}
+
 /// Карточка одной смены на доске S6.
 ///
 /// 🔴 Все числа — поля [JobOffer] как есть: экран оплату не пересчитывает.
@@ -150,6 +166,12 @@ class JobOfferCard extends StatelessWidget {
                         pic: Pic.smile,
                         text: mood,
                         semantic: mood),
+                  if (o.moodNow case final MoodPayNow now)
+                    _Fact(
+                        key: ValueKey<String>('jobs:mood_now:$k'),
+                        pic: Pic.smile,
+                        text: moodNowText(now),
+                        semantic: moodNowText(now)),
                   _Fact(
                       key: ValueKey<String>('jobs:bonus:$k'),
                       pic: Pic.star,

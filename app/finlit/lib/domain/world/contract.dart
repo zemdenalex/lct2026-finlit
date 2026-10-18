@@ -450,17 +450,20 @@ class WorldResult {
 /// опыта и бонуса, ⚡ ровно [energyCost].
 /// Настроение на момент смены и что оно меняет (DEN-36 A): [payPercent] —
 /// на сколько процентов оплата выше (+) или ниже (−) обычной, [energyDelta] —
-/// сколько ⚡ прибавлено (+) или снято (−) с цены смены.
+/// сколько ⚡ прибавлено (+) или снято (−) с цены смены, [payCoins] — на
+/// сколько монет оплата отличается от обычной (без настроения).
 class MoodPayNow {
   const MoodPayNow({
     required this.mood,
     required this.payPercent,
     required this.energyDelta,
+    required this.payCoins,
   });
 
   final int mood;
   final int payPercent;
   final double energyDelta;
+  final int payCoins;
 }
 
 class JobOffer {

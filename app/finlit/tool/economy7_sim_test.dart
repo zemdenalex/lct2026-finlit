@@ -48,7 +48,10 @@ String _economy([String? profile]) {
   final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
   final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
-  if (p == null && dog == null && !daily) return _read('economy.json');
+  final String? live = Platform.environment['SIM_MOOD_LIVE'];
+  if (p == null && dog == null && !daily && live == null) {
+    return _read('economy.json');
+  }
   final Map<String, Object?> e = _economyRaw();
   if (p != null) e['balance_profile'] = p;
   if (dog != null) _petDog(e)['price'] = int.parse(dog);
@@ -57,6 +60,13 @@ String _economy([String? profile]) {
     e['day_cycle'] = <String, Object?>{
       ...(e['day_cycle']! as Map<String, Object?>),
       'mood_pay_daily': true,
+    };
+  }
+  // SIM_MOOD_LIVE=0|1 — DEN-36 A (`mood_pay_live`) поверх файла.
+  if (live != null) {
+    e['day_cycle'] = <String, Object?>{
+      ...(e['day_cycle']! as Map<String, Object?>),
+      'mood_pay_live': live == '1',
     };
   }
   return jsonEncode(e);
@@ -605,6 +615,7 @@ void main() {
         'profile': Platform.environment['SIM_PROFILE'],
         'dog_price': _dog,
         'choice': _choiceRandom ? 'random' : 'none',
+        'mood_pay_live': cfg.dayCycle.moodPayLive,
         'seeds': seeds,
         'seed_from': from,
         'weeks': weeks,

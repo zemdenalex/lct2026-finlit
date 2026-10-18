@@ -109,6 +109,11 @@ void main() {
     final JobOffer f = fine.offer('consultant')!;
     expect(s.pay, lessThan(f.pay));
     expect(s.energyCost, f.energyCost + 1, reason: 'ровно +1 ⚡, не сотые');
+    // Строка карточки: монеты к обычной оплате — та же база у обоих.
+    expect(s.moodNow!.payCoins, lessThan(0));
+    expect(s.pay - s.moodNow!.payCoins, f.pay - f.moodNow!.payCoins);
+    expect(s.moodNow!.energyDelta, 1);
+    expect(s.moodNow!.mood, sad.snapshot.happiness);
     // Заплатили столько, сколько обещала карточка после события.
     final int before = sad.snapshot.available;
     final double e0 = sad.snapshot.energy;

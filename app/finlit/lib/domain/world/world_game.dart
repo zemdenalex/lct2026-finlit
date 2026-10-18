@@ -480,7 +480,8 @@ class WorldGame implements World {
         experience: _state.experience,
         daysPerWeek: config.daysPerWeek);
     final double step = _state.stageStep;
-    final double raw = job.pay * growth * step * _payMult * _payPerk(job.id);
+    final double neutral = job.pay * growth * step * _payPerk(job.id);
+    final double raw = neutral * _payMult;
     // Дни: вверх до монеты (DEN-21 A); неделя — до десятка, как сдано.
     final int pay = days ? ceilPay(raw) : roundTens(raw);
     final int left = math.max(
@@ -515,7 +516,9 @@ class WorldGame implements World {
               config.dayCycle.moodKinds.containsKey(job.moodKind)
           ? job.moodKind
           : null,
-      moodNow: _moodLive ? _moodNow : null,
+      moodNow: _moodLive
+          ? _moodNow(job, pay, days ? ceilPay(neutral) : roundTens(neutral))
+          : null,
     );
   }
 
@@ -552,14 +555,18 @@ class WorldGame implements World {
   List<JobOffer> get jobBoard => config.jobs.map(_offerFor).toList();
 
   /// Что настроение сейчас делает со сменой (DEN-36 A): для строки карточки.
-  MoodPayNow get _moodNow {
+  /// [pay] — оплата с настроением, [neutralPay] — та же без него.
+  MoodPayNow _moodNow(WorldJob job, int pay, int neutralPay) {
     final MoodLive live = config.dayCycle.moodLive;
     final int mood = _state.happiness;
+    final double cost =
+        math.max(live.minJobEnergy, job.energy + live.energyDelta(mood));
     return MoodPayNow(
       mood: mood,
       payPercent:
           ((live.payMult(mood, config.happinessNeutral) - 1) * 100).round(),
-      energyDelta: live.energyDelta(mood),
+      energyDelta: roundEnergy(cost - job.energy),
+      payCoins: pay - neutralPay,
     );
   }
 
