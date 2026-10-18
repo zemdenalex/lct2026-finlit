@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../day_end.dart';
 import '../home/world_hud.dart';
 import '../world_help.dart';
 import '../shop/shop_kit.dart' show catalogOf, isPhaseBlock, requirementMet;
@@ -62,6 +63,12 @@ class _LeisureScreenState extends State<LeisureScreen> {
   WorldResult? _result;
   String? _resultKind;
 
+  /// День и силы до отдыха: если отдых закончил день (силы ниже самого
+  /// дешёвого дела), внизу — строка «Уже утро» ([DayEndStrip]), как на
+  /// итоге смены (путь ребёнка rc-7d, D2 и k43).
+  int? _dayBefore;
+  double _energyBefore = 0;
+
   String? get _place {
     if (widget.place != null) return widget.place;
     final Object? a = ModalRoute.of(context)?.settings.arguments;
@@ -92,11 +99,15 @@ class _LeisureScreenState extends State<LeisureScreen> {
   }
 
   void _go(String kind) {
-    final WorldResult r =
-        context.read<WorldState>().act((World w) => w.leisure(kind));
+    final WorldState ws = context.read<WorldState>();
+    final int dayBefore = ws.snapshot.dayInWeek;
+    final double energyBefore = ws.snapshot.energy;
+    final WorldResult r = ws.act((World w) => w.leisure(kind));
     setState(() {
       _result = r;
       _resultKind = kind;
+      _dayBefore = dayBefore;
+      _energyBefore = energyBefore;
     });
   }
 
@@ -135,10 +146,18 @@ class _LeisureScreenState extends State<LeisureScreen> {
     };
 
     final bool land = WorldLayout.isLandscape(context);
+    final ({String short, String full})? night = dayEndText(
+        result: _result,
+        dayBefore: _dayBefore,
+        energyBefore: _energyBefore,
+        now: snap);
     final Widget? result = _result == null
         ? null
         : _ResultCard(
-            result: _result!, title: w.catalogItem(_resultKind!)?.title ?? '');
+            result: _result!,
+            reason: night?.full,
+            title: w.catalogItem(_resultKind!)?.title ?? '');
+    const TextStyle body = TextStyle(fontSize: 16, color: WorldColors.text);
     final Widget? bannerNote = banner == null
         ? null
         : _Note(
@@ -232,6 +251,13 @@ class _LeisureScreenState extends State<LeisureScreen> {
                       ),
                     ),
             ),
+            // «Уже утро» — под прокруткой, всегда на экране; в альбомной во
+            // всю ширину: в колонке итога (184 dp) строка рвалась на три.
+            if (night != null)
+              DayEndStrip(
+                  key: const ValueKey<String>('leisure:night'),
+                  text: night.short,
+                  style: body),
           ],
         ),
       ),
@@ -461,10 +487,13 @@ class _OptionCard extends StatelessWidget {
 
 /// Итог выбора: что изменилось и почему — числа мира, не превью.
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.result, required this.title});
+  const _ResultCard({required this.result, required this.title, this.reason});
 
   final WorldResult result;
   final String title;
+
+  /// Текст итога вместо [WorldResult.reason] (отдых закончил день).
+  final String? reason;
 
   static String _signed(num v, String Function(num) f) =>
       v > 0 ? '+${f(v)}' : (v < 0 ? '−${f(-v)}' : '0');
@@ -496,7 +525,7 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.xs),
-          PicText(r.reason,
+          PicText(reason ?? r.reason,
               key: const ValueKey<String>('leisure:reason'),
               style: const TextStyle(fontSize: 16)),
           if (r.ok) ...<Widget>[
