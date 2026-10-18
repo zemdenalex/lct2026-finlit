@@ -297,6 +297,13 @@ class _RoomScreenState extends State<RoomScreen>
     );
   }
 
+  /// Причина под шагом на кнопке действия («на счета не хватает N»).
+  static const TextStyle _whyStyle = TextStyle(
+    fontSize: 14,
+    height: 1.0,
+    fontWeight: FontWeight.w600,
+  );
+
   /// «в город» → «В город»: текст кнопки по макету, без «Сейчас:».
   static String _capital(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -1118,21 +1125,30 @@ class _RoomScreenState extends State<RoomScreen>
                     ),
                   ),
                   if (next.why != null)
-                    Text(
-                      next.why!,
-                      key: const ValueKey<String>('room:now:why'),
-                      textAlign: TextAlign.center,
-                      // Альбомная: кнопка в узком боковом столбце, высоты
-                      // хватает — причина в две строки, а не «на счета не
-                      // хв…» (проход RC 17.10). Портрет — одна, бюджет высоты.
-                      maxLines: WorldLayout.isLandscape(context) ? 2 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.0,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    // Альбомная: кнопка в узком боковом столбце, высоты
+                    // хватает — причина в две строки, а не «на счета не
+                    // хв…» (проход RC 17.10). Портрет — одна строка (бюджет
+                    // высоты), при нехватке ширины ужимается целиком, а не
+                    // режется многоточием (обход адаптива: 360 dp ×1,3).
+                    WorldLayout.isLandscape(context)
+                        ? Text(
+                            next.why!,
+                            key: const ValueKey<String>('room:now:why'),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: _whyStyle,
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              next.why!,
+                              key: const ValueKey<String>('room:now:why'),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              style: _whyStyle,
+                            ),
+                          ),
                 ],
               ),
             ),
@@ -1330,11 +1346,12 @@ class _RoomScreenState extends State<RoomScreen>
                   Positioned(
                     right: Gap.sm,
                     bottom: (nav == null ? 0 : navHeight) + Gap.xs,
-                    // Кнопка по содержимому, не шире ⅔ сцены: слева от неё
-                    // место под палец (джойстик), как в макете.
+                    // Кнопка по содержимому, не шире 0,8 сцены: причина
+                    // «на счета не хватает N» при шрифте ×1,3 влезает
+                    // (обход адаптива); место под палец — выше кнопки.
                     child: ConstrainedBox(
                       constraints:
-                          BoxConstraints(maxWidth: area.maxWidth * 0.66),
+                          BoxConstraints(maxWidth: area.maxWidth * 0.8),
                       child: action,
                     ),
                   ),

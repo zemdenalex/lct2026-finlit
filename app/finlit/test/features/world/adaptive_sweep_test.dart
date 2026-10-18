@@ -2,6 +2,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/achievements/achievements_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/jobs/job_play_screen.dart';
+import 'package:finlit/features/world/world_routes.dart' show JobPlayArgs;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -60,7 +61,10 @@ Map<String, ((Widget, World Function()), SweepOpen?)> sweepScreens() {
       'programmer',
       'dog_walker',
     ])
-      'S7 мини-игра $job': ((JobPlayScreen(args: JobPlayArgs(job)), living), null),
+      'S7 мини-игра $job': (
+        (JobPlayScreen(args: JobPlayArgs(job)), living),
+        null
+      ),
     'S12 награды': ((const AchievementsScreen(), living), null),
     'S1 комната · дни': ((const RoomScreen(), _day), null),
     'S1 комната · лист «План»': (
@@ -90,8 +94,7 @@ List<String> adaptiveProblems(WidgetTester tester, Size size) {
       w is ButtonStyleButton || w is IconButton || w is PopupMenuButton;
   for (final Element e in find
       .descendant(
-          of: find.byWidgetPredicate(isButton),
-          matching: find.byType(RichText))
+          of: find.byWidgetPredicate(isButton), matching: find.byType(RichText))
       .evaluate()) {
     final RenderObject? ro = e.renderObject;
     if (ro is RenderParagraph &&
