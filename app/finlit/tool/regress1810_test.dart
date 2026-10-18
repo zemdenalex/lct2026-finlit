@@ -87,6 +87,13 @@ WorldConfig buildConfig() {
   // Разбор причин (регрессия 18.10): SIM_NO_SCAM=1 — без событий
   // scam_*; SIM_LIVE=0|1 — day_cycle.mood_pay_live поверх файла.
   if (env['SIM_LIVE'] != null) dc['mood_pay_live'] = env['SIM_LIVE'] == '1';
+  // DEN-39 B: нижняя граница оплаты от настроения поверх файла.
+  if (env['SIM_PAY_MIN'] != null) {
+    dc['mood_live'] = <String, Object?>{
+      ...(dc['mood_live']! as Map<String, Object?>),
+      'pay_min': double.parse(env['SIM_PAY_MIN']!),
+    };
+  }
   final Map<String, Object?> ev =
       jsonDecode(_read('events.json')) as Map<String, Object?>;
   if (env['SIM_NO_SCAM'] == '1') {
@@ -367,6 +374,7 @@ class RunResult {
   int weeksClosed = 0;
   int finalStage = 0;
   int parentCoins = 0;
+  int shiftIncome = 0;
   void flag(String f, String detail) => flags.putIfAbsent(f, () => detail);
 }
 
@@ -568,6 +576,9 @@ RunResult runOne(WorldConfig cfg, String strategy, int seed, int weeks,
               '⚡ ${f.energy} сыт ${f.satiety} 😊 ${f.happiness}');
     }
   }
+  r.shiftIncome = w.journal
+      .where((WorldEntry e) => e.kind == WorldLedgerKind.jobPayout)
+      .fold(0, (int a, WorldEntry e) => a + e.free);
   r.parentCoins = w.journal
       .where((WorldEntry e) => e.kind == WorldLedgerKind.parentBonus)
       .fold(0, (int a, WorldEntry e) => a + e.free);
@@ -618,10 +629,12 @@ void main() {
       int steps = 0;
       int stage = 0;
       int parentCoins = 0;
+      int income = 0;
       for (final int seed in seedList) {
         final RunResult r = runOne(cfg, name, seed, weeks, trace: trace);
         all.add(r);
         parentCoins += r.parentCoins;
+        income += r.shiftIncome;
         steps += r.steps;
         stage += r.finalStage;
         r.flags.forEach((String f, String d) {
@@ -644,6 +657,8 @@ void main() {
         'avg_steps': steps / seedList.length,
         'avg_final_stage': stage / seedList.length,
         'parent_coins_total': parentCoins,
+        'shift_income_per_week':
+            income / seedList.length / math.max(1, weeks - 1),
         'weeks_closed_min':
             all.map((RunResult r) => r.weeksClosed).reduce(math.min),
         'worst': all
