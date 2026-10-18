@@ -213,9 +213,9 @@ class _PiggyScreenState extends State<PiggyScreen> {
 
     return WorldPage(
       id: 'piggy',
-      title: 'Копилка',
+      title: 'Банк',
       snapshot: s,
-      helpTitle: 'Копилка',
+      helpTitle: 'Банк',
       // В альбомной итог — над переносом монет справа, а не третьей колонкой.
       result: land ? null : _last,
       help: 'В копилке копим на цель: эти монеты не тратятся на покупки. '

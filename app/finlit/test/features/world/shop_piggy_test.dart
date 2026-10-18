@@ -81,6 +81,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Настя 18.10: экран, куда ведёт здание «Банк», называется «Банк» в шапке
+    // и в справке (было «Копилка»). Ловит: шапка снова «Копилка».
+    testWidgets('экран банка: в шапке «Банк», не «Копилка»',
+        (WidgetTester tester) async {
+      await _pump(tester, const PiggyScreen(), _savedWorld(kind));
+      expect(find.text('Банк'), findsWidgets);
+      expect(find.text('Копилка'), findsNothing,
+          reason: 'в шапке и справке экрана копилки — «Банк»');
+      expect(tester.takeException(), isNull);
+    });
+
     // DEN-37 C (Денис 18.10): прогресс цели — процентом с монетами в
     // скобках, у полосы и для TalkBack. Ловит: только монеты (вариант B) или
     // только процент.
