@@ -1,3 +1,4 @@
+import '../../../domain/phrases.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
@@ -166,9 +167,10 @@ String? foodTakeaway(WeekPlanFact w) {
       ? 'Еда: ${w.food} из плана «Нужное» ${w.need.planned}'
       : 'Еда: ${w.food}';
   if (w.treats <= 0) return '$head — без лишнего на вкусное.';
-  final int pct = (w.treats * 100 / w.food).round();
-  return '$head. Вкусное без пользы (пицца, бургер) съело $pct % еды — '
-      'на полезное и простое ушло бы меньше.';
+  // DEN-37 C: доля — процентом с монетами в скобках.
+  return '$head. Вкусное без пользы (пицца, бургер) съело '
+      '${Phrases.percentWithCoins(w.treats, w.food)} — на полезное и '
+      'простое ушло бы меньше.';
 }
 
 String planFactTakeaway(WeekPlanFact w) {
