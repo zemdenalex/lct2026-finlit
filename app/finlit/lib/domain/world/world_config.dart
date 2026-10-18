@@ -388,6 +388,8 @@ class DayCycle {
     this.eventEachMorning = false,
     this.explainUi = false,
     this.moodPayDaily = false,
+    this.moodPayLive = false,
+    this.moodLive = const MoodLive(),
     this.xpStages = false,
     this.xpStageMin = const <int>[0, 2, 5],
     this.xpStageJobs = const <String>[
@@ -428,6 +430,12 @@ class DayCycle {
   /// C6 / DEN-36, вариант A (`mood_pay_daily`): оплата и ⚡ смены — от
   /// настроения утра **этого дня**, а не начала недели. Выключен — как было.
   final bool moodPayDaily;
+
+  /// DEN-36 A (Денис 18.10, `mood_pay_live`): оплата и ⚡ смены — от
+  /// настроения **на момент смены** (после события или покупки — тоже), по
+  /// шкалам [moodLive]. Сильнее [moodPayDaily]. Досуг — как раньше.
+  final bool moodPayLive;
+  final MoodLive moodLive;
 
   /// C2 / DEN-35, вариант A (`xp_stages`): ступени сложности работ от опыта.
   /// Ступень = сколько порогов [xpStageMin] опыт достиг (≥), наибольшая
@@ -1741,4 +1749,41 @@ class WorldConfig {
         energy: 1,
         needs: 'pet_dog'),
   ];
+}
+
+/// Шкалы оплаты и ⚡ смены от настроения на момент смены (DEN-36 A,
+/// `day_cycle.mood_live`). Оплата — плавно: × (1 + [payPerPoint] × (😊 − 50))
+/// в пределах [[payMin], [payMax]]. ⚡ — целыми: грустный (😊 ≤ [sadAt]) —
+/// +[energyStep], радостный (😊 ≥ [happyAt]) — −[energyStep], между — без
+/// изменений; сотых ⚡ от настроения не бывает. [energyStep] — в показанных
+/// ⚡ (energy_scale его не умножает); цена работы не ниже [minJobEnergy].
+class MoodLive {
+  const MoodLive({
+    this.payPerPoint = 0.006,
+    this.payMin = 0.8,
+    this.payMax = 1.2,
+    this.sadAt = 30,
+    this.happyAt = 70,
+    this.energyStep = 1,
+    this.minJobEnergy = 1,
+  });
+
+  final double payPerPoint;
+  final double payMin;
+  final double payMax;
+  final int sadAt;
+  final int happyAt;
+  final double energyStep;
+  final double minJobEnergy;
+
+  /// Множитель оплаты при настроении [mood] (нейтраль [neutral]).
+  double payMult(int mood, int neutral) =>
+      (1 + payPerPoint * (mood - neutral)).clamp(payMin, payMax).toDouble();
+
+  /// Сколько ⚡ настроение [mood] добавляет к цене смены: +шаг, 0 или −шаг.
+  double energyDelta(int mood) => mood <= sadAt
+      ? energyStep
+      : mood >= happyAt
+          ? -energyStep
+          : 0;
 }
