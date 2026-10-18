@@ -13,6 +13,9 @@ abstract final class Phrases {
   /// «монетка / монетки / монеток» по числу.
   static String coinWord(int n) => _pick(n, 'монетка', 'монетки', 'монеток');
 
+  /// Винительный: «заплатят 1 монетку / 2 монетки / 5 монеток» (BG-05).
+  static String coinWordAcc(int n) => _pick(n, 'монетку', 'монетки', 'монеток');
+
   /// «раз / раза / раз» по числу: «1 раз», «2 раза», «5 раз».
   static String timesWord(int n) => _pick(n, 'раз', 'раза', 'раз');
 

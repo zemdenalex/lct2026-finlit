@@ -106,7 +106,7 @@ class JobOfferCard extends StatelessWidget {
               ),
               const SizedBox(height: Gap.sm),
               Semantics(
-                label: 'Заплатят ${o.pay} ${Phrases.coinWord(o.pay)}',
+                label: 'Заплатят ${o.pay} ${Phrases.coinWordAcc(o.pay)}',
                 excludeSemantics: true,
                 child: Row(
                   children: <Widget>[
