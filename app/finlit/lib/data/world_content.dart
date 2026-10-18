@@ -415,6 +415,7 @@ class EconomyContent {
     required this.food,
     required this.mealsPerWeek,
     this.stageByRent = false,
+    this.shareParent = false,
     required this.homeStart,
     required this.homes,
     required this.petsHappinessTotalCap,
@@ -508,6 +509,11 @@ class EconomyContent {
 
   /// `growth.stage_by_rent`: стадия — это жильё, которое Финни снимает.
   final bool stageByRent;
+
+  /// `progress.share_parent` (EXP-9, Денис 18.10: вариант 0 «не делаем»):
+  /// кнопка «Отправить родителю» на «Прогрессе». Флаг экрана; нет ключа —
+  /// false, как в файле.
+  final bool shareParent;
   final String homeStart;
   final List<HomeOption> homes;
   final int petsHappinessTotalCap;
@@ -1126,6 +1132,7 @@ EconomyContent _parseEconomy(_Node r) {
     food: food,
     mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
     stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
+    shareParent: r.opt('progress')?.opt('share_parent')?.boolean ?? false,
     homeStart: homeStartNode.string,
     homes: homes,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,

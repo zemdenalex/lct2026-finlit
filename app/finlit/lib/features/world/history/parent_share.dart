@@ -4,6 +4,7 @@ import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/world_game.dart';
 import '../review/plan_fact_view.dart';
 
 /// Варианты кнопки «Отправить родителю» на «Прогрессе» (консультация
@@ -14,6 +15,9 @@ import '../review/plan_fact_view.dart';
 enum ShareLook { none, picture, text }
 
 ShareLook shareLook = ShareLook.none;
+
+/// Флаг `progress.share_parent` настоящего мира (EXP-9); у FakeWorld — нет.
+bool parentShareOn(World w) => w is WorldGame && w.config.shareParent;
 
 /// Неделя для родителя: последняя с оплаченными счетами, иначе текущая.
 WeekPlanFact? shareWeek(List<WeekPlanFact> history) {
@@ -56,19 +60,26 @@ String _coins(int n) {
 
 String _lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
-/// Кнопка на «Прогрессе»; null — вариант «ничего».
+/// Кнопка на «Прогрессе»; null — кнопки нет. [enabled] — флаг
+/// `progress.share_parent` (EXP-9, Денис 18.10 — false): выключен — кнопки
+/// нет при любом [shareLook]; включён — вид [shareLook], а без выбранного вида
+/// — картинка (A, рекомендация front3).
 Widget? parentShareButton(
   BuildContext context, {
   required WeekPlanFact? week,
   required String petName,
+  bool enabled = false,
 }) {
-  if (shareLook == ShareLook.none || week == null) return null;
+  if (!enabled || week == null) return null;
+  final ShareLook look =
+      shareLook == ShareLook.none ? ShareLook.picture : shareLook;
   return OutlinedButton.icon(
     key: const ValueKey<String>('history:share'),
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(TapSize.min),
     ),
-    onPressed: () => showParentSharePreview(context, week, petName: petName),
+    onPressed: () =>
+        showParentSharePreview(context, week, petName: petName, look: look),
     icon: const Icon(Icons.share_rounded),
     label: const Text('Отправить родителю'),
   );
@@ -79,8 +90,9 @@ Future<void> showParentSharePreview(
   BuildContext context,
   WeekPlanFact week, {
   required String petName,
+  ShareLook? look,
 }) {
-  final bool picture = shareLook == ShareLook.picture;
+  final bool picture = (look ?? shareLook) == ShareLook.picture;
   return showDialog<void>(
     context: context,
     builder: (BuildContext c) => AlertDialog(

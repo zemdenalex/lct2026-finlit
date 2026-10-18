@@ -537,6 +537,7 @@ class DayCycle {
 class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
+    this.shareParent = false,
     this.achievements = const <AchievementDef>[],
     this.achievementsDays = false,
     this.room = RoomCatalog.empty,
@@ -679,6 +680,10 @@ class WorldConfig {
 
   /// День по энергии и сытость; `daysPerWeek == 1` — прежняя неделя.
   final DayCycle dayCycle;
+
+  /// Кнопка «Отправить родителю» на «Прогрессе» (`economy.json →
+  /// progress.share_parent`, EXP-9). Денис 18.10: «не делаем» — false.
+  final bool shareParent;
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;
