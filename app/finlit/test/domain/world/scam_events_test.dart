@@ -123,8 +123,12 @@ void main() {
         .skip(3);
     expect(today, hasLength(1), reason: 'в этот день — только это событие');
     final int coins = w.snapshot.available;
+    final int pockets = w.snapshot.want + w.snapshot.free;
+    expect(pockets, greaterThan(0), reason: 'есть что забрать из «Хочу»');
     final int mood = w.snapshot.happiness;
     ok(w.resolveEvent('tell_code'));
+    // Сначала уходит «Хочу» и свободные, потом «Нужно».
+    expect(w.snapshot.want + w.snapshot.free, lessThan(pockets));
     expect(w.snapshot.available, lessThan(coins), reason: 'монеты пропали');
     // Ощутимо: около трети всех монет («Нужно», «Хочу», свободные).
     expect(coins - w.snapshot.available, greaterThanOrEqualTo(coins * 0.25));
