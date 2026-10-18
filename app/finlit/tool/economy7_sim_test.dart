@@ -48,7 +48,10 @@ String _economy([String? profile]) {
   final String? p = profile ?? Platform.environment['SIM_PROFILE'];
   final String? dog = Platform.environment['SIM_DOG_PRICE'];
   final bool daily = Platform.environment['SIM_MOOD_DAILY'] == '1';
-  if (p == null && dog == null && !daily) return _read('economy.json');
+  final String? live = Platform.environment['SIM_MOOD_LIVE'];
+  if (p == null && dog == null && !daily && live == null) {
+    return _read('economy.json');
+  }
   final Map<String, Object?> e = _economyRaw();
   if (p != null) e['balance_profile'] = p;
   if (dog != null) _petDog(e)['price'] = int.parse(dog);
@@ -57,6 +60,13 @@ String _economy([String? profile]) {
     e['day_cycle'] = <String, Object?>{
       ...(e['day_cycle']! as Map<String, Object?>),
       'mood_pay_daily': true,
+    };
+  }
+  // SIM_MOOD_LIVE=0|1 — DEN-36 A (`mood_pay_live`) поверх файла.
+  if (live != null) {
+    e['day_cycle'] = <String, Object?>{
+      ...(e['day_cycle']! as Map<String, Object?>),
+      'mood_pay_live': live == '1',
     };
   }
   return jsonEncode(e);
@@ -77,6 +87,9 @@ math.Random _choiceRng = math.Random(0);
 class _ChildWorld extends WorldGame {
   _ChildWorld({required super.config});
 
+  int moodEnergyPlus = 0;
+  int moodEnergyMinus = 0;
+
   @override
   WorldResult completeJob(String jobId,
       {String? variant, required double score, String? choice}) {
@@ -86,8 +99,13 @@ class _ChildWorld extends WorldGame {
       final ShiftChoice? q = offer(jobId, variant: variant)?.choice;
       if (q != null) c = q.options[_choiceRng.nextInt(q.options.length)].id;
     }
+    // DEN-36 A: сколько смен стоили ±1 ⚡ из-за настроения на момент смены.
+    final double moodEnergy =
+        offer(jobId, variant: variant)?.moodNow?.energyDelta ?? 0;
     final WorldResult r =
         super.completeJob(jobId, variant: variant, score: score, choice: c);
+    if (r.ok && moodEnergy > 0) moodEnergyPlus++;
+    if (r.ok && moodEnergy < 0) moodEnergyMinus++;
     _checkReach(this);
     return r;
   }
@@ -251,6 +269,8 @@ class Stats {
   int shifts = 0;
   int choiceShifts = 0;
   int choicePay = 0;
+  int moodEnergyPlus = 0;
+  int moodEnergyMinus = 0;
 
   /// Всё, из чего считается сводка, — чтобы порции склеивались точно
   /// (медиану из медиан не получить).
@@ -284,6 +304,8 @@ class Stats {
         'shifts': shifts,
         'choiceShifts': choiceShifts,
         'choicePay': choicePay,
+        'moodEnergyPlus': moodEnergyPlus,
+        'moodEnergyMinus': moodEnergyMinus,
       };
 
   void addRaw(Map<String, Object?> r) {
@@ -321,6 +343,8 @@ class Stats {
     shifts += i('shifts');
     choiceShifts += i('choiceShifts');
     choicePay += i('choicePay');
+    moodEnergyPlus += (r['moodEnergyPlus'] as num?)?.toInt() ?? 0;
+    moodEnergyMinus += (r['moodEnergyMinus'] as num?)?.toInt() ?? 0;
   }
 
   static Object? _median(List<int?> xs) {
@@ -362,6 +386,9 @@ class Stats {
         'family_money_per_week': weeks == 0 ? 0 : _r(familyMoney / weeks),
         'shift_choice_share': shifts == 0 ? 0 : _r(choiceShifts / shifts),
         'choice_money_per_week': weeks == 0 ? 0 : _r(choicePay / weeks),
+        'mood_energy_plus_share': shifts == 0 ? 0 : _r(moodEnergyPlus / shifts),
+        'mood_energy_minus_share':
+            shifts == 0 ? 0 : _r(moodEnergyMinus / shifts),
         'days_to_fish_400': _median(daysFish),
         'days_to_dog': _median(daysDog),
         'days_to_xp_stage2': _median(daysXp2),
@@ -510,6 +537,10 @@ WorldGame runStrategy(
   st.weeks += w.weekHistory.length;
   st.daysFish.add(st.reachFish);
   st.daysDog.add(st.reachDog);
+  if (w is _ChildWorld) {
+    st.moodEnergyPlus += w.moodEnergyPlus;
+    st.moodEnergyMinus += w.moodEnergyMinus;
+  }
   for (final WorldEntry e in w.journal) {
     if (e.kind == WorldLedgerKind.jobPayout) {
       st.shiftIncome += e.free;
@@ -605,6 +636,7 @@ void main() {
         'profile': Platform.environment['SIM_PROFILE'],
         'dog_price': _dog,
         'choice': _choiceRandom ? 'random' : 'none',
+        'mood_pay_live': cfg.dayCycle.moodPayLive,
         'seeds': seeds,
         'seed_from': from,
         'weeks': weeks,

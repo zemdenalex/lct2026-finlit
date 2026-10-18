@@ -47,6 +47,7 @@ class WorldExplain {
     this.luckHints = const <String, String>{},
     this.sleepRule,
     this.moodPayDaily = false,
+    this.moodPayLive = false,
   });
 
   /// Объяснений нет: флаг выключен, файла нет или он битый.
@@ -99,6 +100,7 @@ class WorldExplain {
       luckHints: strings('shift_luck_hint'),
       sleepRule: dayCycle.enabled ? dayCycle.sleepRule : null,
       moodPayDaily: dayCycle.enabled && dayCycle.moodPayDaily,
+      moodPayLive: dayCycle.enabled && dayCycle.moodPayLive,
     );
   }
 
@@ -135,6 +137,10 @@ class WorldExplain {
   /// тогда объяснение — `mood_effect_daily`, а не про начало недели.
   final bool moodPayDaily;
 
+  /// Оплата от настроения на момент смены (`mood_pay_live`, DEN-36 A):
+  /// объяснение — `mood_effect_live`; сильнее [moodPayDaily].
+  final bool moodPayLive;
+
   String? _text(String id) => enabled ? texts[id] : null;
 
   /// Почему меняется настроение после смены и (`mood_effect`, если есть)
@@ -142,8 +148,11 @@ class WorldExplain {
   /// недели (`economy.json → happiness`).
   String? get moodWhy {
     final String? why = _text('mood_why');
-    final String? effect =
-        _text(moodPayDaily ? 'mood_effect_daily' : 'mood_effect');
+    final String? effect = _text(moodPayLive
+        ? 'mood_effect_live'
+        : moodPayDaily
+            ? 'mood_effect_daily'
+            : 'mood_effect');
     if (why == null) return null;
     return effect == null || effect.trim().isEmpty ? why : '$why\n\n$effect';
   }

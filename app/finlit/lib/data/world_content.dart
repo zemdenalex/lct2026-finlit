@@ -6,6 +6,7 @@ import '../domain/world/world_config.dart'
     show
         DayCycle,
         MoodKind,
+        MoodLive,
         ShiftLuck,
         SleepRule,
         WorldLesson,
@@ -1721,6 +1722,25 @@ DayCycle _dayCycle(_Node? n) {
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
     moodPayDaily: n.opt('mood_pay_daily')?.boolean ?? d.moodPayDaily,
+    moodPayLive: n.opt('mood_pay_live')?.boolean ?? d.moodPayLive,
+    moodLive: switch (n.opt('mood_live')) {
+      null => d.moodLive,
+      final _Node m => () {
+          final MoodLive v = MoodLive(
+            payPerPoint: m['pay_per_point'].number,
+            payMin: m['pay_min'].number,
+            payMax: m['pay_max'].number,
+            sadAt: m['sad_at'].integer,
+            happyAt: m['happy_at'].integer,
+            energyStep: m['energy_step'].number,
+            minJobEnergy: m.opt('min_job_energy')?.number ?? 1,
+          );
+          if (v.payMin > 1 || v.payMax < 1 || v.sadAt >= v.happyAt) {
+            m.fail('mood_live: pay_min ≤ 1 ≤ pay_max и sad_at < happy_at');
+          }
+          return v;
+        }(),
+    },
     xpStages: n.opt('xp_stages')?.boolean ?? EconomyContent.xpStagesDefault,
     xpStageMin: switch (n.opt('xp_stage_min')) {
       null => d.xpStageMin,

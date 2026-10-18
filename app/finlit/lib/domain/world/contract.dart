@@ -448,6 +448,24 @@ class WorldResult {
 /// [efficiencyBonusMax] = 20 % ставки, P6), но стоит сверх карточки
 /// [goodEnergyExtra] ⚡ и [goodHappiness] 😊. **Обычная** — ровно [pay], без
 /// опыта и бонуса, ⚡ ровно [energyCost].
+/// Настроение на момент смены и что оно меняет (DEN-36 A): [payPercent] —
+/// на сколько процентов оплата выше (+) или ниже (−) обычной, [energyDelta] —
+/// сколько ⚡ прибавлено (+) или снято (−) с цены смены, [payCoins] — на
+/// сколько монет оплата отличается от обычной (без настроения).
+class MoodPayNow {
+  const MoodPayNow({
+    required this.mood,
+    required this.payPercent,
+    required this.energyDelta,
+    required this.payCoins,
+  });
+
+  final int mood;
+  final int payPercent;
+  final double energyDelta;
+  final int payCoins;
+}
+
 class JobOffer {
   const JobOffer({
     required this.jobId,
@@ -467,7 +485,13 @@ class JobOffer {
     this.blockReason,
     this.choice,
     this.moodKind,
+    this.moodNow,
   });
+
+  /// Что настроение **сейчас** делает с этой сменой (DEN-36 A,
+  /// `mood_pay_live`): уже учтено в [pay] и [energyCost]; null — флаг
+  /// выключен или режим «неделя».
+  final MoodPayNow? moodNow;
 
   /// id работы из `economy.json → jobs`.
   final String jobId;

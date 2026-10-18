@@ -28,6 +28,8 @@ Future<WorldGame> _world(
           e['day_cycle'] = <String, Object?>{
             ...(e['day_cycle']! as Map<String, Object?>),
             'mood_pay_daily': daily,
+            // DEN-36 A (`mood_pay_live`) сильнее C6 — здесь проверяется C6.
+            'mood_pay_live': false,
             if (revert != null) 'mood_revert': revert,
           };
           final String out = jsonEncode(e);
