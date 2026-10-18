@@ -59,10 +59,10 @@ void main() {
   // Ширина имени меряется настоящим шрифтом приложения, не подстановочным.
   setUpAll(loadAppFonts);
 
-  test('сборка: флаг выключен', () {
+  test('сборка: флаг включён (DEN-25 A, Денис 18.10)', () {
     final Map<String, Object?> e =
         jsonDecode(_read('economy.json')) as Map<String, Object?>;
-    expect((e['room']! as Map<String, Object?>)['pet_name'], isFalse);
+    expect((e['room']! as Map<String, Object?>)['pet_name'], isTrue);
   });
 
   testWidgets('флаг выключен — имени над Финни нет',

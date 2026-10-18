@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../data/world_content.dart' show EconomyContent;
 import '../../../domain/world/contract.dart';
 import '../leisure/leisure_screen.dart';
 
@@ -9,10 +10,10 @@ import '../leisure/leisure_screen.dart';
 const bool cityGuideOn = bool.fromEnvironment('city.guide', defaultValue: true);
 
 /// DEN-30, вариант A: подписи зданий — радиус шкалы [Radii.label], не
-/// «пилюля». Флаг сборки `--dart-define=city.label_scale=true`; по умолчанию
-/// выключен — как сдано. Не `const`: тесты переключают его сами.
-bool cityLabelScale =
-    const bool.fromEnvironment('city.label_scale', defaultValue: false);
+/// «пилюля». Флаг `economy.json → city.label_scale` (Денис 18.10 — включён):
+/// `main.dart` ставит его из файла (`applyContentScreenFlags`). Не `const`:
+/// тесты переключают его сами.
+bool cityLabelScale = EconomyContent.cityLabelScaleDefault;
 
 /// Куда идти сейчас: здание и короткая причина.
 @immutable

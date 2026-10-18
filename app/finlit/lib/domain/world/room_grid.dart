@@ -121,10 +121,14 @@ class RoomCatalog {
     this.items = const <RoomItemSpec>[],
     this.happinessOnce = 0,
     this.eventBadge = false,
-    this.petName = false,
+    this.petName = petNameDefault,
   });
 
   static const RoomCatalog empty = RoomCatalog();
+
+  /// `room.pet_name` без ключа в файле — то же, что в сборке (DEN-25 A,
+  /// Денис 18.10).
+  static const bool petNameDefault = true;
 
   /// Флаг экрана `room.event_badge`: в комнате кнопка «Событие ждёт», пока
   /// у мира есть событие без ответа (раньше его было видно только по «!»

@@ -423,10 +423,11 @@ class EconomyContent {
     this.dayCycle = const DayCycle(),
     this.shiftChoicesUi = false,
     this.dogWalkGame = dogWalkGameDefault,
-    this.tutorialUi = false,
+    this.tutorialUi = tutorialUiDefault,
     this.backgroundMusic = true,
     this.achievements = const <AchievementDef>[],
-    this.achievementsDays = false,
+    this.achievementsDays = achievementsDaysDefault,
+    this.cityLabelScale = cityLabelScaleDefault,
     this.achievementsDaysItems = const <AchievementDef>[],
     required this.finniPetHappiness,
     required this.pets,
@@ -530,8 +531,24 @@ class EconomyContent {
   static const bool dogWalkGameDefault = true;
 
   /// Обучалка первого захода (C4, `day_cycle.tutorial_ui`); вид при
-  /// включённом — T1 ([tutorialLookFor]). Нет ключа — false, как сдано.
+  /// включённом — T1 ([tutorialLookFor]). Нет ключа — [tutorialUiDefault].
   final bool tutorialUi;
+
+  /// Значение [tutorialUi] без ключа в файле — то же, что в сборке (DEN-4
+  /// T1, Денис 18.10).
+  static const bool tutorialUiDefault = true;
+
+  /// `day_cycle.xp_stages` без ключа в файле — то же, что в сборке (DEN-35
+  /// B, Денис 18.10). Прямой `DayCycle()` в домене — по-прежнему без ступеней.
+  static const bool xpStagesDefault = true;
+
+  /// `city.label_scale` (DEN-30 A, Денис 18.10): подписи зданий на карте —
+  /// радиус шкалы проекта, не «пилюля». Флаг экрана: `main.dart` передаёт его
+  /// городу (`applyContentScreenFlags`). Нет ключа — [cityLabelScaleDefault].
+  final bool cityLabelScale;
+
+  /// Значение [cityLabelScale] без ключа в файле — то же, что в сборке.
+  static const bool cityLabelScaleDefault = true;
 
   /// `audio.background_music`: фоновая мелодия есть в игре (DEN-34). false —
   /// плеер не создаётся, «Музыки» нет ни в настройках, ни в меню комнаты;
@@ -545,6 +562,10 @@ class EconomyContent {
   /// [achievementsDaysItems] — награды под 7 дней и работы.
   final bool achievementsDays;
   final List<AchievementDef> achievementsDaysItems;
+
+  /// Значение [achievementsDays] без ключа в файле — то же, что в сборке
+  /// (DEN-6 A, Денис 18.10).
+  static const bool achievementsDaysDefault = true;
 
   /// `happiness.finni_pet`.
   final int finniPetHappiness;
@@ -749,7 +770,7 @@ class WorldContent {
                 .opt('room')
                 ?.opt('pet_name')
                 ?.boolean ??
-            false,
+            RoomCatalog.petNameDefault,
       ),
     );
   }
@@ -757,7 +778,9 @@ class WorldContent {
 
 /// `room_items.json`: сетка комнаты и вещи для неё. Ошибка — с путём.
 RoomCatalog _parseRoom(_Node? r,
-    {required bool enabled, bool eventBadge = false, bool petName = false}) {
+    {required bool enabled,
+    bool eventBadge = false,
+    bool petName = RoomCatalog.petNameDefault}) {
   if (r == null) {
     return RoomCatalog(
         enabled: enabled, eventBadge: eventBadge, petName: petName);
@@ -1113,10 +1136,14 @@ EconomyContent _parseEconomy(_Node r) {
         r.opt('day_cycle')?.opt('shift_choices_ui')?.boolean ?? false,
     dogWalkGame: r.opt('day_cycle')?.opt('dog_walk_game')?.boolean ??
         EconomyContent.dogWalkGameDefault,
-    tutorialUi: r.opt('day_cycle')?.opt('tutorial_ui')?.boolean ?? false,
+    tutorialUi: r.opt('day_cycle')?.opt('tutorial_ui')?.boolean ??
+        EconomyContent.tutorialUiDefault,
     backgroundMusic: r.opt('audio')?.opt('background_music')?.boolean ?? true,
     achievements: _achievements(r.opt('achievements')),
-    achievementsDays: r.opt('achievements_days')?.boolean ?? false,
+    achievementsDays: r.opt('achievements_days')?.boolean ??
+        EconomyContent.achievementsDaysDefault,
+    cityLabelScale: r.opt('city')?.opt('label_scale')?.boolean ??
+        EconomyContent.cityLabelScaleDefault,
     achievementsDaysItems: _achievements(r.opt('achievements_days_items')),
     finniPetHappiness: hap['finni_pet'].integer,
     pets: roster,
@@ -1687,7 +1714,7 @@ DayCycle _dayCycle(_Node? n) {
     dailyActivities: n.opt('daily_activities')?.boolean ?? d.dailyActivities,
     explainUi: n.opt('explain_ui')?.boolean ?? d.explainUi,
     moodPayDaily: n.opt('mood_pay_daily')?.boolean ?? d.moodPayDaily,
-    xpStages: n.opt('xp_stages')?.boolean ?? d.xpStages,
+    xpStages: n.opt('xp_stages')?.boolean ?? EconomyContent.xpStagesDefault,
     xpStageMin: switch (n.opt('xp_stage_min')) {
       null => d.xpStageMin,
       final _Node m => () {

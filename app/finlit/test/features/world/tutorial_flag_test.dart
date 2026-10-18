@@ -12,9 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
 
-/// C4 / DEN-4 (вид T1 рекомендован, Денис не ответил): обучалка первого
+/// C4 / DEN-4 (Денис 18.10 выбрал T1): обучалка первого
 /// захода включается флагом `economy.json → day_cycle.tutorial_ui`, как
-/// `explain_ui` и `shift_choices_ui`. В сборке — false. Защищает: флаг
+/// `explain_ui` и `shift_choices_ui`. В сборке — true (Денис 18.10, T1). Защищает: флаг
 /// выключен — обучалки нет; включён — вид T1, первый шаг на первом заходе в
 /// комнату, после первого дела — нет. Уронит: флаг не читается из файла,
 /// включает не тот вид или обучалка показывается без флага.
@@ -40,8 +40,9 @@ bool _parsed({bool? on}) {
 void main() {
   tearDown(() => tutorialLook = TutorialLook.off);
 
-  test('флаг из файла: в сборке выключен, включённый читается', () {
-    expect(_parsed(), isFalse);
+  test('флаг из файла: в сборке включён (DEN-4 T1), выключенный читается', () {
+    expect(_parsed(), isTrue);
+    expect(_parsed(on: false), isFalse);
     expect(_parsed(on: true), isTrue);
     expect(tutorialLookFor(tutorialUi: false), TutorialLook.off);
     expect(tutorialLookFor(tutorialUi: true), TutorialLook.spotlight);

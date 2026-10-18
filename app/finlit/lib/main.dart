@@ -13,8 +13,7 @@ import 'data/storage.dart';
 import 'data/world_save.dart';
 import 'features/world/jobs/job_games.dart';
 import 'features/world/onboarding/onboarding_script.dart';
-import 'features/world/tutorial/tutorial_steps.dart'
-    show tutorialLook, tutorialLookFor;
+import 'features/world/screen_flags.dart';
 import 'features/world/world_explain.dart';
 import 'features/world/world_state.dart';
 
@@ -38,8 +37,9 @@ Future<void> main() async {
       university: saved.content.university,
       shiftChoicesUi: saved.content.economy.shiftChoicesUi,
       dogWalkGame: saved.content.economy.dogWalkGame);
-  // Обучалка первого захода — флаг `day_cycle.tutorial_ui` (C4).
-  tutorialLook = tutorialLookFor(tutorialUi: saved.content.economy.tutorialUi);
+  // Обучалка первого захода (`day_cycle.tutorial_ui`, C4) и подписи города
+  // (`city.label_scale`, DEN-30) — флаги экранов из файла.
+  applyContentScreenFlags(saved.content.economy);
   // Реплики сценок знакомства (`onboarding.json`) — тоже до первого кадра:
   // первый запуск идёт прямо в знакомство.
   // Битый файл не останавливает запуск — будет знакомство без реплик.
