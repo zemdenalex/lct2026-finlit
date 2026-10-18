@@ -64,6 +64,25 @@ enum AchievementMetric {
 }
 
 /// Правило награды из контента.
+/// Что даёт награда сверх самой награды (DEN-32, Денис 18.10): баффы.
+sealed class AchievementEffect {
+  const AchievementEffect();
+}
+
+/// Временный: +[happiness] 😊 сразу и ещё столько же каждое утро, всего
+/// [days] игровых дней подряд (день получения — первый).
+final class MoodBuff extends AchievementEffect {
+  const MoodBuff({required this.happiness, required this.days});
+  final int happiness;
+  final int days;
+}
+
+/// Постоянный: предел ⚡ больше на [value] навсегда (и сон добирает до него).
+final class EnergyMaxBuff extends AchievementEffect {
+  const EnergyMaxBuff({required this.value});
+  final double value;
+}
+
 class AchievementDef {
   const AchievementDef({
     required this.id,
@@ -72,7 +91,11 @@ class AchievementDef {
     required this.hint,
     required this.metric,
     required this.target,
+    this.effect,
   });
+
+  /// Бафф награды (`effect` в контенте) или null — награда без баффа.
+  final AchievementEffect? effect;
 
   final String id;
   final String title;

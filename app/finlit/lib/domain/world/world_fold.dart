@@ -171,6 +171,17 @@ class WorldState {
   /// сохранение (до 17.10 поля `day` в записи не было).
   final Map<String, int> achievementsEarnedDay = <String, int>{};
 
+  /// DEN-32: насколько предел ⚡ больше из-за наград (постоянный бафф).
+  double energyMaxBonus = 0;
+
+  /// DEN-32: временные баффы 😊 — сколько утр ещё прибавлять и сколько.
+  final List<({int happiness, int mornings})> moodBuffs =
+      <({int happiness, int mornings})>[];
+
+  /// 😊, которые баффы наград добавят следующим утром.
+  int get moodBuffMorning => moodBuffs.fold(
+      0, (int s, ({int happiness, int mornings}) b) => s + b.happiness);
+
   int achievementProgress(AchievementMetric m) => switch (m) {
         AchievementMetric.shifts => shiftsTotal,
         AchievementMetric.goodShifts => experience,
@@ -426,6 +437,15 @@ class WorldState {
     }
     if (k == WorldLedgerKind.weekStarted || k == WorldLedgerKind.dayEnded) {
       daysPlayed++;
+      // Утро: временные баффы наград тратят по дню (прибавка уже в записи).
+      for (int i = moodBuffs.length - 1; i >= 0; i--) {
+        final ({int happiness, int mornings}) b = moodBuffs[i];
+        if (b.mornings <= 1) {
+          moodBuffs.removeAt(i);
+        } else {
+          moodBuffs[i] = (happiness: b.happiness, mornings: b.mornings - 1);
+        }
+      }
     }
     if (k == WorldLedgerKind.weekStarted) {
       // Прошлая неделя для проверки роста — только если она была.
@@ -607,6 +627,18 @@ class WorldState {
       achievementsEarned[a['id']! as String] = e.weekNo;
       if (a['day'] case final int day) {
         achievementsEarnedDay[a['id']! as String] = day;
+      }
+      // DEN-32: бафф награды — по её правилу в конфиге (запись несёт только
+      // id; 😊 «сразу» — в самой записи).
+      for (final AchievementDef d in config.achievements) {
+        if (d.id != a['id']) continue;
+        switch (d.effect) {
+          case EnergyMaxBuff(:final double value):
+            energyMaxBonus += value;
+          case MoodBuff(:final int happiness, :final int days) when days > 1:
+            moodBuffs.add((happiness: happiness, mornings: days - 1));
+          default:
+        }
       }
     } else if (k == WorldLedgerKind.familyHelp) {
       familyHelpThisWeek = true;
