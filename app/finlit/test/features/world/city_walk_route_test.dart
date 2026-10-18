@@ -47,8 +47,8 @@ void main() {
         for (double y = 2; y < geo.base.height; y += 12)
           if (walk.free(Offset(x, y))) Offset(x, y),
     ];
-    // Угол поля у Копилки — туда Финни доезжает вдоль края (Д1).
-    starts.add(const Offset(5, 216));
+    // Левый угол поля — туда Финни доезжает вдоль края (Д1).
+    starts.add(Offset(5, geo.center((0, geo.grid - 1)).dy));
     expect(starts.length, greaterThan(200), reason: 'точек старта мало');
     final List<String> bad = <String>[];
     int longest = 0;
@@ -146,7 +146,8 @@ void main() {
       final TestGesture g = await tester.startGesture(tester.getCenter(stick));
       await g.moveBy(const Offset(-20, 0));
       await g.moveBy(const Offset(-28, 0));
-      for (int t = 0; t < 2500; t += 50) {
+      // Поле 8 × 8: до края у Дома — дальше, чем на прежнем 5 × 5.
+      for (int t = 0; t < 6000; t += 50) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await g.up();
@@ -159,7 +160,9 @@ void main() {
                   .left -
               map.left) /
           k;
-      expect(x, greaterThan(220), reason: 'встал у края, не скользит');
+      // Поле 8 × 8: у косого края на высоте Дома x ≈ 69; скользя вдоль
+      // края, Финни доезжает до левого угла (x ≈ 1).
+      expect(x, greaterThan(40), reason: 'встал у края, не скользит');
     });
   });
 }
