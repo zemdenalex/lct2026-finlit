@@ -304,6 +304,16 @@ class _CityScreenState extends State<CityScreen> {
       context.read<OnboardingScript?>()?.citySmoothWalk ??
       false;
 
+  /// Карта с плавающим джойстиком комнаты ([FloatingJoystick]): ведёшь
+  /// пальцем по карте — Финни идёт; касание здания — как раньше. Карту
+  /// пальцем больше не листают — камера идёт за Финни, к зданию из списка
+  /// её ведёт «Все места».
+  Widget _stickMap(CityBuilding? ev) => FloatingJoystick(
+        restKey: const ValueKey<String>('city:joystick'),
+        onChanged: (Offset d) => _stick.value = d,
+        child: _map(ev),
+      );
+
   Widget _map(CityBuilding? ev) => _CityMap(
         geo: _geo,
         smooth: _smooth,
@@ -419,22 +429,11 @@ class _CityScreenState extends State<CityScreen> {
   /// Альбомная: окно камеры на всю высоту, «Назад» — поверх в углу.
   Widget _landMap(CityBuilding? ev) => Stack(
         children: <Widget>[
-          Positioned.fill(child: _map(ev)),
+          // Джойстик — как в комнате (Настя, тема 11): палец на карте и
+          // повёл — круг под пальцем; в покое — бледный слева внизу. Ввод,
+          // а не анимация: виден и без анимаций (тогда ход шагами).
+          Positioned.fill(child: _stickMap(ev)),
           Positioned(left: 0, top: 0, child: _backButton()),
-          // Джойстик — поверх карты справа внизу, как в портрете.
-          // Джойстик — ввод: виден и без анимаций (тогда ход шагами).
-          Positioned(
-            right: Gap.sm,
-            bottom: Gap.sm,
-            child: Opacity(
-              opacity: _stickOpacity,
-              child: Joystick(
-                key: const ValueKey<String>('city:joystick'),
-                size: 96,
-                onChanged: (Offset d) => _stick.value = d,
-              ),
-            ),
-          ),
         ],
       );
 
@@ -478,20 +477,8 @@ class _CityScreenState extends State<CityScreen> {
             Expanded(
               child: Stack(
                 children: <Widget>[
-                  Positioned.fill(child: _map(ev)),
-                  // Джойстик — ввод: виден и без анимаций (ход шагами).
-                  Positioned(
-                    right: Gap.sm,
-                    bottom: Gap.sm,
-                    child: Opacity(
-                      opacity: _stickOpacity,
-                      child: Joystick(
-                        key: const ValueKey<String>('city:joystick'),
-                        size: 96,
-                        onChanged: (Offset d) => _stick.value = d,
-                      ),
-                    ),
-                  ),
+                  // Джойстик — как в комнате: плавающий под пальцем.
+                  Positioned.fill(child: _stickMap(ev)),
                 ],
               ),
             ),
@@ -546,9 +533,6 @@ class _CityScreenState extends State<CityScreen> {
     return HudChips(
         snapshot: ws.snapshot, dense: true, trailing: <Widget>[_helpButton()]);
   }
-
-  /// Джойстик поверх карты — полупрозрачный: город под ним виден.
-  static const double _stickOpacity = 0.75;
 
   /// «Все места»: запасной вход ко всем зданиям — лист со списком. «!» на
   /// кнопке — где-то ждёт событие.
@@ -1415,24 +1399,33 @@ class _CityMapState extends State<_CityMap>
               child: Stack(clipBehavior: Clip.none, children: layers),
             ),
           );
-          // Камера: окно на карту, листается пальцем по обеим осям, края
-          // карты — упор (ClampingScrollPhysics), без «резинки».
-          return SingleChildScrollView(
-            key: const ValueKey<String>('city:cam-y'),
-            controller: _camY,
-            physics: const ClampingScrollPhysics(),
+          // Камера: окно на карту; края карты — упор (ClampingScrollPhysics).
+          // Листает её камера за Финни, не палец: перетаскивание забирает
+          // джойстик ([FloatingJoystick]) — у обоих окон нет устройств для
+          // драга (dragDevices пуст). Physics остаётся прокручиваемой, чтобы
+          // окно оставалось прокручиваемым контейнером в семантике: здания,
+          // обрезанные краем окна, — частично за краем, а не цели в 24 dp,
+          // и TalkBack может листать карту своими действиями.
+          return ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(dragDevices: <ui.PointerDeviceKind>{}),
             child: SingleChildScrollView(
-              key: const ValueKey<String>('city:cam-x'),
-              controller: _camX,
-              scrollDirection: Axis.horizontal,
+              key: const ValueKey<String>('city:cam-y'),
+              controller: _camY,
               physics: const ClampingScrollPhysics(),
-              // Окно больше карты — поля той же травой, что опушка.
-              child: ColoredBox(
-                color: CityGround.of(widget.stage).outside,
-                child: SizedBox(
-                  width: math.max(view.width, base.width * k + 2 * pad),
-                  height: math.max(view.height, base.height * k + 2 * pad),
-                  child: Center(child: map),
+              child: SingleChildScrollView(
+                key: const ValueKey<String>('city:cam-x'),
+                controller: _camX,
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                // Окно больше карты — поля той же травой, что опушка.
+                child: ColoredBox(
+                  color: CityGround.of(widget.stage).outside,
+                  child: SizedBox(
+                    width: math.max(view.width, base.width * k + 2 * pad),
+                    height: math.max(view.height, base.height * k + 2 * pad),
+                    child: Center(child: map),
+                  ),
                 ),
               ),
             ),
