@@ -49,6 +49,13 @@ pipeline; обнаруженный 28.09, он съедает день, кото
 | Запись демо с телефона | 🔴 нет |
 | iOS-сборка | 🟡 Mac есть, сборка не пробовалась |
 
+## Состояние — 18.10.2026 (релиз-кандидат финала)
+
+Репетиция сборки `trial/rc-7d` @ 6cb2325 на Windows (Android Studio jbr, JDK 25.0.2, Flutter 3.41.7): universal APK,
+arm64 APK и AAB собраны, подпись `CN=LCT 2026 Team` (отпечаток SHA-256 `099fdbcd…2c6b`), package `ru.lct2026.finlit`,
+minSdk 26, targetSdk 36, debuggable нет. Сборка на финал идёт скриптами раздела 9. 🔴 На физический телефон по-прежнему
+не ставилось.
+
 ---
 
 ## 1. Требования к окружению
@@ -63,9 +70,9 @@ pipeline; обнаруженный 28.09, он съедает день, кото
 | Gradle | **9.3.1** | `android/gradle/wrapper/gradle-wrapper.properties` — в репозитории, скачается сам |
 | Android Gradle Plugin | **8.9.1** | `android/settings.gradle.kts` |
 | Kotlin | **2.4.0** | там же |
-| JDK | **21** (OpenJDK из Android Studio) | `flutter doctor -v` → «Java binary at» |
+| JDK | **25.0.2** (jbr из Android Studio, Windows, 18.10); 19.09 на macOS был **21** — оба собрали релиз | `"$JAVA_HOME/bin/java" -version` → `openjdk version "25.0.2" 2026-01-20`; Gradle берёт его из `JAVA_HOME`, байткод — Java **17** (`sourceCompatibility`/`jvmTarget` в `android/app/build.gradle.kts`) |
 | Android SDK Platform | **android-36** | Android Studio → SDK Manager |
-| Android SDK Build-Tools | **36.1.0** | там же |
+| Android SDK Build-Tools | **36.1.0** (macOS, 19.09) / **36.0.0** (Windows, 18.10) | там же; `apksigner`, `aapt2` берутся из самой новой |
 | Android SDK **cmdline-tools** | **latest (23.0)** | 🔴 **обязательно**, см. «Грабли» |
 | Android NDK | **28.2.13676358** | подтягивается Gradle по `flutter.ndkVersion` |
 | compileSdk / targetSdk | 36 / 36 | дефолт Flutter |
@@ -196,18 +203,23 @@ flutter pub get
 flutter clean
 rm -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 
-# 5. Универсальный APK — он же идёт в RuStore
-flutter build apk --release
+# 5. Универсальный APK — он же идёт в RuStore и в finni.apk на странице экспертов
+#    (BUILD_SHA — строка «Сборка …» в Настройках; без него там «dev»)
+flutter build apk --release --dart-define=BUILD_SHA=$(git rev-parse --short=7 HEAD)
 #    → build/app/outputs/flutter-apk/app-release.apk
 
 # 6. AAB — дополнительный формат, §3.3 «дополнительно может быть представлен»
-flutter build appbundle --release
+flutter build appbundle --release --dart-define=BUILD_SHA=$(git rev-parse --short=7 HEAD)
 #    → build/app/outputs/bundle/release/app-release.aab
 
 # 7. APK по архитектурам — только для страницы скачивания, НЕ для RuStore
 flutter build apk --release --split-per-abi
 #    → build/app/outputs/flutter-apk/app-arm64-v8a-release.apk и ещё два
 ```
+
+На Windows (Git Bash) к каждой `flutter build` добавить `--android-project-arg kotlin.incremental=false` (проект на `E:`,
+кэш pub на `C:` — инкрементальный кэш Kotlin падает между дисками) и `export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"`.
+Всё это уже делает `app/finlit/tool/release.sh` (раздел 9).
 
 ⚠ Шаг 7 перезаписывает `app-release.apk` из шага 5? **Нет** — сплиты кладутся рядом,
 под своими именами. Но versionCode у них другой, см. раздел 5.
@@ -243,6 +255,9 @@ flutter build apk --release --split-per-abi
 | `app-arm64-v8a-release.apk` | **17 651 177 Б = 17,7 МБ** | современные телефоны, главная кнопка на странице скачивания |
 | `app-armeabi-v7a-release.apk` | **15 117 699 Б = 15,1 МБ** | старые 32-битные |
 | `app-x86_64-release.apk` | **19 078 496 Б = 19,1 МБ** | эмулятор |
+
+Репетиция 18.10.2026 (6cb2325, versionCode 1, Flutter 3.41.7, Windows): universal **102 792 859 Б = 102,8 МБ**,
+arm64-v8a **64 599 412 Б = 64,6 МБ**, AAB **89 660 432 Б = 89,7 МБ**. Рост с 19.09 — арт (разбор размера — карточка DEN-15).
 
 Мегабайты здесь десятичные (÷1 000 000) — так их считает и показывает сам Flutter.
 Android и файловый менеджер покажут двоичные: у universal APK это 48,2 МиБ.
@@ -306,7 +321,7 @@ broadcast-приёмники; уровень защиты `signature`, то ес
 | Подписанный APK релизной сборки, ставится без среды разработки | раздел 3 | 🟢 собран, подпись проверена |
 | Дополнительно AAB | `flutter build appbundle --release` | 🟢 42,0 МБ |
 | Имя пакета уникально | `ru.lct2026.finlit` | 🟡 собран; поиском в RuStore не проверяли |
-| Версия и номер сборки в документации | versionName 0.1.0, versionCode 1 | 🟢 раздел 4 |
+| Версия и номер сборки в документации | versionName 0.1.0; versionCode 1 — сдача 29.09, **2 — финал** (`version: 0.1.0+2`) | 🟢 разделы 4, 9 |
 | Иконка 512×512 | `app/finlit/assets/store/icon-512.png` | 🟢 |
 | Адаптивная иконка на устройстве | `mipmap-anydpi-v26/ic_launcher.xml` | 🟢 два слоя + monochrome |
 | Название приложения | `android:label="Питомец Финни"` | 🟢 в badging |
@@ -506,6 +521,70 @@ rm -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.jav
 которая **не падает**. Сборка без `key.properties` проходит зелёной и выдаёт APK,
 подписанный отладочным ключом. Узнать об этом можно только командой из раздела 4 —
 или в RuStore, когда приложение уже не получится обновить.
+
+---
+
+## 9. Релиз финала (19.10): скрипты
+
+Порядок один, каждый шаг отказывает строкой `… FAILED: <причина>` и кодом 1. Ключ — только через переменную
+`FINNI_KEY_PROPERTIES` (путь к `key.properties` вне репозитория); скрипты копируют его в `android/` на время сборки
+и удаляют на выходе, в том числе при сбое. Пароли нигде не печатаются.
+
+| Шаг | Скрипт | Что делает |
+|---|---|---|
+| 1. Гейт | `tools/release_gate.sh <папка вне worktree>` | `flutter analyze` + полный `flutter test` на `HEAD` чистого дерева → `release-gate.txt` + `release-gate.log` |
+| 2. Раскладка для трёх ссылок | `FINNI_RELEASE_GATE=<папка>/release-gate.txt tools/stage_release.sh <ветка>` | web `/demo/`, universal + arm64 APK, проверки, `stage/<sha>/` |
+| 3. AAB (ручной шаг) | `app/finlit/tool/release.sh --aab-only` | AAB с той же подписью; `--arm64`, без флагов — universal APK + AAB |
+| проверки | `app/finlit/tool/check_manifest.sh`, `check_size.sh` | вызываются шагами 2–3; можно руками на любом APK/AAB |
+
+**Гейт вместо CI.** CI (GitHub Actions) на финальных коммитах не запускался из-за биллинга GitHub; решение команды 18.10 —
+гейт локальный. `stage_release.sh` принимает **либо** `release-gate.txt` (если `FINNI_RELEASE_GATE` задан — только его,
+без отката на CI), **либо** CI = success на этом коммите. В заметки к релизу идёт одна строка:
+«CI не запускался из-за биллинга GitHub, гейт локальный».
+
+`release-gate.txt` — строки `ключ=значение`, LF, каждый ключ один раз:
+
+```
+gate=local
+commit=<40 hex, HEAD на момент прогона>
+tree=clean
+flutter=Flutter 3.41.7 • channel stable • …
+analyze_cmd=flutter analyze
+analyze_exit=0
+test_cmd=flutter test
+test_exit=0
+tests_passed=<N>
+tests_failed=0
+started=<ISO-время>
+finished=<ISO-время>
+log=release-gate.log
+log_sha256=<sha256 лога>
+note=CI не запускался из-за биллинга GitHub, гейт локальный
+```
+
+Стадия отказывает, если: `commit` ≠ собираемому коммиту (полный хэш, не префикс) · `analyze_exit`/`test_exit` ≠ 0 ·
+`tests_passed` = 0 · лог изменён после прогона (`log_sha256`) · в логе нет `== commit <sha>`, `No issues found!`,
+строки `+N: All tests passed!` · `test_cmd` ≠ `flutter test` (частичный прогон: `release_gate.sh … -- <пути>`) ·
+файла нет. Отчёт и лог кладутся в `stage/<sha>/` рядом с артефактами, `--check` сверяет их снова.
+Любой новый коммит делает гейт недействительным — прогонять на финальном коммите.
+
+**versionCode.** `pubspec.yaml`: `version: 0.1.0+2`. Universal APK и AAB получают versionCode **2** (выше 1 у сданной
+29.09 сборки — ставится поверх неё обновлением, ключ тот же). Сплиты Flutter нумерует `1000 × ABI + 2`: arm64-v8a = **2002**,
+armeabi-v7a = 1002, x86_64 = 4002 (`FlutterPlugin.kt`, `ABI_VERSION`). Поэтому `finni.apk` = universal, arm64 — только
+отдельный файл: кто поставил arm64 (2002), universal (2) поверх не поставит без удаления. `check_manifest.sh` требует
+versionCode ≥ 2 (`FINNI_MIN_VERSION_CODE`).
+
+**Что проверяет `check_manifest.sh`.** APK: package `ru.lct2026.finlit`, minSdk 26, versionCode ≥ 2, нет
+`application-debuggable` и атрибута `debuggable` в манифесте (контроль: в том же дампе есть `minSdkVersion`), разрешений нет,
+кроме служебного `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, каждый подписант = отпечаток команды и ≠ debug-ключ этой машины.
+AAB: манифест там protobuf, поэтому проверяются package, отсутствие `debuggable`, `jarsigner -verify` и отпечаток;
+versionCode и разрешения AAB не читаются.
+
+**Размер.** `check_size.sh` печатает байты, МБ (10⁶) и МиБ. Порога размера в ТЗ и плане нет; единственный записанный предел —
+5 ГБ RuStore (раздел 5), его скрипт и держит. Свой потолок на прогон — `FINNI_MAX_MB=<n>`.
+
+⚠ Сборка не воспроизводится побайтно: на `/eksperty/` идут только файлы из `stage/<sha>/eksperty/files/`, хэши — из его
+`manifest.tsv`. APK из `release.sh` — для RuStore и проверок, у него другие sha256.
 
 ---
 

@@ -2,3 +2,7 @@
 tools/export_expert_repo.sh text eol=lf
 tools/stage_release.sh text eol=lf
 tools/test_stage_release.sh text eol=lf
+tools/release_gate.sh text eol=lf
+app/finlit/tool/release.sh text eol=lf
+app/finlit/tool/check_manifest.sh text eol=lf
+app/finlit/tool/check_size.sh text eol=lf

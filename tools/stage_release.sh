@@ -8,17 +8,25 @@
 # Build mode (cwd = repo root of a worktree whose HEAD is REF; the script itself may live elsewhere):
 #   1. Release key first: app/finlit/android/key.properties, or $FINNI_KEY_PROPERTIES copied in for the
 #      build and removed afterwards (trap). No key -> stop: without it Gradle silently signs with the debug key.
-#   2. HEAD == REF, tree clean, CI on that commit green (gh run list).
+#   2. HEAD == REF, tree clean, and a green gate for exactly that commit, one of:
+#      - local gate (CI does not run: GitHub billing): FINNI_RELEASE_GATE=<dir>/release-gate.txt written by
+#        tools/release_gate.sh - commit = the one being built, analyze exit 0, full `flutter test` exit 0,
+#        >0 tests, log next to it with the sha256 the report names. Set -> it must pass, no fallback to CI.
+#      - FINNI_RELEASE_GATE unset: CI (ci.yml) on that commit = success (gh run list).
 #   3. Web: flutter build web --release --base-href /demo/ ; index.html must carry <base href="/demo/">.
 #   4. APK: universal + arm64 (split-per-abi), JAVA_HOME = Android Studio jbr, kotlin.incremental=false
 #      (project on E:, pub cache on C: - incremental Kotlin cache breaks across drives).
-#   5. Signature: every signer of every APK must be the team certificate (DN and SHA-256 pin).
+#      Every build gets --dart-define=BUILD_SHA=<7 hex> (the "Сборка ..." line, = finni.apk.build).
+#   5. Signature: every signer of every APK must be the team certificate (DN and SHA-256 pin);
+#      app/finlit/tool/check_manifest.sh: package, minSdk 26, not debuggable, no extra permissions,
+#      versionCode >= 2 (installs as an update over the 29.09 build, versionCode 1).
 #   6. $FINNI_STAGE_ROOT/<sha>/ (default ./stage):
 #        demo/                         web build for https://.../demo/
 #        demo.sha256sums               sha256 of every file under demo/ (sha256sum -c format)
 #        eksperty/files/finni.apk, finni-arm64-v8a.apk, *.apk.sha256
 #        eksperty/files/finni.apk.build  7-hex short hash of the build commit (as on the server since 29.09)
 #        manifest.tsv                  name, bytes, sha256, signer, commit
+#        release-gate.txt (+ its log)  the gate this build passed (gate=local copy, or gate=ci with the run id)
 #      Then runs --check on it.
 # Secrets are never printed: only the certificate DN and its SHA-256 (both public).
 set -euo pipefail
@@ -34,6 +42,10 @@ APP=app/finlit
 JBR_DEFAULT='C:/Program Files/Android/Android Studio/jbr'
 SDK_DEFAULT="${LOCALAPPDATA:-C:/Users/${USERNAME:-zd}/AppData/Local}/Android/Sdk"
 FLUTTER_DEFAULT="${LOCALAPPDATA:-C:/Users/${USERNAME:-zd}/AppData/Local}/claude-tools/flutter/bin"
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+TOOL_DIR="${FINNI_TOOL_DIR:-$HERE/../app/finlit/tool}"   # check_manifest.sh, check_size.sh
+GATE_NAME=release-gate.txt
 
 die() { echo "STAGE FAILED: $*" >&2; exit 1; }
 
@@ -84,10 +96,58 @@ check_build_file() {  # $1 stage/<sha>: finni.apk.build = one line, 7 hex = shor
   [ "$got" = "${mc:0:7}" ] || die "$f says $got, manifest.tsv commit is ${mc:-none}"
 }
 
+gate_val() {  # $1 report, $2 key -> value; the key must appear exactly once as "key=value"
+  local n; n=$(grep -c "^$2=" "$1" || true)
+  [ "$n" = 1 ] || die "$1: key '$2' must appear exactly once (found $n)"
+  sed -n "s/^$2=//p" "$1"
+}
+
+check_gate() {  # $1 release-gate.txt, $2 full commit being staged
+  local g="$1" sha="$2" kind c passed log lf
+  [ -f "$g" ] || die "no release gate report: $g"
+  ! grep -q $'\r' "$g" || die "$g has CR line endings (write it with tools/release_gate.sh, do not edit it)"
+  kind=$(gate_val "$g" gate)
+  c=$(gate_val "$g" commit)
+  [ "$c" = "$sha" ] || die "release gate is for commit '$c', not $sha"
+  case "$kind" in
+    ci) [ "$(gate_val "$g" ci_conclusion)" = success ] || die "$g: ci_conclusion is not success" ;;
+    local)
+      [ "$(gate_val "$g" tree)" = clean ] || die "$g: tree was not clean during the gate run"
+      [ "$(gate_val "$g" analyze_exit)" = 0 ] || die "$g: flutter analyze exit is not 0"
+      [ "$(gate_val "$g" test_exit)" = 0 ] || die "$g: flutter test exit is not 0"
+      [ "$(gate_val "$g" tests_failed)" = 0 ] || die "$g: tests_failed is not 0"
+      passed=$(gate_val "$g" tests_passed)
+      [[ "$passed" =~ ^[1-9][0-9]*$ ]] || die "$g: tests_passed is '$passed' (no tests ran)"
+      log=$(gate_val "$g" log)
+      [[ "$log" =~ ^[A-Za-z0-9._-]+$ ]] || die "$g: log must be a file name next to the report, got '$log'"
+      lf="$(dirname "$g")/$log"
+      [ -f "$lf" ] || die "no gate log $lf"
+      [ "$(sha256sum "$lf" | cut -d' ' -f1)" = "$(gate_val "$g" log_sha256)" ] \
+        || die "$lf does not match log_sha256 (log changed after the run)"
+      grep -qxF "== commit $sha" "$lf" || die "$lf is not the log of $sha"
+      grep -q 'No issues found!' "$lf" || die "$lf: flutter analyze did not say 'No issues found!'"
+      grep -qE "^[0-9:]+ \+$passed( ~[0-9]+)?: All tests passed!\$" "$lf" \
+        || die "$lf: no '+$passed: All tests passed!' line"
+      [ "$(gate_val "$g" analyze_cmd)" = "flutter analyze" ] || die "$g: analyze_cmd is not 'flutter analyze'"
+      # last on purpose: a partial run passes everything above and must still stop here
+      [ "$(gate_val "$g" test_cmd)" = "flutter test" ] \
+        || die "$g: test_cmd is '$(gate_val "$g" test_cmd)', not the full 'flutter test' (partial run)"
+      ;;
+    *) die "$g: unknown gate '$kind' (expected local or ci)" ;;
+  esac
+}
+
+check_manifest() {  # $1 apk: package, minSdk, debuggable, permissions, versionCode (app/finlit/tool)
+  local out
+  [ -f "$TOOL_DIR/check_manifest.sh" ] || die "no $TOOL_DIR/check_manifest.sh (set FINNI_TOOL_DIR)"
+  out=$(bash "$TOOL_DIR/check_manifest.sh" "$1" 2>&1) || die "$(printf '%s\n' "$out" | tail -1)"
+}
+
 check_stage() {  # $1 stage/<sha>
   local d="${1%/}" sha f name want got bytes rows
   sha=$(basename "$d")
   [ -f "$d/manifest.tsv" ] || die "no $d/manifest.tsv"
+  check_gate "$d/$GATE_NAME" "$sha"
   check_web "$d/demo"
   [ -f "$d/demo.sha256sums" ] || die "no $d/demo.sha256sums"
   ( cd "$d/demo" && sha256sum -c --quiet --strict ../demo.sha256sums >/dev/null 2>&1 ) \
@@ -110,6 +170,7 @@ check_stage() {  # $1 stage/<sha>
       '$1==n && $2==b && $3==h && $4==s && $5==c {ok=1} END {exit !ok}' "$d/manifest.tsv" \
       || die "manifest.tsv row does not match $name ($bytes bytes, $got, commit $sha)"
     check_apk_signer "$f" >/dev/null
+    check_manifest "$f"
     rows=$((rows + 1))
   done
   awk -F'\t' -v h="$(sha256sum "$d/demo.sha256sums" | cut -d' ' -f1)" -v c="$sha" \
@@ -144,25 +205,48 @@ SHA=$(git rev-parse --verify -q "origin/$REF^{commit}" 2>/dev/null || git rev-pa
   || die "unknown ref $REF"
 [ "$(git rev-parse HEAD)" = "$SHA" ] || die "HEAD is not $REF ($SHA); checkout it first"
 [ -z "$(git status --porcelain)" ] || die "working tree is not clean"
-CI=$(gh run list --commit "$SHA" --workflow ci.yml --json conclusion -q '.[0].conclusion' 2>/dev/null || true)
-[ "$CI" = "success" ] || die "CI on $SHA is '${CI:-none}', not success"
+if [ -n "${FINNI_RELEASE_GATE:-}" ]; then
+  # Local gate (Denis 18.10: CI does not run because of GitHub billing). Set -> must pass, no fallback.
+  check_gate "$FINNI_RELEASE_GATE" "$SHA"
+  echo "GATE OK: local, $(gate_val "$FINNI_RELEASE_GATE" tests_passed) tests, $(sed -n 's/^note=//p' "$FINNI_RELEASE_GATE")"
+  CI_RUN=""
+else
+  CI=$(gh run list --commit "$SHA" --workflow ci.yml --json conclusion,databaseId \
+    -q '.[0] | select(.) | "\(.conclusion) \(.databaseId)"' 2>/dev/null || true)
+  CONC="${CI%% *}"
+  [ "$CONC" = "success" ] \
+    || die "CI on $SHA is '${CONC:-none}', not success (no CI: set FINNI_RELEASE_GATE to the report of tools/release_gate.sh)"
+  CI_RUN="${CI#* }"
+  echo "GATE OK: CI run $CI_RUN"
+fi
 command -v flutter >/dev/null 2>&1 || die "flutter not on PATH"
 
 OUT="${FINNI_STAGE_ROOT:-stage}/$SHA"
 rm -rf "$OUT"
 mkdir -p "$OUT/demo" "$OUT/eksperty/files"
+if [ -n "${FINNI_RELEASE_GATE:-}" ]; then
+  cp "$FINNI_RELEASE_GATE" "$OUT/$GATE_NAME"
+  cp "$(dirname "$FINNI_RELEASE_GATE")/$(gate_val "$FINNI_RELEASE_GATE" log)" "$OUT/"
+else
+  printf 'gate=ci\ncommit=%s\nci_conclusion=success\nci_run=%s\n' "$SHA" "$CI_RUN" > "$OUT/$GATE_NAME"
+fi
 
+# The "Сборка ..." line in the app shows BUILD_SHA (default "dev"); same 7 hex as finni.apk.build.
+DEFINE="--dart-define=BUILD_SHA=${SHA:0:7}"
 # MSYS_NO_PATHCONV: Git Bash would turn "/demo/" into "C:/Program Files/Git/demo/" for flutter.bat
-( cd "$APP" && MSYS_NO_PATHCONV=1 flutter build web --release --base-href /demo/ --no-wasm-dry-run ) || die "web build failed"
+( cd "$APP" && MSYS_NO_PATHCONV=1 flutter build web --release --base-href /demo/ --no-wasm-dry-run "$DEFINE" ) \
+  || die "web build failed"
 cp -r "$APP/build/web/." "$OUT/demo/"
 check_web "$OUT/demo"
 hash_tree "$OUT/demo" > "$OUT/demo.sha256sums"
 
-( cd "$APP" && flutter build apk --release --android-project-arg kotlin.incremental=false ) || die "universal APK build failed"
+( cd "$APP" && flutter build apk --release --android-project-arg kotlin.incremental=false "$DEFINE" ) \
+  || die "universal APK build failed"
 cp "$APP/build/app/outputs/flutter-apk/app-release.apk" "$OUT/eksperty/files/finni.apk"
 ( cd "$APP" && flutter build apk --release --split-per-abi --target-platform android-arm64 \
-    --android-project-arg kotlin.incremental=false ) || die "arm64 APK build failed"
+    --android-project-arg kotlin.incremental=false "$DEFINE" ) || die "arm64 APK build failed"
 cp "$APP/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" "$OUT/eksperty/files/finni-arm64-v8a.apk"
+bash "$TOOL_DIR/check_size.sh" "$OUT"/eksperty/files/*.apk || die "size check failed"
 
 printf 'name\tbytes\tsha256\tsigner\tcommit\n' > "$OUT/manifest.tsv"
 for name in $APKS; do
