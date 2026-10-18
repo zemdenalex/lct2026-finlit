@@ -66,6 +66,10 @@ class WorldHud extends StatelessWidget {
       String? reason,
       String? extra,
       required String fallbackTitle}) async {
+    // Имя героя (BG-01): `{name}` в тексте карточки и в причине настроения.
+    final String hero =
+        Provider.of<WorldState?>(context, listen: false)?.finniName ??
+            OnboardingProgress.defaultFinniName;
     Map<String, Object?> e = const <String, Object?>{};
     try {
       final Object? root = jsonDecode(await rootBundle.loadString(textsAsset));
@@ -75,16 +79,18 @@ class WorldHud extends StatelessWidget {
     } on Object {
       // без файла — только заголовок и значение
     }
-    String fill_(Object? t) => (t is String ? t : '')
-        .replaceAll('{value}', value)
-        .replaceAll('{max}', max);
+    String fill_(Object? t) => heroText(
+        (t is String ? t : '')
+            .replaceAll('{value}', value)
+            .replaceAll('{max}', max),
+        hero);
     final String title =
         e['title'] is String ? e['title']! as String : fallbackTitle;
     final String line = e['value'] is String ? fill_(e['value']) : value;
     final String text = <String>[
-      if (reason != null && reason.isNotEmpty) reason,
+      if (reason != null && reason.isNotEmpty) heroText(reason, hero),
       fill_(e['text']),
-      if (extra != null && extra.isNotEmpty) extra,
+      if (extra != null && extra.isNotEmpty) heroText(extra, hero),
     ].where((String t) => t.isNotEmpty).join('\n\n');
     if (!context.mounted) return;
     await showDialog<void>(

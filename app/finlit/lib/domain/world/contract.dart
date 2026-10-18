@@ -627,12 +627,16 @@ class MoodReason {
   /// Ключ текста в `copy.json`: `mood.leisure`, `mood.family_help`, …
   final String code;
 
-  /// Одна фраза для ребёнка: тап по Финни, итоги недели.
+  /// Одна фраза для ребёнка: тап по Финни, итоги недели. Может содержать
+  /// `{name}` — экран подставляет имя героя ([textFor]).
   final String text;
+
+  /// [text] с именем героя ([heroText]).
+  String textFor(String name) => heroText(text, name);
 
   /// Причины нет — обычное настроение.
   static const MoodReason neutral =
-      MoodReason('mood.neutral', 'У Финни обычное настроение.');
+      MoodReason('mood.neutral', '{name} в обычном настроении.');
 
   @override
   String toString() => 'MoodReason($code: $text)';
@@ -1042,6 +1046,19 @@ enum FinniGender { boy, girl }
 /// Как мир сохраняет прогресс онбординга. Домен не знает про файлы: адаптер
 /// над `Storage` — `lib/data/onboarding_store.dart`.
 typedef OnboardingSave = Future<void> Function(Map<String, Object?> json);
+
+/// Имя героя в тексте игры (баг-прогон 18.10, BG-01): `{name}` → имя, которое
+/// ребёнок дал Финни при знакомстве ([OnboardingProgress.finniName]); пустое —
+/// «Финни». Тот же ключ `{name}`, что в репликах знакомства (`fillLine`) и
+/// событий (`finniLine`).
+///
+/// Правило текстов: «Финни» о герое (о том, кого ребёнок назвал) — `{name}`,
+/// и только в именительном падеже: своё имя («Пушистик») склоняется, «Финни»
+/// — нет. Косвенный падеж («радуют Финни», «у Финни») — фраза без имени.
+/// «Финни» остаётся в названии игры и приложения и в подсказке про имя по
+/// умолчанию. `{nick}` — ник самого ребёнка, к герою не относится.
+String heroText(String text, String name) => text.replaceAll(
+    '{name}', name.trim().isEmpty ? OnboardingProgress.defaultFinniName : name);
 
 /// Прогресс онбординга S0 (карточка A14): что ребёнок уже выбрал и с какого
 /// шага продолжить после перезапуска.

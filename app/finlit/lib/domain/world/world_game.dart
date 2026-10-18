@@ -284,7 +284,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'fridge.stocked',
-      reason: '${f.title} × $count в холодильнике: Финни будет есть сам по '
+      reason: '${f.title} × $count в холодильнике: $_hero будет есть сам по '
           'утрам.$tail',
       coins: -price,
       energy: -cost,
@@ -523,8 +523,8 @@ class WorldGame implements World {
     if (config.dayCycle.enabled &&
         perDay != null &&
         _state.shiftsToday >= perDay) {
-      return const BlockReason('job.day_limit',
-          'Сегодня Финни уже поработал — следующая смена завтра.',
+      return BlockReason('job.day_limit',
+          'Сегодня $_hero уже поработал — следующая смена завтра.',
           nextStep: 'Отдохни или ложись спать — утром снова можно работать');
     }
     if (_state.energy + _eps < energyCost) {
@@ -722,7 +722,7 @@ class WorldGame implements World {
       id: e.id,
       topic: e.topic,
       title: e.title,
-      text: e.situation,
+      text: heroText(e.situation, _hero),
       buildingId: e.buildingId,
       choices: <PendingEventChoice>[
         for (final WorldEventOptionSpec o in _visibleOptions(e))
@@ -978,7 +978,7 @@ class WorldGame implements World {
         return BlockReason('buy.unknown', 'Такого в магазине нет: $item.');
       }
       if (_state.owned.containsKey(item)) {
-        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        return const BlockReason('buy.owned', 'Это уже есть.');
       }
       final int price = _eventBuyPrice(f);
       if (pockets < price) {
@@ -1005,7 +1005,7 @@ class WorldGame implements World {
         return BlockReason('goal.unknown', 'Такой цели нет: $target.');
       }
       if (_alreadyHas(target)) {
-        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        return const BlockReason('buy.owned', 'Это уже есть.');
       }
       goal += _eventGoalPrice(f, target);
     }
@@ -1390,6 +1390,9 @@ class WorldGame implements World {
   @override
   OnboardingProgress get onboarding => _onboarding.progress;
 
+  /// Имя героя для текстов (BG-01, [heroText]).
+  String get _hero => _onboarding.progress.finniName;
+
   @override
   Future<WorldResult> setNickname(String nickname) =>
       _onboarding.setNickname(nickname);
@@ -1429,7 +1432,7 @@ class WorldGame implements World {
           return BlockReason('goal.unknown', 'Такой цели нет: $key.');
         }
         if (_alreadyHas(key)) {
-          return const BlockReason('goal.owned', 'Это у Финни уже есть.');
+          return const BlockReason('goal.owned', 'Это уже есть.');
         }
         return null;
       case WorldAction.chooseFood:
@@ -1497,7 +1500,7 @@ class WorldGame implements World {
     final int price = _priceOf(itemId);
     if (_isGoalItem(itemId)) {
       if (_alreadyHas(itemId)) {
-        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        return const BlockReason('buy.owned', 'Это уже есть.');
       }
       final BlockReason? move = _moveBlock(itemId);
       if (move != null) return move;
@@ -1523,7 +1526,7 @@ class WorldGame implements World {
       return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
     if (_state.owned.containsKey(itemId)) {
-      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      return const BlockReason('buy.owned', 'Это уже есть.');
     }
     return _wantShortBlock(price);
   }
@@ -1547,7 +1550,7 @@ class WorldGame implements World {
       return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
     if (_state.roomOwned.containsKey(itemId)) {
-      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      return const BlockReason('buy.owned', 'Это уже есть.');
     }
     return _wantShortBlock(it.price);
   }
@@ -1566,9 +1569,9 @@ class WorldGame implements World {
           // Режим дней: лимит недельный, а сытость — отдельная шкала дня;
           // «он сыт» здесь неправда, если Финни проголодался к вечеру.
           config.daysPerWeek > 1
-              ? 'Еда на эту неделю кончилась: Финни уже поел '
+              ? 'Еда на эту неделю кончилась: $_hero уже поел '
                   '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
-              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+              : 'На этой неделе $_hero уже поел ${config.mealsPerWeek} '
                   '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
@@ -1588,7 +1591,7 @@ class WorldGame implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома вечером'
+              ? 'Смена на работе — или $_hero поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -1679,7 +1682,7 @@ class WorldGame implements World {
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
       reason: (first
-              ? 'Финни переехал! Стипендия за учёбу — ${config.pocketMoney}'
+              ? '$_hero переехал! Стипендия за учёбу — ${config.pocketMoney}'
                   '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0
@@ -1825,7 +1828,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'food.chosen',
-      reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
+      reason: 'Дома $_hero ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: ${_state.weeklyBill}.',
     );
   }
@@ -1955,7 +1958,7 @@ class WorldGame implements World {
     // повторяем, иначе ребёнок читает одну фразу дважды.
     final String lucky = luck == null || config.dayCycle.explainUi
         ? ''
-        : ' ${luck.text}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
+        : ' ${heroText(luck.text, _hero)}${luckPay > 0 ? ' +$luckPay.' : luckPay < 0 ? ' $luckPay.' : ''}';
     // Ответ на мини-решение: при explain_ui его рисует экран (args.choice).
     final String chosen = opt == null || config.dayCycle.explainUi
         ? ''
@@ -2017,7 +2020,10 @@ class WorldGame implements World {
     final WorldLesson? l = job == null ? null : config.lesson(job);
     if (l == null) return null;
     return lessonOffer(l,
-        pay: _state.lessonPay, free: _state.free, want: _state.want);
+        pay: _state.lessonPay,
+        free: _state.free,
+        want: _state.want,
+        name: _hero);
   }
 
   @override
@@ -2106,7 +2112,7 @@ class WorldGame implements World {
       nextStep: mealsLeft > 0
           ? 'Поесть на этой неделе можно ещё $mealsLeft '
               '${Phrases.timesWord(mealsLeft)}'
-          : 'На этой неделе Финни наелся',
+          : 'На этой неделе $_hero наелся',
       coins: -f.price,
       energy: gain,
       happiness: dh,
@@ -2190,7 +2196,7 @@ class WorldGame implements World {
         return WorldResult(
           ok: true,
           reasonCode: 'buy.goal',
-          reason: 'Финни переезжает: ${home.title}! Переезд и первая неделя — '
+          reason: '$_hero переезжает: ${home.title}! Переезд и первая неделя — '
               '$price. Дальше ${home.weeklyCost} в неделю: жизнь лучше и платят '
               'больше, но и всё дороже.',
           goal: -price,
@@ -2354,7 +2360,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'pet.tap',
-      reason: '${pet.title} рад тебе — Финни веселее.',
+      reason: '${pet.title} рад тебе — веселее.',
       happiness: dh,
     );
   }
@@ -2367,15 +2373,15 @@ class WorldGame implements World {
         ? _state.doneToday.contains('pet')
         : _state.lastFinniPetDay == _state.day;
     if (again) {
-      return const WorldResult(
-          ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
+      return WorldResult(
+          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero мурлычет.');
     }
     final int dh = _happinessDelta(config.finniPetHappiness);
     _write(WorldLedgerKind.finniPetted, 'finni.pet', happiness: dh);
     return WorldResult(
       ok: true,
       reasonCode: 'finni.pet',
-      reason: 'Финни приятно — настроение чуть лучше.',
+      reason: 'Погладили — настроение чуть лучше.',
       happiness: dh,
     );
   }
@@ -2545,7 +2551,7 @@ class WorldGame implements World {
           'Звёзды: +$points'
           '${why.isEmpty ? '' : ' (${why.map((String w) => whyText[w]).join(', ')})'}.'
           '$growthLine'
-          '${grew ? ' Финни переезжает дальше!' : ''}'
+          '${grew ? ' $_hero переезжает дальше!' : ''}'
           '${_moveReadyLine()}',
       nextStep: 'Новая неделя',
       coins: -bills.fromPockets,

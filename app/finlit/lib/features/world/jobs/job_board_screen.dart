@@ -185,7 +185,7 @@ class JobBoardScreen extends StatelessWidget {
                             TextStyle(fontSize: 16, color: WorldColors.text)),
                     const SizedBox(height: Gap.sm),
                     if (uni.short.isNotEmpty) ...<Widget>[
-                      _FinniNote(text: uni.short),
+                      _FinniNote(text: heroText(uni.short, ws.finniName)),
                       const SizedBox(height: Gap.sm),
                     ],
                     if (banner != null) ...<Widget>[
@@ -208,7 +208,7 @@ class JobBoardScreen extends StatelessWidget {
                                 color: WorldColors.text)),
                       ),
                       const SizedBox(height: Gap.xs),
-                      Text(uni.intro,
+                      Text(heroText(uni.intro, ws.finniName),
                           style: const TextStyle(
                               fontSize: 16, color: WorldColors.textSoft)),
                       const SizedBox(height: Gap.sm),

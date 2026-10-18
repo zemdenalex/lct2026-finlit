@@ -224,7 +224,8 @@ class _Summary extends StatelessWidget {
         PicText('⭐ Звёзды: ${now.growthPoints}',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: Gap.xs),
-        _line('🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'),
+        _line('🏠 ${context.read<WorldState>().finniName} живёт: '
+            '${WeekReviewScreen.stageName(now.stage)}'),
         _line(WeekReviewScreen.moveLine(now, catalog) ??
             '🏁 Дальше переездов нет.'),
         _line(goalLine),

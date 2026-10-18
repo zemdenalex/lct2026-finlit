@@ -57,7 +57,10 @@ void main() {
           ],
         ];
         for (final String t in texts) {
-          expect(t, isNot(contains('{')), reason: '${l.jobId}: $t');
+          // `{name}` — имя героя, его подставляет урок для экрана (BG-01,
+          // hero_name_texts_test.dart).
+          expect(t.replaceAll('{name}', ''), isNot(contains('{')),
+              reason: '${l.jobId}: $t');
         }
       }
     }
