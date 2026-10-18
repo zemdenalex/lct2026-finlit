@@ -64,10 +64,10 @@ void main() {
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
   });
 
-  // Ловит ещё: раздел взрослого (ТЗ 2.5.12, а через него режим проверки
-  // 2.5.13.2) недостижим из нового мира — раньше в него вела только
-  // старая игра.
-  testWidgets('знакомство пройдено → комната; 🔒 ведёт к барьеру взрослого',
+  // Ловит ещё: режим проверки (ТЗ 2.5.13.2) недостижим из нового мира —
+  // раньше в него вела только старая игра. С 18.10 (DEN-27, `adult.section`
+  // false) путь — ⋮ → «Настройки» → «Режим проверки», за тем же барьером.
+  testWidgets('знакомство пройдено → комната; режим проверки — за барьером',
       (WidgetTester tester) async {
     await _launch(
         tester,
@@ -78,7 +78,16 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
     await _step(tester);
-    await tester.tap(find.byKey(const ValueKey<String>('room:adult')));
+    expect(find.byKey(const ValueKey<String>('room:adult')), findsNothing,
+        reason: 'раздела «Взрослым» в сборке нет (DEN-27)');
+    await tester.tap(find.byKey(const ValueKey<String>('room:settings')));
+    await _step(tester);
+    await _step(tester);
+    final Finder demo = find.byKey(const ValueKey<String>('settings:demo'));
+    await tester.scrollUntilVisible(demo, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(demo);
+    await _step(tester);
     await _step(tester);
     expect(find.byType(WorldAdultScreen), findsOneWidget);
     expect(find.byKey(WorldAdultScreen.questionKey), findsOneWidget,

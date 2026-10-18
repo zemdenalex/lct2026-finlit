@@ -48,6 +48,10 @@ abstract final class WorldRoutes {
   static const String adult = '/w/adult'; // S14 · B9
   static const String demo = '/w/demo'; // S16 · B9
 
+  /// Режим проверки из «Настроек» (DEN-27): тот же пример, что у
+  /// «Взрослым», после него — [demo].
+  static const String demoGate = '/w/demo-gate';
+
   /// Звук и анимации (ТЗ 3.6.7) — открывается из комнаты без барьера.
   static const String settings = '/w/settings'; // S15
 
@@ -83,6 +87,9 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
     WorldRoutes.sprites: (_) => const WorldTheme(child: SpriteTestScreen()),
   WorldRoutes.adult: (_) => const WorldTheme(child: WorldAdultScreen()),
   WorldRoutes.demo: (_) => const WorldTheme(child: WorldDemoScreen()),
+  WorldRoutes.demoGate: (_) => const WorldTheme(
+      child: WorldAdultScreen(
+          title: 'Режим проверки', afterUnlock: WorldRoutes.demo)),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
   WorldRoutes.glossary: (BuildContext context) => WorldTheme(
           child: GlossaryScreen(allOpen: true, learned: <String>{

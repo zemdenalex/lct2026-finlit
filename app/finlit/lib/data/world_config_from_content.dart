@@ -162,6 +162,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
       if (dc.enabled && e.achievementsDays) ...e.achievementsDaysItems,
     ],
     achievementsDays: dc.enabled && e.achievementsDays,
+    adultSection: e.adultSection,
     petTapHappiness: e.petDailyTouchHappiness,
     finniPetHappiness: e.finniPetHappiness,
     familyHelpHappiness: familyHelp,
