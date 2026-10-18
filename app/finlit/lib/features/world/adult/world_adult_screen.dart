@@ -18,6 +18,7 @@ import '../shop/shop_kit.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
 import '../world_routes.dart';
+import '../settings/world_reset.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 
@@ -37,10 +38,18 @@ import '../../../core/world_theme.dart';
 /// «дождался / передумал»), крупные числа (числа мира — из контента).
 /// Показано то, что есть.
 class WorldAdultScreen extends StatefulWidget {
-  const WorldAdultScreen({super.key, this.random});
+  const WorldAdultScreen(
+      {super.key, this.random, this.title = 'Взрослым', this.afterUnlock});
 
   /// Для тестов — предсказуемый пример.
   final Random? random;
+
+  /// Заголовок шапки: «Взрослым» или «Режим проверки» (вход из «Настроек»).
+  final String title;
+
+  /// Куда после верного ответа вместо раздела (DEN-27: режим проверки из
+  /// «Настроек» за тем же примером); null — сам раздел.
+  final String? afterUnlock;
 
   static const Key questionKey = ValueKey<String>('adult:question');
   static const Key answerKey = ValueKey<String>('adult:answer');
@@ -121,6 +130,10 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
   Future<void> _tryUnlock() async {
     if (int.tryParse(_answer.text.trim()) == _left * _right) {
       WorldDemoSession.adultOpened = true;
+      if (widget.afterUnlock case final String route) {
+        await Navigator.of(context).pushReplacementNamed(route);
+        return;
+      }
       setState(() {
         _unlocked = true;
         _wrong = false;
@@ -167,7 +180,7 @@ class _WorldAdultScreenState extends State<WorldAdultScreen> {
             tooltip: 'Назад',
             onPressed: _back,
           ),
-          title: const Text('Взрослым'),
+          title: Text(widget.title),
           actions: <Widget>[
             HelpButton(
               key: const ValueKey<String>('adult:help'),
@@ -573,46 +586,8 @@ class _Content extends StatelessWidget {
     ].take(3).toList();
   }
 
-  Future<void> _reset(BuildContext context) async {
-    final bool yes = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext c) => AlertDialog(
-            title: const Text('Начать игру заново?'),
-            content: const SingleChildScrollView(
-              child: Text(
-                'Весь прогресс будет стёрт: недели, монеты, копилка, цель, '
-                'покупки, питомцы, очки роста, имя и облик Финни. Игра '
-                'начнётся со знакомства. Отменить нельзя.',
-                style: kitText,
-              ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                key: const ValueKey<String>('adult:confirm:no'),
-                style: TextButton.styleFrom(minimumSize: kitButton),
-                onPressed: () => Navigator.of(c).pop(false),
-                child: const Text('Отмена'),
-              ),
-              FilledButton(
-                key: const ValueKey<String>('adult:confirm:yes'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(c).colorScheme.error,
-                  minimumSize: kitButton,
-                ),
-                onPressed: () => Navigator.of(c).pop(true),
-                child: const Text('Стереть и начать'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!yes || !context.mounted) return;
-    await context.read<WorldState>().reset();
-    if (!context.mounted) return;
-    WorldDemoSession.resetDone = true;
-    await Navigator.of(context)
-        .pushNamedAndRemoveUntil(WorldRoutes.onboarding, (_) => false);
-  }
+  /// Тот же диалог, что в «Настройках» (DEN-27): [confirmWorldReset].
+  Future<void> _reset(BuildContext context) => confirmWorldReset(context);
 }
 
 /// Бонус взрослого (ТЗ 2.5.12.3): правило и кнопка «Открыть дополнительную

@@ -540,6 +540,7 @@ class WorldConfig {
     this.achievements = const <AchievementDef>[],
     this.achievementsDays = false,
     this.room = RoomCatalog.empty,
+    this.adultSection = false,
     this.pocketMoney = 400,
     this.startGift = 200,
     this.energyBasePerWeek = 10,
@@ -686,6 +687,11 @@ class WorldConfig {
   /// Награды дней включены (`economy.json → achievements_days` при 7 днях):
   /// тогда и экран наград открывается из «Прогресса» (баг-прогон 18.10).
   final bool achievementsDays;
+
+  /// Раздел «Взрослым» как раздел (`economy.json → adult.section`, DEN-27):
+  /// false — входа из комнаты нет, «Начать игру заново» и «Режим проверки»
+  /// (за тем же примером) — в «Настройках».
+  final bool adultSection;
 
   /// Вещи и сетка комнаты (`room_items.json`) и флаг `room.customize`.
   final RoomCatalog room;

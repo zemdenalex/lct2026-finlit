@@ -417,6 +417,7 @@ class EconomyContent {
     this.stageByRent = false,
     required this.homeStart,
     required this.homes,
+    this.adultSection = false,
     required this.petsHappinessTotalCap,
     required this.petsOneActive,
     required this.petDailyTouchHappiness,
@@ -509,6 +510,11 @@ class EconomyContent {
   final bool stageByRent;
   final String homeStart;
   final List<HomeOption> homes;
+
+  /// `adult.section` (DEN-27, Денис 18.10: «Взрослых мы вообще убираем пока
+  /// как раздел»): входа «Взрослым» в комнате нет, сброс и режим проверки —
+  /// в «Настройках». Нет ключа — false, как в файле.
+  final bool adultSection;
   final int petsHappinessTotalCap;
   final bool petsOneActive;
   final int petDailyTouchHappiness;
@@ -1105,6 +1111,7 @@ EconomyContent _parseEconomy(_Node r) {
     stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
     homeStart: homeStartNode.string,
     homes: homes,
+    adultSection: r.opt('adult')?.opt('section')?.boolean ?? false,
     petsHappinessTotalCap: pets['happiness_total_cap'].integer,
     petsOneActive: pets['one_active'].boolean,
     petDailyTouchHappiness: pets['daily_touch_happiness'].integer,

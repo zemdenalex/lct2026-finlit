@@ -15,6 +15,7 @@ import '../world_explain.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
+import '../settings/world_reset.dart' show adultSectionOn;
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'day_energy_looks.dart';
@@ -813,7 +814,9 @@ class _RoomScreenState extends State<RoomScreen>
       HelpButton(key: const ValueKey<String>('room:help'), onPressed: _help),
       PopupMenuButton<String>(
         key: const ValueKey<String>('room:menu'),
-        tooltip: 'Ещё: взрослым, настройки',
+        tooltip: adultSectionOn(s.world)
+            ? 'Ещё: взрослым, настройки'
+            : 'Ещё: настройки',
         icon: const Icon(
           Icons.more_vert_rounded,
           size: 28,
@@ -863,18 +866,20 @@ class _RoomScreenState extends State<RoomScreen>
                 ),
               ]),
             ),
-          const PopupMenuItem<String>(
-            key: ValueKey<String>('room:adult'),
-            value: 'adult',
-            height: TapSize.min,
-            child: Row(
-              children: <Widget>[
-                Pictogram(Pic.lock, size: 24, color: WorldColors.text),
-                SizedBox(width: Gap.sm),
-                Text('Взрослым', style: TextStyle(fontSize: 18)),
-              ],
+          // DEN-27: без раздела «Взрослым» (`adult.section` false) входа нет.
+          if (adultSectionOn(s.world))
+            const PopupMenuItem<String>(
+              key: ValueKey<String>('room:adult'),
+              value: 'adult',
+              height: TapSize.min,
+              child: Row(
+                children: <Widget>[
+                  Pictogram(Pic.lock, size: 24, color: WorldColors.text),
+                  SizedBox(width: Gap.sm),
+                  Text('Взрослым', style: TextStyle(fontSize: 18)),
+                ],
+              ),
             ),
-          ),
           const PopupMenuItem<String>(
             key: ValueKey<String>('room:settings'),
             value: 'settings',

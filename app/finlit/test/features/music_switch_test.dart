@@ -123,7 +123,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
       await _step(tester);
-      expect(find.byKey(const ValueKey<String>('room:adult')), findsOneWidget);
+      // Меню открыто («Взрослым» в сборке нет — DEN-27, `adult.section`).
+      expect(
+          find.byKey(const ValueKey<String>('room:settings')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('room:music')),
           enabled ? findsOneWidget : findsNothing);
     });
