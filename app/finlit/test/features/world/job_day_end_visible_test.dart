@@ -66,10 +66,15 @@ void main() {
               tester, JobPlayScreen(args: JobPlayArgs(job.jobId)),
               world: w, size: size, textScale: scale);
           await tester.pumpAndSettle();
+          // Видимое кончается над нижним меню (стиль Алины), а не у края
+          // экрана: вариант под меню ребёнок тоже не видит.
+          final Finder dock = find.byKey(const ValueKey<String>('dock'));
+          final double bottom =
+              dock.evaluate().isEmpty ? size.height : tester.getRect(dock).top;
           for (final ShiftChoiceOption o in q.options) {
             final Rect r = tester
                 .getRect(find.byKey(ValueKey<String>('job:choice:${o.id}')));
-            expect(r.bottom, lessThanOrEqualTo(size.height),
+            expect(r.bottom, lessThanOrEqualTo(bottom),
                 reason: '${job.jobId} «${q.question}» → ${o.label}: $r');
           }
           expect(tester.takeException(), isNull);

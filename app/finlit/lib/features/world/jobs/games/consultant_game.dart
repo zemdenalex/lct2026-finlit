@@ -644,7 +644,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius radius = BorderRadius.circular(Radii.chip);
+    final BorderRadius radius = BorderRadius.circular(WorldRadii.button);
     Widget body = Padding(padding: const EdgeInsets.all(Gap.sm), child: child);
     if (onTap != null) {
       body = InkWell(
