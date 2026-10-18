@@ -557,6 +557,14 @@ class FakeWorld implements World {
   bool get allJobsUnlocked => _allJobsUnlocked;
 
   @override
+  WorldResult demoOpenCity() =>
+      const WorldResult.refused('demo.fake', 'В фейке экранов демо нет.');
+
+  @override
+  WorldResult demoGiveCoins(int amount) =>
+      const WorldResult.refused('demo.fake', 'В фейке экранов демо нет.');
+
+  @override
   WorldResult demoUnlockAllJobs() {
     if (_allJobsUnlocked) {
       return WorldResult.refused(

@@ -625,6 +625,12 @@ class WorldState {
       incomeThisWeek += e.free;
     } else if (k == WorldDemoKind.unlockAllJobs) {
       allJobsUnlocked = true;
+    } else if (k == WorldDemoKind.openCity) {
+      // Демо «Открыть город»: как переезд (жильё снято), плюс очки до порога.
+      final String id = a['homeId']! as String;
+      owned[id] = e.weekNo;
+      homeId = id;
+      growthPoints += a['points'] as int? ?? 0;
     } else if (k == WorldDemoKind.showEvent) {
       // Демо «Показать событие»: ждёт выбора, как показанное по расписанию,
       // но расписание (последний показ, лимит недели) не трогается.
