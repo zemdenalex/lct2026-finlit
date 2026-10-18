@@ -1042,6 +1042,9 @@ class WorldGame implements World {
     final int saved = _pocketShare(f.savingsX);
     goal += saved;
     if (saved > 0 && f.savingsFrom != SavingsSource.gift) coins -= saved;
+    // Потеря «сколько есть» (мошенники): не больше, чем лежит.
+    coins -= math.min(_pocketShare(f.lossX), _state.want + _state.free);
+    goal -= math.min(_pocketShare(f.lossSavingsX), _state.goal);
 
     final String? kind = f.leisure;
     final WorldLeisure? l = kind == null ? null : config.leisureKind(kind);
@@ -1154,6 +1157,12 @@ class WorldGame implements World {
         spend(saved);
       }
     }
+    // Потеря «сколько есть» (мошенники): из «Хочу», затем свободных; из
+    // копилки — не больше, чем в ней.
+    final int lost = math.min(_pocketShare(f.lossX),
+        _state.want + _state.free + want + free);
+    if (lost > 0) spend(lost);
+    goal -= math.min(_pocketShare(f.lossSavingsX), _state.goal + goal);
     final double de = roundEnergy(f.energy < 0
         ? -math.min(-f.energy, _state.energy)
         : math.min(f.energy, math.max(0.0, config.energyMax - _state.energy)));

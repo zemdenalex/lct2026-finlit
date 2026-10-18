@@ -9,7 +9,7 @@ import '../../support/world_harness.dart';
 /// 17.10): утро без события — пустой день на карте.
 ///
 /// Защищает:
-/// - в сборке 45 событий с уникальными id, 14 новых на месте;
+/// - в сборке 48 событий с уникальными id (45 + 3 о мошенниках, 18.10), 14 новых на месте;
 /// - пул не истощается: 4 недели × 7 утр у ребёнка без питомца (самый узкий
 ///   пул) — каждое утро есть событие, даже если ни на одно не ответить
 ///   (показанное, но не отвеченное, тоже занимает окно повтора 4 недели);
@@ -38,10 +38,10 @@ void main() {
 
   final WorldConfig c = contentDayConfig;
 
-  test('в сборке 45 событий, id уникальны, 14 новых на месте', () {
+  test('в сборке 48 событий, id уникальны, 14 новых на месте', () {
     final List<String> ids = c.events.map((WorldEventSpec e) => e.id).toList();
-    expect(ids, hasLength(45));
-    expect(ids.toSet(), hasLength(45));
+    expect(ids, hasLength(48));
+    expect(ids.toSet(), hasLength(48));
     expect(ids, containsAll(added));
   });
 

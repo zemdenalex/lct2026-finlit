@@ -130,7 +130,15 @@ class EventEffects {
     this.recurring,
     this.recurringWeeks = 0,
     this.simulation,
+    this.lossX = 0,
+    this.lossSavingsX = 0,
   });
+
+  /// Потеря «сколько есть» (мошенники, 18.10): до доли карманных из «Хочу»
+  /// и свободных монет ([lossX]) или из копилки ([lossSavingsX]). Вариант
+  /// не блокируется нехваткой — нет монет, нечего и терять.
+  final double lossX;
+  final double lossSavingsX;
 
   final double moneyX;
   final double savingsX;
@@ -175,6 +183,8 @@ class EventEffects {
     'shift',
     'recurring',
     'simulation',
+    'loss_pocket_x',
+    'loss_savings_pocket_x',
   };
 
   static const Set<String> _knownRecurring = <String>{
@@ -226,7 +236,18 @@ class EventEffects {
       recurring: r,
       recurringWeeks: weeks,
       simulation: m['simulation'] == null ? null : _str(m, 'simulation', path),
+      lossX: _loss(m, 'loss_pocket_x', path),
+      lossSavingsX: _loss(m, 'loss_savings_pocket_x', path),
     );
+  }
+
+  /// Доля потери: от 0 до 1 (больше карманных не теряется).
+  static double _loss(Map<String, Object?> m, String key, String path) {
+    final double v = _optNum(m, key, path) ?? 0;
+    if (v < 0 || v > 1) {
+      throw FormatException('$path.$key: ожидалась доля 0–1, а стоит $v');
+    }
+    return v;
   }
 
   static SavingsSource _source(Object? v, String path) => switch (v) {
