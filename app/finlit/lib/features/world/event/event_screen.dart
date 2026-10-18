@@ -418,7 +418,7 @@ class _Outcome extends StatelessWidget {
             padding: const EdgeInsets.all(Gap.sm + Gap.xs),
             decoration: BoxDecoration(
               color: WorldColors.needsBg,
-              borderRadius: BorderRadius.circular(Radii.chip),
+              borderRadius: BorderRadius.circular(WorldRadii.button),
               border: Border.all(color: WorldColors.needs),
             ),
             child: Column(

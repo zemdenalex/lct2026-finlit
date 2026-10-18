@@ -1562,7 +1562,7 @@ class _GoalStrip extends StatelessWidget {
       child: Material(
         color: WorldColors.raised,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           side: const BorderSide(color: WorldColors.line, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1859,7 +1859,7 @@ class _NearButton extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: WorldColors.raised,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           side: const BorderSide(color: WorldColors.gold, width: 2),
         ),
         clipBehavior: Clip.antiAlias,

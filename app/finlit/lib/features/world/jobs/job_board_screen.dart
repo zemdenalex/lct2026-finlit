@@ -241,7 +241,7 @@ class _FinniNote extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: Gap.xs),
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,7 +273,7 @@ class _UniversityTile extends StatelessWidget {
           padding: const EdgeInsets.all(Gap.sm + Gap.xs),
           decoration: BoxDecoration(
             color: WorldColors.panel,
-            borderRadius: BorderRadius.circular(Radii.chip),
+            borderRadius: BorderRadius.circular(WorldRadii.button),
             border: Border.all(color: WorldColors.line),
           ),
           child: Column(
@@ -309,7 +309,7 @@ class _Banner extends StatelessWidget {
         padding: const EdgeInsets.all(Gap.sm + Gap.xs),
         decoration: BoxDecoration(
           color: WorldColors.goalBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           border: Border.all(color: WorldColors.goal),
         ),
         child: Row(

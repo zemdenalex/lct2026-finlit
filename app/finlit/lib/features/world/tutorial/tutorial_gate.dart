@@ -339,7 +339,7 @@ class _Card extends StatelessWidget {
         color: WorldColors.panel,
         elevation: 6,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           side: const BorderSide(color: WorldColors.gold, width: 2),
         ),
         child: Padding(
@@ -460,7 +460,7 @@ class _Dim extends CustomPainter {
       return;
     }
     final RRect r =
-        RRect.fromRectAndRadius(h, const Radius.circular(Radii.chip));
+        RRect.fromRectAndRadius(h, const Radius.circular(WorldRadii.button));
     canvas.drawPath(
       Path.combine(PathOperation.difference, all, Path()..addRRect(r)),
       Paint()..color = const Color(0xA6000000),
@@ -501,7 +501,7 @@ class _Dialog extends StatelessWidget {
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Radii.chip),
+                    borderRadius: BorderRadius.circular(WorldRadii.button),
                     border: Border.all(color: WorldColors.gold, width: 3),
                   ),
                 ),
@@ -520,7 +520,7 @@ class _Dialog extends StatelessWidget {
                   color: WorldColors.panel,
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(Radii.scene)),
+                        top: Radius.circular(WorldRadii.panel)),
                     side: BorderSide(color: WorldColors.line, width: 1.5),
                   ),
                   child: SafeArea(

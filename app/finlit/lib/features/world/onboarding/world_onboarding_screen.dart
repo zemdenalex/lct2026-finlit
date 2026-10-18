@@ -551,7 +551,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                                 const EdgeInsets.fromLTRB(Gap.md, 0, 0, Gap.md),
                             child: ClipRRect(
                               borderRadius:
-                                  BorderRadius.circular(Radii.envelope),
+                                  BorderRadius.circular(WorldRadii.panel),
                               child: _Stage(
                                   profile: _profile, snapshot: ws.snapshot),
                             ),

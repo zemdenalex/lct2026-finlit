@@ -417,14 +417,14 @@ class _BedTile extends StatelessWidget {
         key: ValueKey<String>('gardener:bed:$index'),
         color: bg,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           side: BorderSide(
             color: state == GardenBed.growing ? WorldColors.line : fg,
             width: state == GardenBed.growing ? 1.5 : 3,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: TapSize.min + 24),
@@ -464,7 +464,7 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(padding: const EdgeInsets.all(Gap.sm), child: child),

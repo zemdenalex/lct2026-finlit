@@ -1512,7 +1512,7 @@ class _EnterButton extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: WorldColors.raised,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           side: const BorderSide(color: WorldColors.gold, width: 2),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1570,7 +1570,7 @@ class _GuideLine extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(Radii.chip),
+            borderRadius: BorderRadius.circular(WorldRadii.button),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: TapSize.min),
               child: Row(
@@ -1627,7 +1627,7 @@ class _NameLabel extends StatelessWidget {
           decoration: BoxDecoration(
             color: WorldColors.panel.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(
-                cityLabelScale ? Radii.label : Radii.chip),
+                cityLabelScale ? WorldRadii.tag : WorldRadii.button),
             border: Border.all(
                 color: target ? WorldColors.gold : WorldColors.line,
                 width: target ? 2 : 1.5),
@@ -1672,7 +1672,7 @@ class _NoArt extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: WorldColors.panel.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
         ),
         child: Center(child: Icon(building.icon, color: WorldColors.text)),
       );

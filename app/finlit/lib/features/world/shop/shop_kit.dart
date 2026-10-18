@@ -199,7 +199,7 @@ class BillPreview extends StatelessWidget {
         padding: const EdgeInsets.all(Gap.sm),
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

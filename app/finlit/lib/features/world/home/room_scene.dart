@@ -1653,7 +1653,8 @@ class RoomScene extends StatelessWidget {
                       child: DecoratedBox(
                         key: ValueKey<String>('room:focus:$focus'),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(Radii.chip),
+                          borderRadius:
+                              BorderRadius.circular(WorldRadii.button),
                           border: Border.all(color: WorldColors.gold, width: 3),
                         ),
                       ),
@@ -1865,7 +1866,7 @@ class _RoomTapState extends State<_RoomTap> {
                 decoration: BoxDecoration(
                   color:
                       _down ? const Color(0x33FFFFFF) : const Color(0x00FFFFFF),
-                  borderRadius: BorderRadius.circular(Radii.chip),
+                  borderRadius: BorderRadius.circular(WorldRadii.button),
                 ),
                 child: widget.child,
               )
@@ -1940,7 +1941,7 @@ class _NamePlate extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: WorldColors.panel,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           border: Border.all(color: WorldColors.line, width: 1.5),
         ),
         child: Padding(
@@ -2410,7 +2411,7 @@ class _PiggyAmount extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: WorldColors.night.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           border: Border.all(color: WorldColors.needs, width: 1.5),
         ),
         child: Padding(
@@ -2524,7 +2525,7 @@ class _GridCell extends StatelessWidget {
               border: Border.all(
                   color: ok ? const Color(0xFF46C27A) : const Color(0x99FFFFFF),
                   width: ok ? 3 : 1),
-              borderRadius: BorderRadius.circular(Radii.chip),
+              borderRadius: BorderRadius.circular(WorldRadii.button),
             ),
             child: ok
                 ? const Center(
