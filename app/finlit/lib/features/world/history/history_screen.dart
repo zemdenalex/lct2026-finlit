@@ -288,6 +288,15 @@ class _WeekCard extends StatelessWidget {
             ? '❗ Событий не было'
             : '❗ События: ${w.events.join(', ')}',
       ),
+      // Переводы в банке (флаг `bank.transfer`): не покупки и не события,
+      // своей строкой; нет переводов — строки нет, неделя как раньше.
+      for (final String t in w.transfers)
+        Padding(
+          key: ValueKey<String>('history:w${w.weekNo}:transfer'),
+          padding: const EdgeInsets.only(top: Gap.xs),
+          child: Text(t,
+              style: const TextStyle(fontSize: 16, color: WorldColors.text)),
+        ),
       if (w.parentBonus) _line(_parentLine(context)),
       if (w.goalsReached.isNotEmpty)
         _line('🎉 Цель достигнута: ${w.goalsReached.join(', ')}'),

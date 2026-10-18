@@ -9,6 +9,7 @@ import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/goal_eta.dart';
+import '../bank/transfer_screen.dart';
 import '../goal_eta_text.dart';
 import '../pic_text.dart';
 import '../shop/shop_kit.dart';
@@ -44,6 +45,14 @@ class _PiggyScreenState extends State<PiggyScreen> {
     AssetRegistry.load().then((AssetRegistry r) {
       if (mounted) setState(() => _reg = r);
     }, onError: (Object _) {});
+    // Вход в здание «Банк» из города (аргумент маршрута — id здания): при
+    // флаге `bank.transfer` в первый раз — карточка «Что такое банк?».
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.settings.arguments == 'piggy-bank') {
+        showBankIntro(context);
+      }
+    });
   }
 
   int _deposit = 0;
@@ -161,6 +170,16 @@ class _PiggyScreenState extends State<PiggyScreen> {
       action: 'Снять',
       onGo: () => _withdrawNow(withdraw),
     );
+    // Перевод между частями (флаг `bank.transfer`); выключен — кнопки нет.
+    final Widget? transfer = bankTransferOn(w)
+        ? OutlinedButton.icon(
+            key: const ValueKey<String>('piggy:transfer'),
+            style: OutlinedButton.styleFrom(minimumSize: kitButton),
+            onPressed: () => openTransfer(context),
+            icon: const Icon(Icons.swap_horiz_rounded),
+            label: const Text(BankTexts.title),
+          )
+        : null;
     final List<Widget> goals = <Widget>[
       const Text('На что копить', style: kitTitle),
       const SizedBox(height: Gap.xs),
@@ -241,6 +260,10 @@ class _PiggyScreenState extends State<PiggyScreen> {
                           padding: const EdgeInsets.fromLTRB(
                               Gap.xs, Gap.sm, Gap.md, Gap.lg),
                           children: <Widget>[
+                            if (transfer != null) ...<Widget>[
+                              transfer,
+                              const SizedBox(height: Gap.sm),
+                            ],
                             depositPanel,
                             const SizedBox(height: Gap.sm),
                             withdrawPanel,
@@ -258,6 +281,10 @@ class _PiggyScreenState extends State<PiggyScreen> {
               children: <Widget>[
                 goalPanel,
                 const SizedBox(height: Gap.md),
+                if (transfer != null) ...<Widget>[
+                  transfer,
+                  const SizedBox(height: Gap.md),
+                ],
                 depositPanel,
                 const SizedBox(height: Gap.md),
                 withdrawPanel,

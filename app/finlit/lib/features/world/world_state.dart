@@ -99,6 +99,10 @@ class WorldState extends ChangeNotifier {
   Future<WorldResult> setFinniName(String name) =>
       _onboard((World w) => w.setFinniName(name));
 
+  /// Подсказка показана один раз (`bank.intro`) — в профиле, сразу.
+  Future<WorldResult> markSeen(String id) =>
+      _onboard((World w) => w.markSeen(id));
+
   /// Онбординг: шаг без выбора, «назад», «готово».
   Future<WorldResult> setOnboardingStep(int step) =>
       _onboard((World w) => w.setOnboardingStep(step));
