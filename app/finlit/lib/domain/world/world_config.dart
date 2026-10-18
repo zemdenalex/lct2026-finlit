@@ -961,7 +961,7 @@ class WorldConfig {
     WorldHome(
         id: 'home_flat',
         title: 'Квартира в городе',
-        price: 1200,
+        price: 5000,
         weeklyCost: 400,
         energyPerWeek: 1,
         happinessPerWeek: 4,
@@ -969,7 +969,7 @@ class WorldConfig {
     WorldHome(
         id: 'home_house',
         title: 'Квартира в Москве',
-        price: 2000,
+        price: 12000,
         weeklyCost: 1000,
         energyPerWeek: 2,
         happinessPerWeek: 8,

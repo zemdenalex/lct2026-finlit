@@ -138,8 +138,10 @@ class WorldAutopilot {
       );
     }
     // Копим на переезд (стадия = аренда, Денис 941 п. 3): накопленное
-    // остаётся в копилке, если цель сменилась.
-    final String? move = _openMove();
+    // остаётся в копилке, если цель сменилась. Сначала — питомец (самая
+    // дешёвая цель): с ценами переездов 5000 / 12000 (18.10) иначе за 5
+    // недель демо не было бы ни одной покупки питомца.
+    final String? move = _ownsPet(s) ? _openMove() : null;
     if (move != null && s.activeGoalId != move) {
       return AutopilotMove(AutopilotAction.chooseGoal, id: move);
     }
@@ -225,8 +227,10 @@ class WorldAutopilot {
   }
 
   /// Играть неделями, пока Финни не дойдёт до [target], но не больше
-  /// [maxWeeks] недель («Дойти до 3-й стадии» на панели демо).
-  List<AutopilotStep> playToStage(WorldStage target, {int maxWeeks = 12}) {
+  /// [maxWeeks] недель («Дойти до 3-й стадии» на панели демо). Предел 24:
+  /// с ценами переездов 5000 / 12000 (18.10) Москва — на 12-й неделе в
+  /// режиме дней и на 21-й в «неделе» (было к 5-й при 1200 / 2000).
+  List<AutopilotStep> playToStage(WorldStage target, {int maxWeeks = 24}) {
     final List<AutopilotStep> steps = <AutopilotStep>[];
     int weeks = 0;
     while (world.snapshot.stage.index < target.index && weeks < maxWeeks) {
@@ -261,6 +265,10 @@ class WorldAutopilot {
     final int spare = s.free < overBill ? s.free : overBill;
     return spare > 0 ? spare : 0;
   }
+
+  /// Есть ли у Финни питомец (любой из каталога).
+  bool _ownsPet(ResourceSnapshot s) => world.catalog.any((WorldCatalogItem i) =>
+      i.category == WorldCatalogCategory.pet && s.owned.contains(i.id));
 
   /// Следующее жильё (переезд — главная цель демо: стадия = аренда): самое
   /// дешёвое из тех, что ещё впереди. Копим на него сразу, даже пока очков
