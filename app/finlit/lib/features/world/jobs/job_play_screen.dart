@@ -5,6 +5,7 @@ import '../../../core/feel.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../domain/world/contract.dart';
+import '../day_end.dart';
 import '../home/world_hud.dart';
 import '../pic_text.dart';
 import '../world_explain.dart';
@@ -72,7 +73,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
 
   /// День и силы до смены: после неё мир мог сам закончить день (силы ниже
   /// самого дешёвого дела — Финни спит, и сразу утро). Тогда под итогом —
-  /// строка «уже утро» ([_NightNote]).
+  /// строка «уже утро» ([DayEndStrip]).
   int? _dayBefore;
   double _energyBefore = 0;
 
@@ -357,7 +358,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
               // варианты урока справа.
               if (_stage == _Stage.result && !land)
                 if (_night(ws) case (:final String short, full: _))
-                  _NightNote(text: short),
+                  DayEndStrip(
+                      key: const ValueKey<String>('job:result:night'),
+                      text: short,
+                      style: gameText(context)),
             ],
           ),
         ),
@@ -371,21 +375,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   /// абзаца внизу итога, а шапка уже показывала утренние силы (путь ребёнка
   /// rc-7d, D2). Строка короткая: на 360×640 при шрифте 1,3 она не должна
   /// закрывать урок — он обязателен.
-  ({String short, String full})? _night(WorldState ws) {
-    final WorldResult? r = _result;
-    final int? before = _dayBefore;
-    if (r == null || !r.ok || before == null) return null;
-    final ResourceSnapshot s = ws.snapshot;
-    if (s.dayInWeek == before) return null;
-    final double left = _energyBefore + r.energy;
-    final ({String shift, String morning}) parts = _splitNight(r.reason);
-    return (
-      short: 'Уже утро: день ${s.dayInWeek} из ${s.daysPerWeek}',
-      full: '${parts.shift} Сил осталось '
-          '${WorldHud.energyText(left < 0 ? 0 : left)} — на дела не хватит, '
-          'поэтому день закончился. ${parts.morning}',
-    );
-  }
+  ({String short, String full})? _night(WorldState ws) => dayEndText(
+      result: _result,
+      dayBefore: _dayBefore,
+      energyBefore: _energyBefore,
+      now: ws.snapshot);
 
   /// Портрет — столбиком, альбомная — две панели: [left] числа и пояснения,
   /// [right] действия.
@@ -646,7 +640,11 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         const SizedBox(height: Gap.sm),
         if (land)
           if (_night(ws) case (:final String short, full: _)) ...<Widget>[
-            _NightNote(text: short, boxed: true),
+            DayEndStrip(
+                key: const ValueKey<String>('job:result:night'),
+                text: short,
+                style: gameText(context),
+                boxed: true),
             const SizedBox(height: Gap.sm),
           ],
         if (!land) ...lesson,
@@ -892,64 +890,5 @@ class _WholeWords extends StatelessWidget {
             textScaler: TextScaler.linear(target / size),
           );
         },
-      );
-}
-
-/// Начало хвоста про ночь в итоге мира (`_afterEnergySpent`): «Силы
-/// кончились — наступил вечер, пора спать. Наступило утро — …».
-const String _nightMark = 'Силы кончились — наступил вечер';
-
-/// Итог мира на две части: про смену и про утро. Хвоста нет — утро пустое.
-({String shift, String morning}) _splitNight(String reason) {
-  final int i = reason.indexOf(_nightMark);
-  if (i < 0) return (shift: reason, morning: '');
-  final String tail = reason.substring(i);
-  const String sleep = 'пора спать.';
-  final int j = tail.indexOf(sleep);
-  return (
-    shift: reason.substring(0, i).trimRight(),
-    morning: j < 0 ? tail : tail.substring(j + sleep.length).trim(),
-  );
-}
-
-/// Строка «день закончился» на итоге смены: в портрете — вне прокрутки.
-class _NightNote extends StatelessWidget {
-  const _NightNote({required this.text, this.boxed = false});
-
-  final String text;
-
-  /// В панели итога (альбомная) — рамкой, как заметки итога; иначе —
-  /// полосой у нижнего края экрана.
-  final bool boxed;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey<String>('job:result:night'),
-        width: double.infinity,
-        decoration: boxed
-            ? BoxDecoration(
-                color: WorldColors.panel,
-                borderRadius: BorderRadius.circular(Radii.chip),
-                border: Border.all(color: WorldColors.line, width: 1.5),
-              )
-            : const BoxDecoration(
-                color: WorldColors.panel,
-                border: Border(
-                    top: BorderSide(color: WorldColors.line, width: 1.5)),
-              ),
-        padding: boxed
-            ? const EdgeInsets.all(Gap.sm)
-            : const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.sm),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Icon(Icons.bedtime_rounded, color: WorldColors.gold),
-            const SizedBox(width: Gap.sm),
-            Expanded(
-                child: Text(text,
-                    style: gameText(context).copyWith(
-                        fontWeight: FontWeight.w700, color: WorldColors.gold))),
-          ],
-        ),
       );
 }
