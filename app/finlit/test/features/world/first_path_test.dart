@@ -153,7 +153,8 @@ Future<void> _childPath(WidgetTester tester, Size size, double scale) async {
 
   // 5. Первая смена: доска → «Взяться» → смена → итог → урок → домой.
   // Выгульщик без собаки (демо «Открыть все профессии») — смена одной
-  // кнопкой; мини-игры других работ проверяют их собственные тесты.
+  // кнопкой; мини-игры работ дня 1 играют job_games_b7_test и
+  // job_play_screen_test, здесь они не пройдены.
   ok(w.demoUnlockAllJobs());
   await _tapRoomObject(tester, 'room:desk'); // стол — доска работ
   expect(find.byType(JobBoardScreen), findsOneWidget);
