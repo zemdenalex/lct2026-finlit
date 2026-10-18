@@ -17,6 +17,7 @@ import '../home/plan_amount.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// S9 — копилка: активная цель, накоплено / цена / осталось, выбор цели,
 /// «отложить из кошелька», «снять» с превью «было / станет» и отдельным
@@ -213,6 +214,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
 
     return WorldPage(
       id: 'piggy',
+      dock: DockSection.plan,
       title: 'Банк',
       snapshot: s,
       helpTitle: 'Банк',

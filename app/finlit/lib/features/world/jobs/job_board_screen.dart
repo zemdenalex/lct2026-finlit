@@ -14,6 +14,7 @@ import '../world_state.dart';
 import 'board/job_offer_card.dart';
 import 'job_games.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// S6 · «Требуется…»: доска смен (`docs/game/jobs-board.md`).
 ///
@@ -76,7 +77,11 @@ class JobBoardScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.city, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     final World world = ws.world;
     final WeekPhase phase = world.phase;

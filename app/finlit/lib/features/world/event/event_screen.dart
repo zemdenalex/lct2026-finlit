@@ -12,6 +12,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// S10 · Событие недели (`docs/game/events.md`): ситуация, 2–3 варианта,
 /// после выбора — объяснение Финни и что изменилось.
@@ -72,7 +73,11 @@ class _EventScreenState extends State<EventScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.city, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState? ws = maybeWorldState(context);
     final PendingEvent? ev = _resolved ?? ws?.world.pendingEvent;
     final String finni = ws?.finniName ?? 'Финни';

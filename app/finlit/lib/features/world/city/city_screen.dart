@@ -27,6 +27,7 @@ import 'city_filler.dart';
 import 'city_geometry.dart';
 import 'city_guide.dart';
 import 'city_walk.dart';
+import '../world_dock.dart';
 
 export 'city_geometry.dart' show CityVariant, cityVariant;
 
@@ -350,7 +351,11 @@ class _CityScreenState extends State<CityScreen> {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.city, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final CityBuilding? ev = _eventBuilding;
     return OrientationSplit(
       landscape: (BuildContext context) => _landscape(context, ev),

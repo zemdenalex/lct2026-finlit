@@ -16,6 +16,7 @@ import 'shop_kit.dart';
 import '../home/room_skins.dart';
 import '../world_routes.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// S4 — магазин: еда (НУЖНО), «Хочу» (перекус, вещи для комнаты), одежда
 /// (`docs/game/shop-purchases.md`).
@@ -560,6 +561,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       initialIndex: widget.initialTab,
       child: WorldPage(
         id: 'shop',
+        dock: DockSection.city,
         title: 'Магазин',
         snapshot: s,
         helpTitle: 'Магазин',

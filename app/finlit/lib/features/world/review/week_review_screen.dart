@@ -12,6 +12,7 @@ import '../shop/shop_kit.dart' show billPartsText;
 import 'plan_fact_view.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
+import '../world_dock.dart';
 
 /// S11 · Итоги недели (`docs/game/screens-other.md`, `week-loop.md`).
 ///
@@ -184,7 +185,11 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.plan, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     final ResourceSnapshot now = ws.snapshot;
     final bool review = ws.phase == WeekPhase.review;

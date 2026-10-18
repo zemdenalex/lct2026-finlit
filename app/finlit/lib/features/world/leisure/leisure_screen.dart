@@ -13,6 +13,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
+import '../world_dock.dart';
 
 /// S8 · Парк / Кино и кафе (`docs/game/leisure.md`).
 ///
@@ -107,7 +108,11 @@ class _LeisureScreenState extends State<LeisureScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.city, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     // Каталог живой: ⚡ досуга зависит от 😊 — читаем при каждой перерисовке.
     final World w = ws.world;

@@ -18,6 +18,7 @@ import 'job_games.dart';
 import 'mini_games.dart';
 import 'shift_choice_view.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// Смена (S7) и её итог (S7r): карточка → мини-игра → оплата и ползунок
 /// «на цель» (`docs/game/job-cashier.md`, `job-consultant.md`).
@@ -302,73 +303,79 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (!didPop && lessonLock) _toLesson();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          // Альбомная — основная: низкая шапка, высота нужна игре.
-          toolbarHeight: land ? 48 : null,
-          leading: IconButton(
-            key: const ValueKey<String>('job:back'),
-            icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Назад',
-            iconSize: 28,
-            constraints: const BoxConstraints(
-                minWidth: TapSize.min, minHeight: TapSize.min),
-            onPressed: lessonLock ? _toLesson : _back,
-          ),
-          // Название работы целиком: «Продавец-консультант» на 360 dp
-          // обрезалось до «Продавец-конс…» (путь ребёнка 16.10, дефект 18).
-          // Ужимается в одну строку, не мельче 14 sp (text_size_test).
-          title: FittedBox(
-            key: const ValueKey<String>('job:title'),
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(title, maxLines: 1),
-          ),
-          actions: <Widget>[
-            HelpButton(
-              key: const ValueKey<String>('job:help'),
-              onPressed: () => _help(game),
+      // Нижнее меню (стиль Алины): смена — раздел «Город». Урок итога
+      // обязателен — пока нет ответа, меню ведёт к нему, а не уводит.
+      child: WithDock(
+        current: DockSection.city,
+        onBlocked: lessonLock ? _toLesson : null,
+        child: Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            // Альбомная — основная: низкая шапка, высота нужна игре.
+            toolbarHeight: land ? 48 : null,
+            leading: IconButton(
+              key: const ValueKey<String>('job:back'),
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Назад',
+              iconSize: 28,
+              constraints: const BoxConstraints(
+                  minWidth: TapSize.min, minHeight: TapSize.min),
+              onPressed: lessonLock ? _toLesson : _back,
             ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: <Widget>[
-              // Во время игры в альбомной HUD прячется: числа до конца смены
-              // не меняются (они на карточке), а поле получает 56 dp высоты.
-              if (!(land && _stage == _Stage.play))
-                WorldHud(snapshot: ws.snapshot),
-              Expanded(
-                child: land
-                    // Альбомная: высота ограничена, игра и карточки сами
-                    // раскладываются на панели (GameSplit), без общей прокрутки.
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            Gap.md, Gap.sm, Gap.md, Gap.sm),
-                        child: stage,
-                      )
-                    : SingleChildScrollView(
-                        // Свой ключ у каждого этапа: прокрутка игры не
-                        // переходит на итог (путь ребёнка 16.10: итог
-                        // открывался внизу, урок — под шапкой).
-                        key: ValueKey<_Stage>(_stage),
-                        padding: const EdgeInsets.fromLTRB(
-                            Gap.md, Gap.sm, Gap.md, Gap.lg),
-                        child: stage,
-                      ),
+            // Название работы целиком: «Продавец-консультант» на 360 dp
+            // обрезалось до «Продавец-конс…» (путь ребёнка 16.10, дефект 18).
+            // Ужимается в одну строку, не мельче 14 sp (text_size_test).
+            title: FittedBox(
+              key: const ValueKey<String>('job:title'),
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, maxLines: 1),
+            ),
+            actions: <Widget>[
+              HelpButton(
+                key: const ValueKey<String>('job:help'),
+                onPressed: () => _help(game),
               ),
-              // Портрет: под прокруткой, всегда на экране. Альбомная — в
-              // левой панели под заголовком итога: снизу она закрывала бы
-              // варианты урока справа.
-              if (_stage == _Stage.result && !land)
-                if (_night(ws) case (:final String short, full: _))
-                  DayEndStrip(
-                      key: const ValueKey<String>('job:result:night'),
-                      text: short,
-                      style: gameText(context)),
             ],
+          ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: <Widget>[
+                // Во время игры в альбомной HUD прячется: числа до конца смены
+                // не меняются (они на карточке), а поле получает 56 dp высоты.
+                if (!(land && _stage == _Stage.play))
+                  WorldHud(snapshot: ws.snapshot),
+                Expanded(
+                  child: land
+                      // Альбомная: высота ограничена, игра и карточки сами
+                      // раскладываются на панели (GameSplit), без общей прокрутки.
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.md, Gap.sm, Gap.md, Gap.sm),
+                          child: stage,
+                        )
+                      : SingleChildScrollView(
+                          // Свой ключ у каждого этапа: прокрутка игры не
+                          // переходит на итог (путь ребёнка 16.10: итог
+                          // открывался внизу, урок — под шапкой).
+                          key: ValueKey<_Stage>(_stage),
+                          padding: const EdgeInsets.fromLTRB(
+                              Gap.md, Gap.sm, Gap.md, Gap.lg),
+                          child: stage,
+                        ),
+                ),
+                // Портрет: под прокруткой, всегда на экране. Альбомная — в
+                // левой панели под заголовком итога: снизу она закрывала бы
+                // варианты урока справа.
+                if (_stage == _Stage.result && !land)
+                  if (_night(ws) case (:final String short, full: _))
+                    DayEndStrip(
+                        key: const ValueKey<String>('job:result:night'),
+                        text: short,
+                        style: gameText(context)),
+              ],
+            ),
           ),
         ),
       ),

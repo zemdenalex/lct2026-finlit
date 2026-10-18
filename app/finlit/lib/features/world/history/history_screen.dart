@@ -16,6 +16,7 @@ import '../world_state.dart';
 import '../pic_text.dart';
 import '../review/learned_view.dart';
 import 'parent_share.dart';
+import '../world_dock.dart';
 
 /// S12 · Прогресс и история (`docs/game/screens-other.md`, ТЗ 2.5.11.1).
 ///
@@ -54,7 +55,11 @@ class HistoryScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.progress, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     final ResourceSnapshot now = ws.snapshot;
     final List<WeekPlanFact> weeks = ws.world.weekHistory.reversed.toList();

@@ -10,6 +10,7 @@ import '../home/world_hud.dart';
 import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
+import '../world_dock.dart';
 
 /// Экран наград открывается из «Прогресса», когда в мире включены награды
 /// дней — флаг `achievements_days` в `economy.json` (он же добавляет награды
@@ -50,7 +51,11 @@ class AchievementsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.progress, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final ResourceSnapshot now = context.watch<WorldState>().snapshot;
     final List<AchievementView> all = now.achievements;
     final int earned = all
