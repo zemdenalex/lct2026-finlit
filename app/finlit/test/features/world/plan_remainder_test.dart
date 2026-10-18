@@ -85,6 +85,10 @@ void main() {
         // «+» на нуле остатка — ничего.
         await tapKey(tester, 'sheet:plus:goal');
         expect(pool(tester), 0, reason: '«+» без остатка не прибавляет');
+        expect(shown(tester, 'amount:goal'), '0',
+            reason: '«+» без остатка: в «Копилке» осталось 0');
+        expect(find.byKey(const ValueKey<String>('plan:full')), findsWidgets,
+            reason: '«+» без остатка — «Всё уже разложено»');
 
         // «−» возвращает монеты в остаток.
         await tapKey(tester, 'sheet:minus:want');

@@ -103,13 +103,17 @@ class _PlanPoolState extends State<PlanPool>
                     left == null
                         ? t('pool', 'На неделю:')
                         : t('pool_left', 'Осталось разложить:'),
-                    style: text),
+                    // С остатком в строке ещё «из N»: подпись 16, монеты 20
+                    // — так «Осталось разложить: ● 1200 из 1200» влезает в
+                    // одну строку на 360 dp (шрифт 1,0). В две строки лист
+                    // рос на 26 dp, и полоса над ним была уже пальца (41 dp).
+                    style: left == null ? text : text.copyWith(fontSize: 16)),
               ),
-              const SizedBox(width: Gap.sm),
+              SizedBox(width: left == null ? Gap.sm : Gap.xs),
               Coins(left ?? widget.amount,
-                  key: const ValueKey<String>('plan:pool:value'), size: 22),
-              // Вся сумма недели — мелко в той же строке: лишняя строка
-              // поднимала лист, и полоса над ним на 360×640 была уже пальца.
+                  key: const ValueKey<String>('plan:pool:value'),
+                  size: left == null ? 22 : 20),
+              // Вся сумма недели — мелко в той же строке.
               if (left != null) ...<Widget>[
                 const SizedBox(width: Gap.xs),
                 Text(
