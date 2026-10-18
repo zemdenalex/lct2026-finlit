@@ -466,7 +466,11 @@ RunResult runOne(WorldConfig cfg, String strategy, int seed, int weeks,
       final PendingEvent? pev = w.pendingEvent;
       if (pev != null &&
           !pev.choices.any((PendingEventChoice c) => c.available)) {
-        r.flag('no_free_choice', 'событие ${pev.id}: все варианты погашены');
+        r.flag(
+            'no_free_choice',
+            'событие ${pev.id}: все варианты погашены (неделя ${s.weekNo} '
+                'день ${s.dayInWeek}, ⚡ ${s.energy}, хочу ${s.want}, свободные ${s.free}; '
+                '${pev.choices.map((PendingEventChoice c) => '${c.id}: ${c.blockReason?.code}').join(', ')})');
       }
       final List<Move> legal = legalMoves(w, rng);
       if (legal.isEmpty) {
