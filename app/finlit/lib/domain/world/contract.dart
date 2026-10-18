@@ -10,6 +10,7 @@
 /// Чистый Dart — проверяется `test/domain/layering_test.dart`.
 library;
 
+import '../phrases.dart';
 import 'achievements.dart';
 import 'room_grid.dart';
 
@@ -186,7 +187,64 @@ enum WorldLedgerKind {
 
   /// Вещь комнаты убрана с сетки (остаётся купленной). `args.itemId`.
   roomItemRemoved,
+
+  /// Перевод монет между частями в банке (ТЗ Насти 18.10, экран 11):
+  /// одна запись со встречными суммами — «Хочу −30, Копилка +30», поэтому
+  /// половины перевода не бывает и сумма трёх частей не меняется. Не доход и
+  /// не расход: статистика трат считает по виду записи и этот вид не знает.
+  /// `args.from`, `args.to` — [MoneyPart.name], `args.amount`, `args.opId`.
+  envelopeTransfer,
 }
+
+/// Часть монет, между которыми переводит банк ([World.transfer]). Названия
+/// — как на экранах плана (правило Насти: «Нужное · Хочу · Копилка»).
+enum MoneyPart {
+  need('Нужное'),
+  want('Хочу'),
+  goal('Копилка');
+
+  const MoneyPart(this.title);
+
+  /// Название части на экране.
+  final String title;
+
+  /// Сколько в этой части сейчас.
+  int of(ResourceSnapshot s) => switch (this) {
+        MoneyPart.need => s.need,
+        MoneyPart.want => s.want,
+        MoneyPart.goal => s.goal,
+      };
+
+  static MoneyPart? byName(Object? name) {
+    for (final MoneyPart p in values) {
+      if (p.name == name) return p;
+    }
+    return null;
+  }
+}
+
+/// Отказ перевода: флаг `bank.transfer` выключен — в сборке перевода нет.
+const BlockReason transferOffBlock =
+    BlockReason('feature.off', 'Скоро: это дело ещё не открыто.');
+
+/// Отказ перевода: в части-источнике меньше суммы. Текст — ТЗ Насти,
+/// экран 11, дословно.
+const BlockReason transferTooMuch = BlockReason('transfer.too_much',
+    'В этом конверте не хватает монет. Выбери сумму поменьше.');
+
+/// Отказ перевода: откуда и куда — одна часть. ТЗ Насти, экран 11, дословно.
+const BlockReason transferSame =
+    BlockReason('transfer.same', 'Выбери другой конверт для перевода.');
+
+/// Итог перевода: ТЗ Насти, экран 11, дословно; число согласовано.
+String transferDoneText(int amount, MoneyPart from, MoneyPart to) =>
+    'Готово! Ты перевёл $amount ${Phrases.coinsAcc(amount)} из конверта '
+    '„${from.title}“ в „${to.title}“';
+
+/// Строка истории недели: «Перевод: Хочу → Копилка, 30 монет» (ТЗ Насти,
+/// экран 11, пример дословно).
+String transferHistoryLine(int amount, MoneyPart from, MoneyPart to) =>
+    'Перевод: ${from.title} → ${to.title}, $amount ${Phrases.coinsAcc(amount)}';
 
 /// Снимок ресурсов. Не хранится — выводится из журнала (у фейка — из полей).
 ///
@@ -784,6 +842,10 @@ enum WorldAction {
 
   /// [World.buyRoomItem], `id` — вещь комнаты. Коды отказа — как у [buy].
   buyRoomItem,
+
+  /// [World.transfer]: флаг `bank.transfer` и фаза. Суммы и части — в
+  /// самом действии.
+  transfer,
 }
 
 /// Раздел каталога (карточка A11).
@@ -1128,6 +1190,7 @@ class OnboardingProgress {
     this.finniGender,
     this.finniLook,
     this.finniName = defaultFinniName,
+    this.seen = const <String>{},
   });
 
   static const int stepIntro = 0;
@@ -1157,6 +1220,9 @@ class OnboardingProgress {
   final int? finniLook;
 
   final String finniName;
+
+  /// Показанные один раз подсказки ([World.seen]): `bank.intro`.
+  final Set<String> seen;
 
   bool get done => step >= stepDone;
 
@@ -1197,6 +1263,7 @@ class OnboardingProgress {
     FinniGender? finniGender,
     int? finniLook,
     String? finniName,
+    Set<String>? seen,
   }) =>
       OnboardingProgress(
         step: step ?? this.step,
@@ -1205,6 +1272,7 @@ class OnboardingProgress {
         finniGender: finniGender ?? this.finniGender,
         finniLook: finniLook ?? this.finniLook,
         finniName: finniName ?? this.finniName,
+        seen: seen ?? this.seen,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -1214,6 +1282,7 @@ class OnboardingProgress {
         if (finniGender != null) 'finniGender': finniGender!.name,
         if (finniLook != null) 'finniLook': finniLook,
         'finniName': finniName,
+        if (seen.isNotEmpty) 'seen': (seen.toList()..sort()),
       };
 
   /// Из сохранённого. null или битые поля — значения по умолчанию, а не
@@ -1226,6 +1295,7 @@ class OnboardingProgress {
     final Object? gender = json['finniGender'];
     final Object? look = json['finniLook'];
     final Object? name = json['finniName'];
+    final Object? seen = json['seen'];
     FinniGender? g;
     for (final FinniGender v in FinniGender.values) {
       if (v.name == gender) g = v;
@@ -1237,6 +1307,9 @@ class OnboardingProgress {
       finniGender: g,
       finniLook: look is int ? look : null,
       finniName: name is String && name.isNotEmpty ? name : defaultFinniName,
+      seen: seen is List
+          ? <String>{...seen.whereType<String>()}
+          : const <String>{},
     );
   }
 
@@ -1299,9 +1372,14 @@ class WeekPlanFact {
     this.parentBonus = false,
     this.food = 0,
     this.treats = 0,
+    this.transfers = const <String>[],
   });
 
   final int weekNo;
+
+  /// Переводы в банке за неделю строками истории ([transferHistoryLine]).
+  /// Не траты: в план-факт и итоги не входят.
+  final List<String> transfers;
 
   /// План недели подтверждён. Нет — плановые числа нули, а не «положил 0».
   final bool planMade;
@@ -1499,6 +1577,30 @@ abstract class World {
   /// Снять из копилки в кошелёк заработка. Экран сначала показывает превью
   /// «было / станет» и спрашивает подтверждение (ТЗ 2.5.7.5).
   WorldResult withdrawFromGoal(int amount);
+
+  /// Перевод [amount] монет из части [from] в часть [to] (банк, ТЗ Насти
+  /// 18.10, экран 11; флаг `bank.transfer`). Одна запись журнала
+  /// `envelopeTransfer` со встречными суммами: сумма трёх частей не меняется,
+  /// это не доход и не расход.
+  ///
+  /// Отказ, ничего не изменилось: флаг выключен (`feature.off`), неделя не
+  /// идёт (`phase.transfer`), [from] == [to] ([transferSame]), сумма ≤ 0
+  /// (`transfer.zero`), больше, чем в [from] ([transferTooMuch]).
+  /// [opId] — ключ операции: перевод с ключом, который уже есть в журнале,
+  /// — отказ `transfer.repeat` (двойное подтверждение, повтор после
+  /// перезапуска не списывает второй раз).
+  WorldResult transfer(
+      {required MoneyPart from,
+      required MoneyPart to,
+      required int amount,
+      String? opId});
+
+  /// Подсказка [id] уже показана (профиль, как онбординг: живёт вне журнала,
+  /// стирается сбросом игры). `bank.intro` — карточка «Что такое банк?».
+  bool seen(String id);
+
+  /// Отметить подсказку [id] показанной — сохраняется сразу.
+  Future<WorldResult> markSeen(String id);
 
   // ───────────── C2 (27.09): A10–A14, добавлено для потока B ─────────────
 

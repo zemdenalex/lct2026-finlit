@@ -43,6 +43,9 @@ class WeekTally {
   /// Взрослый открыл дополнительную смену (запись `parentBonus`).
   bool parentBonus = false;
 
+  /// Переводы в банке строками истории (не траты).
+  final List<String> transfers = <String>[];
+
   WeekPlanFact build() => WeekPlanFact(
         weekNo: weekNo,
         planMade: planMade,
@@ -60,6 +63,7 @@ class WeekTally {
         parentBonus: parentBonus,
         food: food,
         treats: treats,
+        transfers: List<String>.unmodifiable(transfers),
       );
 }
 
@@ -172,6 +176,16 @@ List<WeekPlanFact> foldWeekHistory(
     } else if (k == WorldLedgerKind.goalSliderDeposit ||
         k == LedgerKind.savingsWithdraw) {
       t.saved += e.goal;
+    } else if (k == WorldLedgerKind.envelopeTransfer) {
+      // Перевод — не доход и не расход (ТЗ Насти, экран 11): ни в bills, ни
+      // в wantSpent, ни в saved (В5 открыт, см. world_fold.dart). Только
+      // строка истории.
+      final MoneyPart? from = MoneyPart.byName(a['from']);
+      final MoneyPart? to = MoneyPart.byName(a['to']);
+      if (from != null && to != null) {
+        t.transfers
+            .add(transferHistoryLine(a['amount'] as int? ?? 0, from, to));
+      }
     } else if (k == WorldLedgerKind.jobPayout) {
       final String job = a['jobId']! as String;
       t.shifts.add(WeekItem(

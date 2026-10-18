@@ -554,6 +554,7 @@ class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
     this.shareParent = false,
+    this.bankTransfer = false,
     this.achievements = const <AchievementDef>[],
     this.achievementsDays = false,
     this.room = RoomCatalog.empty,
@@ -701,6 +702,11 @@ class WorldConfig {
   /// Кнопка «Отправить родителю» на «Прогрессе» (`economy.json →
   /// progress.share_parent`, EXP-9). Денис 18.10: «не делаем» — false.
   final bool shareParent;
+
+  /// Перевод монет между частями в банке (`economy.json → bank.transfer`,
+  /// ТЗ Насти «Начальное обучение» экраны 10–11). Решение о включении в
+  /// сборку не принято (DEN-41) — false: банк = копилка, как в rc-7d.
+  final bool bankTransfer;
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;

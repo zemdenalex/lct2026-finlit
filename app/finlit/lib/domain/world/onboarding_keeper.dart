@@ -67,6 +67,17 @@ class OnboardingKeeper {
     );
   }
 
+  /// Подсказка [id] показана (`bank.intro`). Уже отмечена — ничего не
+  /// сохраняется.
+  Future<WorldResult> markSeen(String id) async {
+    if (_progress.seen.contains(id)) {
+      return const WorldResult(
+          ok: true, reasonCode: 'seen.already', reason: 'Уже показано.');
+    }
+    return _commit(_progress.copyWith(seen: <String>{..._progress.seen, id}),
+        'seen.marked', 'Показано.');
+  }
+
   Future<WorldResult> setStep(int step) => _commit(
         _progress.copyWith(
             step: step.clamp(

@@ -417,6 +417,7 @@ class EconomyContent {
     required this.mealsPerWeek,
     this.stageByRent = false,
     this.shareParent = false,
+    this.bankTransfer = false,
     required this.homeStart,
     required this.homes,
     this.adultSection = false,
@@ -516,6 +517,11 @@ class EconomyContent {
   /// кнопка «Отправить родителю» на «Прогрессе». Флаг экрана; нет ключа —
   /// false, как в файле.
   final bool shareParent;
+
+  /// `bank.transfer` (ТЗ Насти 18.10, экраны 10–11; DEN-41 не решено):
+  /// карточка «Что такое банк?» и экран «Перевод монет». Флаг экрана и
+  /// действия; нет ключа — false, как в файле.
+  final bool bankTransfer;
   final String homeStart;
   final List<HomeOption> homes;
 
@@ -1140,6 +1146,7 @@ EconomyContent _parseEconomy(_Node r) {
     mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
     stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
     shareParent: r.opt('progress')?.opt('share_parent')?.boolean ?? false,
+    bankTransfer: r.opt('bank')?.opt('transfer')?.boolean ?? false,
     homeStart: homeStartNode.string,
     homes: homes,
     adultSection: r.opt('adult')?.opt('section')?.boolean ?? false,

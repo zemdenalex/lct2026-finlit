@@ -137,6 +137,13 @@ class WorldState {
   /// Чистое отложенное за неделю: взносы в ЦЕЛЬ минус снятое из неё.
   int depositsThisWeek = 0;
 
+  /// Ключи операций перевода из журнала ([World.transfer] `opId`): повтор
+  /// с тем же ключом — отказ, в том числе после перезапуска.
+  final Set<String> transferOps = <String>{};
+
+  /// Переводов за всю игру.
+  int transfersTotal = 0;
+
   /// ⚡, которые закрытая неделя передаёт следующей: сон + еда.
   double carryNextWeek = 0;
 
@@ -567,6 +574,14 @@ class WorldState {
       }
     } else if (k == WorldLedgerKind.goalSliderDeposit) {
       depositsThisWeek += e.goal;
+    } else if (k == WorldLedgerKind.envelopeTransfer) {
+      // 🟡 В5 (Насте, аудит 18.10): перевод в копилку и из неё сейчас НЕ
+      // считается «отложили» — depositsThisWeek, очко «откладывал» и срок до
+      // цели его не видят. Решит Настя — строка ниже меняется на
+      // `depositsThisWeek += e.goal;`, как у goalSliderDeposit.
+      transfersTotal++;
+      final Object? op = a['opId'];
+      if (op is String) transferOps.add(op);
     } else if (k == LedgerKind.savingsWithdraw) {
       // T1 «отложено ≥ 10 % дохода» — чистое отложенное: снятое из копилки
       // (вручную или на счета) вычитается, иначе «положил и снял» даёт очко.

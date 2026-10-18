@@ -1531,6 +1531,12 @@ class WorldGame implements World {
   @override
   Future<WorldResult> setOnboardingStep(int step) => _onboarding.setStep(step);
 
+  @override
+  bool seen(String id) => _onboarding.progress.seen.contains(id);
+
+  @override
+  Future<WorldResult> markSeen(String id) => _onboarding.markSeen(id);
+
   /// A13. Правила отказа — одни на проверку заранее и на само действие:
   /// действия начинаются с `canDo`, поэтому расхождения быть не может.
   @override
@@ -1614,6 +1620,12 @@ class WorldGame implements World {
         if (p != WeekPhase.living) return _phaseBlock('parentBonus');
         if (_state.parentBonusThisWeek) return parentBonusDone;
         return null;
+      case WorldAction.transfer:
+        if (!config.bankTransfer) return transferOffBlock;
+        // Только пока неделя идёт: в плане раскладывают в самом плане, а в
+        // итогах перевод закрывал бы счета мимо правила нехватки (ТЗ Насти
+        // §8.4 — защита обязательных расходов, не решено).
+        return p == WeekPhase.living ? null : _phaseBlock('transfer');
     }
   }
 
@@ -2769,6 +2781,45 @@ class WorldGame implements World {
       decay += config.decayPerks[p.id] ?? 0;
     }
     return weekly - decay.round();
+  }
+
+  @override
+  WorldResult transfer(
+      {required MoneyPart from,
+      required MoneyPart to,
+      required int amount,
+      String? opId}) {
+    final BlockReason? block = canDo(WorldAction.transfer);
+    if (block != null) return block.refusal;
+    if (opId != null && _state.transferOps.contains(opId)) {
+      return const WorldResult.refused(
+          'transfer.repeat', 'Этот перевод уже сделан.');
+    }
+    if (from == to) return transferSame.refusal;
+    if (amount <= 0) {
+      return const WorldResult.refused(
+          'transfer.zero', 'Выбери, сколько монет перевести.');
+    }
+    if (amount > from.of(snapshot)) return transferTooMuch.refusal;
+    int d(MoneyPart p) => p == from ? -amount : (p == to ? amount : 0);
+    // Одна запись: обе половины перевода или ни одной.
+    _write(WorldLedgerKind.envelopeTransfer, 'transfer.done',
+        need: d(MoneyPart.need),
+        want: d(MoneyPart.want),
+        goal: d(MoneyPart.goal),
+        args: <String, Object?>{
+          'from': from.name,
+          'to': to.name,
+          'amount': amount,
+          if (opId != null) 'opId': opId,
+        });
+    return WorldResult(
+      ok: true,
+      reasonCode: 'transfer.done',
+      reason: transferDoneText(amount, from, to),
+      coins: d(MoneyPart.need) + d(MoneyPart.want),
+      goal: d(MoneyPart.goal),
+    );
   }
 
   @override

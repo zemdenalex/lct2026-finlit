@@ -707,6 +707,55 @@ class FakeWorld implements World {
   Future<WorldResult> setOnboardingStep(int step) => _onboarding.setStep(step);
 
   @override
+  bool seen(String id) => _onboarding.progress.seen.contains(id);
+
+  @override
+  Future<WorldResult> markSeen(String id) => _onboarding.markSeen(id);
+
+  /// Ключи сделанных переводов ([transfer] `opId`).
+  final Set<String> _transferOps = <String>{};
+
+  @override
+  WorldResult transfer(
+      {required MoneyPart from,
+      required MoneyPart to,
+      required int amount,
+      String? opId}) {
+    final BlockReason? block = canDo(WorldAction.transfer);
+    if (block != null) return block.refusal;
+    if (opId != null && _transferOps.contains(opId)) {
+      return const WorldResult.refused(
+          'transfer.repeat', 'Этот перевод уже сделан.');
+    }
+    if (from == to) return transferSame.refusal;
+    if (amount <= 0) {
+      return const WorldResult.refused(
+          'transfer.zero', 'Выбери, сколько монет перевести.');
+    }
+    if (amount > from.of(snapshot)) return transferTooMuch.refusal;
+    void add(MoneyPart p, int d) => switch (p) {
+          MoneyPart.need => _need += d,
+          MoneyPart.want => _want += d,
+          MoneyPart.goal => _goal += d,
+        };
+    add(from, -amount);
+    add(to, amount);
+    if (opId != null) _transferOps.add(opId);
+    // Не доход и не расход: учёт недели — только строка истории.
+    _week?.transfers.add(transferHistoryLine(amount, from, to));
+    _write(WorldLedgerKind.envelopeTransfer, 'Перевод: $amount');
+    final int goal =
+        to == MoneyPart.goal ? amount : (from == MoneyPart.goal ? -amount : 0);
+    return WorldResult(
+      ok: true,
+      reasonCode: 'transfer.done',
+      reason: transferDoneText(amount, from, to),
+      coins: -goal,
+      goal: goal,
+    );
+  }
+
+  @override
   BlockReason? canDo(WorldAction action, {String? id, String? variant}) {
     final String key = id ?? '';
     switch (action) {
@@ -794,6 +843,9 @@ class FakeWorld implements World {
         if (_phase != WeekPhase.living) return _phaseBlock('parentBonus');
         if (_parentBonusThisWeek) return parentBonusDone;
         return null;
+      case WorldAction.transfer:
+        if (!config.bankTransfer) return transferOffBlock;
+        return _phase == WeekPhase.living ? null : _phaseBlock('transfer');
     }
   }
 

@@ -155,6 +155,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     petsHappinessCap: e.petsHappinessTotalCap,
     dayCycle: e.dayCycle,
     shareParent: e.shareParent,
+    bankTransfer: e.bankTransfer,
     room: content.room,
     eventsPerWeekMax: dc.enabled ? dc.eventsPerWeek ?? 2 : 2,
     achievements: <AchievementDef>[
