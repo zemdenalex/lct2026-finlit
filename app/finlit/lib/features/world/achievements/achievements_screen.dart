@@ -4,16 +4,18 @@ import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/world_game.dart';
 import '../home/world_hud.dart';
 import '../pic_text.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
 
-/// Экран наград открывается из «Прогресса» только с этим флагом
-/// (`--dart-define=ACHIEVEMENTS_SCREEN=true`); по умолчанию выключен.
-const bool achievementsScreenEnabled = bool.fromEnvironment(
-  'ACHIEVEMENTS_SCREEN',
-);
+/// Экран наград открывается из «Прогресса», когда в мире включены награды
+/// дней — флаг `achievements_days` в `economy.json` (он же добавляет награды
+/// 7 дней). Отдельного флага сборки нет: с ним флаг из файла был не виден
+/// игроку (баг-прогон 18.10). Не движок (фейк экранов) — экрана нет.
+bool achievementsScreenOn(World world) =>
+    world is WorldGame && world.config.achievementsDays;
 
 /// Награды списком: какие получены, какие ещё нет, что
 /// сделать и когда выдана. Данные только [ResourceSnapshot.achievements]:

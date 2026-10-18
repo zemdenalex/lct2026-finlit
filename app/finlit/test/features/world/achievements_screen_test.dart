@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/achievements/achievements_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
@@ -8,6 +10,7 @@ import 'package:finlit/features/world/world_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/world_game_loader.dart';
 import '../../support/world_harness.dart';
 
 /// Экран наград: все награды списком, у полученной видна
@@ -155,11 +158,43 @@ void main() {
   });
 
   group('вход из «Прогресса»', () {
-    test('по умолчанию флаг выключен', () {
-      expect(achievementsScreenEnabled, isFalse);
-      expect(const HistoryScreen().showAchievements, isFalse);
+    test('отдельного маршрута у наград нет', () {
       expect(worldRoutes.keys, isNot(contains('/w/achievements')));
     });
+
+    // Экран наград — за тем же флагом `achievements_days` в economy.json, что
+    // включает награды дней; отдельного флага сборки нет (баг-прогон 18.10:
+    // без `--dart-define=ACHIEVEMENTS_SCREEN=true` флаг из файла был не виден
+    // игроку). Уронит: кнопка снова только от флага сборки или видна при
+    // выключенном флаге.
+    for (final bool on in <bool>[false, true]) {
+      testWidgets(
+          'economy.json achievements_days = $on: кнопка «Награды» '
+          '${on ? 'открывает экран' : 'не видна'}',
+          (WidgetTester tester) async {
+        final WorldConfig c =
+            (await tester.runAsync(() => loadWorldConfig((String p) async {
+                  final String s = await File(p).readAsString();
+                  if (!p.endsWith('economy.json')) return s;
+                  final Map<String, Object?> e =
+                      jsonDecode(s) as Map<String, Object?>;
+                  e['achievements_days'] = on;
+                  return jsonEncode(e);
+                })))!;
+        final WorldGame w = WorldGame(config: c);
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+        await pumpWorldScreen(tester, const HistoryScreen(), world: w);
+        final Finder button =
+            find.byKey(const ValueKey<String>('history:achievements'));
+        expect(button, on ? findsOneWidget : findsNothing);
+        if (!on) return;
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(AchievementsScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('флаг выключен: кнопки нет', (WidgetTester tester) async {
       await pumpWorldScreen(tester, const HistoryScreen());

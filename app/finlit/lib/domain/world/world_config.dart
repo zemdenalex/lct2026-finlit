@@ -538,6 +538,7 @@ class WorldConfig {
   const WorldConfig({
     this.dayCycle = const DayCycle(),
     this.achievements = const <AchievementDef>[],
+    this.achievementsDays = false,
     this.room = RoomCatalog.empty,
     this.pocketMoney = 400,
     this.startGift = 200,
@@ -681,6 +682,10 @@ class WorldConfig {
 
   /// Награды и прогресс (`economy.json → achievements`).
   final List<AchievementDef> achievements;
+
+  /// Награды дней включены (`economy.json → achievements_days` при 7 днях):
+  /// тогда и экран наград открывается из «Прогресса» (баг-прогон 18.10).
+  final bool achievementsDays;
 
   /// Вещи и сетка комнаты (`room_items.json`) и флаг `room.customize`.
   final RoomCatalog room;
