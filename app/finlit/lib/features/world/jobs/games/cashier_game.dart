@@ -149,6 +149,9 @@ class _CashierGameState extends State<CashierGame> {
 
   void _give() {
     final int change = _p.change;
+    // Сумма уже проверена (монеты с тех пор не менялись): повторное нажатие
+    // не новая попытка — иначе разница открывалась бы без пересчёта (NAS-3).
+    final bool fresh = _verdict == null;
     setState(() {
       if (_sum == change) {
         _verdict = _Verdict.right;
@@ -156,7 +159,7 @@ class _CashierGameState extends State<CashierGame> {
         _misses = 0;
       } else {
         _missedThis = true;
-        _misses++;
+        if (fresh) _misses++;
         _verdict = _sum < change ? _Verdict.tooLittle : _Verdict.tooMuch;
         _diff = (_sum - change).abs();
       }

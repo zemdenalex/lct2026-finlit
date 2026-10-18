@@ -192,6 +192,23 @@ void main() {
     });
   });
 
+  // NAS-3 В. Уронит: повторное «Отдать сдачу» с той же суммой считается
+  // второй ошибкой — разница открывается без пересчёта, одним лишним нажатием.
+  testWidgets(
+      'NAS-3: та же неверная сумма дважды — по-прежнему только '
+      '«посчитай ещё раз»', (WidgetTester tester) async {
+    final CashierContent c = contentJobGames.cashier;
+    await _host(tester, CashierGame(content: c, onDone: (double _) {}));
+    final int wrong =
+        c.coins.firstWhere((int x) => x > c.purchasesFor(0).first.change);
+    await _tap(tester, 'cashier:coin:$wrong');
+    for (int k = 0; k < 3; k++) {
+      await _tap(tester, 'cashier:give');
+      expect(_cashierFeedback(tester), c.feedbackRetry,
+          reason: 'нажатие ${k + 1}');
+    }
+  });
+
   // NAS-4 А. Уронит: первой на доске снова финансовая работа с арифметикой.
   test('NAS-4: садовник первым на доске работ (неделя и дни)', () {
     expect(contentWorld().jobBoard.first.jobId, 'gardener');

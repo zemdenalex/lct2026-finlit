@@ -63,10 +63,13 @@ Future<void> _playCashierWithMistakes(WidgetTester tester) async {
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), retry,
       reason: 'у нового покупателя счёт ошибок с нуля');
+  // Вторая ошибка подряд — другая сумма (1 + 2): теперь видно, на сколько.
+  await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), contains('Не хватает 1'));
-  expect(_feedback(tester, 'cashier:feedback'), contains('8 + 1 = 9'));
-  // Исправляем, не выбрасывая монету: 1 + 1 — не «жадный» набор.
+  expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('8 + 3 = 11'));
+  // Исправляем, не выбрасывая первую монету: 1 + 1 — не «жадный» набор.
+  await _tap(tester, 'cashier:undo');
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
