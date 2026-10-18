@@ -168,9 +168,12 @@ void main() {
       expect(find.text('Перевести 30 монет'), findsOneWidget);
       await tester.ensureVisible(_k('transfer:go'));
       await tester.pump();
-      // Два касания до перерисовки — подтверждение дважды.
-      await tester.tap(_k('transfer:go'));
-      await tester.tap(_k('transfer:go'), warnIfMissed: false);
+      // Подтверждение дважды до перерисовки: обработчик кнопки зовётся два
+      // раза подряд (касания в тесте между кадрами до кнопки не доходят).
+      final VoidCallback confirm =
+          tester.widget<FilledButton>(_k('transfer:go')).onPressed!;
+      confirm();
+      confirm();
       await tester.pumpAndSettle();
       expect(_transfers(w), 1);
       expect(w.snapshot.want, s.want - 30);
@@ -186,6 +189,9 @@ void main() {
       await tester.tap(_k('transfer:done:ok'));
       await tester.pumpAndSettle();
       expect(_k('transfer:done'), findsNothing);
+      // Второе касание не дошло до мира: ни отказа, ни ошибки на экране.
+      expect(_k('transfer:error'), findsNothing);
+      expect(w.journal.last.isKind(WorldLedgerKind.envelopeTransfer), isTrue);
       expect(find.text('Всего монет: $total'), findsOneWidget);
       expect(_k('transfer:hello'), findsNothing,
           reason: 'обучение после первого перевода не повторяется');
