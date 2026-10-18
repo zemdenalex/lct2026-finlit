@@ -85,6 +85,27 @@ void main() {
         reason: 'в сборке обучалка выключена, пока Денис не выбрал вид');
   });
 
+  // Финни бывает мальчиком и девочкой, ребёнок — тоже: реплики обучалки без
+  // рода (баг-прогон 18.10, = D3: у девочки «живу сам», «весёлый / грустный»,
+  // «Дальше — сам!»). Уронит: слово рода или «я + прошедшее / прилагательное»
+  // в любой реплике или подсказке шести шагов.
+  testWidgets('реплики и подсказки всех шагов — без рода',
+      (WidgetTester t) async {
+    final WorldGame w = firstVisit();
+    final RegExp gender = RegExp(
+        r'(?<![а-яё])(сам|сама|один|одна|весёлый|весёлая|веселый|веселая|'
+        r'грустный|грустная|рад|рада|готов|готова|доволен|довольна|'
+        r'устал|устала)(?![а-яё])'
+        r'|(?<![а-яё])я (?:[а-яё]+(?:л|ла)|[а-яё]+(?:ый|ий|ой|ая|яя))(?![а-яё])');
+    expect(tutorialSteps, hasLength(6));
+    for (final TutorialStep s in tutorialSteps) {
+      for (final String line in <String>[s.say(w), s.short(w)]) {
+        expect(gender.firstMatch(line.toLowerCase())?.group(0), isNull,
+            reason: '${s.id}: «$line»');
+      }
+    }
+  });
+
   testWidgets('реплики: «опыт» — из одного ключа, настроение и оплата',
       (WidgetTester t) async {
     final WorldGame w = firstVisit();
