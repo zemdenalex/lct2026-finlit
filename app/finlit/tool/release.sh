@@ -29,6 +29,8 @@ for a in "$@"; do
 done
 
 die() { echo "RELEASE FAILED: $*" >&2; exit 1; }
+# a relative key path is meant from the caller's cwd: resolve it before cd
+case "${FINNI_KEY_PROPERTIES:-}" in ""|/*|[A-Za-z]:*) ;; *) FINNI_KEY_PROPERTIES="$PWD/$FINNI_KEY_PROPERTIES" ;; esac
 APP=$(cd "$(dirname "$0")/.." && pwd)
 TOOL="$APP/tool"
 cd "$APP"
@@ -47,9 +49,10 @@ KEYP=android/key.properties
 if [ ! -f "$KEYP" ]; then
   [ -n "${FINNI_KEY_PROPERTIES:-}" ] && [ -f "$FINNI_KEY_PROPERTIES" ] \
     || die "no release key: $APP/$KEYP missing and FINNI_KEY_PROPERTIES not set"
-  cp "$FINNI_KEY_PROPERTIES" "$KEYP"
   trap 'rm -f "$APP/$KEYP"' EXIT
   trap 'exit 130' INT TERM
+  trap 'exit 129' HUP
+  cp "$FINNI_KEY_PROPERTIES" "$KEYP"
 fi
 git check-ignore -q "$KEYP" || die "$KEYP is not gitignored here: refusing to put a key into a tracked path"
 

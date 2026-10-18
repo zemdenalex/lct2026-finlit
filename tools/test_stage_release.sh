@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Traps for tools/stage_release.sh (incl. the local release gate) and app/finlit/tool/check_manifest.sh,
-# without heavy builds (~3 min: 41 cases; --mutants ~4 min: 15 mutants).
+# without heavy builds (~3 min: 44 cases; --mutants ~4 min: 15 mutants).
 #
 #   tools/test_stage_release.sh              # every case; exit code = number of failed cases
 #   tools/test_stage_release.sh --mutants    # break each check in a copy of the script and show the suite goes red
@@ -253,6 +253,14 @@ run_build_cases() {
   if selected gate_no_ci_fallback; then
     # a set-but-broken local gate must not quietly fall back to CI or pass
     G=$(make_gate "$W/g_fb" "$H" tests_passed=0); want gate_no_ci_fallback "no tests ran" gate_run "$G"; fi
+  if selected gate_crlf; then
+    G=$(make_gate "$W/g_crlf" "$H"); sed -i 's/$/\r/' "$G"; want gate_crlf "CR line endings" gate_run "$G"; fi
+  if selected gate_ci_via_env; then
+    # a hand-written gate=ci file must not stand in for a real CI run
+    mkdir -p "$W/g_ci"; printf 'gate=ci\ncommit=%s\nci_conclusion=success\nci_run=1\n' "$H" > "$W/g_ci/release-gate.txt"
+    want gate_ci_via_env "must be a local gate report" gate_run "$W/g_ci/release-gate.txt"; fi
+  if selected gate_empty_env; then
+    want gate_empty_env "set but empty" gate_run ""; fi
   rm -rf "$W"
 }
 

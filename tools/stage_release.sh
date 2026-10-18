@@ -105,7 +105,9 @@ gate_val() {  # $1 report, $2 key -> value; the key must appear exactly once as 
 check_gate() {  # $1 release-gate.txt, $2 full commit being staged
   local g="$1" sha="$2" kind c passed log lf
   [ -f "$g" ] || die "no release gate report: $g"
-  ! grep -q $'\r' "$g" || die "$g has CR line endings (write it with tools/release_gate.sh, do not edit it)"
+  # byte count, not grep: Git Bash grep strips CR before matching
+  [ "$(tr -d '\r' < "$g" | wc -c)" = "$(wc -c < "$g")" ] \
+    || die "$g has CR line endings (write it with tools/release_gate.sh, do not edit it)"
   kind=$(gate_val "$g" gate)
   c=$(gate_val "$g" commit)
   [ "$c" = "$sha" ] || die "release gate is for commit '$c', not $sha"
@@ -146,6 +148,7 @@ check_manifest() {  # $1 apk: package, minSdk, debuggable, permissions, versionC
 check_stage() {  # $1 stage/<sha>
   local d="${1%/}" sha f name want got bytes rows
   sha=$(basename "$d")
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "stage dir name '$sha' is not a full commit sha"
   [ -f "$d/manifest.tsv" ] || die "no $d/manifest.tsv"
   check_gate "$d/$GATE_NAME" "$sha"
   check_web "$d/demo"
@@ -195,9 +198,10 @@ KEYP="$APP/android/key.properties"
 if [ ! -f "$KEYP" ]; then
   [ -n "${FINNI_KEY_PROPERTIES:-}" ] && [ -f "$FINNI_KEY_PROPERTIES" ] \
     || die "no release key: $KEYP missing and FINNI_KEY_PROPERTIES not set"
-  cp "$FINNI_KEY_PROPERTIES" "$KEYP"
   trap 'rm -f "$KEYP"' EXIT
   trap 'exit 130' INT TERM
+  trap 'exit 129' HUP
+  cp "$FINNI_KEY_PROPERTIES" "$KEYP"
 fi
 
 git fetch -q origin 2>/dev/null || true
@@ -205,9 +209,18 @@ SHA=$(git rev-parse --verify -q "origin/$REF^{commit}" 2>/dev/null || git rev-pa
   || die "unknown ref $REF"
 [ "$(git rev-parse HEAD)" = "$SHA" ] || die "HEAD is not $REF ($SHA); checkout it first"
 [ -z "$(git status --porcelain)" ] || die "working tree is not clean"
-if [ -n "${FINNI_RELEASE_GATE:-}" ]; then
+LOCAL_GATE=0
+if [ "${FINNI_RELEASE_GATE+set}" = set ]; then
   # Local gate (Denis 18.10: CI does not run because of GitHub billing). Set -> must pass, no fallback.
+  [ -n "$FINNI_RELEASE_GATE" ] || die "FINNI_RELEASE_GATE is set but empty"
   check_gate "$FINNI_RELEASE_GATE" "$SHA"
+  [ "$(gate_val "$FINNI_RELEASE_GATE" gate)" = local ] \
+    || die "FINNI_RELEASE_GATE must be a local gate report (gate=local from tools/release_gate.sh)"
+  LOCAL_GATE=1
+  # keep copies: the report may live inside the stage dir that is about to be replaced
+  GATE_TMP=$(mktemp -d)
+  cp "$FINNI_RELEASE_GATE" "$GATE_TMP/$GATE_NAME"
+  cp "$(dirname "$FINNI_RELEASE_GATE")/$(gate_val "$FINNI_RELEASE_GATE" log)" "$GATE_TMP/"
   echo "GATE OK: local, $(gate_val "$FINNI_RELEASE_GATE" tests_passed) tests, $(sed -n 's/^note=//p' "$FINNI_RELEASE_GATE")"
   CI_RUN=""
 else
@@ -224,9 +237,8 @@ command -v flutter >/dev/null 2>&1 || die "flutter not on PATH"
 OUT="${FINNI_STAGE_ROOT:-stage}/$SHA"
 rm -rf "$OUT"
 mkdir -p "$OUT/demo" "$OUT/eksperty/files"
-if [ -n "${FINNI_RELEASE_GATE:-}" ]; then
-  cp "$FINNI_RELEASE_GATE" "$OUT/$GATE_NAME"
-  cp "$(dirname "$FINNI_RELEASE_GATE")/$(gate_val "$FINNI_RELEASE_GATE" log)" "$OUT/"
+if [ $LOCAL_GATE -eq 1 ]; then
+  cp "$GATE_TMP"/* "$OUT/" && rm -rf "$GATE_TMP"
 else
   printf 'gate=ci\ncommit=%s\nci_conclusion=success\nci_run=%s\n' "$SHA" "$CI_RUN" > "$OUT/$GATE_NAME"
 fi

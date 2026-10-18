@@ -74,7 +74,7 @@ check_apk() {
   xml=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$f" 2>&1 | tr -d '\r') || die "$f: aapt2 dump xmltree failed"
   [ "$(grep -c 'minSdkVersion' <<<"$xml" || true)" -ge 1 ] || die "$f: manifest dump has no minSdkVersion (dump broken?)"
   [ "$(grep -ci 'debuggable' <<<"$xml" || true)" = 0 ] || die "$f: manifest has a debuggable attribute"
-  perms=$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging")
+  perms=$(sed -n "s/^uses-permission[a-z0-9-]*: name='\([^']*\)'.*/\1/p" <<<"$badging")
   for p in $perms; do
     [[ " $ALLOWED_PERMS " == *" $p "* ]] || die "$f: unexpected permission $p"
   done
