@@ -31,8 +31,9 @@ WorldConfig bankConfig({bool? on}) {
 }
 
 /// Мир сборки после знакомства: неделя 1 идёт, во всех трёх частях есть
-/// монеты (план: всё, кроме 100 + 100, — в «Нужное»; подарок 200 уже в
-/// копилке). [on] — флаг `bank.transfer`.
+/// монеты. План: в «Нужное» ровно счёт недели (семья не нужна), остаток — в
+/// «Хочу» (80 на числах сборки); подарок 200 уже в копилке. [on] — флаг
+/// `bank.transfer`.
 WorldGame bankWorld({
   bool? on = true,
   OnboardingProgress onboarding =
@@ -45,6 +46,7 @@ WorldGame bankWorld({
       saveOnboarding: saveOnboarding);
   ok(w.startWeek());
   final int u = w.snapshot.unallocated;
-  ok(w.plan(needs: u - 200, wants: 100, goal: 100));
+  final int bill = w.snapshot.weeklyBill;
+  ok(w.plan(needs: bill, wants: u - bill, goal: 0));
   return w;
 }

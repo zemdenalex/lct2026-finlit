@@ -82,7 +82,7 @@ void main() {
       (MoneyPart.need, MoneyPart.goal, 10),
       (MoneyPart.goal, MoneyPart.need, 100),
       (MoneyPart.need, MoneyPart.want, 70),
-      (MoneyPart.want, MoneyPart.need, 100),
+      (MoneyPart.want, MoneyPart.need, 80),
     ];
     for (final (MoneyPart from, MoneyPart to, int n) in table) {
       test(
@@ -240,14 +240,14 @@ void main() {
     });
 
     test('неделя с переводом закрывается так же, как без него', () {
-      // Двойники на одних числах: «Хочу → Нужное» не меняет ни доступного,
-      // ни нехватки — счета, траты и отложенное недели обязаны совпасть.
+      // Двойники на одних числах. В «Нужном» ровно на счета и без перевода,
+      // поэтому счета, траты и отложенное недели обязаны совпасть; 30 монет
+      // просто лежат в копилке, а не в «Хочу».
       final WorldGame a = bankWorld();
       final WorldGame b = bankWorld();
       final int depBefore = a.state.depositsThisWeek;
       ok(a.transfer(from: MoneyPart.want, to: MoneyPart.need, amount: 50));
-      ok(a.transfer(from: MoneyPart.goal, to: MoneyPart.want, amount: 50));
-      ok(a.transfer(from: MoneyPart.want, to: MoneyPart.goal, amount: 50));
+      ok(a.transfer(from: MoneyPart.want, to: MoneyPart.goal, amount: 30));
       expect(a.state.depositsThisWeek, depBefore,
           reason: 'В5: перевод в копилку не «отложили»');
       for (final WorldGame w in <WorldGame>[a, b]) {
@@ -259,10 +259,11 @@ void main() {
       expect(fa.need.actual, fb.need.actual, reason: 'счета недели');
       expect(fa.want.actual, fb.want.actual, reason: 'траты «Хочу»');
       expect(fa.goal.actual, fb.goal.actual, reason: 'отложено');
-      expect(fa.savedAtEnd, fb.savedAtEnd);
+      expect(fa.savedAtEnd, fb.savedAtEnd + 30);
       expect(a.snapshot.growthPoints, b.snapshot.growthPoints);
-      expect(a.snapshot.need + a.snapshot.want + a.snapshot.free,
-          b.snapshot.need + b.snapshot.want + b.snapshot.free);
+      ResourceSnapshot s(WorldGame w) => w.snapshot;
+      int all(ResourceSnapshot x) => x.need + x.want + x.free + x.goal;
+      expect(all(s(a)), all(s(b)), reason: 'монет всего — столько же');
     });
   });
 }
