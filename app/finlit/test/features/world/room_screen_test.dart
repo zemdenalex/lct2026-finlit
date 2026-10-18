@@ -398,8 +398,10 @@ void main() {
         } else {
           expect(goal.top, greaterThanOrEqualTo(coins.bottom),
               reason: 'цель $goal выше показателей $coins');
-          expect(goal.height, lessThanOrEqualTo(40),
-              reason: 'строка, не карточка');
+          // Макет Алины (18.10): цель — во втором ряду HUD двумя строками
+          // (название целиком на 360 dp), ряд — 48 dp.
+          expect(goal.height, lessThanOrEqualTo(56),
+              reason: 'две строки, не карточка');
           expect(goal.left, greaterThanOrEqualTo(scene.left));
         }
       });
