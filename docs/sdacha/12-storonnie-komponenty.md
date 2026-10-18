@@ -131,8 +131,9 @@ public domain) использовались только как референс
 
 ## 4. Звуки
 
-Звуковой файл в сборке один — фоновая музыка `app/finlit/assets/audio/music.ogg` (петля трека «Larghetto»,
-запись передана в проект участником команды; права — у команды). Проигрывает её пакет `audioplayers`
+Звуковой файл в сборке один — `app/finlit/assets/audio/music.ogg` (петля 64 с, Ogg Vorbis).
+Фоновая музыка: «Peaceful Days», Juhani Junkala (SubspaceAudio), лицензия CC0 1.0, https://opengameart.org/content/jrpg-pack-4-calm
+— указание автора по CC0 не обязательно, оно здесь для прозрачности. Проигрывает её пакет `audioplayers`
 (`lib/core/music.dart`), музыку можно выключить в настройках игры. Отклик на действие — системный щелчок
 (`SystemSound`) и вибрация, озвучка — системный синтезатор Android через `flutter_tts`: записанной речи
 приложение не содержит.
