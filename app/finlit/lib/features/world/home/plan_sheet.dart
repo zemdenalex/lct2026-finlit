@@ -152,7 +152,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                   const SizedBox(height: Gap.xs),
                   Text(
                     rest > 0
-                        ? 'Не разложено: $rest — уйдёт в кошелёк.'
+                        ? 'Не разложено: $rest — останется свободными монетами.'
                         : planAllSpentLine,
                     key: const ValueKey<String>('plan:rest'),
                     style: const TextStyle(color: WorldColors.textSoft),

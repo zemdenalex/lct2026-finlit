@@ -1304,7 +1304,7 @@ class FakeWorld implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: раздели карманные на три части.',
+            'Сначала план недели: раздели стипендию на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -1634,7 +1634,7 @@ class FakeWorld implements World {
     }
     if (amount > _free) {
       return WorldResult.refused(
-          'goal.deposit_too_much', 'В кошельке только $_free.');
+          'goal.deposit_too_much', 'В заработке только $_free.');
     }
     _free -= amount;
     _goal += amount;
@@ -1643,7 +1643,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'goal.deposit',
-      reason: 'Отложено на цель $amount. В кошельке осталось $_free.',
+      reason: 'Отложено на цель $amount. В заработке осталось $_free.',
       coins: -amount,
       goal: amount,
     );

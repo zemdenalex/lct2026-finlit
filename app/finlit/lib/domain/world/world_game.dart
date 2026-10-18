@@ -1738,7 +1738,7 @@ class WorldGame implements World {
           WeekPhase.onboarding => 'Сначала начнём первую неделю.',
           WeekPhase.weekStart ||
           WeekPhase.planning =>
-            'Сначала план недели: раздели карманные на три части.',
+            'Сначала план недели: раздели стипендию на три части.',
           WeekPhase.living => 'Неделя ещё идёт.',
           WeekPhase.review => 'Неделя уже кончилась — посмотрим итоги.',
         },
@@ -2239,14 +2239,14 @@ class WorldGame implements World {
     }
     if (amount > _state.free) {
       return WorldResult.refused(
-          'goal.deposit_too_much', 'В кошельке только ${_state.free}.');
+          'goal.deposit_too_much', 'В заработке только ${_state.free}.');
     }
     _write(WorldLedgerKind.goalSliderDeposit, 'goal.deposit',
         free: -amount, goal: amount, args: <String, Object?>{'amount': amount});
     return WorldResult(
       ok: true,
       reasonCode: 'goal.deposit',
-      reason: 'Отложено на цель $amount. В кошельке осталось ${_state.free}.',
+      reason: 'Отложено на цель $amount. В заработке осталось ${_state.free}.',
       coins: -amount,
       goal: amount,
     );

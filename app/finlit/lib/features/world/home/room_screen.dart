@@ -700,8 +700,8 @@ class _RoomScreenState extends State<RoomScreen>
           () => _go(WorldRoutes.onboarding),
         ),
       WeekPhase.weekStart => _NextStep(
-          'Новая неделя! Получи карманные',
-          'карманные',
+          'Новая неделя! Получи стипендию',
+          'стипендия',
           _startWeek,
         ),
       WeekPhase.planning => _NextStep(

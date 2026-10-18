@@ -17,9 +17,9 @@ List<WorldCatalogItem> catalogFromConfig(
   final List<WorldJob> transportJobs =
       c.jobs.where((WorldJob j) => j.needs == 'transport').toList();
   final String transportPerk = transportJobs.isEmpty
-      ? 'Смены на ⚡ легче'
+      ? 'Смены тратят меньше сил'
       : 'Открывает работу «${_baseTitle(transportJobs.first.title)}», '
-          'смены на ⚡ легче. ${_payback(c, c.transportPrice, transportJobs)}';
+          'смены тратят меньше сил. ${_payback(c, c.transportPrice, transportJobs)}';
 
   return <WorldCatalogItem>[
     for (final WorldPet p in c.pets)

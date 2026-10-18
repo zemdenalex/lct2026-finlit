@@ -73,7 +73,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
       title: 'Снять $amount из копилки?',
       lines: <String>[
         'В копилке: было ${s.goal} → станет ${s.goal - amount}.',
-        'В кошельке: было ${s.free} → станет ${s.free + amount}.',
+        'В заработке: было ${s.free} → станет ${s.free + amount}.',
         if (goal != null)
           'До цели «${goal.title}»: было ${math.max(0, goal.price - s.goal)} '
               '→ станет ${math.max(0, goal.price - s.goal + amount)}.',
@@ -137,9 +137,9 @@ class _PiggyScreenState extends State<PiggyScreen> {
     final Widget depositPanel = _MovePanel(
       key: const ValueKey<String>('piggy:deposit'),
       icon: Icons.south_rounded,
-      title: 'Отложить из кошелька',
-      text: 'В кошельке заработка ${s.free}.',
-      empty: 'В кошельке пусто — отложить нечего. Заработать можно '
+      title: 'Отложить из заработка',
+      text: 'В заработке ${s.free}.',
+      empty: 'В заработке пусто — отложить нечего. Заработать можно '
           'сменой на работе.',
       id: 'deposit',
       value: deposit,
@@ -152,7 +152,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
       key: const ValueKey<String>('piggy:withdraw'),
       icon: Icons.north_rounded,
       title: 'Снять из копилки',
-      text: 'В копилке ${s.goal}. Снятое уйдёт в кошелёк.',
+      text: 'В копилке ${s.goal}. Снятое вернётся в заработок.',
       empty: 'В копилке пусто — снимать нечего.',
       id: 'withdraw',
       value: withdraw,
