@@ -240,8 +240,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final CashierContent s3 = contentJobGames.forStage(3).cashier;
-    final String first =
-        s3.purchasesFor(JobPlayScreen.roundFor(w.snapshot)).first.item;
+    final String first = s3
+        .purchasesFor(JobPlayScreen.roundFor(w.snapshot, 'cashier'))
+        .first
+        .item;
     expect(find.textContaining(first), findsWidgets,
         reason: 'игра показывает покупку ступени 3 «$first»');
   });

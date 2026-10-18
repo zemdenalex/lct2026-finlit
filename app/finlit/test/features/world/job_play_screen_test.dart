@@ -44,22 +44,28 @@ String _feedback(WidgetTester tester, String key) {
 /// Кассир, смена 0: 10 − 7 = 3, затем 10 − 9 = 1 (вход — только «до 10»,
 /// эксперт 16.10). Обе с ошибкой; первая сдача — другой верной комбинацией
 /// (1 + 1 + 1 вместо 2 + 1).
-/// Первая смена кассира (C3, от простого к сложному): 10 − 9 = 1, затем
-/// 10 − 8 = 2.
+/// Первая смена кассира (C3, от простого к сложному): 9 + 1 = 10, затем
+/// 8 + 2 = 10. Первая ошибка у покупателя — только «посчитай ещё раз», со
+/// второй подряд — на сколько (NAS-3 В).
 Future<void> _playCashierWithMistakes(WidgetTester tester) async {
+  final String retry = contentJobGames.cashier.feedbackRetry;
   await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
+  expect(_feedback(tester, 'cashier:feedback'), retry);
   await _tap(tester, 'cashier:undo');
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('Сдача верная'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('9 + 1 = 10'));
   await _tap(tester, 'cashier:next');
 
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
+  expect(_feedback(tester, 'cashier:feedback'), retry,
+      reason: 'у нового покупателя счёт ошибок с нуля');
+  await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('Не хватает 1'));
-  expect(_feedback(tester, 'cashier:feedback'), contains('10 − 8 = 2'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('8 + 1 = 9'));
   // Исправляем, не выбрасывая монету: 1 + 1 — не «жадный» набор.
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
@@ -162,7 +168,9 @@ void main() {
     expect(_feedback(tester, 'consultant:feedback'),
         contains(set.customer.feedbackFit));
     await _tap(tester, 'consultant:done');
-    expect(score, 0);
+    // Две неверные полки и два разных неверных совета (NAS-7: полка мягче).
+    final ConsultantContent c = contentJobGames.consultant;
+    expect(score, closeTo(1 - 2 * c.shelfPenalty - 2 * c.pickPenalty, 1e-9));
   });
 
   for (final WorldKind kind in worldKinds) {

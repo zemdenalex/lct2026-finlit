@@ -228,6 +228,7 @@ class ResourceSnapshot {
     this.fridge = const <String, int>{},
     this.doneToday = const <String>{},
     this.shiftsTotal = 0,
+    this.shiftsByJobTotal = const <String, int>{},
     this.achievements = const <AchievementView>[],
     this.chosenSkins = const <String, String>{},
   });
@@ -244,9 +245,14 @@ class ResourceSnapshot {
   /// «день» = неделя.
   final Set<String> doneToday;
 
-  /// Смен всего за игру, хороших и нет. Номер раунда мини-игры: после
-  /// неудачной смены следующая даёт другой набор, а не тот же.
+  /// Смен всего за игру, хороших и нет (награды).
   final int shiftsTotal;
+
+  /// Смен каждой работы за всю игру, хороших и нет: номер раунда её
+  /// мини-игры. Следующая смена той же работы — всегда следующий набор, даже
+  /// если между ними были другие работы (NAS-7, Настя 18.10); 0 — первая
+  /// смена профессии (ценник-якорь, NAS-1).
+  final Map<String, int> shiftsByJobTotal;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;

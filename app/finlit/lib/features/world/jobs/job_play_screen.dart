@@ -26,10 +26,13 @@ import '../../../core/world_theme.dart';
 /// ⚡ списывается лишь в `completeJob`: вышел из игры — ничего не потрачено.
 /// Мини-игры — реестр [miniGames] (`mini_games.dart`).
 class JobPlayScreen extends StatefulWidget {
-  /// Раунд мини-игры: по всем сменам за игру, а не по хорошим — после
+  /// Раунд мини-игры работы [jobId]: её смены за игру, хорошие и нет. После
   /// неудачной смены следующая даёт другой набор (эксперт 16.10: «не хотим
-  /// угадайку»; повтор того же набора учил запоминать ответ).
-  static int roundFor(ResourceSnapshot s) => s.shiftsTotal;
+  /// угадайку»), и так же после смен других работ: по общему счёту смен
+  /// ступень из двух наборов через одну смену давала тот же (NAS-7, Настя
+  /// 18.10). Первая смена профессии — раунд 0 (ценник-якорь, NAS-1).
+  static int roundFor(ResourceSnapshot s, String jobId) =>
+      s.shiftsByJobTotal[jobId] ?? 0;
 
   const JobPlayScreen({super.key, this.args});
 
@@ -151,7 +154,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       _shownOffer = offer;
       _shownChoice = question;
       _chosen = option;
-      _round = JobPlayScreen.roundFor(ws.snapshot);
+      _round =
+          args == null ? 0 : JobPlayScreen.roundFor(ws.snapshot, args.jobId);
       _xpStage = args == null ? null : ws.world.xpStage(args.jobId);
       _stage = _Stage.play;
     });

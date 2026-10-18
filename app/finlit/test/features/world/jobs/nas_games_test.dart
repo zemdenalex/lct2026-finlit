@@ -17,8 +17,8 @@ Future<void> _host(WidgetTester tester, Widget game) async {
   await tester.pumpWidget(MaterialApp(
     theme: buildAppTheme(),
     home: Scaffold(
-      body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16), child: game),
+      body:
+          SingleChildScrollView(padding: const EdgeInsets.all(16), child: game),
     ),
   ));
 }
@@ -83,6 +83,34 @@ void main() {
       await _tap(tester, 'consultant:pick:${s.best.id}');
       await _tap(tester, 'consultant:done');
       expect(score, greaterThan(0.5));
+      expect(e.value.shelfPenalty, lessThan(e.value.pickPenalty),
+          reason: 'полка мягче неверного совета');
+    });
+
+    // NAS-6 Б. Уронит: отзыв называет цену (второй якорь), растёт до
+    // нескольких предложений, обращается с родом («купила») или появляется
+    // не только в первых двух наборах.
+    test(
+        'NAS-6 ${e.key}: отзывы — у всех товаров первых двух наборов, '
+        'коротко, без цен и рода', () {
+      final RegExp past = RegExp(r'[аеиоуыяю]л(а|и|ся|ась)?(?![А-Яа-яЁё])',
+          caseSensitive: false);
+      for (int k = 0; k < e.value.sets.length; k++) {
+        for (final ConsultantItem i in e.value.sets[k].items) {
+          final String? r = i.review;
+          if (k >= 2) {
+            expect(r, isNull, reason: '${i.id}: отзывы только в наборах 1–2');
+            continue;
+          }
+          expect(r, isNotNull, reason: i.id);
+          expect(r!.length, lessThanOrEqualTo(90), reason: r);
+          expect(r, isNot(matches(RegExp(r'\d'))), reason: 'без цены: $r');
+          expect(r, isNot(matches(RegExp(r'[.!?…].'))),
+              reason: 'одно предложение: $r');
+          expect(r, isNot(contains('«')), reason: r);
+          expect(past.hasMatch(r), isFalse, reason: 'без рода: $r');
+        }
+      }
     });
   }
 
@@ -106,6 +134,17 @@ void main() {
     for (final String r in reviews) {
       expect(find.textContaining(r), findsOneWidget, reason: r);
     }
+  });
+
+  testWidgets('NAS-6: в третьем наборе отзывов нет',
+      (WidgetTester tester) async {
+    await _host(
+        tester,
+        ConsultantGame(
+            content: contentJobGames.consultant,
+            round: 2,
+            onDone: (double _) {}));
+    expect(find.textContaining('Отзыв:'), findsNothing);
   });
 
   group('кассир', () {
