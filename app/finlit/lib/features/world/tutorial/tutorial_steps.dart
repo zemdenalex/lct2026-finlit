@@ -1,4 +1,21 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../domain/world/contract.dart';
+
+/// Предмет комнаты, о котором сейчас шаг обучалки (`door`, `piggy`…):
+/// камера комнаты держит его целиком в кадре (на 360 dp дверь иначе
+/// срезана краем экрана). null — шага нет или он не о предмете.
+final ValueNotifier<String?> tutorialRoomFocus = ValueNotifier<String?>(null);
+
+/// Предмет комнаты по ключу цели шага: `room:door` → `door`.
+String? roomObjectOfTarget(String key) => switch (key) {
+      'room:door' => 'door',
+      'room:piggy' => 'piggy',
+      'room:bed' => 'bed',
+      'room:fridge' => 'fridge',
+      'room:desk' => 'desk',
+      _ => null,
+    };
 
 /// Как показывать обучалку первого захода (D6, страница
 /// `docs/final/tutorial/`). Вид выбирает Денис.
@@ -92,9 +109,11 @@ final List<TutorialStep> tutorialSteps = <TutorialStep>[
     say: (World w) {
       final ResourceSnapshot s = w.snapshot;
       final int short = s.weeklyBill - _money(s);
-      return 'Тук-тук! Это хозяйка квартиры. За жильё и еду на неделе — '
-          '${s.weeklyBill} монет, в конце недели. '
-          '${short > 0 ? 'Сейчас не хватает $short — заработаем на смене.' : 'Отложим их первыми.'}';
+      // Коротко: на 360 dp при шрифте ×1,3 карточка под дверью не влезала
+      // (обучалка на макете Алины, 18.10). Два предложения, без рода.
+      return 'Тук-тук, это хозяйка! За жильё и еду — ${s.weeklyBill} монет '
+          'в конце недели. '
+          '${short > 0 ? 'Не хватает $short — заработаем на смене.' : 'Отложим их первыми.'}';
     },
     short: (World w) => 'Счета недели — ${w.snapshot.weeklyBill}',
   ),

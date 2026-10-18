@@ -16,6 +16,7 @@ import '../world_help.dart';
 import '../world_routes.dart';
 import '../world_layout.dart';
 import '../settings/world_reset.dart' show adultSectionOn;
+import '../tutorial/tutorial_steps.dart' show tutorialRoomFocus;
 import '../world_state.dart';
 import 'plan_sheet.dart';
 import 'day_energy_looks.dart';
@@ -926,82 +927,87 @@ class _RoomScreenState extends State<RoomScreen>
     // (общая раскладка) встаёт под них, дверь, копилка и окно не прячутся.
     Widget sceneWith(double inset) => FutureBuilder<RoomArt>(
           future: _art,
+          // Шаг обучалки о предмете (дверь) — камера держит его в кадре.
           builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
-              RoomScene(
-            topInset: inset,
-            art: a.data,
-            stage: snap.stage,
-            species: profile.species,
-            idleTag: profile.idleTag,
-            finniName: profile.finniName,
-            // Таблички с именем в комнате нет (решение 29.09): имя слышно в
-            // подписи TalkBack самого Финни.
-            showName: false,
-            happiness: snap.happiness,
-            petId: snap.activePetId,
-            petAwake: _petAwake,
-            decorIds: decor,
-            room: s.world.room,
-            roomPlaced: snap.roomPlaced,
-            gridEdit: _arrange,
-            gridOk: okCells,
-            onCellTap: _cellTap,
-            furnitureSkins: furnitureSkins(skins),
-            onFinniTap: _tapFinni,
-            finniPose: pose,
-            finniKey: _finniKey,
-            aboveFinni: FinniBadge(
-              // DEN-25 A (флаг `room.pet_name`): имя ребёнка над Финни.
-              name: s.world.room.petName ? profile.finniName : null,
-              status: status,
-              reaction: reaction,
-              hearts: _hearts,
-              leading: switch (day.look) {
-                HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
-                HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
-                HudLook.fedWhenLow when day.fedInHud =>
-                  MoodOnFinni(snap.happiness),
-                _ => null,
+              ValueListenableBuilder<String?>(
+            valueListenable: tutorialRoomFocus,
+            builder: (BuildContext context, String? spot, _) => RoomScene(
+              cameraFocus: spot,
+              topInset: inset,
+              art: a.data,
+              stage: snap.stage,
+              species: profile.species,
+              idleTag: profile.idleTag,
+              finniName: profile.finniName,
+              // Таблички с именем в комнате нет (решение 29.09): имя слышно в
+              // подписи TalkBack самого Финни.
+              showName: false,
+              happiness: snap.happiness,
+              petId: snap.activePetId,
+              petAwake: _petAwake,
+              decorIds: decor,
+              room: s.world.room,
+              roomPlaced: snap.roomPlaced,
+              gridEdit: _arrange,
+              gridOk: okCells,
+              onCellTap: _cellTap,
+              furnitureSkins: furnitureSkins(skins),
+              onFinniTap: _tapFinni,
+              finniPose: pose,
+              finniKey: _finniKey,
+              aboveFinni: FinniBadge(
+                // DEN-25 A (флаг `room.pet_name`): имя ребёнка над Финни.
+                name: s.world.room.petName ? profile.finniName : null,
+                status: status,
+                reaction: reaction,
+                hearts: _hearts,
+                leading: switch (day.look) {
+                  HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
+                  HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
+                  HudLook.fedWhenLow when day.fedInHud =>
+                    MoodOnFinni(snap.happiness),
+                  _ => null,
+                },
+              ),
+              onPetTap: snap.activePetId == null
+                  ? null
+                  : () => _tapPet(snap.activePetId!),
+              // «Расставить»: мебель не ведёт на экраны — касание мимо
+              // клетки ничего не делает (кровать не открывает сон).
+              onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
+              onDoorTap: _arrange
+                  ? null
+                  : () => _walkThen('door', () => _go(WorldRoutes.city)),
+              onPiggyTap: _arrange
+                  ? null
+                  : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+              // Стол (общая раскладка комнаты) — работа: доска смен.
+              onDeskTap: _arrange
+                  ? null
+                  : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+              // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
+              piggySaved: snap.saved,
+              fridge: fridgeOf(snap),
+              // Магазин открывается на вкладке «Еда» (initialTab 0).
+              onFridgeTap: _arrange
+                  ? null
+                  : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+              // Кнопка у края (камера): Финни подходит, камера за ним.
+              onWalkTo: _arrange ? null : (String id) => _walkThen(id, () {}),
+              finniNear: _near,
+              walkTime: RoomScene.roomWalk,
+              finniFree: _free,
+              finniMoving: _moving,
+              onGeometry: (RoomGeometry g) {
+                final bool first = _geo == null;
+                _geo = g;
+                if (first) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) setState(() {});
+                  });
+                }
               },
             ),
-            onPetTap: snap.activePetId == null
-                ? null
-                : () => _tapPet(snap.activePetId!),
-            // «Расставить»: мебель не ведёт на экраны — касание мимо
-            // клетки ничего не делает (кровать не открывает сон).
-            onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
-            onDoorTap: _arrange
-                ? null
-                : () => _walkThen('door', () => _go(WorldRoutes.city)),
-            onPiggyTap: _arrange
-                ? null
-                : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
-            // Стол (общая раскладка комнаты) — работа: доска смен.
-            onDeskTap: _arrange
-                ? null
-                : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
-            // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
-            piggySaved: snap.saved,
-            fridge: fridgeOf(snap),
-            // Магазин открывается на вкладке «Еда» (initialTab 0).
-            onFridgeTap: _arrange
-                ? null
-                : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
-            // Кнопка у края (камера): Финни подходит, камера за ним.
-            onWalkTo: _arrange ? null : (String id) => _walkThen(id, () {}),
-            finniNear: _near,
-            walkTime: RoomScene.roomWalk,
-            finniFree: _free,
-            finniMoving: _moving,
-            onGeometry: (RoomGeometry g) {
-              final bool first = _geo == null;
-              _geo = g;
-              if (first) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) setState(() {});
-                });
-              }
-            },
           ),
         );
     // Джойстик (Денис, 1001) — ввод, а не анимация: есть и с выключенными
@@ -1353,7 +1359,9 @@ class _RoomScreenState extends State<RoomScreen>
                       snapshot: snap,
                       registry: a.data?.registry,
                       tools: tools,
-                      goal: withGoal ? goalLineOf(stacked: true, bare: true) : null,
+                      goal: withGoal
+                          ? goalLineOf(stacked: true, bare: true)
+                          : null,
                       compact: _arrange,
                     ),
                   ),
