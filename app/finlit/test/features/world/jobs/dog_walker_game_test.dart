@@ -365,16 +365,26 @@ void main() {
             '${o.key}, шрифт 1,3, ступень ${round + 1}: без переполнения, '
             'клетки ≥ 48 dp', (WidgetTester tester) async {
           final World w = _withDog();
-          // Ступень — по числу смен за игру (смены других работ: у одной
-          // работы предел смен за день).
+          // Ступень — по числу смен этой работы за игру (раунд — смены
+          // профессии, NAS-7).
+          // Предел смен одной работы в неделю — тогда следующая неделя.
+          void open() {
+            if (w.offer('dog_walker')?.blockReason == null) return;
+            ok(sleepWeek(w));
+            ok(w.payBills());
+            ok(w.startWeek());
+            ok(w.plan(needs: 100, wants: 100, goal: 0));
+          }
+
           for (int i = 0; i < round; i++) {
-            ok(w.completeJob(const <String>['cashier', 'consultant'][i],
-                score: 1));
+            open();
+            ok(w.completeJob('dog_walker', score: 1));
             if (w.pendingLesson case final LessonOffer lesson) {
               ok(w.resolveLesson(lesson.choices.first.id));
             }
           }
-          expect(w.snapshot.shiftsTotal, round);
+          open();
+          expect(w.snapshot.shiftsByJobTotal['dog_walker'] ?? 0, round);
           expect(w.offer('dog_walker')?.blockReason, isNull);
           final SemanticsHandle sem = tester.ensureSemantics();
           await pumpWorldScreen(

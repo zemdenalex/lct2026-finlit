@@ -1363,6 +1363,13 @@ void _checkGame(String id, _Node j, EconomyContent eco) {
       if (j['tier_labels'].strings.length != 3) {
         j['tier_labels'].fail('нужно три подписи полок');
       }
+      if (j['anchor_shifts'].integer < 0) {
+        j['anchor_shifts'].fail('смен с ценником-якорем не меньше 0');
+      }
+      for (final String k in const <String>['shelf_penalty', 'pick_penalty']) {
+        final double v = j[k].number;
+        if (v < 0 || v > 1) j[k].fail('штраф — доля оценки от 0 до 1');
+      }
       for (final _Node s in j['sets'].items) {
         s['id'].string;
         s['category'].string;
@@ -1376,6 +1383,10 @@ void _checkGame(String id, _Node j, EconomyContent eco) {
           i['price'].integer;
           i['why'].string;
           i['traits'].strings;
+          final _Node? review = i.opt('review');
+          if (review != null && review.string.length > 140) {
+            review.fail('отзыв — одно короткое предложение (до 140 знаков)');
+          }
         }
         final _Node c = s['customer'];
         c['line'].string;
@@ -1406,10 +1417,16 @@ void _checkGame(String id, _Node j, EconomyContent eco) {
       }
       for (final String k in const <String>[
         'right',
+        'retry',
         'too_little',
         'too_much',
       ]) {
         j['feedback'][k].string;
+      }
+      j['count_up'].string;
+      if (j['diff_hint_from'].integer < 1) {
+        j['diff_hint_from']
+            .fail('с какой ошибки подряд видно «на сколько»: от 1');
       }
     case 'gardener':
       j['beds'].integer;

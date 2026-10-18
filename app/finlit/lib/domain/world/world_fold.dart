@@ -163,6 +163,10 @@ class WorldState {
 
   // ── награды (D3) ──
   int shiftsTotal = 0;
+
+  /// Смен каждой работы за всю игру ([ResourceSnapshot.shiftsByJobTotal]):
+  /// раунд её мини-игры. В отличие от [shiftsByJob] не обнуляется неделей.
+  final Map<String, int> shiftsByJobTotal = <String, int>{};
   int goalsBoughtTotal = 0;
   int petsOwnedTotal = 0;
   int lessonsDone = 0;
@@ -374,6 +378,7 @@ class WorldState {
         fridge: Map<String, int>.unmodifiable(fridge),
         doneToday: Set<String>.unmodifiable(doneToday),
         shiftsTotal: shiftsTotal,
+        shiftsByJobTotal: Map<String, int>.unmodifiable(shiftsByJobTotal),
         achievements: List<AchievementView>.unmodifiable(achievementViews),
         snacksThisWeek: snacksThisWeek,
         mealsThisWeek: mealsThisWeek,
@@ -500,6 +505,7 @@ class WorldState {
       shiftsToday++;
       final String job = a['jobId']! as String;
       shiftsByJob[job] = (shiftsByJob[job] ?? 0) + 1;
+      shiftsByJobTotal[job] = (shiftsByJobTotal[job] ?? 0) + 1;
       jobsTried.add(job);
       if (shiftsToday == 1) workDays++;
       if (a['choiceOption'] != null) shiftChoicesMade++;

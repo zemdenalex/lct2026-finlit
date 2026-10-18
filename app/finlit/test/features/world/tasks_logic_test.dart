@@ -77,16 +77,27 @@ void main() {
   });
 
   // Уронит: после неудачной смены следующая даёт тот же набор (раунд считался
-  // по хорошим сменам) — ребёнок угадывает по памяти, а не по условию.
-  test('после неудачной смены следующий раунд — другой набор', () {
+  // по хорошим сменам) — ребёнок угадывает по памяти, а не по условию. И
+  // NAS-7 А (Настя 18.10): раунд по общему счёту смен — на ступени из двух
+  // наборов «консультант → садовник → консультант» снова давал тот же набор.
+  test('следующая смена той же работы — другой набор, и через другие работы',
+      () {
     final WorldGame w = contentWorld();
     ok(w.startWeek());
     ok(w.plan(needs: 0, wants: 0, goal: 0));
-    final int r0 = JobPlayScreen.roundFor(w.snapshot);
+    final int r0 = JobPlayScreen.roundFor(w.snapshot, 'consultant');
     ok(w.completeJob('consultant', score: 0));
-    final int r1 = JobPlayScreen.roundFor(w.snapshot);
+    final int r1 = JobPlayScreen.roundFor(w.snapshot, 'consultant');
     expect(contentJobGames.consultant.setFor(r1).id,
         isNot(contentJobGames.consultant.setFor(r0).id));
+
+    final ConsultantContent two = contentJobGames.forStage(2).consultant;
+    expect(two.sets, hasLength(2), reason: 'случай, где общий счёт ломался');
+    ok(w.completeJob('consultant', score: 0));
+    ok(w.completeJob('gardener', score: 1));
+    final int r2 = JobPlayScreen.roundFor(w.snapshot, 'consultant');
+    expect(two.setFor(r2).id, isNot(two.setFor(r1).id),
+        reason: 'раунды $r1 и $r2');
   });
 
   // Уронит: первая смена кассира снова начинается со сдачи с 50 (50 − 12);
