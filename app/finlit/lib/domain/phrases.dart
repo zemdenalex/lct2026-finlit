@@ -13,6 +13,9 @@ abstract final class Phrases {
   /// «монетка / монетки / монеток» по числу.
   static String coinWord(int n) => _pick(n, 'монетка', 'монетки', 'монеток');
 
+  /// Винительный: «заплатят 1 монетку / 2 монетки / 5 монеток» (BG-05).
+  static String coinWordAcc(int n) => _pick(n, 'монетку', 'монетки', 'монеток');
+
   /// «раз / раза / раз» по числу: «1 раз», «2 раза», «5 раз».
   static String timesWord(int n) => _pick(n, 'раз', 'раза', 'раз');
 
@@ -24,6 +27,10 @@ abstract final class Phrases {
 
   /// «взять ещё 1 смену / 2 смены / 5 смен».
   static String shiftWord(int n) => _pick(n, 'смену', 'смены', 'смен');
+
+  /// «1 процент / 2 процента / 5 процентов» — для озвучки (BG-05).
+  static String percentWord(int n) =>
+      _pick(n, 'процент', 'процента', 'процентов');
 
   static String _pick(int n, String one, String few, String many) {
     final int m10 = n.abs() % 10;

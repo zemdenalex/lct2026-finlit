@@ -123,6 +123,28 @@ void main() {
                 RegExp('Можно взять ещё ${o.shiftsLeft} $word на этой неделе')),
             findsWidgets,
             reason: k);
+        // BG-05 = D27 (баг-прогон 18.10): TalkBack читал «Заплатят 141
+        // монет», «Прибавка за опыт: 1 процентов». «Заплатят» — винительный:
+        // «141 монетку».
+        String pick(int n, String one, String few, String many) =>
+            n % 100 >= 11 && n % 100 <= 14
+                ? many
+                : n % 10 == 1
+                    ? one
+                    : n % 10 >= 2 && n % 10 <= 4
+                        ? few
+                        : many;
+        expect(
+            find.bySemanticsLabel(
+                'Заплатят ${o.pay} ${pick(o.pay, 'монетку', 'монетки', 'монеток')}'),
+            findsWidgets,
+            reason: k);
+        final int pct = o.experiencePercent;
+        expect(
+            find.bySemanticsLabel('Прибавка за опыт: $pct '
+                '${pick(pct, 'процент', 'процента', 'процентов')}'),
+            findsWidgets,
+            reason: k);
       }
       expect(energyCostText(2.9), '2,9');
       expect(energyCostText(3), '3');
@@ -288,6 +310,37 @@ void main() {
       await tester.scrollUntilVisible(take, -200, scrollable: scroll);
       expect(tester.getSize(take).height, greaterThanOrEqualTo(48));
     });
+  });
+
+  // BG-05 = D27: числа на 1 (141, 21) — «Заплатят 141 монетку» (винительный),
+  // «21 процент». Доска мира в тестах таких чисел не даёт — карточка с ними.
+  testWidgets('озвучка карточки: 141 монетку, 21 процент',
+      (WidgetTester tester) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    const JobOffer o = JobOffer(
+      jobId: 'consultant',
+      title: 'Продавец-консультант',
+      basePay: 140,
+      experiencePercent: 21,
+      stageStep: 1,
+      pay: 141,
+      efficiencyBonusMax: 30,
+      energyCost: 6,
+      shiftsLeft: 1,
+      goodScoreMin: 0.7,
+      goodEnergyExtra: 1,
+      goodHappiness: -1,
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(),
+      home: Scaffold(
+          body: SingleChildScrollView(
+              child: JobOfferCard(offer: o, onTake: () {}))),
+    ));
+    expect(find.bySemanticsLabel('Заплатят 141 монетку'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Прибавка за опыт: 21 процент'), findsOneWidget);
+    h.dispose();
   });
 }
 
