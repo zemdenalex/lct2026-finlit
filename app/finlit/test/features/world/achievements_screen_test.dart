@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:finlit/core/icons.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
@@ -78,14 +79,21 @@ void main() {
     expect(find.text('Получено $got из $total'), findsOneWidget);
 
     final AchievementView done = view(w, 'first_shift');
+    Finder pic(Pic p) => find.byWidgetPredicate(
+          (Widget x) => x is Pictogram && x.pic == p,
+        );
     Finder inTile(String id, Finder f) => find.descendant(
           of: find.byKey(ValueKey<String>('achievements:$id')),
           matching: f,
         );
+    // Значок награды — рисунок, а не эмодзи (на Android 8 и в браузере
+    // эмодзи рисуется по-разному или пусто): в тексте его нет.
     expect(
-      inTile('first_shift', find.textContaining('🏆 ${done.def.title}')),
+      inTile('first_shift', find.textContaining(done.def.title)),
       findsOneWidget,
     );
+    expect(inTile('first_shift', pic(Pic.trophy)), findsOneWidget);
+    expect(inTile('first_shift', find.textContaining('🏆')), findsNothing);
     expect(
       inTile('first_shift', find.text('Получено на неделе ${done.earnedWeek}')),
       findsOneWidget,
@@ -104,8 +112,13 @@ void main() {
       ),
     );
     expect(
-      inTile('streak_no_family_3', find.textContaining('🔒 ${open.def.title}')),
+      inTile('streak_no_family_3', find.textContaining(open.def.title)),
       findsOneWidget,
+    );
+    expect(inTile('streak_no_family_3', pic(Pic.lock)), findsOneWidget);
+    expect(
+      inTile('streak_no_family_3', find.textContaining('🔒')),
+      findsNothing,
     );
     expect(
       inTile('streak_no_family_3', find.textContaining('из ${open.target}')),
