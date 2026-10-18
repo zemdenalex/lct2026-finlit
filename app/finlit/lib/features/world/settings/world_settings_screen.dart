@@ -222,14 +222,15 @@ class _Body extends StatelessWidget {
             foregroundColor: Theme.of(context).colorScheme.error,
             minimumSize: const Size.fromHeight(TapSize.min),
           ),
-          onPressed: () => confirmWorldReset(context),
+          onPressed: () => gatedWorldReset(context),
           icon: const Icon(Icons.delete_outline_rounded),
           label:
               const Text('Начать игру заново', style: TextStyle(fontSize: 16)),
         ),
         const SizedBox(height: Gap.sm),
         const Text(
-            'Режим проверки — для взрослого: сначала пример на умножение. '
+            'Начать заново и режим проверки — для взрослого: сначала пример '
+            'на умножение. '
             'Всё хранится только на этом устройстве.',
             style: kitSoft),
         // Номер сборки: раздел «Взрослым» скрыт, а без строки здесь его не

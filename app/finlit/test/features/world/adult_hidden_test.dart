@@ -10,6 +10,7 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
+import 'package:finlit/features/world/demo/world_checklist.dart';
 import 'package:finlit/features/world/demo/world_demo_screen.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
@@ -25,12 +26,14 @@ import '../../support/world_harness.dart';
 /// раздел»), флаг `economy.json → adult.section`.
 ///
 /// Защищает: в сборке входа «Взрослым» в меню комнаты нет; в «Настройках» —
-/// «Начать игру заново» с тем же подтверждением («Отмена» ничего не стирает,
-/// «Стереть и начать» — снова знакомство) и «Режим проверки» за тем же
-/// примером на умножение (ТЗ §2.5, демо-режим), который открывает все
-/// профессии; при `adult.section` true — всё как раньше. Уронит: вход в
-/// раздел остался, сброс без подтверждения или без возврата к знакомству,
-/// режим проверки без барьера или пропал, флаг не читается из файла.
+/// «Начать игру заново» за примером на умножение (ТЗ §3.5.5) и с тем же
+/// подтверждением («Отмена» ничего не стирает, «Стереть и начать» — снова
+/// знакомство) и «Режим проверки» за тем же примером (ТЗ §2.5, демо-режим),
+/// который открывает все профессии; ни один из этих барьеров не отмечает в
+/// чек-листе «Раздел взрослого открыт»; при `adult.section` true — всё как
+/// раньше. Уронит: вход в раздел остался, сброс без примера, без
+/// подтверждения или без возврата к знакомству, режим проверки без барьера
+/// или пропал, флаг не читается из файла.
 String _read(String f) =>
     File('${WorldContentLoader.base}/$f').readAsStringSync();
 
@@ -73,8 +76,21 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await _step(tester);
 }
 
+/// Верный ответ на пример барьера.
+Future<void> _solve(WidgetTester tester) async {
+  final String q =
+      tester.widget<Text>(find.byKey(WorldAdultScreen.questionKey)).data!;
+  await tester.enterText(find.byKey(WorldAdultScreen.answerKey),
+      '${WorldAdultScreen.answerOf(q)}');
+  await _tap(tester, find.byKey(const ValueKey<String>('adult:enter')));
+  await _step(tester);
+}
+
 void main() {
-  setUp(rootBundle.clear);
+  setUp(() {
+    rootBundle.clear();
+    WorldDemoSession.clear();
+  });
 
   test('сборка: adult.section = false', () {
     final Map<String, Object?> e =
@@ -118,9 +134,12 @@ void main() {
     });
   }
 
+  // Ловит (ТЗ §3.5.5): «Начать игру заново» в настройках сразу открывает
+  // подтверждение, без примера для взрослого, — ребёнок стирает прогресс
+  // сам; или неверный ответ / «Назад» на барьере всё-таки ведут к сбросу.
   testWidgets(
-      '«Начать игру заново» в настройках: «Отмена» — ничего, '
-      '«Стереть и начать» — знакомство', (WidgetTester tester) async {
+      '«Начать игру заново» в настройках: сначала пример, «Отмена» — '
+      'ничего, «Стереть и начать» — знакомство', (WidgetTester tester) async {
     final AppState app = await _booted(tester);
     final WorldGame w = _world(week: true);
     WorldAutopilot(w).playWeeks(2);
@@ -130,17 +149,42 @@ void main() {
     final int weeks = ws.snapshot.weekNo;
     expect(weeks, greaterThan(1));
     final Finder reset = find.byKey(const ValueKey<String>('settings:reset'));
+    final Finder erase = find.text('Стереть и начать');
 
+    // Барьер — тот же пример, что у «Режима проверки»; неверно — ни
+    // подтверждения, ни сброса.
     await _tap(tester, reset);
+    expect(find.byKey(WorldAdultScreen.questionKey), findsOneWidget,
+        reason: 'сброс — только после примера для взрослого');
+    expect(erase, findsNothing);
+    await tester.enterText(find.byKey(WorldAdultScreen.answerKey), '1');
+    await _tap(tester, find.byKey(const ValueKey<String>('adult:enter')));
+    expect(erase, findsNothing);
+    expect(find.byKey(WorldAdultScreen.questionKey), findsOneWidget);
+
+    // «Назад» с барьера — обратно в настройки, ничего не стёрто.
+    await _tap(tester, find.byKey(const ValueKey<String>('adult:back')));
+    expect(find.byKey(WorldAdultScreen.questionKey), findsNothing);
+    expect(erase, findsNothing);
+    expect(reset, findsOneWidget);
+    expect(ws.snapshot.weekNo, weeks);
+
+    // Верный ответ — подтверждение; «Отмена» — снова настройки.
+    await _tap(tester, reset);
+    await _solve(tester);
     expect(find.text('Отмена'), findsOneWidget);
-    expect(find.text('Стереть и начать'), findsOneWidget);
+    expect(erase, findsOneWidget);
     await tester.tap(find.text('Отмена'));
     await _step(tester);
     expect(ws.snapshot.weekNo, weeks, reason: '«Отмена» ничего не стирает');
+    expect(reset, findsOneWidget);
 
+    // Снова пример, «Стереть и начать» — знакомство.
     await _tap(tester, reset);
+    expect(find.byKey(WorldAdultScreen.questionKey), findsOneWidget);
+    await _solve(tester);
     await tester.runAsync(() async {
-      await tester.tap(find.text('Стереть и начать'));
+      await tester.tap(erase);
       for (int i = 0; i < 10; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 30));
         await tester.pump();
@@ -150,6 +194,8 @@ void main() {
     expect(ws.phase, WeekPhase.onboarding);
     expect(ws.snapshot.weekNo, 0);
     expect(find.byType(WorldOnboardingScreen), findsOneWidget);
+    expect(WorldDemoSession.adultOpened, isFalse,
+        reason: 'барьер сброса — не открытие раздела S14');
   });
 
   testWidgets(
@@ -177,6 +223,10 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey<String>('adult:enter')));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(WorldDemoScreen), findsOneWidget);
+    // Ловит: барьер режима проверки отмечает в чек-листе «Раздел взрослого
+    // открыт», хотя S14 не открывали (шаг 12 Приложения А).
+    expect(WorldDemoSession.adultOpened, isFalse,
+        reason: 'пройден барьер режима проверки, а не раздел S14');
 
     final Finder jobs = find.byKey(const ValueKey<String>('demo:jobs'));
     await tester.scrollUntilVisible(jobs, 200,

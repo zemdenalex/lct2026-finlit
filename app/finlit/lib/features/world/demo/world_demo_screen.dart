@@ -170,7 +170,7 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     final WorldResult r = _state.act((World w) => w.demoShowEvent(id));
     setState(() => _last = r);
     // Уже ждёт выбора (отказ `demo.event.pending`) — тоже в S10.
-    if (_state.world.pendingEvent?.id == id) _go(WorldRoutes.event);
+    if (_state.world.pendingEvent?.id == id) await _go(WorldRoutes.event);
   }
 
   /// «Закончить неделю» — до итогов сразу (ТЗ 2.5.13: этапы подряд без
@@ -237,10 +237,13 @@ class _WorldDemoScreenState extends State<WorldDemoScreen> {
     });
   }
 
-  void _go(String route) {
-    Navigator.of(context).pushNamed(route,
+  Future<void> _go(String route) async {
+    await Navigator.of(context).pushNamed(route,
         arguments:
             route == WorldRoutes.job ? const JobPlayArgs('cashier') : null);
+    // Отметки сеанса (S14 открыт) меняются на чужом экране, мир о них не
+    // сообщает — чек-лист перечитывает их по возвращении.
+    if (mounted) setState(() {});
   }
 
   @override
