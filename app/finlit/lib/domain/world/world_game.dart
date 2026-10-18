@@ -2584,7 +2584,8 @@ class WorldGame implements World {
       'required_covered': 'обязательное закрыто своими монетами',
       'plan_kept': 'без нехватки',
       'saved_regularly': 'отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше',
+          '${shareWords((config.savedRegularlyMinShare * 100).round()).gen} '
+          'дохода — так к цели приходят раньше',
     };
     final String shortfall =
         steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';

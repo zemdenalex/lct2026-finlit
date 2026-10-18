@@ -81,6 +81,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // DEN-37 C (Денис 18.10): прогресс цели — процентом с монетами в
+    // скобках, у полосы и для TalkBack. Ловит: только монеты (вариант B) или
+    // только процент.
+    testWidgets('копилка: накоплено — «64 % (640 из 1000)»',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final World w = _savedWorld(kind);
+      ok(w.chooseGoal('pet_fish'));
+      await _pump(tester, const PiggyScreen(), w);
+      final int price = w.catalogItem('pet_fish')!.price;
+      final int goal = w.snapshot.goal;
+      final int pct = (goal * 100 / price).round();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey<String>('piggy:percent')))
+              .data,
+          '$pct % ($goal из $price)');
+      expect(
+          find.bySemanticsLabel(RegExp(
+              'Накоплено $pct ${Phrases.percentWord(pct)} \\($goal из $price\\)')),
+          findsWidgets);
+      sem.dispose();
+    });
+
     // Ловит: карточка еды без шкал пользы и вкуса, «Съесть» ест без
     // подтверждения или диалог не называет цену, ⚡ и 😊 до еды (ТЗ 2.5.6,
     // 2.5.6.2; Денис 29.09, 938).

@@ -199,14 +199,9 @@ class _PiggyScreenState extends State<PiggyScreen> {
       helpTitle: 'Копилка',
       // В альбомной итог — над переносом монет справа, а не третьей колонкой.
       result: land ? null : _last,
-      help:
-          'Копилка — третья часть, для цели. Монеты здесь не тратятся на покупки, '
-          'только на цель.\n\n'
-          '«Отложить» переносит монеты из кошелька заработка в копилку. '
-          '«Снять» возвращает их в кошелёк — сначала покажем, что было и '
-          'что станет.\n\n'
-          'Цель можно сменить: накопленное останется в копилке. Когда '
-          'накоплено хватает — цель можно купить.',
+      help: 'В копилке копим на цель: эти монеты не тратятся на покупки. '
+          '«Отложить» переносит монеты из заработка в копилку, «Снять» — '
+          'обратно. Когда накопленного хватает, цель можно купить.',
       body: land
           // Альбомная: цель и выбор цели слева, перенос монет справа.
           ? Row(
@@ -330,8 +325,9 @@ class _GoalPanel extends StatelessWidget {
               key: const ValueKey<String>('piggy:numbers'), style: kitText),
           const SizedBox(height: Gap.xs),
           Semantics(
-            label: 'Накоплено ${(fill * 100).round()} '
-                '${Phrases.percentWord((fill * 100).round())}',
+            // DEN-37 C: проценты с монетами в скобках.
+            label: 'Накоплено '
+                '${Phrases.percentWithCoins(s.goal, g.price, spoken: true)}',
             excludeSemantics: true,
             child: Row(
               children: <Widget>[
@@ -347,7 +343,14 @@ class _GoalPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Gap.sm),
-                Text('${(fill * 100).round()} %', style: kitText),
+                // Длиннее, чем было «64 %»: при узкой карточке и шрифте 1,3
+                // переносится, а не вылезает.
+                Flexible(
+                  child: Text(Phrases.percentWithCoins(s.goal, g.price),
+                      key: const ValueKey<String>('piggy:percent'),
+                      textAlign: TextAlign.end,
+                      style: kitText),
+                ),
               ],
             ),
           ),

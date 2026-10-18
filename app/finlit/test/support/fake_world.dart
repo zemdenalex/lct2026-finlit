@@ -1998,7 +1998,8 @@ class FakeWorld implements World {
     if (savedRegularly) {
       points += pointsFor('saved_regularly');
       why.add('отложено не меньше '
-          '${(config.savedRegularlyMinShare * 100).round()} % дохода — так к цели приходят раньше');
+          '${shareWords((config.savedRegularlyMinShare * 100).round()).gen} '
+          'дохода — так к цели приходят раньше');
     }
 
     // Рост недели к прошлой (P7) — то же правило, что у домена.

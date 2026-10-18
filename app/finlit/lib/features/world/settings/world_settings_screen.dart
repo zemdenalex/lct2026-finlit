@@ -8,6 +8,7 @@ import '../../../core/widgets.dart';
 import '../../../core/world_theme.dart';
 import '../../../domain/models/profile.dart';
 import '../../settings/settings_screen.dart' show SettingsScreen;
+import '../adult/build_line.dart';
 import '../shop/shop_kit.dart';
 import '../world_help.dart';
 import '../world_layout.dart';
@@ -38,6 +39,9 @@ class WorldSettingsScreen extends StatelessWidget {
   static const Key helpKey = ValueKey<String>('settings:help');
   static const Key resetKey = ValueKey<String>('settings:reset');
   static const Key demoKey = ValueKey<String>('settings:demo');
+
+  /// Строка «Сборка …» внизу блока «Игра заново и проверка».
+  static const Key buildKey = ValueKey<String>('settings:build');
 
   /// Раздел «Взрослым» есть ([adultSectionOn]); нет мира (тест одного
   /// экрана) — как раньше.
@@ -85,12 +89,11 @@ class WorldSettingsScreen extends StatelessWidget {
             onPressed: () => showHelp(
                 context,
                 'Что здесь?',
-                'Здесь настраивают звук и движение.\n\n'
-                    '«Звуки» — щелчок и вибрация, когда смена получилась.\n'
-                    '${music ? '«Музыка» — мелодия под игрой.\n' : ''}'
-                    '«Анимации» — движутся ли Финни, питомцы и экраны. '
-                    'Выключишь — всё стоит на месте.\n\n'
-                    '${adult ? 'Начать игру заново можно только в разделе «Взрослым» (замок в комнате).' : 'Внизу — начать игру заново и режим проверки (для взрослого).'}'),
+                'Здесь настраивают звук и движение: «Звуки» — щелчок и '
+                    'вибрация после удачной смены, '
+                    '${music ? '«Музыка» — мелодия под игрой, ' : ''}'
+                    '«Анимации» — движутся ли Финни и экраны. '
+                    '${adult ? 'Начать игру заново можно только в разделе «Взрослым» (замок в комнате).' : 'Внизу — начать игру заново и режим проверки для взрослого.'}'),
           ),
         ],
       ),
@@ -229,6 +232,10 @@ class _Body extends StatelessWidget {
             'Режим проверки — для взрослого: сначала пример на умножение. '
             'Всё хранится только на этом устройстве.',
             style: kitSoft),
+        // Номер сборки: раздел «Взрослым» скрыт, а без строки здесь его не
+        // видно нигде (finni 18.10).
+        const SizedBox(height: Gap.sm),
+        const BuildLine(key: WorldSettingsScreen.buildKey),
       ],
     );
 

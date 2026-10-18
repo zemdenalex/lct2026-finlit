@@ -32,6 +32,15 @@ abstract final class Phrases {
   static String percentWord(int n) =>
       _pick(n, 'процент', 'процента', 'процентов');
 
+  /// DEN-37 C (Денис 18.10): доля — процентом с монетами в скобках:
+  /// «64 % (640 из 1000)». [spoken] — для TalkBack: «64 процента (640 из
+  /// 1000)». Целое пустое — 0 %.
+  static String percentWithCoins(int part, int whole, {bool spoken = false}) {
+    final int pct = whole <= 0 ? 0 : (part * 100 / whole).round();
+    final String p = spoken ? '$pct ${percentWord(pct)}' : '$pct %';
+    return '$p ($part из $whole)';
+  }
+
   static String _pick(int n, String one, String few, String many) {
     final int m10 = n.abs() % 10;
     final int m100 = n.abs() % 100;
