@@ -28,11 +28,12 @@ import 'parent_share.dart';
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({
     super.key,
-    this.showAchievements = achievementsScreenEnabled,
+    this.showAchievements,
   });
 
-  /// Кнопка «Награды» (экран наград за флагом).
-  final bool showAchievements;
+  /// Кнопка «Награды»; null — по флагу мира `achievements_days`
+  /// ([achievementsScreenOn]).
+  final bool? showAchievements;
 
   void _back(BuildContext context) {
     final NavigatorState nav = Navigator.of(context);
@@ -81,7 +82,7 @@ class HistoryScreen extends StatelessWidget {
           catalog: ws.world.catalog,
         ),
         const SizedBox(height: Gap.sm),
-        if (showAchievements) ...<Widget>[
+        if (showAchievements ?? achievementsScreenOn(ws.world)) ...<Widget>[
           OutlinedButton(
             key: const ValueKey<String>('history:achievements'),
             onPressed: () => Navigator.of(context).push(

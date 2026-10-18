@@ -160,6 +160,7 @@ WorldConfig worldConfigFromContent(WorldContent content) {
       ...e.achievements,
       if (dc.enabled && e.achievementsDays) ...e.achievementsDaysItems,
     ],
+    achievementsDays: dc.enabled && e.achievementsDays,
     petTapHappiness: e.petDailyTouchHappiness,
     finniPetHappiness: e.finniPetHappiness,
     familyHelpHappiness: familyHelp,
