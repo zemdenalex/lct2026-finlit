@@ -99,7 +99,7 @@ class HistoryScreen extends StatelessWidget {
       if (weeks.isEmpty)
         const Text(
           key: ValueKey<String>('history:empty'),
-          'Историю начнём с первой недели: раздели карманные на три части — '
+          'Историю начнём с первой недели: раздели стипендию на три части — '
           'и здесь появится план и что вышло на деле.',
           style: TextStyle(fontSize: 16, color: WorldColors.textSoft),
         ),

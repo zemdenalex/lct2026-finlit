@@ -41,7 +41,7 @@ CityGuide? cityGuide(World w) {
     case WeekPhase.onboarding:
       return const CityGuide('home', 'сначала знакомство');
     case WeekPhase.weekStart:
-      return const CityGuide('home', 'карманные недели ждут');
+      return const CityGuide('home', 'стипендия недели ждёт');
     case WeekPhase.planning:
       return const CityGuide('home', 'сначала план недели');
     case WeekPhase.review:

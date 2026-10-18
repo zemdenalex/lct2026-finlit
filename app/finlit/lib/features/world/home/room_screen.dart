@@ -699,8 +699,8 @@ class _RoomScreenState extends State<RoomScreen>
           () => _go(WorldRoutes.onboarding),
         ),
       WeekPhase.weekStart => _NextStep(
-          'Новая неделя! Получи карманные',
-          'карманные',
+          'Новая неделя! Получи стипендию',
+          'стипендия',
           _startWeek,
         ),
       WeekPhase.planning => _NextStep(
@@ -1353,7 +1353,9 @@ class _RoomScreenState extends State<RoomScreen>
                       snapshot: snap,
                       registry: a.data?.registry,
                       tools: tools,
-                      goal: withGoal ? goalLineOf(stacked: true, bare: true) : null,
+                      goal: withGoal
+                          ? goalLineOf(stacked: true, bare: true)
+                          : null,
                       compact: _arrange,
                     ),
                   ),
