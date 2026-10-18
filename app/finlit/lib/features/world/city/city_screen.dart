@@ -66,7 +66,7 @@ const List<CityBuilding> cityBuildings = <CityBuilding>[
   CityBuilding('pet-shop', 'Зоомагазин', Icons.pets_rounded),
   CityBuilding('park', 'Парк', Icons.park_rounded),
   CityBuilding('cinema', 'Кино и кафе', Icons.local_movies_rounded),
-  CityBuilding('piggy-bank', 'Копилка', Icons.savings_rounded),
+  CityBuilding('piggy-bank', 'Банк', Icons.savings_rounded),
 ];
 
 /// Башни Москва-Сити за городом ([CityGeometry.skyline]): декор стадии
