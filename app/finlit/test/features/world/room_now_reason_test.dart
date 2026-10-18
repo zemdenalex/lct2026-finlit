@@ -25,7 +25,7 @@ void main() {
             world: w, size: o.value);
       });
       await tester.pump();
-      expect(find.text('Сейчас: на смену'), findsOneWidget);
+      expect(find.text('На смену'), findsOneWidget);
       final Finder why = find.byKey(const ValueKey<String>('room:now:why'));
       expect(why, findsOneWidget);
       expect(tester.widget<Text>(why).data, 'на счета не хватает $short');

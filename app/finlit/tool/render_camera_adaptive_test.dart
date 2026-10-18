@@ -17,14 +17,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../test/support/world_harness.dart' show contentScript, contentWorld;
+import '../test/support/world_harness.dart'
+    show contentDayWorld, contentScript, contentWorld;
 import 'test_fonts.dart';
 
 /// Кадры комнаты и города на четырёх размерах (камера и адаптив, финал):
 ///
 ///     flutter test tool/render_camera_adaptive_test.dart  →  build/camera-adaptive/*.png
 ///
-/// `ONLY=room` — только комната. На CI не гоняется.
+/// `ONLY=room` — только комната, `SCALE=1.3` — крупный шрифт системы. На CI не гоняется.
 World _living() {
   final World w = contentWorld()..startWeek();
   w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
@@ -48,9 +49,21 @@ void main() {
   setUpAll(loadAppFonts);
   setUp(rootBundle.clear);
   final String only = Platform.environment['ONLY'] ?? '';
+  // Шрифт системы (SCALE=1.3): кадры крупного шрифта.
+  final double scale =
+      double.tryParse(Platform.environment['SCALE'] ?? '') ?? 1;
   for (final (String name, Widget screen, World Function() world)
       in <(String, Widget, World Function())>[
     ('room', const RoomScreen(), _living),
+    (
+      'room-day',
+      const RoomScreen(),
+      () {
+        final World w = contentDayWorld()..startWeek();
+        w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0);
+        return w;
+      }
+    ),
     ('room-town', const RoomScreen(), () => _livingAt(WorldStage.town)),
     ('room-moscow', const RoomScreen(), () => _livingAt(WorldStage.moscow)),
     ('city', const CityScreen(smoothWalk: true), _living),
@@ -75,10 +88,13 @@ void main() {
       const Size(768, 1024),
       const Size(1440, 900),
     ]) {
-      final String tag = '${size.width.toInt()}x${size.height.toInt()}';
+      final String tag = '${size.width.toInt()}x${size.height.toInt()}'
+          '${scale == 1 ? '' : '-$scale'}';
       testWidgets('$name-$tag', (WidgetTester tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         addTearDown(tester.view.reset);
         final GlobalKey key = GlobalKey();
         await tester.runAsync(() async {

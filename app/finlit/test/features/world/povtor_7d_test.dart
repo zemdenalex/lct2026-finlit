@@ -56,7 +56,10 @@ void main() {
           world: w, textScale: scale);
       final Finder t = find.descendant(
           of: find.byKey(const ValueKey<String>('room:goal')),
-          matching: find.text('без цели'));
+          // Макет Алины: цель — двумя строками во втором ряду HUD, место
+          // есть и для полной фразы.
+          matching:
+              find.textContaining(RegExp('^(без цели|цель не выбрана)\$')));
       expect(t, findsOneWidget);
       expect(
           tester.renderObject<RenderParagraph>(t).didExceedMaxLines, isFalse);

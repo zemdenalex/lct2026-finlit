@@ -191,10 +191,14 @@ class DayTimeChip extends StatelessWidget {
 /// Сытость во втором ряду HUD (вид E): миска · «сытость N» · полоска той же
 /// толщины, что под силами. TalkBack: «Сытость: N из 100».
 class FedChip extends StatelessWidget {
-  const FedChip(this.fed, {super.key});
+  const FedChip(this.fed, {super.key, this.bar = true});
 
   /// Сытость 0..1.
   final double fed;
+
+  /// Полоска за числом. В верхней строке по макету Алины полосок нет —
+  /// там без неё (и ряд с целью не тесный).
+  final bool bar;
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +230,10 @@ class FedChip extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 4),
-          SizedBox(width: 28, child: ValueBar(fed, fedColor, height: 4)),
+          if (bar) ...<Widget>[
+            const SizedBox(width: 4),
+            SizedBox(width: 28, child: ValueBar(fed, fedColor, height: 4)),
+          ],
         ],
       ),
     );
