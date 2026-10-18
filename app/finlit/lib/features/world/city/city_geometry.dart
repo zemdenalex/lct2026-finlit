@@ -477,7 +477,7 @@ List<CityDecor> _decorNew(WorldStage s) {
     // клумба посреди дороги под Домом). Теперь на траве рядом: клумба или
     // фонтан — у парка за кольцом, фонари — по краям площади.
     d(s == WorldStage.town ? DecorKind.fountain : DecorKind.flowerbed, 7, 5,
-        -46, 0),
+        -34, 0),
     if (!v) ...<CityDecor>[
       d(DecorKind.lamp, 3, 5, 14, 18),
       d(DecorKind.lamp, 5, 4, -40, 4),
