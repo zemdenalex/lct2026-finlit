@@ -30,10 +30,23 @@ abstract final class CityCamera {
   static const Duration ease = Duration(milliseconds: 250);
 
   /// Постоянный масштаб карты: здания читаются, карта крупнее окна.
-  static double scale(CityVariant v) => switch (v) {
+  ///
+  /// [shortSide] — короткая сторона экрана в dp. Телефон (до [phoneSide])
+  /// — масштаб как был. Планшет и компьютер — крупнее, по короткой стороне,
+  /// но не больше [maxGrow]: иначе вся карта влезала в окно маленькой, Финни
+  /// был в 30 px, и камере некого было вести (финал, «камера и адаптив»).
+  static double scale(CityVariant v, {double shortSide = 0}) =>
+      switch (v) {
         CityVariant.vertical => 1.25,
         CityVariant.iso => 1.1,
-      };
+      } *
+      (shortSide / phoneSide).clamp(1.0, maxGrow);
+
+  /// Короткая сторона самого крупного телефона (S25 Ultra ≈ 412 dp).
+  static const double phoneSide = 412;
+
+  /// Во сколько раз карта может вырасти на большом экране.
+  static const double maxGrow = 2.2;
 }
 
 /// Клетка сетки: (столбец, ряд).
