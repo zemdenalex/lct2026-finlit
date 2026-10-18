@@ -194,17 +194,14 @@ class _RoomScreenState extends State<RoomScreen>
     super.dispose();
   }
 
-  /// Шаг от джойстика: Финни идёт в пределах пола ([RoomGeometry.walk]).
+  /// Шаг от джойстика: Финни идёт в пределах пола ([RoomGeometry.walk]) и
+  /// мимо мебели ([RoomGeometry.move]) — и плавно, и шагами по 250 мс.
   void _step(double seconds, Offset dir) {
     final RoomGeometry? g = _geo;
     if (g == null || !mounted) return;
     final Offset from = _free ?? g.feet;
     final Offset to = from + dir * (g.unit * _speed * seconds);
-    Offset clampIn(Offset o) => Offset(
-          o.dx.clamp(g.walk.left, g.walk.right).toDouble(),
-          o.dy.clamp(g.walk.top, g.walk.bottom).toDouble(),
-        );
-    final Offset kept = clampIn(to);
+    final Offset kept = g.move(from, to);
     // Джойстик плавающий — рисуется под пальцем, где бы ни стоял Финни:
     // запрета заходить на его место больше нет (с общей раскладкой запрет
     // не пускал Финни к кровати).
