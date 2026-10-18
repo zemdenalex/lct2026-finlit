@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/domain/world/contract.dart';
 import '../../support/fake_world.dart';
@@ -88,14 +90,16 @@ void main() {
         final String k = offerKey(o);
         expect(find.byKey(ValueKey<String>('jobs:card:$k')), findsOneWidget,
             reason: k);
-        expect(
-            tester
-                .widget<Text>(find.byKey(ValueKey<String>('jobs:pay:$k')))
-                .data,
-            'Заплатят ${o.pay}',
-            reason: k);
-        expect(textOf(tester, 'jobs:energy:$k'),
-            'силы ${energyShown(o.energyCost)}',
+        // DEN-9 B: «После смены» — монеты и силы «было → станет».
+        String after(String key) => tester
+            .widget<Text>(find.descendant(
+                of: find.byKey(ValueKey<String>(key)),
+                matching: find.byKey(const ValueKey<String>('jobs:change:to'))))
+            .data!;
+        final ResourceSnapshot s = w.snapshot;
+        expect(after('jobs:pay:$k'), '${s.available + o.pay}', reason: k);
+        expect(after('jobs:energy:$k'),
+            energyShown(math.max(0, s.energy - o.energyCost)),
             reason: k);
         expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
             reason: k);
@@ -135,8 +139,8 @@ void main() {
                         ? few
                         : many;
         expect(
-            find.bySemanticsLabel(
-                'Заплатят ${o.pay} ${pick(o.pay, 'монетку', 'монетки', 'монеток')}'),
+            find.bySemanticsLabel(RegExp('^Заплатят ${o.pay} '
+                '${pick(o.pay, 'монетку', 'монетки', 'монеток')}[.]')),
             findsWidgets,
             reason: k);
         final int pct = o.experiencePercent;
@@ -335,9 +339,13 @@ void main() {
       theme: buildAppTheme(),
       home: Scaffold(
           body: SingleChildScrollView(
-              child: JobOfferCard(offer: o, onTake: () {}))),
+              child: JobOfferCard(
+                  offer: o, onTake: () {}, coins: 760, energy: 8))),
     ));
-    expect(find.bySemanticsLabel('Заплатят 141 монетку'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel(
+            'Заплатят 141 монетку. Монет было 760, станет 901'),
+        findsOneWidget);
     expect(
         find.bySemanticsLabel('Прибавка за опыт: 21 процент'), findsOneWidget);
     h.dispose();

@@ -102,6 +102,8 @@ class JobBoardScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: Gap.sm),
           child: JobOfferCard(
             offer: o,
+            coins: snap.available,
+            energy: snap.energy,
             onTake: () => Navigator.of(context).pushNamed(WorldRoutes.job,
                 arguments: JobPlayArgs(o.jobId, variant: o.variant)),
           ),
