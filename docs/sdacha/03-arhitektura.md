@@ -85,7 +85,7 @@
 | Настроение | `lib/domain/world/world_mood.dart` | Причина настроения одной фразой (ТЗ 2.5.10.3) |
 | Конфиг | `lib/domain/world/world_config.dart` | Все числа мира одним объектом. В игре он собирается из `economy.json`; значения по умолчанию нужны только тестам |
 | Онбординг | `lib/domain/world/onboarding_keeper.dart` | Шаги первого запуска, продолжение после перезапуска |
-| Награды | `lib/domain/world/achievements.dart`, `lib/features/world/achievements/achievements_screen.dart` | Награды из `economy.json → achievements[]` (первая смена, пять хороших смен, первая цель, неделя без нехватки и др.). Запись `achievementEarned` пишется в журнал всегда; экран наград в сборке выключен — он включается флагом сборки `--dart-define=ACHIEVEMENTS_SCREEN=true`. Числа наград предварительные |
+| Награды | `lib/domain/world/achievements.dart`, `lib/features/world/achievements/achievements_screen.dart` | Награды из `economy.json → achievements[]` (первая смена, пять хороших смен, первая цель, неделя без нехватки и др.). Запись `achievementEarned` пишется в журнал всегда; экран наград в сборке включён и открывается из «Прогресса». В сборке 18 наград: 12 из `achievements[]` и 6 под режим дней из `achievements_days_items[]` (флаг `achievements_days` = true); награды дней дают баффы — временный +😊 на несколько дней и постоянный +1 к пределу ⚡. Числа наград предварительные |
 | Ежедневные дела | `lib/domain/world/fridge_stock.dart`, `lib/domain/world/world_game.dart` | Холодильник (закупка порций) и «отдохнуть дома» (`restAtHome`) — за флагом `day_cycle.daily_activities` = **false**: в сборке выключены |
 | Профиль баланса | `lib/data/world_content.dart` (`applyBalanceProfile`), `lib/data/world_config_from_content.dart` | До разбора накладывает на `economy.json` правки выбранного профиля (`balance_profile`, в сборке `mid`): карманные, `pay_scale`, сытость ночью и дома. Сменить профиль — одна строка json, код не нужен |
 | Мини-решения в смене | `lib/domain/world/contract.dart` (`ShiftChoice`, `ShiftChoiceOption`, `JobOffer.choice`), `lib/domain/world/world_game.dart` (`_shiftChoice`, `completeJob(choice:)`), `lib/features/world/jobs/shift_choice_view.dart` | Домен выбирает вопрос смены по журналу и считает оплату, силы и 😊 варианта; экран только показывает вопрос и передаёт id варианта. Флаг экрана `day_cycle.shift_choices_ui`. Данные — `economy.json → day_cycle.shift_choices`, формулы — [06-formuly.md](06-formuly.md) |
@@ -96,7 +96,7 @@
 | Тестовый мир | `test/support/fake_world.dart` | Вторая реализация контракта для тестов: экраны проверяются на ней и на настоящем `WorldGame`. Сборка настоящего мира в тестах — `test/support/world_game_loader.dart` |
 | Загрузка контента | `lib/data/world_content.dart` (`WorldContentLoader`), `lib/data/world_config_from_content.dart`, `lib/data/world_save.dart` (`openSavedWorld`) | JSON → проверка схемы (ошибка называет поле) → `WorldConfig` → `WorldGame` |
 | Хранение | `lib/data/storage.dart`, `lib/data/storage_io.dart`, `lib/data/storage_web.dart`, `lib/data/onboarding_store.dart`, `lib/data/world_save.dart` | `Storage`: на телефоне — JSON-файлы в приватном каталоге приложения (`FileStorage`); в браузерной сборке для команды — `localStorage` (`WebStorage`). Реализацию выбирает условный экспорт при сборке; прогресс онбординга и журнал мира сохраняются после каждого действия |
-| Экраны | `lib/features/world/…` | S0 онбординг, S1 комната, S2 город, S4–S5 магазины, S6 доска работ, S7 мини-игры, S8 досуг, S9 копилка, S10 событие, S11 итоги, S14 взрослым, S15 настройки, S16 режим проверки |
+| Экраны | `lib/features/world/…` | S0 онбординг, S1 комната, S2 город, S4–S5 магазины, S6 доска работ, S7 мини-игры, S8 досуг, S9 копилка (в городе здание называется «Банк»), S10 событие, S11 итоги, S14 взрослым (в сборке скрыт: `adult.section` = false; открывается только из S16), S15 настройки (в них «Начать игру заново» без барьера и «Режим проверки» за примером на умножение), S16 режим проверки |
 
 Запуск: `lib/main.dart` открывает сохранённый мир (`openSavedWorld` → `WorldGame`) и ведёт в
 онбординг S0 или в комнату S1.
@@ -118,11 +118,11 @@ append-only, у каждой записи есть причина (`reasonCode`)
 
 - `content/economy.json` — все числа: стипендия, еда, жильё, питомцы, транспорт, одежда,
   декор, досуг, оплата и ⚡ смен, рост оплаты, правило нехватки, очки роста и стадии, награды, профиль баланса
-  (`balance_profile`, в сборке `mid`) и режим дней `day_cycle` (7 дней, ⚡ до 20, масштаб ⚡ × 2, сон, сытость, настроение по типу работы, 35 сценариев везения на смене, 21 мини-решение, флаги экрана `shift_choices_ui` и `explain_ui`).
+  (`balance_profile`, в сборке `mid`) и режим дней `day_cycle` (7 дней, ⚡ до 20, масштаб ⚡ × 2, сон, сытость, настроение по типу работы, 35 сценариев везения на смене, 28 мини-решений, флаги экрана `shift_choices_ui` и `explain_ui`).
 - `content/jobs.json` — содержание мини-игр (товары, покупки для сдачи, заказы, задачи
   программиста). Оплаты там нет, она только в `economy.json`.
 - `content/room_items.json` — вещи и сетка кастомизации комнаты (флаг `room.customize`, выключен); `content/explain.json` — тексты объяснений режима 7 дней.
-- `content/events.json` — события: ситуация, варианты, эффекты, реплики Финни; 45 событий, не больше одного в день.
+- `content/events.json` — события: ситуация, варианты, эффекты, реплики Финни; 52 события, не больше одного в день.
 
 Копия лежит в `app/finlit/assets/content/world/` и едет в сборку. Совпадение копии с
 `content/` проверяет `test/world_content_test.dart`. Схему проверяет загрузчик: битый файл
