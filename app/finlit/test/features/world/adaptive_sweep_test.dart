@@ -48,23 +48,37 @@ Map<String, ((Widget, World Function()), SweepOpen?)> sweepScreens() {
   final WorldKind kind = worldKinds.last;
   final Map<String, (Widget, World Function())> base = worldScreens(kind);
   World living() => livingWorld(kind);
+  World allJobs() {
+    final World w = livingWorld(kind);
+    ok(w.demoUnlockAllJobs());
+    return w;
+  }
+
   return <String, ((Widget, World Function()), SweepOpen?)>{
     for (final MapEntry<String, (Widget, World Function())> e in base.entries)
       if (!e.key.startsWith('S14') && !e.key.startsWith('S16'))
         e.key: (e.value, null),
-    for (final String job in <String>[
-      'accountant',
-      'consultant',
-      'cashier',
-      'gardener',
-      'courier',
-      'programmer',
-      'dog_walker',
-    ])
-      'S7 мини-игра $job': (
-        (JobPlayScreen(args: JobPlayArgs(job)), living),
+    // Все работы открыты (демо-действие): курьер и программист иначе
+    // закрыты — экран показал бы «Такой работы нет», а не игру.
+    for (final (String job, String? variant) in <(String, String?)>[
+      ('accountant', null),
+      ('consultant', null),
+      ('cashier', null),
+      ('gardener', null),
+      ('courier', 'near'),
+      ('programmer', 'easy'),
+      ('dog_walker', null),
+    ]) ...<String, ((Widget, World Function()), SweepOpen?)>{
+      'S7 смена $job': (
+        (JobPlayScreen(args: JobPlayArgs(job, variant: variant)), allJobs),
         null
       ),
+      // Сама мини-игра: «Начать» на карточке смены.
+      'S7 мини-игра $job': (
+        (JobPlayScreen(args: JobPlayArgs(job, variant: variant)), allJobs),
+        (WidgetTester t) => _tapKey(t, 'job:start'),
+      ),
+    },
     'S12 награды': ((const AchievementsScreen(), living), null),
     'S1 комната · дни': ((const RoomScreen(), _day), null),
     'S1 комната · лист «План»': (
