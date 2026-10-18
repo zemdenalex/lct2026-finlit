@@ -113,6 +113,9 @@ class _PlanSheetState extends State<_PlanSheet> {
                   const SizedBox(height: Gap.xs),
                   PlanPool(
                     amount: total,
+                    // Остаток считается на лету: ввели в часть — строка
+                    // сразу показывает, сколько ещё можно разложить.
+                    left: rest,
                     saved: widget.state.snapshot.saved,
                     shake: shake,
                     full: full,

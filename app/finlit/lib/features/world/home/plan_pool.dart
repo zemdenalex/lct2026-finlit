@@ -30,7 +30,13 @@ class PlanPool extends StatefulWidget {
     required this.shake,
     required this.full,
     this.compact = false,
+    this.left,
   });
+
+  /// Сколько ещё не разложено (лист «План недели», Настя, тема 11): строка
+  /// показывает его — «Осталось разложить: N», а [amount] — мелко рядом,
+  /// чтобы ребёнок не терял всю сумму. null — как было: «На неделю: N».
+  final int? left;
 
   /// Сколько раскладывают на эту неделю.
   final int amount;
@@ -87,13 +93,33 @@ class _PlanPoolState extends State<PlanPool>
       style: const TextStyle(
           fontSize: 16, fontWeight: FontWeight.w700, color: WorldColors.wants),
     );
+    final int? left = widget.left;
     final Widget row = widget.compact
         ? full
         : Row(
             children: <Widget>[
-              Flexible(child: Text(t('pool', 'На неделю:'), style: text)),
+              Flexible(
+                child: Text(
+                    left == null
+                        ? t('pool', 'На неделю:')
+                        : t('pool_left', 'Осталось разложить:'),
+                    style: text),
+              ),
               const SizedBox(width: Gap.sm),
-              Coins(widget.amount, size: 22),
+              Coins(left ?? widget.amount,
+                  key: const ValueKey<String>('plan:pool:value'), size: 22),
+              // Вся сумма недели — мелко в той же строке: лишняя строка
+              // поднимала лист, и полоса над ним на 360×640 была уже пальца.
+              if (left != null) ...<Widget>[
+                const SizedBox(width: Gap.xs),
+                Text(
+                  (s?.ui['pool_total'] ?? 'из {total}')
+                      .replaceAll('{total}', '${widget.amount}'),
+                  key: const ValueKey<String>('plan:pool:total'),
+                  style: const TextStyle(
+                      fontSize: 14, color: WorldColors.textSoft),
+                ),
+              ],
             ],
           );
     final AnimationController? c = _ctrlOrNull;
