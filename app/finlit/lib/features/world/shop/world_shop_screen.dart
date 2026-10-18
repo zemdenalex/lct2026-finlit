@@ -365,7 +365,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   '${Phrases.timesWord(left)}. Что не выберешь, Финни съест '
                   'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
                   'уже в счёте недели: ${s.weeklyBill}.'
-              : 'На этой неделе Финни наелся. Счёт недели: ${s.weeklyBill}.'),
+              : '${heroGendered(w.onboarding.finniGender, neutral: 'На этой неделе больше поесть нельзя.', boy: 'На этой неделе ${w.onboarding.finniName} наелся.', girl: 'На этой неделе ${w.onboarding.finniName} наелась.')} '
+                  'Счёт недели: ${s.weeklyBill}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final WorldCatalogItem f in foods)
@@ -473,7 +474,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             '${food.price} за раз, из части «Нужное» в конце недели.',
         if (effectText(food) case final String fx) fx,
         s.daysPerWeek > 1
-            ? 'Дома Финни ест вечером, если днём сам не поел.'
+            ? heroGendered(st.profile.gender,
+                neutral:
+                    'Если днём ${st.finniName} ничего не съест, вечером поест дома.',
+                boy: 'Дома ${st.finniName} ест вечером, если днём сам не поел.',
+                girl:
+                    'Дома ${st.finniName} ест вечером, если днём сама не поела.')
             : 'Польза дома придёт на следующую неделю.',
       ],
       preview: BillPreview(now: now, after: after, when: 'с этой недели'),
@@ -551,7 +557,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         // Режим дней: домашняя еда — вечером каждого дня; «неделя» — в конце
         // недели, и её польза переходит на следующую (day_help_texts_test).
         help: 'Еду оплачивает «Нужное», у каждого блюда есть цена, польза (⚡) '
-            'и вкус (😊); ${s.daysPerWeek > 1 ? 'не поел днём — вечером Финни поест дома.' : 'не выберешь — Финни поест дома, а польза перейдёт на следующую неделю.'} '
+            'и вкус (😊); ${s.daysPerWeek > 1 ? heroGendered(st.profile.gender, neutral: 'не выберешь днём — вечером ${st.finniName} поест дома.', boy: 'не поел днём — вечером ${st.finniName} поест дома.', girl: 'не поела днём — вечером ${st.finniName} поест дома.') : 'не выберешь — Финни поест дома, а польза перейдёт на следующую неделю.'} '
             'Вещи и одежда — по желанию: платим из «Хочу», потом из '
             'заработка. Если монет не хватает, ничего не спишется.',
         header: Material(

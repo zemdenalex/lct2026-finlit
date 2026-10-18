@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/feel.dart';
 import '../../../../core/theme.dart';
+import '../../../../domain/world/contract.dart'
+    show FinniGender, OnboardingProgress, heroGendered;
 import '../../world_layout.dart';
 import '../job_games.dart';
 import '../mini_games.dart';
@@ -101,13 +103,28 @@ class GardenerContent {
 
 const String gardenerHelp = 'Грядки понемногу сохнут: на сухой появляется '
     'капля и надпись «Полей!». Нажми на такую грядку — она снова растёт. '
-    'Полей сухие грядки и нажми «Дальше» — спешить некуда, часов нет. Не '
-    'полил — грядка поникнет, но не пропадёт: полей её, и она оживёт. Оплата '
-    'от результата не зависит.';
+    'Полей сухие грядки и нажми «Дальше» — спешить некуда, часов нет. Если '
+    'не полить, грядка поникнет, но не пропадёт: полей её, и она оживёт. '
+    'Оплата от результата не зависит.';
+
+/// Итог смены садовника, первая строка. Правило 5Б Насти: смена — героя,
+/// поэтому «{name} полил / полила» в его роде; пол не выбран — без рода.
+String gardenerSummary(
+    int watered, int dried, String hero, FinniGender? gender) {
+  final String beds = '$watered ${_bedsWord(watered)} из $dried.';
+  return heroGendered(gender,
+      neutral: 'Получилось полить $beds',
+      boy: '$hero полил $beds',
+      girl: '$hero полила $beds');
+}
 
 Widget buildGardenerGame(BuildContext context, MiniGameArgs args) =>
     GardenerGame(
-        content: args.games.gardener, round: args.round, onDone: args.onDone);
+        content: args.games.gardener,
+        round: args.round,
+        heroName: args.heroName,
+        heroGender: args.heroGender,
+        onDone: args.onDone);
 
 enum GardenBed { growing, dry, wilted }
 
@@ -116,11 +133,15 @@ class GardenerGame extends StatefulWidget {
     super.key,
     required this.content,
     this.round = 0,
+    this.heroName = OnboardingProgress.defaultFinniName,
+    this.heroGender,
     required this.onDone,
   });
 
   final GardenerContent content;
   final int round;
+  final String heroName;
+  final FinniGender? heroGender;
   final MiniGameDone onDone;
 
   @override
@@ -254,7 +275,7 @@ class _GardenerGameState extends State<GardenerGame> {
               const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
-                  'Получилось полить $_watered ${_bedsWord(_watered)} из $_dried.\n'
+                  '${gardenerSummary(_watered, _dried, widget.heroName, widget.heroGender)}\n'
                   '${_c.resultLine(_share)}',
                   style: gameText(context),
                 ),

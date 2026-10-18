@@ -284,6 +284,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
                 games: context.read<JobGames>().forStage(_xpStage),
                 variant: args.variant,
                 round: _round,
+                heroName: ws.finniName,
+                heroGender: ws.profile.gender,
                 onDone: (double s) => _finish(args, s),
               ),
             ),

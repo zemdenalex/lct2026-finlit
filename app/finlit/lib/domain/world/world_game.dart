@@ -688,8 +688,9 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'demo.city',
-      reason: '$_hero переехал в город: ${home.title}, без монет. Аренда — '
-          '${home.weeklyCost} в неделю.',
+      reason:
+          '${heroGendered(_heroGender, neutral: 'Новый дом в городе', boy: '$_hero переехал в город', girl: '$_hero переехала в город')}: '
+          '${home.title}, без монет. Аренда — ${home.weeklyCost} в неделю.',
       nextStep: 'Город (S5)',
     );
   }
@@ -817,7 +818,12 @@ class WorldGame implements World {
       id: e.id,
       topic: e.topic,
       title: e.title,
-      text: heroText(e.situation, _hero),
+      text: heroText(
+          heroGendered(_heroGender,
+              neutral: e.situation,
+              boy: e.situationBoy ?? e.situation,
+              girl: e.situationGirl ?? e.situation),
+          _hero),
       buildingId: e.buildingId,
       choices: <PendingEventChoice>[
         for (final WorldEventOptionSpec o in _visibleOptions(e))
@@ -1503,6 +1509,9 @@ class WorldGame implements World {
   /// Имя героя для текстов (BG-01, [heroText]).
   String get _hero => _onboarding.progress.finniName;
 
+  /// Пол героя из знакомства — род фраз о нём ([heroGendered]).
+  FinniGender? get _heroGender => _onboarding.progress.finniGender;
+
   @override
   Future<WorldResult> setNickname(String nickname) =>
       _onboarding.setNickname(nickname);
@@ -1686,8 +1695,12 @@ class WorldGame implements World {
           nextStep: 'Новая неделя — новые обеды');
     }
     if (config.dayCycle.enabled && _state.mealsToday >= _state.mealsPerDay) {
-      return const BlockReason(
-          'eat.day_limit', 'Сегодня Финни уже поел — следующий приём завтра.',
+      return BlockReason(
+          'eat.day_limit',
+          heroGendered(_heroGender,
+              neutral: 'На сегодня еда кончилась — следующий приём завтра.',
+              boy: 'Сегодня $_hero уже поел — следующий приём завтра.',
+              girl: 'Сегодня $_hero уже поела — следующий приём завтра.'),
           nextStep: 'Утром снова можно поесть');
     }
     final int pockets = _state.pockets;
@@ -1792,7 +1805,8 @@ class WorldGame implements World {
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
       reason: (first
-              ? '$_hero переехал! Стипендия за учёбу — ${config.pocketMoney}'
+              ? '${heroGendered(_heroGender, neutral: 'Новый дом!', boy: '$_hero переехал!', girl: '$_hero переехала!')} '
+                  'Стипендия за учёбу — ${config.pocketMoney}'
                   '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0
@@ -2223,7 +2237,10 @@ class WorldGame implements World {
       nextStep: mealsLeft > 0
           ? 'Поесть на этой неделе можно ещё $mealsLeft '
               '${Phrases.timesWord(mealsLeft)}'
-          : 'На этой неделе $_hero наелся',
+          : heroGendered(_heroGender,
+              neutral: 'Больше на этой неделе поесть нельзя',
+              boy: 'На этой неделе $_hero наелся',
+              girl: 'На этой неделе $_hero наелась'),
       coins: -f.price,
       energy: gain,
       happiness: dh,

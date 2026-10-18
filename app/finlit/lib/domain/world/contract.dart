@@ -1092,6 +1092,19 @@ typedef OnboardingSave = Future<void> Function(Map<String, Object?> json);
 String heroText(String text, String name) => text.replaceAll(
     '{name}', name.trim().isEmpty ? OnboardingProgress.defaultFinniName : name);
 
+/// Фраза о герое в его роде (правило 5Б Насти, 18.10: «подставлять род из
+/// знакомства, две версии каждой такой строки»): [boy] — Финни-мальчик,
+/// [girl] — девочка. Пол в знакомстве не выбран — [neutral], фраза без рода
+/// (как по правилу 5А). Род — героя: пол самого ребёнка игра не спрашивает,
+/// поэтому фразы о ребёнке («ты …») остаются без рода.
+String heroGendered(FinniGender? gender,
+        {required String neutral, required String boy, required String girl}) =>
+    switch (gender) {
+      FinniGender.boy => boy,
+      FinniGender.girl => girl,
+      null => neutral,
+    };
+
 /// Прогресс онбординга S0 (карточка A14): что ребёнок уже выбрал и с какого
 /// шага продолжить после перезапуска.
 ///

@@ -97,11 +97,19 @@ final List<Rule> notes = <Rule>[
       (String s) => s.contains('Источник:')),
 ];
 
+/// Где «конверт» разрешён: правило 1Б Насти (18.10) — «конверты» остаются
+/// образом методики, но один раз, в обучении, рядом с картинкой конверта
+/// (сценка знакомства `envelopes`). Везде больше — «три части».
+const String konvertAllowedAt =
+    'assets/content/world/onboarding.json:scenes[envelopes].lines';
+
 /// Все нарушения в строке [s] из [where].
 List<Finding> lintText(String where, String s, {List<Rule>? using}) =>
     <Finding>[
       for (final Rule r in using ?? rules)
-        if (r.test(s)) Finding(r.id, where, s),
+        if (r.test(s) &&
+            !(r.id == '1-konvert' && where.startsWith(konvertAllowedAt)))
+          Finding(r.id, where, s),
     ];
 
 // ─────────────────────────────── сбор строк ───────────────────────────────
