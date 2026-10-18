@@ -9,9 +9,7 @@ import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/history/history_screen.dart';
-import 'package:finlit/features/world/jobs/job_board_screen.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
-import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/review/week_review_screen.dart';
 import 'package:finlit/features/world/settings/world_settings_screen.dart';
@@ -72,10 +70,9 @@ const Map<String, Size> _roomSizes = <String, Size>{
   'портрет 360×800': Size(360, 800),
 };
 
-/// Разделы нижней панели в текущем варианте ([RoomScreen.threeTabs]).
-const List<String> _navIds = RoomScreen.threeTabs
-    ? <String>['week', 'city', 'progress']
-    : <String>['plan', 'jobs', 'shop', 'piggy', 'progress'];
+/// Разделы нижнего меню, по которым ходят (макет Алины; «Дом» — текущий,
+/// «Ещё» — меню ⋮).
+const List<String> _navIds = <String>['week', 'city', 'progress'];
 
 void main() {
   // AppState.boot() читает контент через rootBundle, а он кеширует Future
@@ -224,7 +221,7 @@ void main() {
           });
           await _settle(tester);
           final List<double> sizes = <double>[
-            for (final String id in _navIds)
+            for (final String id in RoomScreen.navIds)
               // Подпись — `Text`; значок Material тоже рисуется RichText.
               shownTextSize(tester.renderObject<RenderParagraph>(
                   find.descendant(
@@ -417,45 +414,17 @@ void main() {
             String label,
             String? then,
             Finder Function() opened
-          ) in RoomScreen.threeTabs
-              ? <(String, String, String?, Finder Function())>[
-                  (
-                    'week',
-                    'Неделя',
-                    'room:week:plan',
-                    () => find.byKey(const ValueKey<String>('plan:confirm'))
-                  ),
-                  (
-                    'week',
-                    'Неделя',
-                    'room:week:piggy',
-                    () => find.byType(PiggyScreen)
-                  ),
-                  ('city', 'Город', null, () => find.byType(CityScreen)),
-                  (
-                    'progress',
-                    'Прогресс',
-                    null,
-                    () => find.byType(HistoryScreen)
-                  ),
-                ]
-              : <(String, String, String?, Finder Function())>[
-                  (
-                    'plan',
-                    'План',
-                    null,
-                    () => find.byKey(const ValueKey<String>('plan:confirm'))
-                  ),
-                  ('jobs', 'Работа', null, () => find.byType(JobBoardScreen)),
-                  ('shop', 'Магазин', null, () => find.byType(WorldShopScreen)),
-                  ('piggy', 'Копилка', null, () => find.byType(PiggyScreen)),
-                  (
-                    'progress',
-                    'Прогресс',
-                    null,
-                    () => find.byType(HistoryScreen)
-                  ),
-                ]) {
+          ) in <(String, String, String?, Finder Function())>[
+        (
+          'week',
+          'План',
+          'room:week:plan',
+          () => find.byKey(const ValueKey<String>('plan:confirm'))
+        ),
+        ('week', 'План', 'room:week:piggy', () => find.byType(PiggyScreen)),
+        ('city', 'Город', null, () => find.byType(CityScreen)),
+        ('progress', 'Мой путь', null, () => find.byType(HistoryScreen)),
+      ]) {
         testWidgets(
             'панель: «$label»${then == null ? '' : ' → $then'} открывает '
             'свой экран · ${o.key}', (WidgetTester tester) async {
@@ -473,7 +442,7 @@ void main() {
             final Key? k = w.key;
             return k is ValueKey<String> && k.value.startsWith('room:nav:');
           });
-          expect(navItems, findsNWidgets(_navIds.length));
+          expect(navItems, findsNWidgets(RoomScreen.navIds.length));
           final Finder item = find.byKey(ValueKey<String>('room:nav:$id'));
           expect(_textIn(tester, 'room:nav:$id'), label);
           await tester.tap(item);
@@ -567,7 +536,7 @@ void main() {
       expect(find.byType(FilledButton), findsOneWidget);
       // Под шагом — его причина второй строкой («сил на дела не осталось»).
       expect(_textIn(tester, 'room:now'),
-          cityGold ? isNot(contains('спать')) : startsWith('Сейчас: спать'));
+          cityGold ? isNot(contains('спать')) : startsWith('Спать'));
     });
   }
 
