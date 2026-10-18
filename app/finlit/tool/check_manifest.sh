@@ -43,7 +43,10 @@ APKSIGNER=$(bt_tool apksigner)
 # SHA-256 of this machine's debug certificate (the key Gradle falls back to without key.properties).
 DEBUG_SHA256=""
 if [ -f "$HOME/.android/debug.keystore" ] && command -v keytool >/dev/null 2>&1; then
-  DEBUG_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey \
+  # keytool is a Windows binary: with MSYS_NO_PATHCONV=1 (exported by release.sh) it needs a native path.
+  DEBUG_KS="$HOME/.android/debug.keystore"
+  if command -v cygpath >/dev/null 2>&1; then DEBUG_KS=$(cygpath -w "$DEBUG_KS"); fi
+  DEBUG_SHA256=$(keytool -list -v -keystore "$DEBUG_KS" -alias androiddebugkey \
     -storepass android 2>/dev/null | tr -d '\r' | awk '/SHA256:/ {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
 fi
 
