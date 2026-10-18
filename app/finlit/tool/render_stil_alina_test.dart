@@ -27,9 +27,18 @@ const List<String> stilScreens = <String>[
   'S7 мини-игра consultant',
   'S9 копилка',
   'S11 итоги',
+  'S11 итоги · оплачено',
   'S12 прогресс',
   'S15 настройки',
+  'S6 доска · окно «Монеты»',
+  'S9 копилка · окно «Силы»',
 ];
+
+/// Окна поверх экрана: экран из обхода + касание по ключу.
+const Map<String, (String, String)> _windows = <String, (String, String)>{
+  'S6 доска · окно «Монеты»': ('S6 доска', 'hud:coins'),
+  'S9 копилка · окно «Силы»': ('S9 копилка', 'hud:energy'),
+};
 
 void main() {
   setUpAll(loadAppFonts);
@@ -40,7 +49,23 @@ void main() {
   final Map<String, ((Widget, World Function()), SweepOpen?)> all =
       sweepScreens();
   for (final String name in stilScreens) {
-    final ((Widget, World Function()), SweepOpen?)? s = all[name];
+    final (String, String)? win = _windows[name];
+    final ((Widget, World Function()), SweepOpen?)? s = win == null
+        ? all[name]
+        : switch (all[win.$1]) {
+            final ((Widget, World Function()), SweepOpen?) base => (
+                base.$1,
+                (WidgetTester t) async {
+                  final Finder f = find.byKey(ValueKey<String>(win.$2));
+                  await t.ensureVisible(f.last);
+                  await t.pump();
+                  await t.tap(f.last);
+                  await t.pump();
+                  await t.pump(const Duration(milliseconds: 400));
+                }
+              ),
+            null => null,
+          };
     if (s == null) continue;
     for (final Size size in const <Size>[Size(360, 640), Size(640, 360)]) {
       final String tag = '${size.width.toInt()}x${size.height.toInt()}'
