@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../pic_text.dart';
+import '../world_help.dart' show WorldDialogTitle;
 
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
@@ -99,7 +100,8 @@ class WorldHud extends StatelessWidget {
       context: context,
       builder: (BuildContext c) => AlertDialog(
         key: ValueKey<String>('hud:explain:$id'),
-        title: PicText(title),
+        titlePadding: WorldDialogTitle.padding,
+        title: WorldDialogTitle(PicText(title)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

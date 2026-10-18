@@ -403,8 +403,13 @@ ThemeData _buildWorldTheme() {
         borderRadius: BorderRadius.circular(WorldRadii.panel),
         side: const BorderSide(color: WorldColors.line),
       ),
-      titleTextStyle: AppType.title(21, color: WorldColors.textTitle),
+      titleTextStyle: AppType.title(22, color: WorldColors.textTitle),
       contentTextStyle: body,
+      // Её окно (спека §2.7): ширина экрана − 24, поля 22/16/16, кнопки в
+      // ряд под текстом.
+      insetPadding:
+          const EdgeInsets.symmetric(horizontal: Gap.sm + Gap.xs, vertical: 24),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: WorldColors.raised,

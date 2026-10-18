@@ -78,4 +78,32 @@ void main() {
       }
     });
   }
+  // Стиль Алины, шаг 6: окно в её раскладке — крестик в шапке. Защищает:
+  // крестик есть, цель касания ≥ 48 dp (у неё 32) и он закрывает окно.
+  // Уронит: шапку вернули без крестика, крестик меньше пальца или не
+  // закрывает.
+  testWidgets('окно HUD: крестик 48 dp в шапке закрывает окно',
+      (WidgetTester tester) async {
+    await pumpHud(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey<String>('hud:coins')));
+      for (int i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    const ValueKey<String> win = ValueKey<String>('hud:explain:coins');
+    expect(find.byKey(win), findsOneWidget);
+    final Finder close = find.descendant(
+        of: find.byKey(win),
+        matching: find.byKey(const ValueKey<String>('dialog:close')));
+    final Size size = tester.getSize(close);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+    await tester.tap(close);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(win), findsNothing);
+  });
 }
