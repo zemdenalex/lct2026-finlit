@@ -153,24 +153,28 @@ class WorldDock extends StatelessWidget {
   Widget _item(DockSection s, {bool rail = false}) {
     final bool here = s == current;
     final Color color = here ? WorldColors.goldText : idle;
-    final Widget icon = Pictogram(s.pic, size: 28, color: color);
+    // Столбец альбомной: высота пункта — пятая часть 336 dp (телефон боком с
+    // полосой состояния). Значок 24, подпись в одну строку; шире столбца
+    // («Мой путь» при шрифте ×1,3) — пункт ужимается целиком, на ~1 %.
+    final Widget icon = Pictogram(s.pic, size: rail ? 24 : 28, color: color);
+    final Widget column = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        s == DockSection.progress ? progressIcon(icon) : icon,
+        if (!rail) const SizedBox(height: 2),
+        Text(
+          s.label,
+          maxLines: 1,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          style: _label.copyWith(color: color),
+        ),
+      ],
+    );
     final Widget content = Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: _pad),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            s == DockSection.progress ? progressIcon(icon) : icon,
-            const SizedBox(height: 2),
-            Text(
-              s.label,
-              maxLines: rail ? 2 : 1,
-              softWrap: rail,
-              textAlign: TextAlign.center,
-              style: _label.copyWith(color: color),
-            ),
-          ],
-        ),
+        child: rail ? FittedBox(fit: BoxFit.scaleDown, child: column) : column,
       ),
     );
     final Widget cellBox = rail

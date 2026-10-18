@@ -55,10 +55,16 @@ void main() {
       (const Size(360, 640), 1),
       (const Size(360, 640), 1.3),
       (const Size(1440, 900), 1.3),
+      // Телефон боком (~800 × 360) с полосой состояния: столбец меню по
+      // высоте 336 dp, «Мой путь» в две строки при шрифте ×1,3.
+      (const Size(800, 360), 1.3),
       (const Size(640, 360), 1),
     ]) {
       testWidgets('${e.key}: меню, раздел «$section» · ${v.$1} · ${v.$2}',
           (WidgetTester tester) async {
+        if (v.$1.width > v.$1.height) {
+          tester.view.padding = const FakeViewPadding(top: 24);
+        }
         await pumpListedScreen(tester, e.key, e.value,
             size: v.$1, textScale: v.$2);
         final bool room = section == 'Дом';
