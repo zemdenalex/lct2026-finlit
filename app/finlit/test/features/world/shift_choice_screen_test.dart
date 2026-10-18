@@ -332,7 +332,7 @@ void main() {
     // Альбомная — основная ориентация; прежняя «Начать смену» была видна
     // сразу, варианты вместо неё — тоже.
     final List<ShiftChoice> all = contentDayConfig.dayCycle.shiftChoices;
-    expect(all, hasLength(21));
+    expect(all, hasLength(28));
     final List<String> hidden = <String>[];
     for (final ShiftChoice q in all) {
       final _AskingWorld w = _askingWorld()..question = q;
