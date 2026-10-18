@@ -9,6 +9,7 @@ import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../pic_text.dart';
 import '../world_help.dart';
+import '../world_dock.dart';
 import '../world_routes.dart';
 import '../../../core/world_theme.dart';
 
@@ -199,7 +200,7 @@ class BillPreview extends StatelessWidget {
         padding: const EdgeInsets.all(Gap.sm),
         decoration: BoxDecoration(
           color: WorldColors.needsBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,7 +376,11 @@ class WorldPage extends StatelessWidget {
     required this.body,
     this.header,
     this.result,
+    this.dock,
   });
+
+  /// Раздел нижнего меню (стиль Алины); null — без меню (проверка жюри).
+  final DockSection? dock;
 
   /// Префикс ключей: `shop`, `pets`, `piggy`.
   final String id;
@@ -405,8 +410,7 @@ class WorldPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool land = WorldLayout.isLandscape(context);
     final Widget? resultCard = result == null ? null : ResultCard(result!);
-    return Scaffold(
-      backgroundColor: WorldColors.night,
+    final Widget page = Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         // Альбомная — основная: низкая шапка, высота нужна списку.
@@ -471,6 +475,7 @@ class WorldPage extends StatelessWidget {
         ),
       ),
     );
+    return dock == null ? page : WithDock(current: dock!, child: page);
   }
 }
 

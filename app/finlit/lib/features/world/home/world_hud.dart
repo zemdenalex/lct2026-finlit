@@ -355,7 +355,7 @@ class _Cell extends StatelessWidget {
             onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Container(
@@ -413,7 +413,7 @@ class _Meter extends StatelessWidget {
             onTap, // иначе excludeSemantics отсекает касание: TalkBack не нажмёт
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             // Число сжимается, а не вылезает: в узкой ячейке альбомной HUD

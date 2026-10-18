@@ -12,6 +12,7 @@ import '../shop/shop_kit.dart' show billPartsText;
 import 'plan_fact_view.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
+import '../world_dock.dart';
 
 /// S11 · Итоги недели (`docs/game/screens-other.md`, `week-loop.md`).
 ///
@@ -184,7 +185,11 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.plan, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     final ResourceSnapshot now = ws.snapshot;
     final bool review = ws.phase == WeekPhase.review;
@@ -377,7 +382,6 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     }
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна итогам.
         toolbarHeight: land ? 48 : null,
@@ -684,7 +688,7 @@ class _Box extends StatelessWidget {
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(Radii.chip),
+        borderRadius: BorderRadius.circular(WorldRadii.button),
         border: Border.all(color: fg),
       ),
       child: Column(

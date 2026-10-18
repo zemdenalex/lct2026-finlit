@@ -216,7 +216,7 @@ class AmountTap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget tap = InkWell(
-      borderRadius: BorderRadius.circular(Radii.chip),
+      borderRadius: BorderRadius.circular(WorldRadii.button),
       onTap: () => _open(context),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -423,7 +423,7 @@ class PlanAdviceButton extends StatelessWidget {
             color: onPressed == null ? WorldColors.line : WorldColors.gold,
             width: 1.5),
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.chip)),
+            borderRadius: BorderRadius.circular(WorldRadii.button)),
       ),
       onPressed: onPressed,
       icon: Pictogram(Pic.bulb, size: compact ? 18 : 20, color: c),

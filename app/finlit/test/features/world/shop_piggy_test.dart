@@ -381,6 +381,11 @@ void main() {
       final SemanticsHandle sem = tester.ensureSemantics();
       final World w = _savedWorld(kind);
       await _pump(tester, const PiggyScreen(), w);
+      // Нижнее меню (стиль Алины) забрало 60 dp: ползунок — ниже первого
+      // экрана, список строит его, когда до него докрутили.
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey<String>('withdraw:slider')), 200,
+          scrollable: _list.first);
       String said() => tester
           .getSemantics(find.byKey(const ValueKey<String>('withdraw:slider')))
           .getSemanticsData()

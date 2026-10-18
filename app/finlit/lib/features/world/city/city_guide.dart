@@ -3,13 +3,14 @@ import 'package:flutter/foundation.dart';
 import '../../../data/world_content.dart' show EconomyContent;
 import '../../../domain/world/contract.dart';
 import '../leisure/leisure_screen.dart';
+import '../../../core/world_theme.dart';
 
 /// Подсказки города: «Куда идти», зачем здание и почему оно сейчас закрыто
 /// (`docs/final/gorod-audit.md`, H004). Выключается
 /// `--dart-define=city.guide=false` — город становится как на 145a127.
 const bool cityGuideOn = bool.fromEnvironment('city.guide', defaultValue: true);
 
-/// DEN-30, вариант A: подписи зданий — радиус шкалы [Radii.label], не
+/// DEN-30, вариант A: подписи зданий — радиус шкалы [WorldRadii.tag], не
 /// «пилюля». Флаг `economy.json → city.label_scale` (Денис 18.10 — включён):
 /// `main.dart` ставит его из файла (`applyContentScreenFlags`). Не `const`:
 /// тесты переключают его сами.
