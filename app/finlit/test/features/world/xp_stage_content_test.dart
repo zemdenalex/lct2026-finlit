@@ -190,7 +190,7 @@ void main() {
   }
 
   /// Мир с флагом и порогами 0/1/2: две хорошие смены — ступень 3.
-  Future<WorldGame> stagedWorld({bool on = true}) async {
+  Future<WorldGame> stagedWorld({bool on = true, int good = 2}) async {
     final WorldGame w = await openWorldGame(
         read: (String p) async {
           final String s = await File(p).readAsString();
@@ -206,10 +206,10 @@ void main() {
         storage: MemoryStorage());
     ok(w.startWeek());
     ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
-    ok(w.completeJob('cashier', score: 1));
-    ok(w.sleep());
-    ok(w.completeJob('cashier', score: 1));
-    ok(w.sleep());
+    for (int i = 0; i < good; i++) {
+      ok(w.completeJob('cashier', score: 1));
+      ok(w.sleep());
+    }
     return w;
   }
 
@@ -246,13 +246,22 @@ void main() {
         reason: 'игра показывает покупку ступени 3 «$first»');
   });
 
-  testWidgets('флаг выключен: строки ступени нет', (WidgetTester tester) async {
-    final WorldGame w =
-        await tester.runAsync(() => stagedWorld(on: false)) as WorldGame;
-    expect(w.xpStage('cashier'), isNull);
-    await pumpWorldScreen(
-        tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
-        world: w);
-    expect(find.byKey(const ValueKey<String>('job:offer:stage')), findsNothing);
-  });
+  // BG-10 (баг-прогон 18.10): на базовой ступени (опыт 0) карточка писала
+  // «Ступень 1: задания сложнее» — сложнее ещё ничего не стало.
+  for (final (String name, bool on, int good, int? stage)
+      in <(String, bool, int, int?)>[
+    ('флаг выключен', false, 2, null),
+    ('ступень 1 (опыт 0)', true, 0, 1),
+  ]) {
+    testWidgets('$name: строки ступени нет', (WidgetTester tester) async {
+      final WorldGame w = await tester
+          .runAsync(() => stagedWorld(on: on, good: good)) as WorldGame;
+      expect(w.xpStage('cashier'), stage);
+      await pumpWorldScreen(
+          tester, const JobPlayScreen(args: JobPlayArgs('cashier')),
+          world: w);
+      expect(
+          find.byKey(const ValueKey<String>('job:offer:stage')), findsNothing);
+    });
+  }
 }
