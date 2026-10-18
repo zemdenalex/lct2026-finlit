@@ -58,13 +58,18 @@ EffectPreview lessonPreview(LessonMove m, WorldLessonChoice c) => EffectPreview(
     );
 
 /// Урок для экрана.
+///
+/// [name] — имя героя: `{name}` в ситуации урока (BG-01, [heroText]).
 LessonOffer lessonOffer(WorldLesson l,
-        {required int pay, required int free, required int want}) =>
+        {required int pay,
+        required int free,
+        required int want,
+        String name = OnboardingProgress.defaultFinniName}) =>
     LessonOffer(
       jobId: l.jobId,
       topic: l.topic,
       title: l.title,
-      situation: l.situation,
+      situation: heroText(l.situation, name),
       wordTerm: l.wordTerm,
       choices: <LessonChoiceView>[
         for (final WorldLessonChoice c in l.choices)

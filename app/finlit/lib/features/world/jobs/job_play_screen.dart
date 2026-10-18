@@ -639,7 +639,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     // Бывший ползунок «Сколько отложить на цель?» убран: решение о деньгах
     // теперь в уроке. Отложить руками — в копилке, пока урок не ждёт.
     final bool piggy = !lessonWaits && ws.snapshot.free > 0;
-    final String? moodWhy = WorldExplain.of(context).moodWhy;
+    final String? moodWhy = switch (WorldExplain.of(context).moodWhy) {
+      final String t => heroText(t, ws.finniName),
+      null => null,
+    };
     return _split(
       context,
       const ValueKey<String>('job:result'),

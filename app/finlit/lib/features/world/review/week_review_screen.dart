@@ -572,7 +572,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
             : '😊 Настроение: было ${_before.happiness} → '
                 'стало ${now.happiness}',
         // Почему такое настроение — одной фразой от мира (ТЗ 2.5.10.3).
-        '💬 ${now.moodReason.text}',
+        '💬 ${now.moodReason.textFor(world.onboarding.finniName)}',
       ],
       child: w == null
           ? null
@@ -630,7 +630,8 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       title: _paidOnOpen ? 'Звёзды' : 'Звёзды: +$gained за неделю',
       lines: <String>[
         '⭐ Всего: ${now.growthPoints}',
-        '🏠 Финни живёт: ${WeekReviewScreen.stageName(now.stage)}'
+        '🏠 ${world.onboarding.finniName} живёт: '
+            '${WeekReviewScreen.stageName(now.stage)}'
             '${moved ? ' — переезд!' : ''}',
         move ?? '🏁 Дальше переездов нет.',
       ],

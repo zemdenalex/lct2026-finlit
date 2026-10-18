@@ -270,7 +270,8 @@ void main() {
       expect(find.byKey(const ValueKey<String>('job:result:happiness')),
           findsOneWidget);
       await _helpOpens(tester, 'job:result:moodWhy',
-          label: 'Почему меняется настроение', text: explainFor(w).moodWhy!);
+          label: 'Почему меняется настроение',
+          text: heroText(explainFor(w).moodWhy!, w.onboarding.finniName));
     });
 
     testWidgets('флаг выключен — «?» нет', (WidgetTester tester) async {

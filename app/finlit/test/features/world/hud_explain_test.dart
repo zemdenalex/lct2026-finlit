@@ -65,7 +65,9 @@ void main() {
       expect(value, contains(now));
       final String text =
           (texts[id]! as Map<String, Object?>)['text']! as String;
-      expect(find.text(text), findsOneWidget, reason: 'текст — из hud.json');
+      // `{name}` — имя героя; без мира над HUD — «Финни» (BG-01).
+      expect(find.text(heroText(text, '')), findsOneWidget,
+          reason: 'текст — из hud.json');
       if (id != 'coins') {
         expect(
             find.descendant(

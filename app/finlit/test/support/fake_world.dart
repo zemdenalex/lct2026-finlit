@@ -679,6 +679,9 @@ class FakeWorld implements World {
   @override
   OnboardingProgress get onboarding => _onboarding.progress;
 
+  /// Имя героя для текстов (BG-01, [heroText]).
+  String get _hero => _onboarding.progress.finniName;
+
   @override
   Future<WorldResult> setNickname(String nickname) =>
       _onboarding.setNickname(nickname);
@@ -715,7 +718,7 @@ class FakeWorld implements World {
           return BlockReason('goal.unknown', 'Такой цели нет: $key.');
         }
         if (_alreadyHas(key)) {
-          return const BlockReason('goal.owned', 'Это у Финни уже есть.');
+          return const BlockReason('goal.owned', 'Это уже есть.');
         }
         return null;
       case WorldAction.stockFridge:
@@ -749,7 +752,7 @@ class FakeWorld implements World {
           return BlockReason('buy.unknown', 'Такого в магазине нет: $key.');
         }
         if (_roomOwned.contains(key)) {
-          return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+          return const BlockReason('buy.owned', 'Это уже есть.');
         }
         if (_want + _free < it.price) {
           return BlockReason(
@@ -791,7 +794,7 @@ class FakeWorld implements World {
     final int price = _priceOf(itemId);
     if (_isGoalItem(itemId)) {
       if (_alreadyHas(itemId)) {
-        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        return const BlockReason('buy.owned', 'Это уже есть.');
       }
       final BlockReason? move = _moveBlock(itemId);
       if (move != null) return move;
@@ -816,7 +819,7 @@ class FakeWorld implements World {
       return BlockReason('buy.unknown', 'Такого в магазине нет: $itemId.');
     }
     if (_owned.containsKey(itemId)) {
-      return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+      return const BlockReason('buy.owned', 'Это уже есть.');
     }
     if (_want + _free < price) {
       return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.',
@@ -836,9 +839,9 @@ class FakeWorld implements World {
       return BlockReason(
           'eat.limit',
           config.daysPerWeek > 1
-              ? 'Еда на эту неделю кончилась: Финни уже поел '
+              ? 'Еда на эту неделю кончилась: $_hero уже поел '
                   '${config.mealsPerWeek} ${Phrases.timesWord(config.mealsPerWeek)}.'
-              : 'На этой неделе Финни уже поел ${config.mealsPerWeek} '
+              : 'На этой неделе $_hero уже поел ${config.mealsPerWeek} '
                   '${Phrases.timesWord(config.mealsPerWeek)} — он сыт.',
           nextStep: 'Новая неделя — новые обеды');
     }
@@ -853,7 +856,7 @@ class FakeWorld implements World {
       }
       return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
           nextStep: cheaper == null
-              ? 'Смена на работе — или Финни поест дома вечером'
+              ? 'Смена на работе — или $_hero поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
     }
     return null;
@@ -939,7 +942,7 @@ class FakeWorld implements World {
     final String? buy = c.buy;
     if (buy != null) {
       if (_owned.containsKey(buy)) {
-        return const BlockReason('buy.owned', 'Это у Финни уже есть.');
+        return const BlockReason('buy.owned', 'Это уже есть.');
       }
       if (_want + _free < price) {
         return BlockReason('buy.short', 'Не хватает ${price - _want - _free}.');
@@ -1014,7 +1017,7 @@ class FakeWorld implements World {
       id: e.id,
       topic: e.topic,
       title: e.title,
-      text: e.text,
+      text: heroText(e.text, _hero),
       buildingId: e.buildingId,
       choices: <PendingEventChoice>[
         for (final _FakeChoice c in e.choices)
@@ -1134,7 +1137,7 @@ class FakeWorld implements World {
       'savings',
       'park',
       'Друг в парке зовёт испытать удачу',
-      'В парке стоит автомат с призами. Друг зовёт попробовать, а Финни '
+      'В парке стоит автомат с призами. Друг зовёт попробовать, а {name} '
           'предлагает сначала посмотреть, как он работает, — понарошку.',
       1,
       <_FakeChoice>[
@@ -1346,7 +1349,7 @@ class FakeWorld implements World {
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
       reason: first
-          ? 'Финни переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
+          ? '$_hero переехал! Стипендия за учёбу — $_pocketMoney, и подарок '
               '${config.startGift} уже в копилке.'
           : 'Неделя $_weekNo. Пришла стипендия — $_pocketMoney.',
       nextStep: 'Счёт недели от $_weeklyBill — раздели монеты на три части',
@@ -1425,7 +1428,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'food.chosen',
-      reason: 'Дома Финни ест: ${food.title}, ${food.price} за приём. '
+      reason: 'Дома $_hero ест: ${food.title}, ${food.price} за приём. '
           'Счёт недели: $_weeklyBill.',
     );
   }
@@ -1450,7 +1453,8 @@ class FakeWorld implements World {
     final String? job = _lessonJobId;
     final WorldLesson? l = job == null ? null : config.lesson(job);
     if (l == null) return null;
-    return lessonOffer(l, pay: _lessonPay, free: _free, want: _want);
+    return lessonOffer(l,
+        pay: _lessonPay, free: _free, want: _want, name: _hero);
   }
 
   @override
@@ -1536,7 +1540,7 @@ class FakeWorld implements World {
       nextStep: _mealsLeft > 0
           ? 'Поесть на этой неделе можно ещё $_mealsLeft '
               '${Phrases.timesWord(_mealsLeft)}'
-          : 'На этой неделе Финни наелся',
+          : 'На этой неделе $_hero наелся',
       coins: -f.price,
       energy: gain,
       happiness: dh,
@@ -1705,7 +1709,7 @@ class FakeWorld implements World {
         ok: true,
         reasonCode: 'buy.goal',
         reason: config.home(itemId) != null && _stage.index > 0
-            ? 'Финни переезжает: $title! Переезд и первая неделя — $price. '
+            ? '$_hero переезжает: $title! Переезд и первая неделя — $price. '
                 'Дальше ${_homes[itemId]!.rent} в неделю: жизнь лучше и платят '
                 'больше, но и всё дороже.'
             : 'Цель достигнута: $title!$food',
@@ -1843,8 +1847,8 @@ class FakeWorld implements World {
   @override
   WorldResult petFinni() {
     if (_lastFinniPetDay == _day) {
-      return const WorldResult(
-          ok: true, reasonCode: 'finni.pet_again', reason: 'Финни мурлычет.');
+      return WorldResult(
+          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero мурлычет.');
     }
     _lastFinniPetDay = _day;
     final int before = _happiness;
@@ -1854,7 +1858,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'finni.pet',
-      reason: 'Финни приятно — настроение чуть лучше.',
+      reason: 'Погладили — настроение чуть лучше.',
       happiness: _happiness - before,
     );
   }
@@ -1879,7 +1883,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'pet.tap',
-      reason: '${_pets[petId]!.title} рад тебе — Финни веселее.',
+      reason: '${_pets[petId]!.title} рад тебе — веселее.',
       happiness: _happiness - before,
     );
   }
@@ -2075,7 +2079,7 @@ class FakeWorld implements World {
           '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
           '${growth == weekGrowthUp ? ' Неделя роста: +$growthDelta 😊.' : ''}'
           '${growth == weekGrowthFlat ? ' Неделя без роста: $growthDelta 😊.' : ''}'
-          '${grew ? ' Финни переезжает дальше!' : ''}',
+          '${grew ? ' $_hero переезжает дальше!' : ''}',
       nextStep: 'Новая неделя',
       coins: -fromPockets,
       goal: -withdrawn,

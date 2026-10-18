@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/world/contract.dart'
-    show World, WorldLedgerKind, energyShown;
+    show World, WorldLedgerKind, energyShown, heroText;
 import '../../domain/world/world_config.dart'
     show DayCycle, ShiftLuck, SleepRule;
 import '../../domain/world/world_entry.dart';
@@ -191,7 +191,7 @@ class WorldExplain {
       final Object? pay = e.args['luckPay'];
       return ShiftLuckLine(
         good: s.good,
-        text: s.text,
+        text: heroText(s.text, world.onboarding.finniName),
         hint: luckHints[id] ?? '',
         pay: pay is int ? pay : 0,
       );

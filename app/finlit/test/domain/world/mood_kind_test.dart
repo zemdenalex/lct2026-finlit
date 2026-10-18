@@ -24,7 +24,8 @@ void main() {
     expect(w.snapshot.happiness, 50);
     final WorldResult r = w.completeJob('consultant', score: 0);
     expect(r.happiness, 4 - 1, reason: '+4 за тип, −1 за игровой день');
-    expect(r.reason, contains('Финни интересно, настроение выше'));
+    expect(
+        r.reason, contains('с ценами и монетами — интересно, настроение выше'));
   });
 
   test('садовник (нудная): −6, минус день', () {
