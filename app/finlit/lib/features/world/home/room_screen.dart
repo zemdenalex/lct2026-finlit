@@ -2061,37 +2061,11 @@ class _PadView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double size = _RoomScreenState.stickSize;
-    const double k = size * 0.42;
+    // Тот же круг, что у города ([FloatingJoystick]).
     return SizedBox.square(
       key: ValueKey<String>(rest ? 'room:pad:rest' : 'room:pad'),
-      dimension: size,
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: WorldColors.panel.withValues(alpha: 0.55),
-                shape: BoxShape.circle,
-                border: Border.all(color: WorldColors.line, width: 2),
-              ),
-            ),
-          ),
-          Positioned(
-            left: size / 2 + knob.dx - k / 2,
-            top: size / 2 + knob.dy - k / 2,
-            width: k,
-            height: k,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: WorldColors.raised,
-                shape: BoxShape.circle,
-                border: Border.all(color: WorldColors.gold, width: 2),
-              ),
-            ),
-          ),
-        ],
-      ),
+      dimension: _RoomScreenState.stickSize,
+      child: JoystickPad(knob: knob, size: _RoomScreenState.stickSize),
     );
   }
 }
