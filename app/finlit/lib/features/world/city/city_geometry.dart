@@ -392,7 +392,7 @@ const List<CityDecor> _decorBVillage = <CityDecor>[
   CityDecor(DecorKind.tree, 320, 100),
   CityDecor(DecorKind.flowers, 304, 160),
   CityDecor(DecorKind.bush, 338, 172),
-  CityDecor(DecorKind.fenceDown, 494, 152),
+  CityDecor(DecorKind.fenceDown, 502, 164), // на траве (3, 0), не на дороге (2, 0)
   CityDecor(DecorKind.bushSmall, 530, 162),
   CityDecor(DecorKind.tree, 128, 278),
   CityDecor(DecorKind.bush, 330, 292),
@@ -429,13 +429,14 @@ const List<CityDecor> _decorBMoscow = <CityDecor>[
   CityDecor(DecorKind.lamp, 256, 216),
   CityDecor(DecorKind.lamp, 384, 216),
   CityDecor(DecorKind.lamp, 320, 250),
-  CityDecor(DecorKind.lamp, 128, 186),
-  CityDecor(DecorKind.lamp, 512, 250),
+  // Не на дорожках к Копилке (0, 3) и к Магазину (4, 1): на траве рядом.
+  CityDecor(DecorKind.lamp, 128, 224),
+  CityDecor(DecorKind.lamp, 526, 280),
 ];
 
 /// Декор новых кварталов — по клеткам травы, только уже готовые виды.
 /// Парк — клетки (7, 0) · (7, 1) · (7, 3) · (7, 4); сквер — (0, 5) · (1, 5)
-/// · (0, 7) · (1, 7); площадь (4, 5) · (5, 5).
+/// · (0, 7) · (1, 7). Площадь (4, 5) · (5, 5) — дорога, декора на ней нет.
 List<CityDecor> _decorNew(WorldStage s) {
   final bool v = s == WorldStage.village, m = s == WorldStage.moscow;
   CityDecor d(DecorKind k, int c, int r, [double dx = 0, double dy = 0]) {
@@ -472,12 +473,14 @@ List<CityDecor> _decorNew(WorldStage s) {
     d(DecorKind.tree, 5, 7, 18, 4),
     d(v ? DecorKind.flowers : DecorKind.flowerbed, 5, 7, -24, 14),
     d(DecorKind.tree, 7, 7, 0, 6),
-    // Площадь у перекрёстка.
-    d(s == WorldStage.town ? DecorKind.fountain : DecorKind.flowerbed, 5, 5, 0,
-        12),
+    // Были на площади (4, 5) · (5, 5) — это дорога (скрин Дениса 18.10:
+    // клумба посреди дороги под Домом). Теперь на траве рядом: клумба или
+    // фонтан — у парка за кольцом, фонари — по краям площади.
+    d(s == WorldStage.town ? DecorKind.fountain : DecorKind.flowerbed, 7, 5,
+        -34, 0),
     if (!v) ...<CityDecor>[
-      d(DecorKind.lamp, 4, 5, -30, 4),
-      d(DecorKind.lamp, 4, 5, 30, 4),
+      d(DecorKind.lamp, 3, 5, 14, 18),
+      d(DecorKind.lamp, 5, 4, -40, 4),
     ],
   ];
 }
