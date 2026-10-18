@@ -148,6 +148,7 @@ class WorldLessonChoice {
 /// с работой, и 2–3 варианта с последствием. Тексты — `jobs.json → lessons`.
 class WorldLesson {
   const WorldLesson({
+    this.id,
     required this.jobId,
     required this.topic,
     required this.title,
@@ -157,6 +158,11 @@ class WorldLesson {
     required this.wordTerm,
     required this.choices,
   });
+
+  /// id урока (`lessons.<job>[].id`); у единственного урока работы — нет,
+  /// тогда [lessonId] = id работы, как было.
+  final String? id;
+  String get lessonId => id ?? jobId;
 
   final String jobId;
 
@@ -795,6 +801,20 @@ class WorldConfig {
 
   WorldLesson? lesson(String jobId) =>
       _find(lessons, (WorldLesson l) => l.jobId == jobId);
+
+  /// Уроки работы по порядку файла (C8 / DEN-35 B: 2–3 на работу).
+  List<WorldLesson> lessonsFor(String jobId) => <WorldLesson>[
+        for (final WorldLesson l in lessons)
+          if (l.jobId == jobId) l
+      ];
+
+  /// Урок после [n]-й смены работы (с 0): уроки чередуются по кругу, и
+  /// каждая смена даёт следующий; нет уроков — null.
+  WorldLesson? lessonFor(String jobId, int n) {
+    final List<WorldLesson> ls = lessonsFor(jobId);
+    return ls.isEmpty ? null : ls[n % ls.length];
+  }
+
   final List<WorldItem> clothes;
   final List<WorldItem> decor;
   final List<WorldLeisure> leisure;

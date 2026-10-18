@@ -288,6 +288,7 @@ WorldLesson _scaledLesson(WorldLesson l, int Function(int) coins) {
   String text(String s) => s.replaceAllMapped(
       RegExp(r'\{coins:(\d+)\}'), (Match m) => '${coins(int.parse(m[1]!))}');
   return WorldLesson(
+    id: l.id,
     jobId: l.jobId,
     topic: l.topic,
     title: text(l.title),

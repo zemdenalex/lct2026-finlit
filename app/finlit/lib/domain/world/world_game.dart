@@ -2049,7 +2049,8 @@ class WorldGame implements World {
   @override
   LessonOffer? get pendingLesson {
     final String? job = _state.lessonJobId;
-    final WorldLesson? l = job == null ? null : config.lesson(job);
+    final WorldLesson? l =
+        job == null ? null : config.lessonFor(job, _state.lessonIndex);
     if (l == null) return null;
     return lessonOffer(l,
         pay: _state.lessonPay,
@@ -2061,7 +2062,8 @@ class WorldGame implements World {
   @override
   WorldResult resolveLesson(String choiceId) {
     final String? job = _state.lessonJobId;
-    final WorldLesson? l = job == null ? null : config.lesson(job);
+    final WorldLesson? l =
+        job == null ? null : config.lessonFor(job, _state.lessonIndex);
     if (l == null) {
       return const WorldResult.refused('lesson.none', 'Сейчас урока нет.');
     }
@@ -2082,6 +2084,7 @@ class WorldGame implements World {
         happiness: _happinessDelta(c.happiness),
         args: <String, Object?>{
           'jobId': l.jobId,
+          'lessonId': l.lessonId,
           'choiceId': c.id,
           'title': l.title,
           'topic': l.topic,
