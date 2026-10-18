@@ -31,7 +31,7 @@
 | 8 | Обоснование UX/UI и доступность | [08-ux-ui.md](docs/sdacha/08-ux-ui.md) |
 | 9 | Разрешения Android, данные, удаление профиля | [09-razresheniya-i-dannye.md](docs/sdacha/09-razresheniya-i-dannye.md) |
 | 10 | Тест-кейсы и отчёт о проверке на устройстве | [10-testy-i-proverka.md](docs/sdacha/10-testy-i-proverka.md) |
-| 11 | Известные ограничения и план до финала | [11-ogranicheniya-i-plan.md](docs/sdacha/11-ogranicheniya-i-plan.md) |
+| 11 | Известные ограничения и план развития | [11-ogranicheniya-i-plan.md](docs/sdacha/11-ogranicheniya-i-plan.md) |
 | 12 | Сторонние библиотеки, шрифты, изображения, звуки | [12-storonnie-komponenty.md](docs/sdacha/12-storonnie-komponenty.md) |
 
 Те же двенадцать файлов одним документом —
