@@ -28,6 +28,9 @@ String _read(String f) =>
 WorldConfig _withChoices(Map<String, Object?> choices) {
   final Map<String, Object?> eco =
       jsonDecode(_read('economy.json')) as Map<String, Object?>;
+  // Награды дней дают баффы настроения (DEN-32) — ответ на вопрос выдал бы
+  // «Своё решение» и сдвинул 😊 той же смены; здесь проверяется сам ответ.
+  eco['achievements_days'] = false;
   eco['day_cycle'] = <String, Object?>{
     ...(eco['day_cycle']! as Map<String, Object?>),
     // Без объяснений экрана: строка ответа в `reason` (в сборке RC флаг
