@@ -86,7 +86,11 @@ TREE=clean; [ -z "$(git status --porcelain)" ] || TREE=dirty
 
 cat "$REPORT"
 if [ "$AE" = 0 ] && [ "$TE" = 0 ] && [ "$TREE" = clean ] && [ "$PASSED" -gt 0 ]; then
-  echo "GATE OK: $REPORT"
+  if [ ${#EXTRA[@]} -gt 0 ]; then
+    echo "GATE OK (PARTIAL run: stage_release.sh will refuse this report): $REPORT"
+  else
+    echo "GATE OK: $REPORT"
+  fi
 else
   echo "GATE FAILED: analyze=$AE test=$TE tree=$TREE passed=$PASSED (report kept: $REPORT)" >&2
   exit 1
