@@ -431,37 +431,45 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
     final bool termsLeft = land && question != null;
     // Портрет с вопросом: условия — под вариантами. Над ними на 360×800 второй
     // вариант виднелся на 21 px, и ребёнок жал первый, не видя второго (путь
-    // ребёнка rc-7d, D2). Числа смены и так в строках выше.
+    // ребёнка rc-7d, D2). Числа смены — тоже под ними (ниже).
     final bool termsBelow = !land && question != null;
+    // Числа смены. В портрете с вопросом — под вариантами, как и условия:
+    // на 360×640 варианты уходили под край (y ≈ 680, при шрифте 1,3 — 870;
+    // баг-прогон 18.10, BG-04). Даже одна строка оплаты над вопросом при
+    // шрифте 1,3 сдвигает второй вариант за край, а последствия вариантов
+    // («+20 💰 · −2 ⚡») и так на кнопках.
+    final List<Widget> numbers = <Widget>[
+      _Row(
+        icon: Pic.coin,
+        label: 'Заплатят',
+        value: '${offer.pay}',
+        valueKey: 'job:offer:pay',
+      ),
+      _Row(
+        icon: Pic.star,
+        label: 'Ещё за эффективность',
+        value: 'до ${offer.efficiencyBonusMax}',
+      ),
+      _Row(
+        icon: Pic.bolt,
+        label: 'Потратишь сил',
+        value: WorldHud.energyText(offer.energyCost),
+        valueKey: 'job:offer:energy',
+      ),
+      if (!offer.shiftsUnlimited)
+        _Row(
+          icon: Pic.week,
+          label: 'Смен на неделе осталось',
+          value: '${offer.shiftsLeft}',
+        ),
+      ..._xpExplain(context),
+      ..._xpStageLine(context, ws, args),
+    ];
     return _split(
       context,
       const ValueKey<String>('job:offer'),
       <Widget>[
-        _Row(
-          icon: Pic.coin,
-          label: 'Заплатят',
-          value: '${offer.pay}',
-          valueKey: 'job:offer:pay',
-        ),
-        _Row(
-          icon: Pic.star,
-          label: 'Ещё за эффективность',
-          value: 'до ${offer.efficiencyBonusMax}',
-        ),
-        _Row(
-          icon: Pic.bolt,
-          label: 'Потратишь сил',
-          value: WorldHud.energyText(offer.energyCost),
-          valueKey: 'job:offer:energy',
-        ),
-        if (!offer.shiftsUnlimited)
-          _Row(
-            icon: Pic.week,
-            label: 'Смен на неделе осталось',
-            value: '${offer.shiftsLeft}',
-          ),
-        ..._xpExplain(context),
-        ..._xpStageLine(context, ws, args),
+        if (!termsBelow) ...numbers,
         if (termsLeft) ...<Widget>[
           const SizedBox(height: Gap.sm),
           terms,
@@ -498,6 +506,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             label: const Text('Начать смену'),
           ),
         if (termsBelow) ...<Widget>[
+          const SizedBox(height: Gap.sm),
+          ...numbers,
           const SizedBox(height: Gap.sm),
           terms,
         ],
