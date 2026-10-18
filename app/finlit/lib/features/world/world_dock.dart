@@ -493,11 +493,18 @@ class WithDock extends StatelessWidget {
     required this.current,
     required this.child,
     this.onBlocked,
+    this.inPortrait = true,
   });
 
   final DockSection current;
   final Widget child;
   final VoidCallback? onBlocked;
+
+  /// Полоса снизу в портрете. false — экран-поток, который кончается своей
+  /// кнопкой (итоги недели → «Новая неделя»): навигация там не нужна, а 60 dp
+  /// на 360×640 при шрифте 1,3 уводили вывод недели под кнопку
+  /// (review_fits_test). Столбец в альбомной остаётся.
+  final bool inPortrait;
 
   /// Сколько ширины экрану оставляет столбец меню в альбомной. Раскладки
   /// альбомной (сетка магазина, две колонки копилки, список города)
@@ -515,6 +522,7 @@ class WithDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool land = WorldLayout.isLandscape(context);
     if (!shown(MediaQuery.sizeOf(context))) return child;
+    if (!land && !inPortrait) return child;
     final Widget dock = Material(
       key: const ValueKey<String>('dock'),
       color: WorldColors.dock,

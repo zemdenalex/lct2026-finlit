@@ -75,6 +75,14 @@ void main() {
           expect(tester.takeException(), isNull);
           return;
         }
+        // Итоги недели в портрете — без меню (ratify finni 19.10): поток до
+        // «Новой недели», вывод недели без прокрутки (review_fits_test).
+        // В альбомной столбец есть — проверки ниже.
+        if (e.key.startsWith('S11 ') && v.$1.width <= v.$1.height) {
+          expect(find.byKey(const ValueKey<String>('dock')), findsNothing);
+          expect(tester.takeException(), isNull);
+          return;
+        }
         expect(find.byKey(ValueKey<String>(room ? 'room:dock' : 'dock')),
             findsOneWidget);
         final String prefix = room ? 'room' : 'dock';

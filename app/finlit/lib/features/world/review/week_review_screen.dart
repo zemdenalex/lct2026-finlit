@@ -186,7 +186,12 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
 
   @override
   Widget build(BuildContext context) =>
-      WithDock(current: DockSection.plan, child: _screen(context));
+      // Портрет без нижнего меню (ratify finni 19.10): итоги — поток до
+      // «Новой недели», вывод недели виден без прокрутки на 360×640 ×1,3.
+      WithDock(
+          current: DockSection.plan,
+          inPortrait: false,
+          child: _screen(context));
 
   /// Экран без нижнего меню ([WithDock] — снаружи).
   Widget _screen(BuildContext context) {
@@ -262,14 +267,14 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
     // «Новая неделя» прибита под списком — не уезжает с прокруткой.
     final Widget? newWeek = _paid
         ? Padding(
+            // Высота 56 и поля 4 и в портрете: вывод недели на 360×640 при
+            // шрифте 1,3 — над кнопкой с запасом (review_fits_test).
             padding: EdgeInsets.fromLTRB(
-                land ? Gap.sm : Gap.md, Gap.sm, Gap.md, Gap.sm),
+                land ? Gap.sm : Gap.md, Gap.xs, Gap.md, Gap.xs),
             child: FilledButton.icon(
               key: const ValueKey<String>('review:new_week'),
-              style: land
-                  ? FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(TapSize.min))
-                  : null,
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(TapSize.min)),
               onPressed: _newWeek,
               icon: const Icon(Icons.wb_sunny_rounded),
               label: const Text('Новая неделя'),
@@ -374,7 +379,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
                   if (outcome.isNotEmpty) const SizedBox(height: Gap.md),
                   ...outcome,
                 ],
-                const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, Gap.md)),
+                const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.md)),
           ),
           if (newWeek != null) newWeek,
         ],
@@ -685,7 +690,7 @@ class _Box extends StatelessWidget {
       _Tone.warn => (WorldColors.wants, WorldColors.wantsBg),
     };
     return Container(
-      padding: const EdgeInsets.all(Gap.sm + Gap.xs),
+      padding: const EdgeInsets.all(Gap.sm),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(WorldRadii.button),
@@ -710,7 +715,7 @@ class _Box extends StatelessWidget {
             PicText(text!, style: const TextStyle(fontSize: 16)),
           ],
           if (child != null) ...<Widget>[
-            const SizedBox(height: Gap.sm),
+            const SizedBox(height: Gap.xs),
             child!,
           ],
           for (final String l in lines)
