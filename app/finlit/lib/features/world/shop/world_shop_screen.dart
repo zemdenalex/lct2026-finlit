@@ -356,6 +356,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         ? null
         : _phaseNote(w.canDo(WorldAction.eat, id: foods.first.id));
     final int left = s.mealsAvailable;
+    final String hero = w.onboarding.finniName;
+    final String full = heroGendered(w.onboarding.finniGender,
+        neutral: 'На этой неделе больше поесть нельзя.',
+        boy: 'На этой неделе $hero наелся.',
+        girl: 'На этой неделе $hero наелась.');
     return _list(<Widget>[
       _intro(
           PayFrom.need,
@@ -365,8 +370,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   '${Phrases.timesWord(left)}. Что не выберешь, Финни съест '
                   'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
                   'уже в счёте недели: ${s.weeklyBill}.'
-              : '${heroGendered(w.onboarding.finniGender, neutral: 'На этой неделе больше поесть нельзя.', boy: 'На этой неделе ${w.onboarding.finniName} наелся.', girl: 'На этой неделе ${w.onboarding.finniName} наелась.')} '
-                  'Счёт недели: ${s.weeklyBill}.'),
+              : '$full Счёт недели: ${s.weeklyBill}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
         for (final WorldCatalogItem f in foods)
@@ -545,6 +549,12 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         catalogOf(w, WorldCatalogCategory.decor);
     bool furniture(WorldCatalogItem i) =>
         skinObject(i.id)?.startsWith('skin_') ?? false;
+    // Родовые формы (5Б) — отдельной строкой: линт и konvert_1b_test видят
+    // литералы только вне `${…}`.
+    final String homeMealByDay = heroGendered(st.profile.gender,
+        neutral: 'не выберешь днём — вечером ${st.finniName} поест дома.',
+        boy: 'не поел днём — вечером ${st.finniName} поест дома.',
+        girl: 'не поела днём — вечером ${st.finniName} поест дома.');
     return DefaultTabController(
       length: roomTab ? 7 : 6,
       initialIndex: widget.initialTab,
@@ -557,7 +567,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         // Режим дней: домашняя еда — вечером каждого дня; «неделя» — в конце
         // недели, и её польза переходит на следующую (day_help_texts_test).
         help: 'Еду оплачивает «Нужное», у каждого блюда есть цена, польза (⚡) '
-            'и вкус (😊); ${s.daysPerWeek > 1 ? heroGendered(st.profile.gender, neutral: 'не выберешь днём — вечером ${st.finniName} поест дома.', boy: 'не поел днём — вечером ${st.finniName} поест дома.', girl: 'не поела днём — вечером ${st.finniName} поест дома.') : 'не выберешь — Финни поест дома, а польза перейдёт на следующую неделю.'} '
+            'и вкус (😊); ${s.daysPerWeek > 1 ? homeMealByDay : 'не выберешь — Финни поест дома, а польза перейдёт на следующую неделю.'} '
             'Вещи и одежда — по желанию: платим из «Хочу», потом из '
             'заработка. Если монет не хватает, ничего не спишется.',
         header: Material(

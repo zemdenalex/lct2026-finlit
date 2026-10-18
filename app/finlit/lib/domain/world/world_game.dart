@@ -685,12 +685,15 @@ class WorldGame implements World {
       _write(WorldLedgerKind.stageChanged, 'stage.changed',
           args: <String, Object?>{'stage': _state.stage.name});
     }
+    final String moved = heroGendered(_heroGender,
+        neutral: 'Новый дом в городе',
+        boy: '$_hero переехал в город',
+        girl: '$_hero переехала в город');
     return WorldResult(
       ok: true,
       reasonCode: 'demo.city',
-      reason:
-          '${heroGendered(_heroGender, neutral: 'Новый дом в городе', boy: '$_hero переехал в город', girl: '$_hero переехала в город')}: '
-          '${home.title}, без монет. Аренда — ${home.weeklyCost} в неделю.',
+      reason: '$moved: ${home.title}, без монет. Аренда — '
+          '${home.weeklyCost} в неделю.',
       nextStep: 'Город (S5)',
     );
   }
@@ -1801,12 +1804,15 @@ class WorldGame implements World {
     }
     final int gift = first ? config.startGift : 0;
     final ({int coins, int goal}) rec = _applyRecurring();
+    final String moved = heroGendered(_heroGender,
+        neutral: 'Новый дом!',
+        boy: '$_hero переехал!',
+        girl: '$_hero переехала!');
     return WorldResult(
       ok: true,
       reasonCode: first ? 'week.first' : 'week.start',
       reason: (first
-              ? '${heroGendered(_heroGender, neutral: 'Новый дом!', boy: '$_hero переехал!', girl: '$_hero переехала!')} '
-                  'Стипендия за учёбу — ${config.pocketMoney}'
+              ? '$moved Стипендия за учёбу — ${config.pocketMoney}'
                   '${gift > 0 ? ', и подарок $gift уже в копилке' : ''}.'
               : 'Неделя $weekNo. Пришла стипендия — ${config.pocketMoney}.') +
           (rec.goal > 0
