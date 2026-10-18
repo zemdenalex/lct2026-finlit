@@ -2205,7 +2205,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'lesson.choice',
-      reason: lessonReason(l, c),
+      reason: lessonReason(l, c, m, pay: _state.lessonPay),
       nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
       coins: after.available - before.available,
       goal: after.goal - before.goal,

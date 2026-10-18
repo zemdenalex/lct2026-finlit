@@ -1550,11 +1550,12 @@ class FakeWorld implements World {
       ?..events.add('Урок: ${l.title}')
       ..saved += m.toGoal
       ..wantSpent += m.fromFree + m.fromWant;
-    _write(WorldLedgerKind.lessonChoice, 'Урок: ${l.title} — ${c.label}');
+    _write(WorldLedgerKind.lessonChoice,
+        'Урок: ${l.title} — ${lessonText(c.label, m, pay: _lessonPay)}');
     return WorldResult(
       ok: true,
       reasonCode: 'lesson.choice',
-      reason: lessonReason(l, c),
+      reason: lessonReason(l, c, m, pay: _lessonPay),
       nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
       coins: _need + _want + _free + _unallocated - coinsBefore,
       goal: m.toGoal,
