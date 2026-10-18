@@ -6,6 +6,7 @@ import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/adult/world_adult_screen.dart';
+import 'package:finlit/features/world/history/history_screen.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
@@ -94,5 +95,20 @@ void main() {
     expect(pressed(), isNull, reason: 'второй раз за неделю — нельзя');
     expect(
         find.byKey(const ValueKey<String>('adult:bonus:why')), findsOneWidget);
+
+    // BG-02 (баг-прогон 18.10): справка и неделя в «Прогрессе» звали
+    // бонус монетами «дополнительной сменой».
+    await _tap(tester, 'adult:help');
+    expect(find.textContaining('дополнительная смена'), findsNothing,
+        reason: 'справка взрослого: бонус — монеты');
+    expect(
+        find.textContaining('бонус — 20 монеток раз в неделю'), findsOneWidget);
+    await pumpWorldScreen(tester, const HistoryScreen(), state: ws);
+    expect(
+        find.textContaining('от взрослого: дополнительная смена',
+            findRichText: true),
+        findsNothing);
+    expect(find.textContaining('от взрослого: +20', findRichText: true),
+        findsOneWidget);
   });
 }
