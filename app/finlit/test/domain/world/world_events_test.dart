@@ -46,11 +46,11 @@ List<WorldEntry> _since(WorldGame w, int from) => w.journal.sublist(from);
 
 void main() {
   test(
-      'events.json: 45 событий разбираются, у каждого здание города, ссылки '
+      'events.json: 48 событий разбираются, у каждого здание города, ссылки '
       'на досуг, товар, смену и цель есть в конфиге', () {
     final List<WorldEventSpec> events = _realEvents();
     // 11 + 10 (29.09) + 10 + 14 front2 (7 дней, 17.10).
-    expect(events, hasLength(45));
+    expect(events, hasLength(48));
     const Set<String> buildings = <String>{
       'home',
       'grocery',

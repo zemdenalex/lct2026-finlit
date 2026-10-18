@@ -1084,6 +1084,9 @@ class WorldGame implements World {
     final int saved = _pocketShare(f.savingsX);
     goal += saved;
     if (saved > 0 && f.savingsFrom != SavingsSource.gift) coins -= saved;
+    // Потеря (мошенники): доля того, что лежит.
+    coins -= (f.lossX * (_state.need + _state.want + _state.free)).round();
+    goal -= (f.lossSavingsX * _state.goal).round();
 
     final String? kind = f.leisure;
     final WorldLeisure? l = kind == null ? null : config.leisureKind(kind);
@@ -1196,6 +1199,17 @@ class WorldGame implements World {
         spend(saved);
       }
     }
+    // Потеря (мошенники): доля того, что лежит, — из «Хочу», затем
+    // свободных; из копилки — доля копилки.
+    final int lost =
+        (f.lossX * (_state.need + _state.want + _state.free + want + free))
+            .round();
+    final int fromPockets =
+        math.min(lost, wantLeft + math.max(0, _state.free + free));
+    if (fromPockets > 0) spend(fromPockets);
+    // Не хватило «Хочу» и свободных — остаток из «Нужно» (на счета).
+    final int needLost = math.min(lost - fromPockets, _state.need);
+    goal -= (f.lossSavingsX * (_state.goal + goal)).round();
     final double de = roundEnergy(f.energy < 0
         ? -math.min(-f.energy, _state.energy)
         : math.min(f.energy, math.max(0.0, energyMaxNow - _state.energy)));
@@ -1213,6 +1227,7 @@ class WorldGame implements World {
     // P7: выбор, который тратит ⚡, — игровой день; один раз на выбор.
     if (de < 0 || l != null || shift != null) _dayPassed();
     _write(WorldLedgerKind.eventChoice, 'event.choice',
+        need: -needLost,
         want: want,
         free: free,
         goal: goal,
