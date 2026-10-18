@@ -1726,13 +1726,15 @@ class WorldConfig {
         requires: WorldLeisure.anyPet),
   ];
 
+  /// Порядок — как в `economy.json → jobs` (порядок доски): садовник первым
+  /// (NAS-4 А).
   static const List<WorldJob> _jobs = <WorldJob>[
+    WorldJob(id: 'gardener', title: 'Садовник', pay: 180, energy: 1),
     WorldJob(
         id: 'consultant', title: 'Продавец-консультант', pay: 300, energy: 2),
     WorldJob(id: 'cashier', title: 'Кассир', pay: 260, energy: 2),
     WorldJob(
         id: 'accountant', title: 'Помощник бухгалтера', pay: 280, energy: 2),
-    WorldJob(id: 'gardener', title: 'Садовник', pay: 180, energy: 1),
     WorldJob(
         id: 'programmer',
         variant: 'easy',

@@ -7,11 +7,12 @@ import '../../../support/world_harness.dart';
 
 /// Штраф консультанта и помощника бухгалтера (один движок): каждая ошибка
 /// считается один раз за шаг. Уронит: «Проверить» после ошибки снова
-/// прибавляет −0,25 за каждый неверный товар — пять нажатий без исправления
+/// прибавляет штраф за каждый неверный товар — пять нажатий без исправления
 /// давали оценку 0 (pm и Денис 17.10: баг, не педагогика).
 ///
-/// Правило: штраф = 0,25 × (разных товаров, хоть раз проверенных не на своей
-/// полке + разных неверных советов покупателю), оценка не ниже 0.
+/// Правило: штраф = `shelf_penalty` × разных товаров, хоть раз проверенных не
+/// на своей полке, + `pick_penalty` × разных неверных советов покупателю
+/// (оба числа — `jobs.json`, NAS-7 А), оценка не ниже 0.
 Future<void> _tap(WidgetTester tester, String key) async {
   final Finder f = find.byKey(ValueKey<String>(key));
   await tester.ensureVisible(f);
@@ -98,7 +99,7 @@ void main() {
       await _tap(tester, _Shelves.shelf(s.dear, 2));
       await _scan(tester);
       await _pickBestAndFinish(tester, s);
-      expect(score, 0.5);
+      expect(score, closeTo(1 - 2 * content.shelfPenalty, 1e-9));
     });
 
     testWidgets(
@@ -122,7 +123,7 @@ void main() {
       await _tap(tester, _Shelves.shelf(s.dear, 2));
       await _scan(tester);
       await _pickBestAndFinish(tester, s);
-      expect(score, 0.5);
+      expect(score, closeTo(1 - 2 * content.shelfPenalty, 1e-9));
     });
 
     testWidgets('$who: идеальная раскладка и верный совет — оценка 1',
@@ -151,7 +152,7 @@ void main() {
         await _tap(tester, _Shelves.pick(wrong));
       }
       await _pickBestAndFinish(tester, s);
-      expect(score, 0.75);
+      expect(score, closeTo(1 - content.pickPenalty, 1e-9));
     });
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
+import '../../../domain/world/contract.dart'
+    show FinniGender, OnboardingProgress;
 import '../world_layout.dart';
 import 'games/cashier_game.dart';
 import 'games/consultant_game.dart';
@@ -94,9 +96,16 @@ class MiniGameArgs {
     required this.onDone,
     this.variant,
     this.round = 0,
+    this.heroName = OnboardingProgress.defaultFinniName,
+    this.heroGender,
   });
 
   final String jobId;
+
+  /// Имя и пол героя из знакомства — для итога смены в его роде
+  /// (правило 5Б, [heroGendered]).
+  final String heroName;
+  final FinniGender? heroGender;
 
   /// Содержание всех мини-игр из `jobs.json` — игра берёт своё.
   final JobGames games;

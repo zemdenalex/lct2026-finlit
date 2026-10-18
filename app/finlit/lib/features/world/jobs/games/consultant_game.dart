@@ -15,7 +15,8 @@ import '../../../../core/world_theme.dart';
 /// ([ConsultantContent]). Порядок полок — по `price`.
 @immutable
 class ConsultantItem {
-  const ConsultantItem(this.id, this.name, this.traits, this.price, this.why);
+  const ConsultantItem(this.id, this.name, this.traits, this.price, this.why,
+      {this.review});
 
   factory ConsultantItem.fromData(JobData d) => ConsultantItem(
         dStr(d, 'id'),
@@ -23,6 +24,7 @@ class ConsultantItem {
         dStrs(d, 'traits'),
         dInt(d, 'price'),
         dStr(d, 'why'),
+        review: dStrOrNull(d, 'review'),
       );
 
   final String id;
@@ -30,6 +32,10 @@ class ConsultantItem {
   final List<String> traits;
   final int price;
   final String why;
+
+  /// Отзыв покупателя на шаге 1 — подсказка «сравни по отзывам» (NAS-6 Б:
+  /// только у первых наборов); null — отзыва нет.
+  final String? review;
 }
 
 @immutable
@@ -127,14 +133,33 @@ class ConsultantContent {
   const ConsultantContent({
     required this.tierLabels,
     required this.sets,
+    required this.anchorShifts,
+    required this.shelfPenalty,
+    required this.pickPenalty,
     this.texts = const ConsultantTexts(),
   });
 
   factory ConsultantContent.fromData(JobData d) => ConsultantContent(
         tierLabels: dStrs(d, 'tier_labels'),
         sets: dObjs(d, 'sets').map(ConsultantSet.fromData).toList(),
+        anchorShifts: dInt(d, 'anchor_shifts'),
+        shelfPenalty: dNum(d, 'shelf_penalty'),
+        pickPenalty: dNum(d, 'pick_penalty'),
         texts: ConsultantTexts.fromData(d['texts'] as JobData?),
       );
+
+  /// Сколько первых смен профессии до сканера виден ценник-якорь (средний
+  /// товар). NAS-1 А (Настя 18.10): только на первой смене — дальше ребёнок
+  /// рассуждает сам.
+  final int anchorShifts;
+
+  /// Минус к оценке за товар, хоть раз найденный сканером не на своей полке
+  /// (шаг 1). NAS-7 А: мягче совета — верная полка и так показана после
+  /// проверки.
+  final double shelfPenalty;
+
+  /// Минус к оценке за каждый разный неверный совет покупателю (шаг 2).
+  final double pickPenalty;
 
   /// Подписи полок: дешевле → дороже.
   final List<String> tierLabels;
@@ -216,13 +241,15 @@ class _ConsultantGameState extends State<ConsultantGame> {
   /// Ошибки шага 2: разные неверные советы покупателю.
   final Set<String> _pickMistakes = <String>{};
 
-  int get _mistakes => _shelfMistakes.length + _pickMistakes.length;
-
   bool get _pickedRight => _picked == _set.customer.bestFit;
 
-  /// Ценник виден: после сканера — у всех, до него — один якорь у среднего
-  /// товара, чтобы раскладка была «сравни с ценой», а не угадайка.
-  bool _priceShown(ConsultantItem item) => _scanned || _set.tierOf(item) == 1;
+  /// Ценник виден: после сканера — у всех; до него на первых сменах
+  /// профессии ([ConsultantContent.anchorShifts]) — один якорь у среднего
+  /// товара, чтобы вход был «сравни с ценой», а не угадайка (NAS-1 А).
+  bool _priceShown(ConsultantItem item) =>
+      _scanned ||
+      (widget.round < widget.content.anchorShifts && _set.tierOf(item) == 1);
+
   /// Вопрос покупателя и ответ на выбор: к ним прокручивается экран смены.
   /// Путь ребёнка 16.10: после сканера экран оставался внизу и вопроса не
   /// было видно, а ответ на выбор появлялся ниже края — «нажал, и ничего».
@@ -274,7 +301,10 @@ class _ConsultantGameState extends State<ConsultantGame> {
     if (_pickedRight) context.cue(Cue.done);
   }
 
-  double get _score => (1 - 0.25 * _mistakes).clamp(0.0, 1.0);
+  double get _score => (1 -
+          widget.content.shelfPenalty * _shelfMistakes.length -
+          widget.content.pickPenalty * _pickMistakes.length)
+      .clamp(0.0, 1.0);
 
   String get _pickFeedback {
     final ConsultantCustomer c = _set.customer;
@@ -342,14 +372,21 @@ class _ConsultantGameState extends State<ConsultantGame> {
                     children: <Widget>[
                       Expanded(
                         child: _ItemHead(
-                            item: item, showPrice: _priceShown(item), compact: true),
+                            item: item,
+                            showPrice: _priceShown(item),
+                            showReview: true,
+                            compact: true),
                       ),
                       const SizedBox(width: Gap.sm),
                       shelves(item),
                     ],
                   )
                 else ...<Widget>[
-                  _ItemHead(item: item, showPrice: _priceShown(item), compact: land),
+                  _ItemHead(
+                      item: item,
+                      showPrice: _priceShown(item),
+                      showReview: true,
+                      compact: land),
                   const SizedBox(height: Gap.xs),
                   shelves(item),
                 ],
@@ -534,10 +571,16 @@ class _ConsultantGameState extends State<ConsultantGame> {
 
 class _ItemHead extends StatelessWidget {
   const _ItemHead(
-      {required this.item, required this.showPrice, this.compact = false});
+      {required this.item,
+      required this.showPrice,
+      this.showReview = false,
+      this.compact = false});
 
   final ConsultantItem item;
   final bool showPrice;
+
+  /// Шаг 1: под свойствами — отзыв, если он есть у товара.
+  final bool showReview;
 
   /// Альбомная: свойства одной строкой через «·».
   final bool compact;
@@ -562,6 +605,24 @@ class _ItemHead extends StatelessWidget {
         else
           for (final String t in item.traits)
             Text('• $t', style: text.bodyLarge),
+        if (showReview && item.review != null) ...<Widget>[
+          const SizedBox(height: Gap.xs),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.chat_bubble_outline_rounded,
+                  size: 20, color: WorldColors.text),
+              const SizedBox(width: Gap.xs),
+              Expanded(
+                child: Text(
+                  key: ValueKey<String>('consultant:review:${item.id}'),
+                  'Отзыв: «${item.review}»',
+                  style: gameText(context),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

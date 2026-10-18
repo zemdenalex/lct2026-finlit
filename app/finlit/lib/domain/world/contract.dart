@@ -228,6 +228,7 @@ class ResourceSnapshot {
     this.fridge = const <String, int>{},
     this.doneToday = const <String>{},
     this.shiftsTotal = 0,
+    this.shiftsByJobTotal = const <String, int>{},
     this.achievements = const <AchievementView>[],
     this.chosenSkins = const <String, String>{},
   });
@@ -244,9 +245,14 @@ class ResourceSnapshot {
   /// «день» = неделя.
   final Set<String> doneToday;
 
-  /// Смен всего за игру, хороших и нет. Номер раунда мини-игры: после
-  /// неудачной смены следующая даёт другой набор, а не тот же.
+  /// Смен всего за игру, хороших и нет (награды).
   final int shiftsTotal;
+
+  /// Смен каждой работы за всю игру, хороших и нет: номер раунда её
+  /// мини-игры. Следующая смена той же работы — всегда следующий набор, даже
+  /// если между ними были другие работы (NAS-7, Настя 18.10); 0 — первая
+  /// смена профессии (ценник-якорь, NAS-1).
+  final Map<String, int> shiftsByJobTotal;
 
   /// День недели, с 1. В прежней неделе ([daysPerWeek] = 1) всегда 1.
   final int dayInWeek;
@@ -1091,6 +1097,19 @@ typedef OnboardingSave = Future<void> Function(Map<String, Object?> json);
 /// умолчанию. `{nick}` — ник самого ребёнка, к герою не относится.
 String heroText(String text, String name) => text.replaceAll(
     '{name}', name.trim().isEmpty ? OnboardingProgress.defaultFinniName : name);
+
+/// Фраза о герое в его роде (правило 5Б Насти, 18.10: «подставлять род из
+/// знакомства, две версии каждой такой строки»): [boy] — Финни-мальчик,
+/// [girl] — девочка. Пол в знакомстве не выбран — [neutral], фраза без рода
+/// (как по правилу 5А). Род — героя: пол самого ребёнка игра не спрашивает,
+/// поэтому фразы о ребёнке («ты …») остаются без рода.
+String heroGendered(FinniGender? gender,
+        {required String neutral, required String boy, required String girl}) =>
+    switch (gender) {
+      FinniGender.boy => boy,
+      FinniGender.girl => girl,
+      null => neutral,
+    };
 
 /// Прогресс онбординга S0 (карточка A14): что ребёнок уже выбрал и с какого
 /// шага продолжить после перезапуска.

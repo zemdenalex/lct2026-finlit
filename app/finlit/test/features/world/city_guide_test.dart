@@ -87,11 +87,16 @@ void cases(World Function() makeWorld) {
     }
 
     /// Смены до упора: сил на дела не осталось (или неделя кончилась).
+    /// Сначала самая дорогая по ⚡ смена: от порядка доски (садовник первым,
+    /// NAS-4) не зависит, сколько сил останется в конце.
     World tired() {
       final World w = enough();
       for (int i = 0; i < 40; i++) {
-        final JobOffer? open =
-            w.jobBoard.where((JobOffer o) => !o.blocked).firstOrNull;
+        JobOffer? open;
+        for (final JobOffer o in w.jobBoard) {
+          if (o.blocked) continue;
+          if (open == null || o.energyCost > open.energyCost) open = o;
+        }
         if (open == null) break;
         w.completeJob(open.jobId, variant: open.variant, score: 1);
       }

@@ -408,6 +408,8 @@ class WorldEventSpec {
     required this.title,
     required this.situation,
     required this.options,
+    this.situationBoy,
+    this.situationGirl,
     this.conditions = const EventConditions(),
     this.simulation,
   });
@@ -421,6 +423,13 @@ class WorldEventSpec {
   final String buildingId;
   final String title;
   final String situation;
+
+  /// Ситуация в роде героя (`situation_boy` / `situation_girl`, правило 5Б
+  /// Насти): нет — [situation]. Пол в знакомстве не выбран — тоже
+  /// [situation], она без рода. Выбирает `WorldGame.pendingEvent`.
+  final String? situationBoy;
+  final String? situationGirl;
+
   final EventConditions conditions;
   final List<WorldEventOptionSpec> options;
   final SlotSimSpec? simulation;
@@ -449,6 +458,10 @@ class WorldEventSpec {
       buildingId: _str(m, 'building', path),
       title: _str(m, 'title', path),
       situation: _str(m, 'situation', path),
+      situationBoy:
+          m['situation_boy'] == null ? null : _str(m, 'situation_boy', path),
+      situationGirl:
+          m['situation_girl'] == null ? null : _str(m, 'situation_girl', path),
       conditions: EventConditions.fromJson(m['conditions'], '$path.conditions'),
       options: <WorldEventOptionSpec>[
         for (int i = 0; i < opts.length; i++)
