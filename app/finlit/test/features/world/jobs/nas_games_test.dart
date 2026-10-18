@@ -1,0 +1,161 @@
+import 'package:finlit/core/theme.dart';
+import 'package:finlit/features/world/jobs/games/cashier_game.dart';
+import 'package:finlit/features/world/jobs/games/consultant_game.dart';
+import 'package:finlit/features/world/pic_text.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/world_harness.dart';
+
+/// Ответы Насти 18.10 по заданиям мини-игр (NAS-1…NAS-7, H004
+/// `docs/final/nas-games.md`). Каждый тест — её решение, которое код
+/// нарушал на `trial/rc-7d`.
+Future<void> _host(WidgetTester tester, Widget game) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: buildAppTheme(),
+    home: Scaffold(
+      body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16), child: game),
+    ),
+  ));
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final Finder f = find.byKey(ValueKey<String>(key));
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+List<String> _prices(WidgetTester tester) => tester
+    .widgetList<PicText>(find.byType(PicText))
+    .map((PicText p) => p.text)
+    .where((String t) => t.startsWith('💰'))
+    .toList();
+
+String _cashierFeedback(WidgetTester tester) => tester
+    .widget<Text>(find.descendant(
+        of: find.byKey(const ValueKey<String>('cashier:feedback')),
+        matching: find.byType(Text)))
+    .data!;
+
+void main() {
+  final Map<String, ConsultantContent> engines = <String, ConsultantContent>{
+    'консультант': contentJobGames.consultant,
+    'бухгалтер': contentJobGames.accountant,
+  };
+
+  for (final MapEntry<String, ConsultantContent> e in engines.entries) {
+    // NAS-1 А. Уронит: ценник-якорь снова на каждой смене — после первой
+    // смены раскладка остаётся «сравни с подписанной ценой», а не рассуждение.
+    testWidgets('NAS-1 ${e.key}: со второй смены профессии якоря нет',
+        (WidgetTester tester) async {
+      await _host(tester,
+          ConsultantGame(content: e.value, round: 1, onDone: (double _) {}));
+      final List<String> shown = _prices(tester);
+      expect(shown, hasLength(3));
+      expect(shown, everyElement('💰 ?'),
+          reason: 'до сканера цены скрыты: якорь только на первой смене');
+    });
+
+    // NAS-7 А. Уронит: за неверную полку снова −0,25 — две ошибки раскладки
+    // (ответ и так показан после проверки) роняют смену до 0,5.
+    testWidgets('NAS-7 ${e.key}: две неверные полки — штраф мягче 0,25',
+        (WidgetTester tester) async {
+      double? score;
+      await _host(tester,
+          ConsultantGame(content: e.value, onDone: (double v) => score = v));
+      final ConsultantSet s = e.value.setFor(0);
+      ConsultantItem at(int t) =>
+          s.items.firstWhere((ConsultantItem i) => s.tierOf(i) == t);
+      String shelf(ConsultantItem i, int t) => 'consultant:shelf:${i.id}:$t';
+      await _tap(tester, shelf(at(0), 2));
+      await _tap(tester, shelf(at(1), 1));
+      await _tap(tester, shelf(at(2), 0));
+      await _tap(tester, 'consultant:scan');
+      await _tap(tester, shelf(at(0), 0));
+      await _tap(tester, shelf(at(2), 2));
+      await _tap(tester, 'consultant:scan');
+      await _tap(tester, 'consultant:pick:${s.best.id}');
+      await _tap(tester, 'consultant:done');
+      expect(score, greaterThan(0.5));
+    });
+  }
+
+  // NAS-6 Б. Уронит: у первых двух наборов нет отзывов — шаг 1 снова без
+  // второго источника подсказки, кроме одного ценника.
+  testWidgets('NAS-6: отзывы видны на шаге 1 первого набора',
+      (WidgetTester tester) async {
+    final List<Object?> sets =
+        shippedContent.jobData['consultant']!['sets']! as List<Object?>;
+    final List<Object?> items =
+        (sets.first! as Map<String, Object?>)['items']! as List<Object?>;
+    final List<String> reviews = <String>[
+      for (final Object? i in items)
+        ((i! as Map<String, Object?>)['review'] as String?) ?? '',
+    ];
+    expect(reviews, everyElement(isNotEmpty));
+    await _host(
+        tester,
+        ConsultantGame(
+            content: contentJobGames.consultant, onDone: (double _) {}));
+    for (final String r in reviews) {
+      expect(find.textContaining(r), findsOneWidget, reason: r);
+    }
+  });
+
+  group('кассир', () {
+    final CashierContent c = contentJobGames.cashier;
+    final CashierPurchase p = c.purchasesFor(0).first;
+
+    // NAS-2 А. Уронит: подсказка снова учит вычитать («из того, что дали,
+    // вычти цену») — Настя выбрала «досчитай от цены до купюры».
+    test('NAS-2: «Как играть» учит досчитывать вверх, не вычитать', () {
+      expect(cashierHelp, isNot(contains('вычт')));
+      expect(cashierHelp, contains('от цены'));
+    });
+
+    // NAS-2 А + NAS-3 В. Уронит: после первой ошибки снова видно, сколько не
+    // хватает, или расчёт с готовым ответом («10 − 9 = 1»).
+    testWidgets(
+        'NAS-3: первая ошибка — только «посчитай ещё раз», недостача со '
+        'второй; верный ответ — «цена + сдача = купюра»',
+        (WidgetTester tester) async {
+      await _host(tester, CashierGame(content: c, onDone: (double _) {}));
+      final int wrong = c.coins.firstWhere((int x) => x > p.change);
+      await _tap(tester, 'cashier:coin:$wrong');
+      await _tap(tester, 'cashier:give');
+      final String first = _cashierFeedback(tester);
+      expect(first, isNot(contains('${wrong - p.change}')),
+          reason: 'первая ошибка: без «на сколько»');
+      expect(first, isNot(contains('${p.change}')),
+          reason: 'первая ошибка: без готовой сдачи');
+      expect(first, isNot(contains('−')));
+
+      // Вторая ошибка подряд (другая сумма) — теперь видно, на сколько.
+      final int wrong2 =
+          c.coins.lastWhere((int x) => x > p.change && x != wrong);
+      await _tap(tester, 'cashier:undo');
+      await _tap(tester, 'cashier:coin:$wrong2');
+      await _tap(tester, 'cashier:give');
+      expect(_cashierFeedback(tester), contains('${wrong2 - p.change}'));
+
+      await _tap(tester, 'cashier:undo');
+      await _tap(tester, 'cashier:coin:${p.change}');
+      await _tap(tester, 'cashier:give');
+      final String right = _cashierFeedback(tester);
+      expect(right, contains('${p.price} + ${p.change} = ${p.paidWith}'));
+      expect(right, isNot(contains('−')));
+    });
+  });
+
+  // NAS-4 А. Уронит: первой на доске снова финансовая работа с арифметикой.
+  test('NAS-4: садовник первым на доске работ (неделя и дни)', () {
+    expect(contentWorld().jobBoard.first.jobId, 'gardener');
+    expect(contentDayWorld().jobBoard.first.jobId, 'gardener');
+  });
+}
