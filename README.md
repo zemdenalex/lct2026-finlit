@@ -40,7 +40,7 @@
 
 ```bash
 python3 tools/fill_release_facts.py --gate <release-gate.txt> --sums <finni.apk.sha256>  # замеры выложенной сборки
-python3 tool/build_docs.py --keep-md  # собрать DOCX (не соберётся, пока в тексте есть ⟦ЗАМЕР:…⟧)
+python3 tool/build_docs.py --keep-md  # собрать DOCX (не соберётся, пока в тексте остались незаполненные маркеры замеров; их заполняет tools/fill_release_facts.py)
 python3 tool/build_docs_pdf.py       # PDF из того же markdown (pandoc + Edge, без LibreOffice)
 python3 tool/build_docs.py --check    # только проверки
 ```
