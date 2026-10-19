@@ -19,16 +19,24 @@ Future<MemoryStorage> pumpLab(WidgetTester tester, Size size,
 
 void main() {
   for (final Size size in const <Size>[
-    Size(360, 640), Size(640, 360), Size(1024, 768),
+    Size(360, 640),
+    Size(640, 360),
+    Size(1024, 768),
   ]) {
-    testWidgets('no overflow and ≥48 dp targets at $size', (WidgetTester t) async {
+    testWidgets('no overflow and ≥48 dp targets at $size',
+        (WidgetTester t) async {
       await pumpLab(t, size);
       expect(t.takeException(), isNull);
       expect(find.byKey(const ValueKey<String>('lab:room')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('lab:shelf:sofa')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey<String>('lab:shelf:sofa')), findsOneWidget);
       for (final String k in <String>[
-        'lab:mode:edit', 'lab:mode:live', 'lab:daynight', 'lab:center',
-        'lab:zoom:in', 'lab:shelf:sofa',
+        'lab:mode:edit',
+        'lab:mode:live',
+        'lab:daynight',
+        'lab:center',
+        'lab:zoom:in',
+        'lab:shelf:sofa',
       ]) {
         final Size s = t.getSize(find.byKey(ValueKey<String>(k)));
         expect(s.width, greaterThanOrEqualTo(48), reason: k);
@@ -45,18 +53,18 @@ void main() {
   testWidgets('shelf → room → shelf, saved to storage', (WidgetTester t) async {
     final MemoryStorage s = await pumpLab(t, const Size(1024, 768));
     expect(await s.read(RoomLabScreen.saveKey), isNull);
-    await t.tap(find.byKey(const ValueKey<String>('lab:shelf:armchair')));
+    await t.tap(find.byKey(const ValueKey<String>('lab:shelf:globe')));
     await t.pump();
     final Map<String, Object?>? saved = await s.read(RoomLabScreen.saveKey);
     expect(saved, isNotNull);
     final RoomModel m = RoomModel.fromJson(saved!);
-    expect(m.items.where((Placed p) => p.def.id == 'armchair').length, 1);
+    expect(m.items.where((Placed p) => p.def.id == 'globe').length, 1);
     // Selected → action bar → back to the shelf.
     await t.tap(find.byKey(const ValueKey<String>('lab:remove')));
     await t.pump();
     final RoomModel m2 =
         RoomModel.fromJson((await s.read(RoomLabScreen.saveKey))!);
-    expect(m2.items.where((Placed p) => p.def.id == 'armchair'), isEmpty);
+    expect(m2.items.where((Placed p) => p.def.id == 'globe'), isEmpty);
     // Reset restores the starting room.
     await t.tap(find.byKey(const ValueKey<String>('lab:reset')));
     await t.pump();
@@ -86,7 +94,8 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('drag a wheel and pinch never lose the room', (WidgetTester t) async {
+  testWidgets('drag a wheel and pinch never lose the room',
+      (WidgetTester t) async {
     await pumpLab(t, const Size(360, 640));
     final Finder scene = find.byKey(const ValueKey<String>('lab:scene'));
     await t.drag(scene, const Offset(-3000, -3000));

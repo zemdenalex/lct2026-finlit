@@ -62,8 +62,7 @@ void main() {
       expect(pos(l, heroTie), lessThan(pos(l, 1)));
     });
 
-    test('3×2 sofa next to 1×3 bookcase: bookcase in front when to its +x',
-        () {
+    test('3×2 sofa next to 1×3 bookcase: bookcase in front when to its +x', () {
       // Sofa x[0,3)y[0,2), bookcase x[3,4)y[0,3): separated along x.
       final DepthBox sofa = box(0, 3, 0, 2, 1);
       final DepthBox shelf = box(3, 4, 0, 3, 2);

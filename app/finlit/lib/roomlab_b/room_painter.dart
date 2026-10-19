@@ -138,7 +138,9 @@ class RoomPainter extends CustomPainter {
       final Paint panel = Paint()..color = const Color(0xFF8A6040);
       f.drawRect(Rect.fromLTRB(d0 + 0.15, 46, d1 - 0.15, 76), panel);
       f.drawRect(Rect.fromLTRB(d0 + 0.15, 8, d1 - 0.15, 38), panel);
-      f.drawOval(Rect.fromCenter(center: const Offset(d0 + 0.2, 42), width: 0.14, height: 6),
+      f.drawOval(
+          Rect.fromCenter(
+              center: const Offset(d0 + 0.2, 42), width: 0.14, height: 6),
           Paint()..color = const Color(0xFFE9C46A));
     });
     onWall(canvas, p, WallSide.right, (Canvas f) {
@@ -154,7 +156,8 @@ class RoomPainter extends CustomPainter {
           Paint()..color = LabColors.baseboard);
       // Window: frame, sky, mullions, sill, curtains.
       const double w0 = RoomModel.windowU0 + 0.2, w1 = RoomModel.windowU1 - 0.2;
-      f.drawRect(const Rect.fromLTRB(w0, 34, w1, 98), Paint()..color = LabColors.frame);
+      f.drawRect(const Rect.fromLTRB(w0, 34, w1, 98),
+          Paint()..color = LabColors.frame);
       const Rect glass = Rect.fromLTRB(w0 + 0.12, 39, w1 - 0.12, 93);
       f.drawRect(
           glass,
@@ -173,15 +176,25 @@ class RoomPainter extends CustomPainter {
           final double sv = 50 + (i * 13) % 38;
           f.drawRect(Rect.fromLTWH(su, sv, 0.06, 2.4), star);
         }
-        f.drawOval(Rect.fromCenter(center: const Offset(w1 - 0.6, 80), width: 0.5, height: 11),
+        f.drawOval(
+            Rect.fromCenter(
+                center: const Offset(w1 - 0.6, 80), width: 0.5, height: 11),
             Paint()..color = const Color(0xFFFFF1C2));
       } else {
         final Paint cloud = Paint()..color = const Color(0xE6FFFFFF);
-        f.drawOval(Rect.fromCenter(center: const Offset(w0 + 0.9, 78), width: 0.9, height: 8), cloud);
-        f.drawOval(Rect.fromCenter(center: const Offset(w0 + 1.3, 81), width: 0.7, height: 8), cloud);
+        f.drawOval(
+            Rect.fromCenter(
+                center: const Offset(w0 + 0.9, 78), width: 0.9, height: 8),
+            cloud);
+        f.drawOval(
+            Rect.fromCenter(
+                center: const Offset(w0 + 1.3, 81), width: 0.7, height: 8),
+            cloud);
       }
       final Paint mull = Paint()..color = LabColors.frame;
-      f.drawRect(Rect.fromLTRB((w0 + w1) / 2 - 0.05, 39, (w0 + w1) / 2 + 0.05, 93), mull);
+      f.drawRect(
+          Rect.fromLTRB((w0 + w1) / 2 - 0.05, 39, (w0 + w1) / 2 + 0.05, 93),
+          mull);
       f.drawRect(const Rect.fromLTRB(w0, 64, w1, 67), mull);
       f.drawRect(const Rect.fromLTRB(w0 - 0.15, 30, w1 + 0.15, 35),
           Paint()..color = LabColors.woodLight);
@@ -205,7 +218,8 @@ class RoomPainter extends CustomPainter {
       }
       final Paint plank = Paint()..color = LabColors.plank;
       for (double y = 0.5; y < frame.rows; y += 1) {
-        f.drawRect(Rect.fromLTWH(0, y - 0.015, frame.cols.toDouble(), 0.03), plank);
+        f.drawRect(
+            Rect.fromLTWH(0, y - 0.015, frame.cols.toDouble(), 0.03), plank);
       }
     });
   }
@@ -213,7 +227,7 @@ class RoomPainter extends CustomPainter {
   void _grid(Canvas canvas) {
     final Paint line = Paint()
       ..color = LabColors.grid
-      ..strokeWidth = 1 / math.max(1, camera.scale);
+      ..strokeWidth = 1.4 / math.max(1, camera.scale);
     for (int x = 0; x <= frame.cols; x++) {
       canvas.drawLine(p.toScreen(x.toDouble(), 0),
           p.toScreen(x.toDouble(), frame.rows.toDouble()), line);
@@ -224,8 +238,8 @@ class RoomPainter extends CustomPainter {
     }
     // Doorway: furniture may not stand here.
     canvas.drawPath(
-        footprintPath(p, 0, RoomModel.doorU0.toDouble(), 1,
-            RoomModel.doorU1.toDouble()),
+        footprintPath(
+            p, 0, RoomModel.doorU0.toDouble(), 1, RoomModel.doorU1.toDouble()),
         Paint()..color = const Color(0x33FFFFFF));
   }
 
@@ -251,7 +265,8 @@ class RoomPainter extends CustomPainter {
     const double h = 62;
     if (img != null) {
       final double w = h * img.width / img.height;
-      final Rect r = Rect.fromLTWH(feet.dx - w / 2, feet.dy + 3 - h + bob, w, h);
+      final Rect r =
+          Rect.fromLTWH(feet.dx - w / 2, feet.dy + 3 - h + bob, w, h);
       canvas.save();
       if (hero.facingLeft) {
         canvas.translate(r.center.dx, 0);
@@ -269,22 +284,28 @@ class RoomPainter extends CustomPainter {
     // Procedural Finni: legs, hoodie, head with leafy ears.
     final Offset b = feet + Offset(0, bob);
     final Paint fill = Paint();
-    canvas.drawRect(Rect.fromLTWH(b.dx - 7, b.dy - 16, 5, 16), fill..color = const Color(0xFF3D3A44));
+    canvas.drawRect(Rect.fromLTWH(b.dx - 7, b.dy - 16, 5, 16),
+        fill..color = const Color(0xFF3D3A44));
     canvas.drawRect(Rect.fromLTWH(b.dx + 2, b.dy - 16, 5, 16), fill);
     canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(b.dx - 11, b.dy - 38, 22, 24), const Radius.circular(6)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(b.dx - 11, b.dy - 38, 22, 24),
+            const Radius.circular(6)),
         fill..color = const Color(0xFF2F6FC0));
-    canvas.drawOval(Rect.fromLTWH(b.dx - 10, b.dy - 56, 20, 20), fill..color = const Color(0xFF9CCB6A));
-    canvas.drawOval(Rect.fromLTWH(b.dx - 18, b.dy - 66, 12, 18), fill..color = const Color(0xFF6FAF5E));
+    canvas.drawOval(Rect.fromLTWH(b.dx - 10, b.dy - 56, 20, 20),
+        fill..color = const Color(0xFF9CCB6A));
+    canvas.drawOval(Rect.fromLTWH(b.dx - 18, b.dy - 66, 12, 18),
+        fill..color = const Color(0xFF6FAF5E));
     canvas.drawOval(Rect.fromLTWH(b.dx + 6, b.dy - 66, 12, 18), fill);
-    canvas.drawRect(Rect.fromLTWH(b.dx + (hero.facingLeft ? -6 : 2), b.dy - 48, 3, 4),
+    canvas.drawRect(
+        Rect.fromLTWH(b.dx + (hero.facingLeft ? -6 : 2), b.dy - 48, 3, 4),
         fill..color = const Color(0xFF1E1E1E));
   }
 
   void _night(Canvas canvas, RoomModel shown) {
     canvas.save();
     canvas.clipPath(_roomOutline());
-    canvas.drawRect(Offset.zero & frame.size,
+    canvas.drawRect(
+        Offset.zero & frame.size,
         Paint()
           ..color = LabColors.nightTint
           ..blendMode = BlendMode.multiply);
@@ -356,19 +377,18 @@ Placed? hitItem(RoomFrame frame, RoomModel m, LabArt art, Offset world,
 
 /// Thumbnail of one item for the shelf.
 class ItemThumbPainter extends CustomPainter {
-  ItemThumbPainter(this.def, this.art);
+  ItemThumbPainter(this.def, this.art, this.version);
   final ItemDef def;
   final LabArt art;
+
+  /// Bumped when sprites finish loading.
+  final int version;
 
   @override
   void paint(Canvas canvas, Size size) {
     final bool wall = def.layer == ItemLayer.wall;
-    final Placed it = Placed(
-        uid: 0,
-        def: def,
-        x: 0,
-        y: 0,
-        side: WallSide.right);
+    final Placed it =
+        Placed(uid: 0, def: def, x: 0, y: 0, side: WallSide.right);
     // Item bounds at scale 1 around origin (0, 0).
     const IsoProj p0 = IsoProj(Offset.zero);
     final Rect b = wall
@@ -378,9 +398,12 @@ class ItemThumbPainter extends CustomPainter {
                 .getBounds());
     final Rect box = def.layer == ItemLayer.ceiling
         ? b.expandToInclude(Rect.fromCenter(
-            center: p0.toScreen(0.5, 0.5, ceilingLampZ + 10), width: 4, height: 30))
+            center: p0.toScreen(0.5, 0.5, ceilingLampZ + 10),
+            width: 4,
+            height: 30))
         : b;
-    final double s = math.min(size.width / box.width, size.height / box.height) * 0.86;
+    final double s =
+        math.min(size.width / box.width, size.height / box.height) * 0.86;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(s);
@@ -391,5 +414,5 @@ class ItemThumbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ItemThumbPainter old) =>
-      old.def != def || old.art.items[def.id] != art.items[def.id];
+      old.def != def || old.version != version;
 }

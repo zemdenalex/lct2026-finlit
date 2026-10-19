@@ -22,7 +22,8 @@ class DepthBox {
   });
 
   /// Box of radius [r] around a point (Finni, pet).
-  factory DepthBox.point(double x, double y, {required int tie, double r = 0.25}) =>
+  factory DepthBox.point(double x, double y,
+          {required int tie, double r = 0.25}) =>
       DepthBox(x0: x - r, y0: y - r, x1: x + r, y1: y + r, tie: tie);
 
   final double x0;

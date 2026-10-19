@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show EdgeInsets;
+
 /// Camera over the room picture: screen = world × [scale] + [offset].
 ///
 /// Bounds (`clamp`): on each axis, a room picture smaller than the viewport
@@ -29,13 +31,18 @@ class RoomCamera {
       math.max(maxAbs, fitScale(viewport, room) * 1.5);
 
   /// Whole room centred in the viewport.
-  static RoomCamera fit(Size viewport, Size room) {
-    final double s = fitScale(viewport, room);
+  ///
+  /// [insets] keep the room clear of overlay buttons; [zoom] > 1 starts
+  /// closer (narrow phones), still clamped.
+  static RoomCamera fit(Size viewport, Size room,
+      {EdgeInsets insets = EdgeInsets.zero, double zoom = 1}) {
+    final Rect area = insets.deflateRect(Offset.zero & viewport);
+    final double s = fitScale(area.size, room) * zoom;
     return RoomCamera(
       s,
-      Offset((viewport.width - room.width * s) / 2,
-          (viewport.height - room.height * s) / 2),
-    );
+      Offset(area.left + (area.width - room.width * s) / 2,
+          area.top + (area.height - room.height * s) / 2),
+    ).clamp(viewport, room);
   }
 
   Offset toWorld(Offset screen) => (screen - offset) / scale;
@@ -64,8 +71,8 @@ class RoomCamera {
   RoomCamera move(Size viewport, Size room,
       {Offset delta = Offset.zero, double factor = 1, Offset? focal}) {
     final Offset f = focal ?? viewport.center(Offset.zero);
-    final double s =
-        (scale * factor).clamp(minScale(viewport, room), maxScale(viewport, room));
+    final double s = (scale * factor)
+        .clamp(minScale(viewport, room), maxScale(viewport, room));
     final Offset world = toWorld(f);
     final Offset o = f - world * s + delta;
     return RoomCamera(s, o).clamp(viewport, room);
@@ -78,6 +85,7 @@ class RoomCamera {
     final Rect v = Offset.zero & viewport;
     final Rect i = r.intersect(v);
     if (i.width <= 0 || i.height <= 0) return 0;
-    return (i.width * i.height) / (math.min(r.width, v.width) * math.min(r.height, v.height));
+    return (i.width * i.height) /
+        (math.min(r.width, v.width) * math.min(r.height, v.height));
   }
 }

@@ -45,7 +45,11 @@ void main() {
     test('room picture contains every floor corner and the wall tops', () {
       final Rect r = Offset.zero & f.size;
       for (final (double, double, double) c in <(double, double, double)>[
-        (0, 0, 120), (12, 0, 120), (0, 10, 120), (12, 10, 0), (12, 0, 0),
+        (0, 0, 120),
+        (12, 0, 120),
+        (0, 10, 120),
+        (12, 10, 0),
+        (12, 0, 0),
         (0, 10, 0),
       ]) {
         expect(r.contains(p.toScreen(c.$1, c.$2, c.$3)), isTrue, reason: '$c');
@@ -59,10 +63,12 @@ void main() {
         Placed(uid: uid, def: defById(id), x: x, y: y, rot: rot, side: side);
 
     test('rug under furniture is fine, furniture on furniture is not', () {
-      final RoomModel m = RoomModel(items: <Placed>[put('rug_big', 4, 4, uid: 1)]);
+      final RoomModel m =
+          RoomModel(items: <Placed>[put('rug_big', 4, 4, uid: 1)]);
       expect(m.canPlace(put('sofa', 4, 4)), isTrue);
       m.items.add(put('sofa', 4, 4, uid: 2));
-      expect(m.canPlace(put('table', 6, 5)), isFalse); // overlaps sofa x[4,7)y[4,6)
+      expect(m.canPlace(put('table', 6, 5)),
+          isFalse); // overlaps sofa x[4,7)y[4,6)
       expect(m.canPlace(put('table', 6, 6)), isTrue);
       expect(m.canPlace(put('rug_round', 5, 5)), isFalse); // rug on rug
       expect(m.canPlace(put('rug_round', 7, 4)), isTrue);
@@ -93,9 +99,12 @@ void main() {
       final RoomModel m = RoomModel();
       expect(m.canPlace(put('picture', 6, 0, side: WallSide.left)), isFalse);
       expect(m.canPlace(put('picture', 4, 0, side: WallSide.left)), isTrue);
-      expect(m.canPlace(put('picture', 9, 0, side: WallSide.left)), isFalse); // 11 > 10
-      expect(m.canPlace(put('picture', 10, 0, side: WallSide.right)), isTrue); // 12 ≤ 12
-      expect(m.canPlace(put('picture', 3, 0, side: WallSide.right)), isFalse); // window
+      expect(m.canPlace(put('picture', 9, 0, side: WallSide.left)),
+          isFalse); // 11 > 10
+      expect(m.canPlace(put('picture', 10, 0, side: WallSide.right)),
+          isTrue); // 12 ≤ 12
+      expect(m.canPlace(put('picture', 3, 0, side: WallSide.right)),
+          isFalse); // window
       m.items.add(put('picture', 0, 0, uid: 1, side: WallSide.right));
       expect(m.canPlace(put('clock', 1, 0, side: WallSide.right)), isFalse);
       expect(m.canPlace(put('clock', 1, 0, side: WallSide.left)), isTrue);
@@ -108,8 +117,18 @@ void main() {
       final RoomModel c = RoomModel.fromJson(<String, Object?>{
         'items': <Object?>[
           <String, Object?>{'uid': 1, 'id': 'sofa', 'x': 0, 'y': 0},
-          <String, Object?>{'uid': 2, 'id': 'sofa', 'x': 1, 'y': 1}, // over count
-          <String, Object?>{'uid': 3, 'id': 'table', 'x': 1, 'y': 1}, // collides
+          <String, Object?>{
+            'uid': 2,
+            'id': 'sofa',
+            'x': 1,
+            'y': 1
+          }, // over count
+          <String, Object?>{
+            'uid': 3,
+            'id': 'table',
+            'x': 1,
+            'y': 1
+          }, // collides
           <String, Object?>{'uid': 4, 'id': 'nope', 'x': 5, 'y': 5},
           <String, Object?>{'uid': 5, 'id': 'chair', 'x': 30, 'y': 5},
           'garbage',
@@ -185,7 +204,9 @@ void main() {
   group('camera', () {
     const Size room = Size(552, 408);
     for (final Size vp in const <Size>[
-      Size(360, 420), Size(640, 250), Size(1024, 600)
+      Size(360, 420),
+      Size(640, 250),
+      Size(1024, 600)
     ]) {
       test('pan and zoom keep the room on screen at $vp', () {
         RoomCamera c = RoomCamera.fit(vp, room);
@@ -196,10 +217,12 @@ void main() {
               delta: Offset(rnd.nextDouble() * 4000 - 2000,
                   rnd.nextDouble() * 4000 - 2000),
               factor: math.exp(rnd.nextDouble() * 4 - 2),
-              focal: Offset(rnd.nextDouble() * vp.width,
-                  rnd.nextDouble() * vp.height));
-          expect(c.scale, inInclusiveRange(RoomCamera.minScale(vp, room) - 1e-9,
-              RoomCamera.maxScale(vp, room) + 1e-9));
+              focal: Offset(
+                  rnd.nextDouble() * vp.width, rnd.nextDouble() * vp.height));
+          expect(
+              c.scale,
+              inInclusiveRange(RoomCamera.minScale(vp, room) - 1e-9,
+                  RoomCamera.maxScale(vp, room) + 1e-9));
           final Rect r = c.offset & (room * c.scale);
           // At least (1 − overscroll) of the viewport (or the whole room if
           // smaller) is covered on each axis.

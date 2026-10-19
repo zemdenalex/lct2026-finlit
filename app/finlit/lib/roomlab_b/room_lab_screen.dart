@@ -48,6 +48,7 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   RoomModel model = RoomModel.initial();
   final LabArt art = LabArt();
   RoomCamera? camera;
+  int artVersion = 0;
   Size viewport = Size.zero;
 
   bool editing = true;
@@ -102,14 +103,29 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   }
 
   Future<void> _loadArt() async {
+    // Only paths that are in the bundle: no 404s in the browser console.
+    final Set<String> have;
+    try {
+      have = (await AssetManifest.loadFromAssetBundle(rootBundle))
+          .listAssets()
+          .toSet();
+    } on Object {
+      return;
+    }
     for (final ItemDef d in catalog) {
       // Denis's new iso art wins over the game's sprites.
-      final ui.Image? img = await _image('assets/art/roomlab_b/${d.id}@3x.png') ??
-          (d.sprite == null ? null : await _image(d.sprite!));
+      final String custom = 'assets/art/roomlab_b/${d.id}@3x.png';
+      final String? sprite = d.sprite;
+      final String? path = have.contains(custom)
+          ? custom
+          : (sprite != null && have.contains(sprite) ? sprite : null);
+      if (path == null) continue;
+      final ui.Image? img = await _image(path);
       if (img != null) art.items[d.id] = img;
     }
-    art.hero = await _image('assets/art/hires/finni/finni-a1-1@4x.png');
-    if (mounted) setState(() {});
+    const String hero = 'assets/art/hires/finni/finni-a1-1@4x.png';
+    if (have.contains(hero)) art.hero = await _image(hero);
+    if (mounted) setState(() => artVersion++);
   }
 
   // ── camera ──
@@ -118,12 +134,16 @@ class _RoomLabScreenState extends State<RoomLabScreen>
     if (vp == viewport && camera != null) return;
     final bool first = camera == null;
     viewport = vp;
-    camera = first
-        ? RoomCamera.fit(vp, frame.size)
-        : camera!.clamp(vp, frame.size);
+    camera = first ? _fit(vp) : camera!.clamp(vp, frame.size);
   }
 
-  void _center() => setState(() => camera = RoomCamera.fit(viewport, frame.size));
+  /// Whole room clear of the hint (top) and camera buttons (right); narrow
+  /// portrait phones start closer — the room is panned with a finger.
+  RoomCamera _fit(Size vp) => RoomCamera.fit(vp, frame.size,
+      insets: const EdgeInsets.fromLTRB(8, 30, 64, 8),
+      zoom: vp.width < vp.height ? 1.3 : 1);
+
+  void _center() => setState(() => camera = _fit(viewport));
 
   void _zoom(double f, [Offset? focal]) => setState(() =>
       camera = camera!.move(viewport, frame.size, factor: f, focal: focal));
@@ -139,11 +159,9 @@ class _RoomLabScreenState extends State<RoomLabScreen>
     if (goal == null) return _say('Финни некуда идти');
     final List<Cell>? path = findPath(blocked, start, goal);
     if (path == null) return _say('Туда не пройти');
-    setState(() => route = path.skip(1).toList());
-    if (route.isEmpty) {
-      // Already there: step to the cell centre.
-      route = <Cell>[goal];
-    }
+    // The path starts with Finni's own cell: he first returns to its
+    // centre, so a re-route mid-step never cuts a furniture corner.
+    setState(() => route = path);
     if (!_ticker.isActive) {
       _last = Duration.zero;
       unawaited(_ticker.start());
@@ -151,31 +169,36 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   }
 
   void _tick(Duration t) {
-    final double dt = _last == Duration.zero
-        ? 1 / 60
-        : (t - _last).inMicroseconds / 1e6;
+    final double dt =
+        _last == Duration.zero ? 1 / 60 : (t - _last).inMicroseconds / 1e6;
     _last = t;
     if (route.isEmpty) {
       _ticker.stop();
       setState(() => phase = 0);
       return;
     }
-    final Cell next = route.first;
-    final double tx = next.$1 + 0.5, ty = next.$2 + 0.5;
-    final double dx = tx - hx, dy = ty - hy;
-    final double dist = math.sqrt(dx * dx + dy * dy);
     const double speed = 3.2; // cells per second
-    final double step = speed * math.min(dt, 0.05);
+    // Real elapsed time (capped): a slow device walks as fast, in bigger
+    // steps, possibly through several cells in one frame.
+    double left = speed * math.min(dt, 0.25);
     setState(() {
-      if ((dx - dy).abs() > 1e-6) facingLeft = (dx - dy) < 0;
-      phase += step * 4;
-      if (dist <= step) {
-        hx = tx;
-        hy = ty;
-        route.removeAt(0);
-      } else {
-        hx += dx / dist * step;
-        hy += dy / dist * step;
+      phase += left * 4;
+      while (left > 0 && route.isNotEmpty) {
+        final Cell next = route.first;
+        final double tx = next.$1 + 0.5, ty = next.$2 + 0.5;
+        final double dx = tx - hx, dy = ty - hy;
+        final double dist = math.sqrt(dx * dx + dy * dy);
+        if ((dx - dy).abs() > 1e-6) facingLeft = (dx - dy) < 0;
+        if (dist <= left) {
+          hx = tx;
+          hy = ty;
+          left -= dist;
+          route.removeAt(0);
+        } else {
+          hx += dx / dist * left;
+          hy += dy / dist * left;
+          left = 0;
+        }
       }
     });
   }
@@ -217,8 +240,7 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   void _startDrag(Offset local) {
     if (!editing) return;
     final Offset world = camera!.toWorld(local);
-    final Placed? hit =
-        hitItem(frame, model, art, world, hero: _heroPos);
+    final Placed? hit = hitItem(frame, model, art, world, hero: _heroPos);
     if (hit == null) return;
     final IsoProj p = frame.proj;
     final double gx, gy;
@@ -243,8 +265,7 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   void _moveDrag(Offset local) {
     final _Drag? d = drag;
     if (d == null) return;
-    final Placed g =
-        _moved(d.origin, camera!.toWorld(local), d.grabX, d.grabY);
+    final Placed g = _moved(d.origin, camera!.toWorld(local), d.grabX, d.grabY);
     setState(() {
       d.ghost = g;
       d.ok = model.canPlace(g, ignoreUid: g.uid);
@@ -256,7 +277,8 @@ class _RoomLabScreenState extends State<RoomLabScreen>
     if (d == null) return;
     setState(() {
       if (d.ok) {
-        final Placed it = model.items.firstWhere((Placed i) => i.uid == d.origin.uid);
+        final Placed it =
+            model.items.firstWhere((Placed i) => i.uid == d.origin.uid);
         it
           ..x = d.ghost.x
           ..y = d.ghost.y
@@ -284,7 +306,8 @@ class _RoomLabScreenState extends State<RoomLabScreen>
     final Placed? sel = _selected;
     if (sel == null) return;
     // Tap on the floor/wall with something selected: move it there.
-    final double gx = (sel.def.layer == ItemLayer.wall ? sel.def.w : sel.fw) / 2;
+    final double gx =
+        (sel.def.layer == ItemLayer.wall ? sel.def.w : sel.fw) / 2;
     final double gy = sel.fd / 2;
     final Placed g = _moved(sel, world, gx, gy);
     if (model.canPlace(g, ignoreUid: g.uid)) {
@@ -368,30 +391,35 @@ class _RoomLabScreenState extends State<RoomLabScreen>
   Widget build(BuildContext context) {
     return Theme(
       data: buildWorldTheme(),
-      child: Scaffold(
-        backgroundColor: WorldColors.night,
-        body: SafeArea(
-          child: LayoutBuilder(builder: (BuildContext c, BoxConstraints box) {
-            final bool side = box.maxWidth > box.maxHeight && box.maxHeight < 560;
-            final Widget scene = _scene();
-            if (side) {
-              return Row(children: <Widget>[
+      // Mouse drag scrolls the shelf on the web too.
+      child: ScrollConfiguration(
+        behavior: const _DragAll(),
+        child: Scaffold(
+          backgroundColor: WorldColors.night,
+          body: SafeArea(
+            child: LayoutBuilder(builder: (BuildContext c, BoxConstraints box) {
+              final bool side =
+                  box.maxWidth > box.maxHeight && box.maxHeight < 560;
+              final Widget scene = _scene();
+              if (side) {
+                return Row(children: <Widget>[
+                  Expanded(child: scene),
+                  SizedBox(
+                    width: math.min(240, box.maxWidth * 0.36),
+                    child: _sidePanel(),
+                  ),
+                ]);
+              }
+              return Column(children: <Widget>[
+                _topBar(),
                 Expanded(child: scene),
-                SizedBox(
-                  width: math.min(240, box.maxWidth * 0.36),
-                  child: _sidePanel(),
-                ),
+                if (editing) ...<Widget>[
+                  if (_selected != null) _actions(),
+                  _shelf(horizontal: true),
+                ],
               ]);
-            }
-            return Column(children: <Widget>[
-              _topBar(),
-              Expanded(child: scene),
-              if (editing) ...<Widget>[
-                if (_selected != null) _actions(),
-                _shelf(horizontal: true),
-              ],
-            ]);
-          }),
+            }),
+          ),
         ),
       ),
     );
@@ -438,20 +466,15 @@ class _RoomLabScreenState extends State<RoomLabScreen>
         }, 'lab:mode:live'),
       ]);
 
-  Widget _dayNight() => IconButton(
-        key: const ValueKey<String>('lab:daynight'),
-        tooltip: night ? 'Сделать день' : 'Сделать ночь',
-        onPressed: () => setState(() => night = !night),
-        icon: Icon(night ? Icons.nightlight_round : Icons.wb_sunny_outlined),
-      );
+  Widget _dayNight() => _camButton(
+      night ? Icons.nightlight_round : Icons.wb_sunny_outlined,
+      night ? 'Сделать день' : 'Сделать ночь',
+      () => setState(() => night = !night),
+      'lab:daynight');
 
   Widget _topBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(children: <Widget>[
-          Expanded(child: _modes()),
-          const SizedBox(width: 4),
-          _dayNight(),
-        ]),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: _modes(),
       );
 
   Widget _actions() {
@@ -512,7 +535,7 @@ class _RoomLabScreenState extends State<RoomLabScreen>
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
                     child: CustomPaint(
-                      painter: ItemThumbPainter(d, art),
+                      painter: ItemThumbPainter(d, art, artVersion),
                       size: Size.infinite,
                     ),
                   ),
@@ -565,7 +588,9 @@ class _RoomLabScreenState extends State<RoomLabScreen>
       key: const ValueKey<String>('lab:shelf'),
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 84, mainAxisExtent: 84, crossAxisSpacing: 6,
+          maxCrossAxisExtent: 84,
+          mainAxisExtent: 84,
+          crossAxisSpacing: 6,
           mainAxisSpacing: 6),
       itemCount: catalog.length,
       itemBuilder: (_, int i) => _shelfTile(catalog[i]),
@@ -576,11 +601,8 @@ class _RoomLabScreenState extends State<RoomLabScreen>
         color: WorldColors.panel,
         child: Column(children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 0, 4),
-            child: Row(children: <Widget>[
-              Expanded(child: _modes()),
-              _dayNight(),
-            ]),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            child: _modes(),
           ),
           if (editing) ...<Widget>[
             if (_selected != null) _actions(),
@@ -590,9 +612,11 @@ class _RoomLabScreenState extends State<RoomLabScreen>
             const Expanded(
               child: Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('Нажми на пол — Финни пойдёт туда. Мебель он '
+                child: Text(
+                    'Нажми на пол — Финни пойдёт туда. Мебель он '
                     'обходит, ковры — нет.',
-                    style: TextStyle(fontSize: 15, color: WorldColors.textSoft)),
+                    style:
+                        TextStyle(fontSize: 15, color: WorldColors.textSoft)),
               ),
             ),
         ]),
@@ -662,8 +686,8 @@ class _RoomLabScreenState extends State<RoomLabScreen>
                 child: IgnorePointer(
                   child: Text(
                     editing
-                        ? 'Зажми вещь и тащи. Щипок или колесо — зум.'
-                        : 'Нажми на пол — Финни пойдёт туда.',
+                        ? 'Зажми вещь и тащи · щипок — зум'
+                        : 'Нажми на пол — Финни пойдёт',
                     style: const TextStyle(
                         fontSize: 14,
                         color: WorldColors.text,
@@ -673,15 +697,16 @@ class _RoomLabScreenState extends State<RoomLabScreen>
                   ),
                 ),
               ),
+              Positioned(right: 8, top: 8, child: _dayNight()),
               Positioned(
                 right: 8,
                 bottom: 8,
                 child: Column(children: <Widget>[
-                  _camButton(Icons.add, 'Ближе', () => _zoom(1.25),
-                      'lab:zoom:in'),
+                  _camButton(
+                      Icons.add, 'Ближе', () => _zoom(1.25), 'lab:zoom:in'),
                   const SizedBox(height: 6),
-                  _camButton(Icons.remove, 'Дальше', () => _zoom(0.8),
-                      'lab:zoom:out'),
+                  _camButton(
+                      Icons.remove, 'Дальше', () => _zoom(0.8), 'lab:zoom:out'),
                   const SizedBox(height: 6),
                   _camButton(Icons.center_focus_strong, 'По центру', _center,
                       'lab:center'),
@@ -692,7 +717,8 @@ class _RoomLabScreenState extends State<RoomLabScreen>
         },
       );
 
-  Widget _camButton(IconData icon, String tip, VoidCallback onTap, String key) =>
+  Widget _camButton(
+          IconData icon, String tip, VoidCallback onTap, String key) =>
       Material(
         color: WorldColors.panel.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(WorldRadii.button),
@@ -703,4 +729,11 @@ class _RoomLabScreenState extends State<RoomLabScreen>
           icon: Icon(icon),
         ),
       );
+}
+
+class _DragAll extends MaterialScrollBehavior {
+  const _DragAll();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
 }

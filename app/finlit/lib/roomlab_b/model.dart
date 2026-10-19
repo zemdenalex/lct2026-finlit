@@ -61,45 +61,115 @@ const String _items = 'assets/art/hires/gen/items';
 /// 18 items: 3×2 sofa, 1×3 bookcase, 3×3 rug, wall picture / clock /
 /// shelf, ceiling lamp, and the iso-readable game art (beds 2, desk 18).
 const List<ItemDef> catalog = <ItemDef>[
-  ItemDef(id: 'bed', name: 'Кровать', layer: ItemLayer.floor, w: 3, d: 2,
-      height: 44, sprite: '$_items/skin_bed__2a@4x.webp'),
-  ItemDef(id: 'bed_b', name: 'Кровать с ящиками', layer: ItemLayer.floor,
-      w: 3, d: 2, height: 40, sprite: '$_items/skin_bed__6a@4x.webp'),
-  ItemDef(id: 'desk', name: 'Стол с компьютером', layer: ItemLayer.floor,
-      w: 2, d: 2, height: 44, sprite: '$_items/skin_desk__18a@4x.webp'),
-  ItemDef(id: 'sofa', name: 'Диван', layer: ItemLayer.floor, w: 3, d: 2,
+  ItemDef(
+      id: 'bed',
+      name: 'Кровать',
+      layer: ItemLayer.floor,
+      w: 3,
+      d: 2,
+      height: 44,
+      sprite: '$_items/skin_bed__2a@4x.webp'),
+  ItemDef(
+      id: 'desk',
+      name: 'Стол с компьютером',
+      layer: ItemLayer.floor,
+      w: 2,
+      d: 2,
+      height: 44,
+      sprite: '$_items/skin_desk__18a@4x.webp'),
+  ItemDef(
+      id: 'sofa',
+      name: 'Диван',
+      layer: ItemLayer.floor,
+      w: 3,
+      d: 2,
       height: 34),
-  ItemDef(id: 'bookcase', name: 'Стеллаж', layer: ItemLayer.floor, w: 1, d: 3,
+  ItemDef(
+      id: 'bookcase',
+      name: 'Стеллаж',
+      layer: ItemLayer.floor,
+      w: 1,
+      d: 3,
       height: 84),
-  ItemDef(id: 'wardrobe', name: 'Шкаф', layer: ItemLayer.floor, w: 2, d: 1,
+  ItemDef(
+      id: 'wardrobe',
+      name: 'Шкаф',
+      layer: ItemLayer.floor,
+      w: 2,
+      d: 1,
       height: 92),
-  ItemDef(id: 'table', name: 'Столик', layer: ItemLayer.floor, w: 2, d: 2,
+  ItemDef(
+      id: 'table',
+      name: 'Столик',
+      layer: ItemLayer.floor,
+      w: 2,
+      d: 2,
       height: 30),
-  ItemDef(id: 'chair', name: 'Стул', layer: ItemLayer.floor, height: 40,
+  ItemDef(
+      id: 'chair', name: 'Стул', layer: ItemLayer.floor, height: 40, count: 2),
+  ItemDef(
+      id: 'plant',
+      name: 'Цветок',
+      layer: ItemLayer.floor,
+      height: 46,
       count: 2),
-  ItemDef(id: 'armchair', name: 'Кресло', layer: ItemLayer.floor, height: 32),
-  ItemDef(id: 'plant', name: 'Цветок', layer: ItemLayer.floor, height: 46,
-      count: 2),
-  ItemDef(id: 'floor_lamp', name: 'Торшер', layer: ItemLayer.floor,
-      height: 70),
-  ItemDef(id: 'bear', name: 'Мишка', layer: ItemLayer.floor, height: 30,
+  ItemDef(id: 'floor_lamp', name: 'Торшер', layer: ItemLayer.floor, height: 70),
+  ItemDef(
+      id: 'bear',
+      name: 'Мишка',
+      layer: ItemLayer.floor,
+      height: 30,
       sprite: '$_items/decor_bear__40a@4x.webp'),
-  ItemDef(id: 'globe', name: 'Глобус', layer: ItemLayer.floor, height: 34,
+  ItemDef(
+      id: 'globe',
+      name: 'Глобус',
+      layer: ItemLayer.floor,
+      height: 34,
       sprite: '$_items/decor_globe__34a@4x.webp'),
-  ItemDef(id: 'rug_big', name: 'Ковёр 3×3', layer: ItemLayer.rug, w: 3, d: 3,
+  ItemDef(
+      id: 'rug_big',
+      name: 'Ковёр 3×3',
+      layer: ItemLayer.rug,
+      w: 3,
+      d: 3,
       height: 0),
-  ItemDef(id: 'rug_round', name: 'Круглый коврик', layer: ItemLayer.rug, w: 2,
-      d: 2, height: 0, sprite: '$_items/decor_rug__33a@4x.webp'),
-  ItemDef(id: 'runner', name: 'Дорожка', layer: ItemLayer.rug, w: 1, d: 3,
+  ItemDef(
+      id: 'rug_round',
+      name: 'Круглый коврик',
+      layer: ItemLayer.rug,
+      w: 2,
+      d: 2,
+      height: 0,
+      sprite: '$_items/decor_rug__33a@4x.webp'),
+  ItemDef(
+      id: 'runner',
+      name: 'Дорожка',
+      layer: ItemLayer.rug,
+      w: 1,
+      d: 3,
       height: 0),
-  ItemDef(id: 'picture', name: 'Картина', layer: ItemLayer.wall, w: 2,
-      height: 30, lift: 44),
-  ItemDef(id: 'clock', name: 'Часы', layer: ItemLayer.wall, height: 22,
-      lift: 56),
-  ItemDef(id: 'wall_shelf', name: 'Полка с книгами', layer: ItemLayer.wall,
-      w: 2, height: 22, lift: 40),
-  ItemDef(id: 'ceiling_lamp', name: 'Люстра', layer: ItemLayer.ceiling,
-      height: 24, count: 2),
+  ItemDef(
+      id: 'picture',
+      name: 'Картина',
+      layer: ItemLayer.wall,
+      w: 2,
+      height: 30,
+      lift: 44),
+  ItemDef(
+      id: 'clock', name: 'Часы', layer: ItemLayer.wall, height: 22, lift: 56),
+  ItemDef(
+      id: 'wall_shelf',
+      name: 'Полка с книгами',
+      layer: ItemLayer.wall,
+      w: 2,
+      height: 22,
+      lift: 40),
+  ItemDef(
+      id: 'ceiling_lamp',
+      name: 'Люстра',
+      layer: ItemLayer.ceiling,
+      height: 24,
+      count: 2),
 ];
 
 ItemDef defById(String id) => catalog.firstWhere((ItemDef d) => d.id == id);
@@ -132,8 +202,7 @@ class Placed {
   int get x1 => x + fw;
   int get y1 => y + fd;
 
-  Placed copy() =>
-      Placed(uid: uid, def: def, x: x, y: y, rot: rot, side: side);
+  Placed copy() => Placed(uid: uid, def: def, x: x, y: y, rot: rot, side: side);
 
   DepthBox get depthBox => DepthBox(
       x0: x.toDouble(),
@@ -197,7 +266,8 @@ class RoomModel {
     if (def.layer == ItemLayer.wall) {
       final int len = wallLen(p.side);
       if (p.x < 0 || p.x + def.w > len) return false;
-      if (p.side == WallSide.left && _overlap(p.x, p.x + def.w, doorU0, doorU1)) {
+      if (p.side == WallSide.left &&
+          _overlap(p.x, p.x + def.w, doorU0, doorU1)) {
         return false;
       }
       if (p.side == WallSide.right &&
@@ -231,8 +301,8 @@ class RoomModel {
 
   /// Cells Finni cannot step on.
   List<List<bool>> blockedGrid({int? ignoreUid}) {
-    final List<List<bool>> g = List<List<bool>>.generate(
-        cols, (_) => List<bool>.filled(rows, false));
+    final List<List<bool>> g =
+        List<List<bool>>.generate(cols, (_) => List<bool>.filled(rows, false));
     for (final Placed p in items) {
       if (!p.def.blocks || p.uid == ignoreUid) continue;
       for (int cx = p.x; cx < p.x1; cx++) {
@@ -295,8 +365,7 @@ class RoomModel {
       final Object? x = e['x'];
       final Object? y = e['y'];
       if (id is! String || uid is! int || x is! int || y is! int) continue;
-      final ItemDef? def =
-          catalog.where((ItemDef d) => d.id == id).firstOrNull;
+      final ItemDef? def = catalog.where((ItemDef d) => d.id == id).firstOrNull;
       if (def == null || m.left(def) <= 0) continue;
       if (m.items.any((Placed p) => p.uid == uid)) continue;
       final Placed p = Placed(
@@ -318,8 +387,8 @@ class RoomModel {
     int uid = 1;
     void put(String id, int x, int y,
         {bool rot = false, WallSide side = WallSide.left}) {
-      final Placed p =
-          Placed(uid: uid++, def: defById(id), x: x, y: y, rot: rot, side: side);
+      final Placed p = Placed(
+          uid: uid++, def: defById(id), x: x, y: y, rot: rot, side: side);
       assert(m.canPlace(p), 'initial layout: $id at $x,$y');
       m.items.add(p);
     }
@@ -331,7 +400,7 @@ class RoomModel {
     put('sofa', 4, 7);
     put('table', 5, 4);
     put('plant', 8, 0);
-    put('floor_lamp', 11, 2);
+    put('floor_lamp', 11, 5);
     put('picture', 4, 0, side: WallSide.left);
     put('clock', 9, 0, side: WallSide.right);
     put('ceiling_lamp', 5, 5);

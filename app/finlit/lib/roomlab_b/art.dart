@@ -19,7 +19,7 @@ abstract final class LabColors {
   static const Color floorA = Color(0xFFB98A5E);
   static const Color floorB = Color(0xFFAE7F54);
   static const Color plank = Color(0x338E6440);
-  static const Color grid = Color(0x88FFF6DC);
+  static const Color grid = Color(0xB3FFF6DC);
   static const Color ok = Color(0x9958C46A);
   static const Color bad = Color(0x99E0584A);
   static const Color select = Color(0xFFFFCF74);
@@ -35,8 +35,12 @@ abstract final class LabColors {
   static const Color nightTint = Color(0xFF5F6C9C);
   static const Color glow = Color(0x88FFD98A);
   static const List<Color> books = <Color>[
-    Color(0xFFB0463C), Color(0xFF3E6E8E), Color(0xFFE9C46A),
-    Color(0xFF4E8F4A), Color(0xFFE8E0CC), Color(0xFF7A4E8E),
+    Color(0xFFB0463C),
+    Color(0xFF3E6E8E),
+    Color(0xFFE9C46A),
+    Color(0xFF4E8F4A),
+    Color(0xFFE8E0CC),
+    Color(0xFF7A4E8E),
   ];
 }
 
@@ -65,7 +69,8 @@ void onFloor(Canvas canvas, IsoProj p, void Function(Canvas) paint) {
 }
 
 /// Draws [paint] on a back wall: u in cells along the wall, v in px up.
-void onWall(Canvas canvas, IsoProj p, WallSide side, void Function(Canvas) paint) {
+void onWall(
+    Canvas canvas, IsoProj p, WallSide side, void Function(Canvas) paint) {
   canvas.save();
   final double a = side == WallSide.left ? -IsoProj.hw : IsoProj.hw;
   _affine(canvas, a, IsoProj.hh, 0, -1, p.origin);
@@ -75,7 +80,9 @@ void onWall(Canvas canvas, IsoProj p, WallSide side, void Function(Canvas) paint
 
 /// Draws [paint] on a vertical face of a box: plane `x = c` (s runs along y)
 /// when [alongY], else plane `y = c` (s along x); v in px up.
-void onFace(Canvas canvas, IsoProj p, {required bool alongY, required double c,
+void onFace(Canvas canvas, IsoProj p,
+    {required bool alongY,
+    required double c,
     required void Function(Canvas) paint}) {
   canvas.save();
   final Offset o = alongY ? p.toScreen(c, 0) : p.toScreen(0, c);
@@ -103,16 +110,22 @@ void drawBox(Canvas canvas, IsoProj p, double ox, double oy, bool rot, Box b) {
     ..color = _dark(b.color, 0.45);
   // Face x = x1 (lower right), face y = y1 (lower left), top.
   final Path right = _poly(<Offset>[
-    p.toScreen(x1, y0, b.z0), p.toScreen(x1, y1, b.z0),
-    p.toScreen(x1, y1, b.z1), p.toScreen(x1, y0, b.z1),
+    p.toScreen(x1, y0, b.z0),
+    p.toScreen(x1, y1, b.z0),
+    p.toScreen(x1, y1, b.z1),
+    p.toScreen(x1, y0, b.z1),
   ]);
   final Path left = _poly(<Offset>[
-    p.toScreen(x0, y1, b.z0), p.toScreen(x1, y1, b.z0),
-    p.toScreen(x1, y1, b.z1), p.toScreen(x0, y1, b.z1),
+    p.toScreen(x0, y1, b.z0),
+    p.toScreen(x1, y1, b.z0),
+    p.toScreen(x1, y1, b.z1),
+    p.toScreen(x0, y1, b.z1),
   ]);
   final Path top = _poly(<Offset>[
-    p.toScreen(x0, y0, b.z1), p.toScreen(x1, y0, b.z1),
-    p.toScreen(x1, y1, b.z1), p.toScreen(x0, y1, b.z1),
+    p.toScreen(x0, y0, b.z1),
+    p.toScreen(x1, y0, b.z1),
+    p.toScreen(x1, y1, b.z1),
+    p.toScreen(x0, y1, b.z1),
   ]);
   canvas.drawPath(right, fill..color = _dark(b.color, 0.12));
   canvas.drawPath(left, fill..color = _dark(b.color, 0.28));
@@ -201,9 +214,7 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
 
   switch (it.def.id) {
     case 'bed':
-    case 'bed_b':
-      final Color c =
-          it.def.id == 'bed' ? const Color(0xFF6E9C70) : const Color(0xFF5F7FA0);
+      const Color c = Color(0xFF6E9C70);
       box(0, 0, 0, 0.3, 2, 40, LabColors.wood); // headboard
       box(0.3, 0, 0, 3, 2, 14, LabColors.woodLight);
       box(0.3, 0.05, 14, 2.95, 1.95, 20, const Color(0xFFF2EAD6));
@@ -229,7 +240,8 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
       box(2.6, 0.5, 0, 3, 2, 22, _dark(s, 0.05));
     case 'bookcase':
       box(0.05, 0, 0, 0.6, 3, 84, LabColors.wood);
-      onFace(canvas, p, alongY: !rot, c: (rot ? oy : ox) + 0.6, paint: (Canvas f) {
+      onFace(canvas, p, alongY: !rot, c: (rot ? oy : ox) + 0.6,
+          paint: (Canvas f) {
         final double s0 = rot ? ox : oy;
         f.drawRect(Rect.fromLTRB(s0 + 0.12, 4, s0 + 2.88, 80),
             Paint()..color = _dark(LabColors.wood, 0.45));
@@ -253,7 +265,8 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
     case 'wardrobe':
       const Color w = Color(0xFF9A6A44);
       box(0, 0.1, 0, 2, 0.85, 92, w);
-      onFace(canvas, p, alongY: rot, c: (rot ? ox : oy) + 0.85, paint: (Canvas f) {
+      onFace(canvas, p, alongY: rot, c: (rot ? ox : oy) + 0.85,
+          paint: (Canvas f) {
         final double s0 = rot ? oy : ox;
         final Paint line = Paint()..color = _dark(w, 0.5);
         f.drawRect(Rect.fromLTWH(s0 + 0.99, 4, 0.02, 84), line);
@@ -264,7 +277,10 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
       });
     case 'table':
       for (final (double, double) l in <(double, double)>[
-        (0.15, 0.15), (1.7, 0.15), (0.15, 1.7), (1.7, 1.7)
+        (0.15, 0.15),
+        (1.7, 0.15),
+        (0.15, 1.7),
+        (1.7, 1.7)
       ]) {
         box(l.$1, l.$2, 0, l.$1 + 0.15, l.$2 + 0.15, 26, LabColors.wood);
       }
@@ -272,23 +288,21 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
       box(0.85, 0.85, 31, 1.15, 1.15, 43, const Color(0xFF3E6E8E));
     case 'chair':
       for (final (double, double) l in <(double, double)>[
-        (0.2, 0.2), (0.7, 0.2), (0.2, 0.7), (0.7, 0.7)
+        (0.2, 0.2),
+        (0.7, 0.2),
+        (0.2, 0.7),
+        (0.7, 0.7)
       ]) {
         box(l.$1, l.$2, 0, l.$1 + 0.1, l.$2 + 0.1, 16, LabColors.wood);
       }
       box(0.2, 0.2, 16, 0.8, 0.32, 42, LabColors.woodLight);
       box(0.2, 0.32, 16, 0.8, 0.8, 19, LabColors.woodLight);
-    case 'armchair':
-      const Color a = Color(0xFF5F8C6E);
-      box(0.05, 0.05, 0, 0.95, 0.35, 32, a);
-      box(0.05, 0.35, 0, 0.25, 0.95, 20, _dark(a, 0.05));
-      box(0.25, 0.35, 0, 0.75, 0.95, 13, _light(a, 0.08));
-      box(0.75, 0.35, 0, 0.95, 0.95, 20, _dark(a, 0.05));
     case 'plant':
       box(0.3, 0.3, 0, 0.7, 0.7, 14, const Color(0xFFC0673F));
       final Offset c = p.toScreen(ox + 0.5, oy + 0.5, 14);
       final Paint leaf = Paint();
-      for (final (double, double, double, Color) l in <(double, double, double, Color)>[
+      for (final (double, double, double, Color) l
+          in <(double, double, double, Color)>[
         (0, -6, 9, const Color(0xFF3F7A3D)),
         (-8, -14, 8, const Color(0xFF4E8F4A)),
         (8, -15, 8, const Color(0xFF4E8F4A)),
@@ -296,7 +310,10 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
         (5, -30, 6, const Color(0xFF6FB25E)),
       ]) {
         canvas.drawOval(
-            Rect.fromCenter(center: c + Offset(l.$1, l.$2), width: l.$3 * 2, height: l.$3 * 1.6),
+            Rect.fromCenter(
+                center: c + Offset(l.$1, l.$2),
+                width: l.$3 * 2,
+                height: l.$3 * 1.6),
             leaf..color = l.$4);
       }
     case 'floor_lamp':
@@ -311,7 +328,8 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
       box(0.35, 0.35, 0, 0.65, 0.65, 6, LabColors.wood);
       final Offset c = p.toScreen(ox + 0.5, oy + 0.5, 22);
       canvas.drawCircle(c, 11, Paint()..color = const Color(0xFF3E6E8E));
-      canvas.drawCircle(c + const Offset(-3, -2), 5, Paint()..color = const Color(0xFF6FAF5E));
+      canvas.drawCircle(c + const Offset(-3, -2), 5,
+          Paint()..color = const Color(0xFF6FAF5E));
     case 'rug_big':
     case 'runner':
     case 'rug_round':
@@ -323,17 +341,41 @@ void drawItem(Canvas canvas, IsoProj p, Placed it, LabArt art,
     case 'ceiling_lamp':
       final Offset top = p.toScreen(ox + 0.5, oy + 0.5, wallH + 8);
       final Offset shade = p.toScreen(ox + 0.5, oy + 0.5, ceilingLampZ);
-      canvas.drawLine(top, shade, Paint()
-        ..color = const Color(0xFF3D3A36)
-        ..strokeWidth = 1.2);
-      box(0.25, 0.25, ceilingLampZ - 8, 0.75, 0.75, ceilingLampZ + 6,
-          night ? const Color(0xFFFFE6A8) : const Color(0xFFF2C14E));
+      canvas.drawLine(
+          top,
+          shade,
+          Paint()
+            ..color = const Color(0xFF3D3A36)
+            ..strokeWidth = 1.6);
+      // Cone shade: narrow top, wide rim, bulb under it.
+      final Color c = night ? const Color(0xFFFFE6A8) : const Color(0xFFF2C14E);
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: shade + const Offset(0, 17), width: 9, height: 7),
+          Paint()..color = const Color(0xFFFFF6DC));
+      final Path cone = Path()
+        ..moveTo(shade.dx - 5, shade.dy)
+        ..lineTo(shade.dx + 5, shade.dy)
+        ..lineTo(shade.dx + 15, shade.dy + 15)
+        ..lineTo(shade.dx - 15, shade.dy + 15)
+        ..close();
+      canvas.drawPath(cone, Paint()..color = c);
+      canvas.drawPath(
+          cone,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = _dark(c, 0.45));
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: shade + const Offset(0, 15), width: 30, height: 6),
+          Paint()..color = _dark(c, 0.2));
   }
 }
 
 void _rug(Canvas canvas, IsoProj p, Placed it) {
-  final Rect r = Rect.fromLTWH(it.x.toDouble(), it.y.toDouble(),
-      it.fw.toDouble(), it.fd.toDouble());
+  final Rect r = Rect.fromLTWH(
+      it.x.toDouble(), it.y.toDouble(), it.fw.toDouble(), it.fd.toDouble());
   onFloor(canvas, p, (Canvas f) {
     switch (it.def.id) {
       case 'rug_big':
@@ -398,18 +440,21 @@ void _wallItem(Canvas canvas, IsoProj p, Placed it) {
         final Offset c = Offset(u + 0.5, d.lift + d.height / 2);
         f.drawOval(Rect.fromCenter(center: c, width: 0.86, height: d.height),
             Paint()..color = LabColors.baseboard);
-        f.drawOval(Rect.fromCenter(center: c, width: 0.68, height: d.height - 4),
+        f.drawOval(
+            Rect.fromCenter(center: c, width: 0.68, height: d.height - 4),
             Paint()..color = const Color(0xFFF4EBD0));
         final Paint hand = Paint()..color = const Color(0xFF2B2B2B);
         f.drawRect(Rect.fromLTWH(c.dx - 0.02, c.dy, 0.04, 8), hand);
         f.drawRect(Rect.fromLTWH(c.dx, c.dy - 0.8, 0.22, 1.6), hand);
       case 'wall_shelf':
-        f.drawRect(Rect.fromLTWH(u + 0.1, d.lift, 1.8, 4), Paint()..color = LabColors.wood);
+        f.drawRect(Rect.fromLTWH(u + 0.1, d.lift, 1.8, 4),
+            Paint()..color = LabColors.wood);
         double s = u + 0.2;
         int k = 3;
         while (s < u + 1.5) {
           final double bw = 0.12 + (k % 3) * 0.03;
-          f.drawRect(Rect.fromLTWH(s, d.lift + 4, bw - 0.02, 12 + (k % 4) * 1.5),
+          f.drawRect(
+              Rect.fromLTWH(s, d.lift + 4, bw - 0.02, 12 + (k % 4) * 1.5),
               Paint()..color = LabColors.books[k % LabColors.books.length]);
           s += bw;
           k++;
@@ -430,29 +475,36 @@ Path silhouette(IsoProj p, Placed it, LabArt art, {double wallH = 120}) {
       return footprintPath(p, x0, y0, x1, y1);
     case ItemLayer.wall:
       final double a = it.x.toDouble(), b = a + d.w;
-      Offset at(double u, double v) => it.side == WallSide.left
-          ? p.toScreen(0, u, v)
-          : p.toScreen(u, 0, v);
+      Offset at(double u, double v) =>
+          it.side == WallSide.left ? p.toScreen(0, u, v) : p.toScreen(u, 0, v);
       return _poly(<Offset>[
-        at(a, d.lift - 2), at(b, d.lift - 2), at(b, d.lift + d.height + 2),
+        at(a, d.lift - 2),
+        at(b, d.lift - 2),
+        at(b, d.lift + d.height + 2),
         at(a, d.lift + d.height + 2),
       ]);
     case ItemLayer.ceiling:
       final Offset c = p.toScreen(x0 + 0.5, y0 + 0.5, ceilingLampZ);
-      return Path()..addRect(Rect.fromCenter(center: c, width: 30, height: 40));
+      return Path()..addRect(Rect.fromLTWH(c.dx - 18, c.dy - 14, 36, 36));
     case ItemLayer.floor:
       final ui.Image? img = art.items[d.id];
       if (img != null) return Path()..addRect(spriteRect(p, it, img));
       final double h = d.height;
       return _poly(<Offset>[
-        p.toScreen(x0, y1), p.toScreen(x1, y1), p.toScreen(x1, y0),
-        p.toScreen(x1, y0, h), p.toScreen(x0, y0, h), p.toScreen(x0, y1, h),
+        p.toScreen(x0, y1),
+        p.toScreen(x1, y1),
+        p.toScreen(x1, y0),
+        p.toScreen(x1, y0, h),
+        p.toScreen(x0, y0, h),
+        p.toScreen(x0, y1, h),
       ]);
   }
 }
 
 Path footprintPath(IsoProj p, double x0, double y0, double x1, double y1) =>
     _poly(<Offset>[
-      p.toScreen(x0, y0), p.toScreen(x1, y0), p.toScreen(x1, y1),
+      p.toScreen(x0, y0),
+      p.toScreen(x1, y0),
+      p.toScreen(x1, y1),
       p.toScreen(x0, y1),
     ]);
