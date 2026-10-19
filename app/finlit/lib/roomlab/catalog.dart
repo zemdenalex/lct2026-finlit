@@ -169,7 +169,7 @@ const List<ItemDef> roomLabCatalog = <ItemDef>[
       color: Color(0xFFF5E1C0)),
   ItemDef(
       id: 'wallshelf',
-      title: 'Полка на стене',
+      title: 'Полочка',
       layer: ItemLayer.wall,
       shape: ProcShape.wallShelf,
       color: Color(0xFF8E5F3D),

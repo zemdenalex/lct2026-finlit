@@ -586,11 +586,17 @@ class _RoomLabScreenState extends State<RoomLabScreen> with SingleTickerProvider
         selected = null;
       }),
       onDraggableCanceled: (_, __) => setState(() => ghost = null),
+      // The item itself is drawn in the room as a ghost above the finger;
+      // under the finger only a small ring, so the two do not double up.
       feedback: Transform.translate(
-        offset: const Offset(-28, -28),
-        child: Opacity(
-          opacity: 0.6,
-          child: SizedBox(width: 56, height: 56, child: CustomPaint(painter: PreviewPainter(d, art[d.id]))),
+        offset: const Offset(-10, -10),
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: WorldColors.gold, width: 2),
+          ),
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: tile),
