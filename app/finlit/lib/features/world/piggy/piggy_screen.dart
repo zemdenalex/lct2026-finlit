@@ -259,16 +259,14 @@ class _PiggyScreenState extends State<PiggyScreen> {
                           key: const ValueKey<String>('piggy:moves'),
                           padding: const EdgeInsets.fromLTRB(
                               Gap.xs, Gap.sm, Gap.md, Gap.lg),
-                          // Перевод — под «Снять»: «Отложить» остаётся на
-                          // одной высоте с целью слева (DEN-41, флаг вкл.).
                           children: <Widget>[
+                            if (transfer != null) ...<Widget>[
+                              transfer,
+                              const SizedBox(height: Gap.sm),
+                            ],
                             depositPanel,
                             const SizedBox(height: Gap.sm),
                             withdrawPanel,
-                            if (transfer != null) ...<Widget>[
-                              const SizedBox(height: Gap.sm),
-                              transfer,
-                            ],
                           ],
                         ),
                       ),
