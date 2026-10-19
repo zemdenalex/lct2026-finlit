@@ -482,6 +482,13 @@ class FakeWorld implements World {
       title: job.title,
       basePay: job.pay,
       experiencePercent: ((growth - 1) * 100).round(),
+      experienceCoins: experienceBonusCoins(
+          basePay: job.pay,
+          growth: growth,
+          step: step,
+          perk: perk,
+          moodMult: _payMult,
+          days: false),
       stageStep: step,
       pay: pay,
       efficiencyBonusMax: roundTens(pay * config.efficiencyShare),

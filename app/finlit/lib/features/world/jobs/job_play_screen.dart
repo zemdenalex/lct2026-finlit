@@ -433,7 +433,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             : null;
     final Widget terms = PicText(
       'Ставка ${offer.basePay}'
-      '${offer.experiencePercent > 0 ? ', опыт +${offer.experiencePercent} %' : ''}'
+      // Опыт словами и монетами, без процентов (Денис 19.10, Т6 А).
+      '${offer.experienceCoins > 0 ? ', ${experiencePayText(pay: offer.pay, coins: offer.experienceCoins)}' : ''}'
       '${showStageStep(offer.stageStep) ? ', ${stageStepText(offer.stageStep)} за город' : ''}. '
       'Ошибки оплату не уменьшают. ${goodShiftText(offer)}.',
       key: const ValueKey<String>('job:offer:terms'),

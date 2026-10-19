@@ -67,6 +67,7 @@ JobOffer _withChoice(JobOffer o, ShiftChoice? q) => JobOffer(
       title: o.title,
       basePay: o.basePay,
       experiencePercent: o.experiencePercent,
+      experienceCoins: o.experienceCoins,
       stageStep: o.stageStep,
       pay: o.pay,
       efficiencyBonusMax: o.efficiencyBonusMax,

@@ -13,7 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'achievements.dart';
-import 'contract.dart' show ShiftChoice, WorldStage;
+import 'contract.dart' show ShiftChoice, WorldStage, roundTens;
 import 'room_grid.dart';
 import 'world_events.dart';
 
@@ -321,6 +321,49 @@ double experiencePayMult(
 /// Оплата смены в режиме дней: вверх до целой монеты (DEN-21 A), чтобы
 /// каждый пункт опыта был виден сразу.
 int ceilPay(double pay) => (pay - 1e-9).ceil();
+
+/// Оплата смены в монетах ровно так, как её начисляет мир (`_offerFor` →
+/// `completeJob`): ставка × опыт × ступень × перк × настроение, в том же
+/// порядке умножения; режим дней — вверх до монеты ([ceilPay]), «неделя» —
+/// до десятка ([roundTens]).
+int shiftPayCoins({
+  required int basePay,
+  required double growth,
+  required double step,
+  required double perk,
+  required double moodMult,
+  required bool days,
+}) {
+  final double raw = basePay * growth * step * perk * moodMult;
+  return days ? ceilPay(raw) : roundTens(raw);
+}
+
+/// Надбавка за опыт в монетах для этой смены (решение Дениса 19.10: «опыт»
+/// на детских экранах словами и монетами): оплата смены минус та же оплата
+/// без опыта (множитель 1), всё остальное и округление те же. Поэтому это
+/// ровно столько монет, на сколько больше начисляют из-за опыта.
+int experienceBonusCoins({
+  required int basePay,
+  required double growth,
+  required double step,
+  required double perk,
+  required double moodMult,
+  required bool days,
+}) =>
+    shiftPayCoins(
+        basePay: basePay,
+        growth: growth,
+        step: step,
+        perk: perk,
+        moodMult: moodMult,
+        days: days) -
+    shiftPayCoins(
+        basePay: basePay,
+        growth: 1,
+        step: step,
+        perk: perk,
+        moodMult: moodMult,
+        days: days);
 
 /// Вверх до десятка: суммы × `day_cycle.pay_scale` (оплата смен, траты
 /// уроков) — 67,5 → 70, ровные 90 остаются 90.
