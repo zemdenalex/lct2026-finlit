@@ -286,6 +286,9 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           _dragId = p.id;
           _ghost = p;
         });
+        // The detector starts only past the slop: the finger is already
+        // away from [down], so the ghost follows at once.
+        _dragMove(v, d.localFocalPoint);
         if (widget.selected != p.id) widget.onSelect?.call(p.id);
         return;
       }

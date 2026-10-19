@@ -2359,7 +2359,7 @@ class _IsoArrangeTray extends StatelessWidget {
           Text(
             say ??
                 (selected == null
-                    ? 'Нажми на вещь в комнате, потом — на клетку пола или стену.'
+                    ? 'Перетащи вещь пальцем или нажми на неё, потом — на клетку пола или стену.'
                     : 'Куда поставить? Подходящие места подсвечены зелёным.'),
             key: const ValueKey<String>('room:arrange:say'),
             style: const TextStyle(fontSize: 15, color: WorldColors.text),

@@ -300,9 +300,9 @@ void main() {
             onPlace: (String s, RoomIsoSpot p) => placed.add((s, p)),
             onRefuse: refused.add,
           ));
-      // Bed (0,0) onto the fridge at (0,1).
+      // Bed (0,0)–(2,1) two cells along x: onto the cabinet at (2,0).
       await tester.dragFrom(cellCentre(tester, 1, 0),
-          cellCentre(tester, 0, 1) - cellCentre(tester, 0, 0));
+          cellCentre(tester, 2, 0) - cellCentre(tester, 0, 0));
       await tester.pumpAndSettle();
       // Globe (5,1) onto Finni's cell.
       final IsoSlotSpec globe = spec.slots['decor_globe']!;
