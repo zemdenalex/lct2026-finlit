@@ -11,13 +11,10 @@ void main() {
   final AssetRegistry reg =
       AssetRegistry.parse(File('assets/art/registry.json').readAsStringSync());
 
+  // Только то, что прошло отбор Дениса 19.10 (угол 2:1 ≈ 26,6° ± 3°,
+  // ≤ 256 цветов): остальные стадии ждут новых генераций.
   const Map<String, List<String>> stages = <String, List<String>>{
-    'grocery': <String>['town', 'moscow'],
-    'job-centre': <String>['moscow'],
-    'pet-shop': <String>['village', 'town', 'moscow'],
-    'cinema': <String>['village', 'town', 'moscow'],
-    // «Банк» на карте.
-    'piggy-bank': <String>['village', 'town', 'moscow'],
+    'cinema': <String>['moscow'],
   };
 
   test('у каждого здания свой рисунок на каждой стадии', () {
