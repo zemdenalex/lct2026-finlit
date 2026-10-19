@@ -250,6 +250,27 @@ void main() {
       expect(finniH(tester), closeTo(h0, 0.01));
     });
 
+    testWidgets('от края назад комната едет сразу, без мёртвой зоны',
+        (WidgetTester tester) async {
+      await pump(tester, scene());
+      await tester.tap(find.byKey(const ValueKey<String>('room:iso:camera')));
+      await tester.pumpAndSettle();
+      // Far past the right edge of the room, then 60 px back.
+      final TestGesture g = await tester.startGesture(const Offset(100, 400));
+      for (int i = 0; i < 10; i++) {
+        await g.moveBy(const Offset(-80, 0));
+        await tester.pump();
+      }
+      final double atEdge = tester.getCenter(find.byKey(spot)).dx;
+      for (int i = 0; i < 3; i++) {
+        await g.moveBy(const Offset(20, 0));
+        await tester.pump();
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.byKey(spot)).dx - atEdge, closeTo(60, 0.5));
+    });
+
     test('центр камеры держит комнату в кадре', () {
       const Size content = Size(384, 304), view = Size(360, 560);
       // Zoomed ×3 from fit 0.9: the room is wider than the view.
@@ -319,6 +340,54 @@ void main() {
         'Здесь уже стоит другая вещь. Выбери свободное место.',
         'Здесь стоит Финни.',
       ]);
+    });
+
+    testWidgets('отменённое касание и второй палец — вещь остаётся на месте',
+        (WidgetTester tester) async {
+      final List<(String, RoomIsoSpot)> placed = <(String, RoomIsoSpot)>[];
+      final List<String> refused = <String>[], selected = <String>[];
+      await pump(
+          tester,
+          scene(
+            arrange: true,
+            onSelect: selected.add,
+            onPlace: (String s, RoomIsoSpot p) => placed.add((s, p)),
+            onRefuse: refused.add,
+          ));
+      final Offset bed = cellCentre(tester, 1, 0);
+      final Offset step =
+          (cellCentre(tester, 2, 3) - cellCentre(tester, 0, 0)) / 4;
+      // 1. The OS cancels a drag over a free cell (back swipe, shade).
+      final TestGesture a = await tester.startGesture(bed);
+      for (int i = 0; i < 4; i++) {
+        await a.moveBy(step);
+        await tester.pump();
+      }
+      await a.cancel();
+      await tester.pumpAndSettle();
+      expect(placed, isEmpty, reason: 'отмена не ставит вещь');
+      // 2. A pinch whose second finger lands on the bed, then the first
+      // finger lifts and the second moves on: no drag of the bed.
+      selected.clear();
+      final TestGesture p1 =
+          await tester.startGesture(cellCentre(tester, 3, 4), pointer: 7);
+      final TestGesture p2 = await tester.startGesture(bed, pointer: 8);
+      for (int i = 0; i < 4; i++) {
+        await p1.moveBy(const Offset(0, 15));
+        await p2.moveBy(const Offset(0, -15));
+        await tester.pump();
+      }
+      await p1.up();
+      await tester.pump();
+      for (int i = 0; i < 4; i++) {
+        await p2.moveBy(step);
+        await tester.pump();
+      }
+      await p2.up();
+      await tester.pumpAndSettle();
+      expect(placed, isEmpty);
+      expect(refused, isEmpty);
+      expect(selected, isEmpty, reason: 'щипок не выбирает вещь');
     });
 
     testWidgets('постер переезжает с левой стены на правую',

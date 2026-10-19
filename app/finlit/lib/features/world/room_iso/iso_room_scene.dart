@@ -183,6 +183,8 @@ typedef _IsoView = ({
   Offset off,
   Offset centre,
   Offset viewCentre,
+  Size content,
+  Size viewSize,
   List<(String, Rect)> hits,
 });
 
@@ -212,7 +214,14 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   Offset? _camFromCentre;
 
   _IsoView? _view;
+
+  /// Where a fresh one-finger touch began; null once a gesture used it or
+  /// a second finger came (a drag starts only from a fresh touch).
   Offset? _downAt;
+  int _fingers = 0;
+
+  /// The OS took the touch away (back swipe, shade): a drag is undone.
+  bool _cancelled = false;
   double _zoomAtStart = 1;
   Offset _anchor = Offset.zero;
 
@@ -272,8 +281,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   void _scaleStart(ScaleStartDetails d) {
     final _IsoView? v = _view;
     if (v == null) return;
-    final Offset down = _downAt ?? d.localFocalPoint;
-    if (d.pointerCount == 1 && widget.arrange) {
+    final Offset? down = _downAt;
+    _downAt = null;
+    _cancelled = false;
+    if (down != null && d.pointerCount == 1 && widget.arrange) {
       final String? id = _hitAt(v, down);
       final IsoPlacement? p = id == null ? null : v.room.placed[id];
       if (p != null) {
@@ -312,13 +323,21 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final double z =
         (_zoomAtStart * d.scale).clamp(1.0, IsoRoomScene.maxZoom).toDouble();
     final double k = v.fit * z;
+    // Stored clamped, and the room point under the fingers is re-taken
+    // from what is seen: a pan back from the edge moves the room at once.
+    final Offset c = isoClampCentre(
+        (v.viewCentre - d.localFocalPoint) / k + _anchor,
+        v.content,
+        v.viewSize,
+        k);
+    _anchor = (d.localFocalPoint - v.viewCentre) / k + c;
     setState(() {
       _zoom = z;
-      _centre = (v.viewCentre - d.localFocalPoint) / k + _anchor;
+      _centre = c;
     });
   }
 
-  void _scaleEnd(ScaleEndDetails _) {
+  void _scaleEnd(ScaleEndDetails d) {
     final _IsoView? v = _view;
     final String? id = _dragId;
     final IsoPlacement? ghost = _ghost;
@@ -327,7 +346,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       _dragId = null;
       _ghost = null;
     });
-    if (v == null || ghost == null) return;
+    // Only a lift of the last finger drops the thing; a second finger or a
+    // cancelled touch puts it back.
+    if (d.pointerCount > 0 || _cancelled) return;
+    if (v == null || ghost == null || !widget.arrange) return;
     if (v.room.placed[id]?.spot == ghost.spot) return;
     _place(v.room, ghost, v.hero);
   }
@@ -383,6 +405,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   @override
   void didUpdateWidget(IsoRoomScene old) {
     super.didUpdateWidget(old);
+    if (!widget.arrange && _dragId != null) {
+      _dragId = null;
+      _ghost = null;
+    }
     final IsoRoomSpec? spec = _spec;
     if (spec != null && widget.finniNear != old.finniNear) {
       final String? near = widget.finniNear;
@@ -550,8 +576,15 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           p.x.toDouble(), p.y.toDouble(), p.x1.toDouble(), p.y1.toDouble());
       if (p.spec.layer == IsoLayer.rug) return f;
       final Size s = sizeOf(p) ?? const Size(1, 1);
-      final double w = f.width * p.spec.fit;
-      final double h = w * s.height / s.width;
+      // A tall picture (a skin drawn as a cupboard) is fitted by height:
+      // nothing stands taller than [_maxThing] of the wall.
+      double w = f.width * p.spec.fit;
+      double h = w * s.height / s.width;
+      final double maxH = g.wallH * _maxThing;
+      if (h > maxH) {
+        w *= maxH / h;
+        h = maxH;
+      }
       final double bottom = f.bottom - g.halfH * 0.35;
       return Rect.fromLTRB(
           f.center.dx - w / 2, bottom - h, f.center.dx + w / 2, bottom);
@@ -981,6 +1014,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       off: off,
       centre: centre,
       viewCentre: viewCentre,
+      content: content,
+      viewSize: Size(size.width, availH),
       hits: hits,
     );
 
@@ -1101,7 +1136,16 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           // the slop, so the scale detector does not take it).
           Positioned.fill(
             child: Listener(
-              onPointerDown: (PointerDownEvent e) => _downAt = e.localPosition,
+              onPointerDown: (PointerDownEvent e) {
+                _downAt = _fingers == 0 ? e.localPosition : null;
+                _fingers++;
+              },
+              onPointerUp: (PointerUpEvent _) =>
+                  _fingers = math.max(0, _fingers - 1),
+              onPointerCancel: (PointerCancelEvent _) {
+                _fingers = math.max(0, _fingers - 1);
+                _cancelled = true;
+              },
               child: GestureDetector(
                 key: const ValueKey<String>('room:iso:gestures'),
                 onScaleStart: _scaleStart,
@@ -1293,6 +1337,9 @@ Matrix4 _shear(Offset top, double h) => Matrix4(
 
 /// How far a wall thing stands off the wall, cells toward the room.
 const double _wallLift = 0.08;
+
+/// Tallest floor thing, as a share of the wall height.
+const double _maxThing = 0.8;
 
 /// Camera centre (room px) moved so the room covers the view on each axis
 /// where it is bigger than the view, and centred where it is smaller.

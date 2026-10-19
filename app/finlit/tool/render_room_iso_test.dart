@@ -130,6 +130,40 @@ void main() {
       });
     });
 
+    // Nothing bought: the furniture of each stage as a child first sees it.
+    for (final WorldStage stage in WorldStage.values) {
+      testWidgets('scene-default-${stage.name}-$tag',
+          (WidgetTester tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final GlobalKey key = GlobalKey();
+        await tester.runAsync(() async {
+          final RoomArt art = await RoomArt.load();
+          await tester.pumpWidget(RepaintBoundary(
+            key: key,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildAppTheme(),
+              home: Material(
+                child: IsoRoomScene(
+                  art: art,
+                  stage: stage,
+                  species: 'finni-a2',
+                  idleTag: 'idle-1',
+                  finniName: 'Финни',
+                  happiness: 60,
+                  topInset: 88,
+                ),
+              ),
+            ),
+          ));
+          await _settle(tester);
+          await _shot(tester, key, 'scene-default-${stage.name}-$tag');
+        });
+      });
+    }
+
     for (final String frame in <String>[
       'all',
       'finni',
