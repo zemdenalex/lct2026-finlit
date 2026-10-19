@@ -8,6 +8,7 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SemanticsFlag, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -381,10 +382,27 @@ void main() {
       final SemanticsHandle sem = tester.ensureSemantics();
       final World w = _savedWorld(kind);
       await _pump(tester, const PiggyScreen(), w);
-      String said() => tester
-          .getSemantics(find.byKey(const ValueKey<String>('withdraw:slider')))
-          .getSemanticsData()
-          .value;
+      // Узел ползунка ищем по флагу isSlider: ключ стоит на виджете Slider,
+      // и в разных версиях Flutter `getSemantics` по ключу отдаёт то сам
+      // ползунок, то панель «Снять» над ним (тогда value пустое — тест
+      // падал от устройства дерева, а не от того, что слышит TalkBack).
+      String said() {
+        SemanticsNode? found;
+        bool visit(SemanticsNode n) {
+          if (n.getSemanticsData().hasFlag(SemanticsFlag.isSlider)) {
+            found = n;
+            return false;
+          }
+          n.visitChildren(visit);
+          return found == null;
+        }
+
+        visit(tester.getSemantics(
+            find.byKey(const ValueKey<String>('withdraw:slider'))));
+        expect(found, isNotNull, reason: 'у «Снять» нет узла ползунка');
+        return found!.getSemanticsData().value;
+      }
+
       expect(said(), '0 ${Phrases.coinWord(0)}');
       for (int i = 0; i < 3; i++) {
         await _tap(tester, 'withdraw:plus');
