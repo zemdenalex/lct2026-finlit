@@ -131,7 +131,7 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 | AAB: «failed to strip debug symbols from native libraries» | Нет `cmdline-tools` в Android SDK: AAB проверяется утилитой `apkanalyzer` | SDK Manager → Android SDK Command-line Tools (latest). CI проверяет это отдельным шагом |
 | Сборка падает на старом `GeneratedPluginRegistrant.java` | Сгенерированный файл остался от прошлой версии плагинов | Удалить его перед сборкой (шаг в разделе 3) |
 | Сборка успешна, а подпись `Android Debug` | Нет `key.properties` | Раздел 2 |
-| Google Play Защита блокирует установку (проверено на реальном телефоне) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
+| Google Play Защита блокирует установку (так было на телефоне участника команды 28.09) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
 | `flutter analyze` падает с `FormatException` | Кириллица в пути | Перенести репозиторий |
 
 ## 6. Минификация — не обфускация
