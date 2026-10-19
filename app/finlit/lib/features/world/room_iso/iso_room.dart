@@ -56,9 +56,8 @@ class IsoSlotSpec {
   bool get isWall => layer == IsoLayer.wall;
 
   /// Default position as a saved spot.
-  RoomIsoSpot get home => isWall
-      ? (plane: side!.name, x: u, y: 0)
-      : (plane: 'floor', x: x, y: y);
+  RoomIsoSpot get home =>
+      isWall ? (plane: side!.name, x: u, y: 0) : (plane: 'floor', x: x, y: y);
 }
 
 /// A fixed wall feature (door, window).
@@ -326,9 +325,8 @@ class IsoArrangement {
     final List<IsoSlotSpec> later = <IsoSlotSpec>[];
     for (final IsoSlotSpec s in order) {
       final RoomIsoSpot? spot = saved[s.id];
-      final IsoPlacement? p = spot == null
-          ? null
-          : IsoPlacement.floor(s, s.x, s.y).at(spot);
+      final IsoPlacement? p =
+          spot == null ? null : IsoPlacement.floor(s, s.x, s.y).at(spot);
       if (p != null && a.check(p) == IsoBlock.ok) {
         a.placed[s.id] = p;
       } else {
@@ -410,8 +408,7 @@ List<(int, int)>? isoPath(
 /// Free floor cell next to [p] where Finni stands to use it: the nearest to
 /// [from] among the cells touching the footprint (front sides first). Wall
 /// items: the cell under the slot. Null — no free cell around.
-(int, int)? isoStandCell(
-    IsoArrangement a, IsoPlacement p, (int, int) from) {
+(int, int)? isoStandCell(IsoArrangement a, IsoPlacement p, (int, int) from) {
   final Set<(int, int)> blocked = a.blockedCells();
   final IsoGrid g = a.grid;
   final List<(int, int)> around = p.isWall

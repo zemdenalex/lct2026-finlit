@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +8,7 @@ import '../../../core/art/asset_registry.dart';
 import '../../../core/art/sprite_anim.dart';
 import '../../../core/feel.dart';
 import '../../../core/theme.dart';
+import '../../../core/world_theme.dart' show WorldRadii;
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../home/finni_reaction.dart';
@@ -26,7 +28,12 @@ import 'iso_room.dart';
 /// Walking goes through the screen's flow ([finniNear], as in the front
 /// room): the scene moves Finni along a 4-connected path to a free cell next
 /// to the thing. «Расставить» ([arrange]): a tap on a thing selects it, a tap
-/// on a floor cell or a wall slot moves it ([onPlace]).
+/// on a floor cell or a wall slot moves it ([onPlace]); a thing that already
+/// stands can also be dragged to a new place (a ghost shows green or red).
+///
+/// Camera (Денис 19.10): two fingers zoom from the fit scale up to
+/// [maxZoom], one finger pans a zoomed room; the button `room:iso:camera`
+/// flies to Finni and follows him, the next press shows the whole room.
 class IsoRoomScene extends StatefulWidget {
   const IsoRoomScene({
     super.key,
@@ -141,8 +148,14 @@ class IsoRoomScene extends StatefulWidget {
     'pet_corner',
   ];
 
-  /// Largest camera scale on a big screen.
+  /// Largest fit scale on a big screen (the whole room, before zoom).
   static const double maxScale = 2.4;
+
+  /// Zoom over the fit scale: pinch stops here.
+  static const double maxZoom = 3;
+
+  /// Zoom of the «К Финни» button.
+  static const double finniZoom = 2.2;
 
   static Future<IsoRoomSpec>? _load;
 
@@ -158,8 +171,23 @@ class IsoRoomScene extends StatefulWidget {
   State<IsoRoomScene> createState() => _IsoRoomSceneState();
 }
 
+/// The view of the last build: what a gesture needs to turn screen points
+/// into room points.
+typedef _IsoView = ({
+  IsoRoomSpec spec,
+  IsoArrangement room,
+  Set<(int, int)> hero,
+  double fit,
+  double zoom,
+  double k,
+  Offset off,
+  Offset centre,
+  Offset viewCentre,
+  List<(String, Rect)> hits,
+});
+
 class _IsoRoomSceneState extends State<IsoRoomScene>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   IsoRoomSpec? _spec;
   late final AnimationController _walk = AnimationController(vsync: this)
     ..addListener(() => setState(() {}));
@@ -168,14 +196,38 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   (int, int)? _cell;
   List<(int, int)> _path = const <(int, int)>[];
 
+  // ───────────── camera ─────────────
+  /// Zoom over the fit scale, 1 — the whole room.
+  double _zoom = 1;
+
+  /// Room point (content px) at the centre of the view; null — the room's
+  /// centre.
+  Offset? _centre;
+
+  /// The camera keeps Finni in the centre (after «К Финни»).
+  bool _follow = false;
+  late final AnimationController _cam = AnimationController(vsync: this)
+    ..addListener(() => setState(() {}));
+  double _camFromZoom = 1;
+  Offset? _camFromCentre;
+
+  _IsoView? _view;
+  Offset? _downAt;
+  double _zoomAtStart = 1;
+  Offset _anchor = Offset.zero;
+
+  // ───────────── drag in «Расставить» ─────────────
+  String? _dragId;
+  IsoPlacement? _ghost;
+  Offset _grab = Offset.zero;
+
   @override
   void initState() {
     super.initState();
     _spec = widget.spec;
     if (_spec == null) {
-      IsoRoomScene._load ??= rootBundle
-          .loadString(IsoRoomSpec.asset)
-          .then(IsoRoomSpec.parse);
+      IsoRoomScene._load ??=
+          rootBundle.loadString(IsoRoomSpec.asset).then(IsoRoomSpec.parse);
       IsoRoomScene._load!.then((IsoRoomSpec s) {
         if (mounted) setState(() => _spec = s);
       }, onError: (Object _) {
@@ -187,13 +239,143 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   @override
   void dispose() {
     _walk.dispose();
+    _cam.dispose();
     super.dispose();
   }
 
+  /// «К Финни» ↔ «Вся комната».
+  void _toggleCamera() {
+    final _IsoView? v = _view;
+    final bool toFinni = !(_follow || (v?.zoom ?? _zoom) > 1.01);
+    _camFromZoom = v?.zoom ?? _zoom;
+    _camFromCentre = v?.centre;
+    final Duration d = context.motion(const Duration(milliseconds: 380));
+    setState(() {
+      _zoom = toFinni ? IsoRoomScene.finniZoom : 1;
+      _follow = toFinni;
+      _centre = null;
+    });
+    if (d == Duration.zero) return;
+    _cam
+      ..duration = d
+      ..forward(from: 0);
+  }
+
+  /// Placed thing under a screen point, the front one first.
+  String? _hitAt(_IsoView v, Offset local) {
+    for (final (String id, Rect r) in v.hits.reversed) {
+      if (r.contains(local)) return id;
+    }
+    return null;
+  }
+
+  void _scaleStart(ScaleStartDetails d) {
+    final _IsoView? v = _view;
+    if (v == null) return;
+    final Offset down = _downAt ?? d.localFocalPoint;
+    if (d.pointerCount == 1 && widget.arrange) {
+      final String? id = _hitAt(v, down);
+      final IsoPlacement? p = id == null ? null : v.room.placed[id];
+      if (p != null) {
+        final Offset c = (down - v.off) / v.k;
+        _grab = p.isWall
+            ? Offset(p.u + p.spec.len / 2 - _wallU(v.spec.grid, p.side!, c), 0)
+            : _gridOf(v.spec.grid, c).scale(-1, -1) +
+                Offset(p.x + p.spec.w / 2, p.y + p.spec.d / 2);
+        setState(() {
+          _dragId = p.id;
+          _ghost = p;
+        });
+        if (widget.selected != p.id) widget.onSelect?.call(p.id);
+        return;
+      }
+    }
+    _cam.stop();
+    _zoomAtStart = v.zoom;
+    _anchor = (d.localFocalPoint - v.off) / v.k;
+    if (_follow || _centre == null || _zoom != v.zoom) {
+      setState(() {
+        _follow = false;
+        _zoom = v.zoom;
+        _centre = v.centre;
+      });
+    }
+  }
+
+  void _scaleUpdate(ScaleUpdateDetails d) {
+    final _IsoView? v = _view;
+    if (v == null) return;
+    if (_dragId != null) return _dragMove(v, d.localFocalPoint);
+    final double z =
+        (_zoomAtStart * d.scale).clamp(1.0, IsoRoomScene.maxZoom).toDouble();
+    final double k = v.fit * z;
+    setState(() {
+      _zoom = z;
+      _centre = (v.viewCentre - d.localFocalPoint) / k + _anchor;
+    });
+  }
+
+  void _scaleEnd(ScaleEndDetails _) {
+    final _IsoView? v = _view;
+    final String? id = _dragId;
+    final IsoPlacement? ghost = _ghost;
+    if (id == null) return;
+    setState(() {
+      _dragId = null;
+      _ghost = null;
+    });
+    if (v == null || ghost == null) return;
+    if (v.room.placed[id]?.spot == ghost.spot) return;
+    _place(v.room, ghost, v.hero);
+  }
+
+  /// The ghost under the finger: snapped to a cell (floor) or a slot (wall),
+  /// kept inside the room so it never leaves the picture.
+  void _dragMove(_IsoView v, Offset local) {
+    final IsoPlacement? p = v.room.placed[_dragId];
+    if (p == null) return;
+    final IsoGrid g = v.spec.grid;
+    final Offset c = (local - v.off) / v.k;
+    final IsoPlacement next;
+    if (p.isWall) {
+      final IsoWall side = c.dx < g.origin.dx ? IsoWall.left : IsoWall.right;
+      final int u = (_wallU(g, side, c) + _grab.dx - p.spec.len / 2)
+          .round()
+          .clamp(0, math.max(0, g.wallLen(side) - p.spec.len));
+      next = IsoPlacement.wall(p.spec, side, u);
+    } else {
+      final Offset at = _gridOf(g, c) + _grab;
+      next = IsoPlacement.floor(
+        p.spec,
+        (at.dx - p.spec.w / 2).round().clamp(0, math.max(0, g.cols - p.spec.w)),
+        (at.dy - p.spec.d / 2).round().clamp(0, math.max(0, g.rows - p.spec.d)),
+      );
+    }
+    if (next.spot != _ghost?.spot) setState(() => _ghost = next);
+  }
+
+  /// A move by the rules of the room: placed ([IsoRoomScene.onPlace]) or
+  /// refused with words for the child.
+  void _place(IsoArrangement room, IsoPlacement want, Set<(int, int)> hero) {
+    final IsoBlock b = room.check(want, hero: hero);
+    if (b == IsoBlock.ok) {
+      widget.onPlace?.call(want.id, want.spot);
+      return;
+    }
+    widget.onRefuse?.call(switch (b) {
+      IsoBlock.outside => 'Сюда не помещается. Выбери клетку ближе к середине.',
+      IsoBlock.overlap =>
+        'Здесь уже стоит другая вещь. Выбери свободное место.',
+      IsoBlock.feature => want.spec.band == IsoBand.sill
+          ? 'Это ставится только на подоконник.'
+          : 'Здесь дверь или окно. Выбери другое место на стене.',
+      IsoBlock.hero => 'Здесь стоит Финни.',
+      IsoBlock.ok => '',
+    });
+  }
+
   IsoArrangement _room(IsoRoomSpec spec) => IsoArrangement.resolve(
-      spec,
-      IsoRoomScene.presentSlots(widget.decorIds).keys,
-      widget.saved);
+      spec, IsoRoomScene.presentSlots(widget.decorIds).keys, widget.saved);
 
   @override
   void didUpdateWidget(IsoRoomScene old) {
@@ -251,8 +433,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     if (to != null) _go(spec, room, from, to);
   }
 
-  void _go(IsoRoomSpec spec, IsoArrangement room, (int, int) from,
-      (int, int) to) {
+  void _go(
+      IsoRoomSpec spec, IsoArrangement room, (int, int) from, (int, int) to) {
     final List<(int, int)>? path = isoPath(
         from, to, room.blockedCells()..remove(from),
         cols: spec.grid.cols, rows: spec.grid.rows);
@@ -285,19 +467,6 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final IsoGrid g = spec.grid;
     final Size content = g.contentSize;
     final double availH = math.max(1, size.height - widget.topInset);
-    final double k = math.min(
-      IsoRoomScene.maxScale,
-      math.min(size.width * 0.96 / content.width, availH * 0.96 / content.height),
-    );
-    final Offset off = Offset(
-      (size.width - content.width * k) / 2,
-      widget.topInset + (availH - content.height * k) / 2,
-    );
-    Offset toView(Offset p) => off + p * k;
-    Rect rectView(Rect r) =>
-        Rect.fromLTRB(off.dx + r.left * k, off.dy + r.top * k,
-            off.dx + r.right * k, off.dy + r.bottom * k);
-
     final AssetRegistry? reg = widget.art?.registry;
     final IsoArrangement room = _room(spec);
     final Map<String, String?> present =
@@ -305,6 +474,49 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final (int, int) cell = _cell ?? _home(spec, room);
     final ({double x, double y}) feet = _feet(cell);
     final String stageName = widget.stage.name;
+
+    // ───────────── camera ─────────────
+    // Fit scale: the whole room under the HUD. Zoom multiplies it; the
+    // centre is a room point kept inside the room's edges.
+    final double fit = math.min(
+      IsoRoomScene.maxScale,
+      math.min(
+          size.width * 0.96 / content.width, availH * 0.96 / content.height),
+    );
+    final Offset viewCentre =
+        Offset(size.width / 2, widget.topInset + availH / 2);
+    final Offset roomCentre = Offset(content.width / 2, content.height / 2);
+    final Offset finniCentre =
+        g.toScreen(feet.x, feet.y) - Offset(0, spec.finniH * 0.45);
+    double zoom;
+    Offset centre;
+    if (_cam.isAnimating) {
+      final double t = Curves.easeInOut.transform(_cam.value);
+      zoom = _camFromZoom + (_zoom - _camFromZoom) * t;
+      centre = Offset.lerp(_camFromCentre ?? roomCentre,
+          _follow ? finniCentre : (_centre ?? roomCentre), t)!;
+    } else {
+      zoom = _zoom;
+      centre = _follow ? finniCentre : (_centre ?? roomCentre);
+    }
+    zoom = zoom.clamp(1.0, IsoRoomScene.maxZoom).toDouble();
+    final double k = fit * zoom;
+    centre = isoClampCentre(centre, content, Size(size.width, availH), k);
+    final Offset off = viewCentre - centre * k;
+    Offset toView(Offset p) => off + p * k;
+    Rect rectView(Rect r) => Rect.fromLTRB(off.dx + r.left * k,
+        off.dy + r.top * k, off.dx + r.right * k, off.dy + r.bottom * k);
+
+    // While a thing is dragged it is drawn at the ghost's place; the rules
+    // still read the room as it stands.
+    final String? dragId = _dragId;
+    final IsoPlacement? ghost = dragId == null ? null : _ghost;
+    final IsoArrangement shown = ghost == null
+        ? room
+        : (IsoArrangement(spec)
+          ..placed.addAll(room.placed)
+          ..placed[ghost.id] = ghost);
+    final List<(String, Rect)> hits = <(String, Rect)>[];
 
     String? spriteOf(IsoPlacement p) {
       final String? skin = widget.furnitureSkins[p.id];
@@ -331,19 +543,26 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     /// Picture rectangle of a floor thing, content px: as wide as its
     /// footprint on screen × fit, bottom at the front corner.
     Rect floorRect(IsoPlacement p) {
-      final Rect f = g.footprintRect(p.x.toDouble(), p.y.toDouble(),
-          p.x1.toDouble(), p.y1.toDouble());
+      final Rect f = g.footprintRect(
+          p.x.toDouble(), p.y.toDouble(), p.x1.toDouble(), p.y1.toDouble());
       if (p.spec.layer == IsoLayer.rug) return f;
       final Size s = sizeOf(p) ?? const Size(1, 1);
       final double w = f.width * p.spec.fit;
       final double h = w * s.height / s.width;
       final double bottom = f.bottom - g.halfH * 0.35;
-      return Rect.fromLTRB(f.center.dx - w / 2, bottom - h, f.center.dx + w / 2,
-          bottom);
+      return Rect.fromLTRB(
+          f.center.dx - w / 2, bottom - h, f.center.dx + w / 2, bottom);
     }
 
     final bool arrange = widget.arrange;
     final String? sel = widget.selected;
+    final Set<(int, int)> heroCells = <(int, int)>{cell};
+    final bool ghostOk =
+        ghost == null || room.check(ghost, hero: heroCells) == IsoBlock.ok;
+
+    /// A dragged thing on a refused place is see-through.
+    Widget faded(String id, Widget child) =>
+        id == dragId && !ghostOk ? Opacity(opacity: 0.55, child: child) : child;
 
     // ───────────── what a tap does ─────────────
     ({String key, String label, VoidCallback? onTap}) actionOf(String slot) {
@@ -382,16 +601,14 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         'pet_corner' => (
             key: 'room:iso:pet_corner',
             label: 'Лежанка питомца',
-            onTap: widget.onWalkTo == null
-                ? null
-                : () => widget.onWalkTo!(slot),
+            onTap:
+                widget.onWalkTo == null ? null : () => widget.onWalkTo!(slot),
           ),
         _ => (
             key: _keyOf(slot, decor),
             label: _slotName(slot, decor),
-            onTap: widget.onWalkTo == null
-                ? null
-                : () => widget.onWalkTo!(slot),
+            onTap:
+                widget.onWalkTo == null ? null : () => widget.onWalkTo!(slot),
           ),
       };
     }
@@ -402,6 +619,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           actionOf(p.id);
       final Rect r = rectView(pic);
       final Rect zone = _atLeast(r, TapSize.min);
+      hits.add((p.id, zone));
       return Positioned.fromRect(
         key: ValueKey<String>('room:iso:slot:${p.id}'),
         rect: zone,
@@ -417,18 +635,21 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
                 top: r.top - zone.top,
                 width: r.width,
                 height: r.height,
-                child: path == null
-                    ? CustomPaint(
-                        painter: IsoStubPainter(p.spec.layer == IsoLayer.rug))
-                    : Image.asset(
-                        path,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.bottomCenter,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, __, ___) => CustomPaint(
-                            painter: IsoStubPainter(
-                                p.spec.layer == IsoLayer.rug)),
-                      ),
+                child: faded(
+                    p.id,
+                    path == null
+                        ? CustomPaint(
+                            painter:
+                                IsoStubPainter(p.spec.layer == IsoLayer.rug))
+                        : Image.asset(
+                            path,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.bottomCenter,
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, __, ___) => CustomPaint(
+                                painter: IsoStubPainter(
+                                    p.spec.layer == IsoLayer.rug)),
+                          )),
               ),
               if (extra != null) extra,
             ],
@@ -439,19 +660,49 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
     Widget wallThing(IsoPlacement p) {
       final (double lo, double hi) = spec.bandOf(p.spec.band);
-      final Rect band = _wallRect(g, p.side!, p.u.toDouble(),
-          p.spec.len.toDouble(), lo, hi);
+      final Rect band =
+          _wallRect(g, p.side!, p.u.toDouble(), p.spec.len.toDouble(), lo, hi);
       final String? path = spriteOf(p);
       final ({String key, String label, VoidCallback? onTap}) a =
           actionOf(p.id);
-      final Rect r = rectView(band);
+      // A wall thing stands [_wallLift] cells off the wall toward the room:
+      // a shadow on the wall, a darker body (its thickness), the picture on
+      // top. Code only, from the same picture (Денис 19.10: «плоско»).
+      final Offset lift = g.wallNormal(p.side!) * (_wallLift * k);
+      final Rect flat = rectView(band);
+      final Rect r = flat.expandToInclude(flat.shift(lift));
       final Rect zone = _atLeast(r, TapSize.min);
+      hits.add((p.id, zone));
       // The picture is drawn frontally, sheared onto the wall plane.
-      final Offset tl = toView(_wallCorner(g, p.side!, p.u.toDouble(),
-          p.spec.len.toDouble(), hi));
-      final Offset tr = toView(_wallCorner(g, p.side!, p.u.toDouble(),
-          p.spec.len.toDouble(), hi, right: true));
+      final Offset tl = toView(
+          _wallCorner(g, p.side!, p.u.toDouble(), p.spec.len.toDouble(), hi));
+      final Offset tr = toView(_wallCorner(
+          g, p.side!, p.u.toDouble(), p.spec.len.toDouble(), hi,
+          right: true));
       final double hpx = (hi - lo) * k;
+      Widget layer(Offset at, {Color? tint, BlendMode? mode}) => Positioned(
+            left: at.dx - zone.left,
+            top: at.dy - zone.top,
+            width: 100,
+            height: 100,
+            child: Transform(
+              alignment: Alignment.topLeft,
+              transform: _shear(tr - tl, hpx),
+              child: path == null
+                  ? (tint == null
+                      ? const CustomPaint(painter: IsoStubPainter(false))
+                      : const SizedBox.shrink())
+                  : Image.asset(path,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomCenter,
+                      filterQuality: FilterQuality.medium,
+                      color: tint,
+                      colorBlendMode: mode,
+                      errorBuilder: (_, __, ___) => tint == null
+                          ? const CustomPaint(painter: IsoStubPainter(false))
+                          : const SizedBox.shrink()),
+            ),
+          );
       return Positioned.fromRect(
         key: ValueKey<String>('room:iso:slot:${p.id}'),
         rect: zone,
@@ -459,28 +710,19 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           key: ValueKey<String>(a.key),
           label: a.label,
           onTap: a.onTap,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Positioned(
-                left: tl.dx - zone.left,
-                top: tl.dy - zone.top,
-                width: 100,
-                height: 100,
-                child: Transform(
-                  alignment: Alignment.topLeft,
-                  transform: _shear(tr - tl, hpx),
-                  child: path == null
-                      ? const CustomPaint(painter: IsoStubPainter(false))
-                      : Image.asset(path,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.bottomCenter,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (_, __, ___) =>
-                              const CustomPaint(painter: IsoStubPainter(false))),
-                ),
-              ),
-            ],
+          child: faded(
+            p.id,
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                layer(tl + Offset(0, 4 * k),
+                    tint: IsoColors.wallShadow, mode: BlendMode.srcIn),
+                for (int i = 1; i <= 3; i++)
+                  layer(tl + lift * (i / 4),
+                      tint: IsoColors.body, mode: BlendMode.modulate),
+                layer(tl + lift),
+              ],
+            ),
           ),
         ),
       );
@@ -489,15 +731,15 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     // ───────────── draw order ─────────────
     const String finniId = '~finni';
     const String petId = '~pet';
-    final IsoPlacement? petBed = room.placed['pet_corner'];
+    final IsoPlacement? petBed = shown.placed['pet_corner'];
     (int, int)? petCell;
     if (widget.petId != null && petBed != null) {
       petCell = widget.petAwake
-          ? isoStandCell(room, petBed, (petBed.x, petBed.y + 1))
+          ? isoStandCell(shown, petBed, (petBed.x, petBed.y + 1))
           : (petBed.x, petBed.y);
     }
     final List<IsoBox> boxes = <IsoBox>[
-      for (final IsoPlacement p in room.placed.values)
+      for (final IsoPlacement p in shown.placed.values)
         if (!p.isWall && p.spec.layer != IsoLayer.rug) p.box,
       IsoBox.mover(finniId, feet.x, feet.y, spec.finniR),
       if (petCell != null)
@@ -646,7 +888,6 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     }
 
     // ───────────── arrange: where the selected thing fits ─────────────
-    final Set<(int, int)> heroCells = <(int, int)>{cell};
     final IsoPlacement? selP = sel == null ? null : room.placed[sel];
     final Set<(int, int)> okCells = <(int, int)>{};
     final Set<(IsoWall, int)> okWall = <(IsoWall, int)>{};
@@ -673,22 +914,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       }
     }
 
-    void place(IsoPlacement want) {
-      final IsoBlock b = room.check(want, hero: heroCells);
-      if (b == IsoBlock.ok) {
-        widget.onPlace?.call(want.id, want.spot);
-        return;
-      }
-      widget.onRefuse?.call(switch (b) {
-        IsoBlock.outside => 'Сюда не помещается. Выбери клетку ближе к середине.',
-        IsoBlock.overlap => 'Здесь уже стоит другая вещь. Выбери свободное место.',
-        IsoBlock.feature => want.spec.band == IsoBand.sill
-            ? 'Это ставится только на подоконник.'
-            : 'Здесь дверь или окно. Выбери другое место на стене.',
-        IsoBlock.hero => 'Здесь стоит Финни.',
-        IsoBlock.ok => '',
-      });
-    }
+    void place(IsoPlacement want) => _place(room, want, heroCells);
 
     void tapCell(int x, int y) {
       if (!arrange) {
@@ -720,13 +946,14 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       place(IsoPlacement.wall(selP.spec, side, u));
     }
 
-    final List<Widget> rugs = <Widget>[
-      for (final IsoPlacement p in room.placed.values)
-        if (p.spec.layer == IsoLayer.rug) thing(p, floorRect(p)),
-    ];
+    // Built in draw order, so [hits] runs back to front.
     final List<Widget> walls = <Widget>[
-      for (final IsoPlacement p in room.placed.values)
+      for (final IsoPlacement p in shown.placed.values)
         if (p.isWall) wallThing(p),
+    ];
+    final List<Widget> rugs = <Widget>[
+      for (final IsoPlacement p in shown.placed.values)
+        if (p.spec.layer == IsoLayer.rug) thing(p, floorRect(p)),
     ];
     final Rect doorRect = _wallRect(g, spec.door.side, spec.door.u + 0.15,
         spec.door.len - 0.3, 0, spec.door.top);
@@ -736,11 +963,23 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           finniWidget()
         else if (b.id == petId)
           petWidget(petCell!)
-        else if (room.placed[b.id] case final IsoPlacement p)
+        else if (shown.placed[b.id] case final IsoPlacement p)
           p.id == 'bedside_cabinet'
               ? thing(p, floorRect(p), extra: piggyOn(p, floorRect(p)))
               : thing(p, floorRect(p)),
     ];
+    _view = (
+      spec: spec,
+      room: room,
+      hero: heroCells,
+      fit: fit,
+      zoom: zoom,
+      k: k,
+      off: off,
+      centre: centre,
+      viewCentre: viewCentre,
+      hits: hits,
+    );
 
     final Widget sceneStack = Stack(
       clipBehavior: Clip.hardEdge,
@@ -755,7 +994,13 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
               arrange: arrange,
               okCells: okCells,
               okWall: okWall,
-              selected: arrange ? selP : null,
+              selected: arrange && ghost == null ? selP : null,
+              ghost: ghost,
+              ghostOk: ghostOk,
+              grounded: <IsoPlacement>[
+                for (final IsoPlacement p in shown.placed.values)
+                  if (!p.isWall && p.spec.layer != IsoLayer.rug) p,
+              ],
             ),
           ),
         ),
@@ -774,8 +1019,16 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             },
           ),
         ),
-        // Door: the game's picture sheared onto the left wall.
+        // Door: the game's picture sheared onto the left wall, set back in
+        // its opening; the frame is painted over its edges.
         _door(reg, rectView(doorRect), toView, g, spec),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: IsoDoorFramePainter(spec: spec, k: k, offset: off),
+            ),
+          ),
+        ),
         ...walls,
         ...rugs,
         ...standing,
@@ -787,14 +1040,17 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             for (int y = 0; y < g.rows; y++)
               Positioned.fromRect(
                 rect: _atLeast(
-                    rectView(g.footprintRect(x.toDouble(), y.toDouble(),
-                        x + 1.0, y + 1.0)),
+                    rectView(g.footprintRect(
+                        x.toDouble(), y.toDouble(), x + 1.0, y + 1.0)),
                     TapSize.min),
                 child: Semantics(
                   key: ValueKey<String>('room:iso:cell:$x:$y'),
                   button: true,
                   label: 'Клетка пола, ряд ${y + 1}, место ${x + 1}: '
-                      '${okCells.contains((x, y)) ? 'можно поставить' : room.itemAtCell(x, y) == null ? 'свободно' : 'занято'}',
+                      '${okCells.contains((
+                        x,
+                        y
+                      )) ? 'можно поставить' : room.itemAtCell(x, y) == null ? 'свободно' : 'занято'}',
                   onTap: () => tapCell(x, y),
                   child: const SizedBox.expand(),
                 ),
@@ -804,8 +1060,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             for (int u = 0; u < g.wallLen(side); u++)
               Positioned.fromRect(
                 rect: _atLeast(
-                    rectView(_wallRect(
-                        g, side, u.toDouble(), 1, spec.bandBottom, spec.bandTop)),
+                    rectView(_wallRect(g, side, u.toDouble(), 1,
+                        spec.bandBottom, spec.bandTop)),
                     TapSize.min),
                 child: Semantics(
                   key: ValueKey<String>('room:iso:wall:${side.name}:$u'),
@@ -820,11 +1076,31 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       ],
     );
     final Widget? above = widget.aboveFinni;
+    final bool zoomed = _follow || zoom > 1.01;
     return ColoredBox(
       color: IsoColors.back,
       child: Stack(
         children: <Widget>[
-          Positioned.fill(child: sceneStack),
+          // Camera and drag: one scale detector over the whole scene. Taps
+          // still reach the things and the floor (a tap never moves past
+          // the slop, so the scale detector does not take it).
+          Positioned.fill(
+            child: Listener(
+              onPointerDown: (PointerDownEvent e) => _downAt = e.localPosition,
+              child: GestureDetector(
+                key: const ValueKey<String>('room:iso:gestures'),
+                onScaleStart: _scaleStart,
+                onScaleUpdate: _scaleUpdate,
+                onScaleEnd: _scaleEnd,
+                child: sceneStack,
+              ),
+            ),
+          ),
+          Positioned(
+            right: Gap.sm,
+            top: widget.topInset + Gap.sm,
+            child: _CameraButton(zoomed: zoomed, onTap: _toggleCamera),
+          ),
           if (above != null && widget.finniKey != null)
             Positioned.fill(
               child: FinniBadgeLayer(
@@ -843,14 +1119,29 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final IsoFeature d = spec.door;
     final String? path = reg?.roomObject('door')?.path;
     final Rect zone = _atLeast(r, TapSize.min);
-    final Offset tl = toView(_wallCorner(
-        g, d.side, d.u + 0.15, d.len - 0.3, d.top));
+    // The leaf stands at the back of the opening ([isoDoorRecess] cells
+    // into the wall); the frame painter draws the jamb in front of it.
+    final Offset back =
+        toView(g.wallNormal(d.side) * -isoDoorRecess) - toView(Offset.zero);
+    final Offset tl =
+        toView(_wallCorner(g, d.side, d.u + 0.15, d.len - 0.3, d.top)) + back;
     final Offset tr = toView(_wallCorner(
-        g, d.side, d.u + 0.15, d.len - 0.3, d.top,
-        right: true));
+            g, d.side, d.u + 0.15, d.len - 0.3, d.top,
+            right: true)) +
+        back;
     final double hpx = (d.top - d.bottom) *
         (toView(const Offset(0, 1)) - toView(Offset.zero)).dy;
     final bool can = !widget.arrange && widget.onDoorTap != null;
+    // The set-back leaf is seen only through the opening.
+    final List<Offset> opening = <Offset>[
+      for (final (double u, double h) in <(double, double)>[
+        (d.u + 0.15, 0),
+        (d.u + d.len - 0.15, 0),
+        (d.u + d.len - 0.15, d.top),
+        (d.u + 0.15, d.top),
+      ])
+        toView(g.wallToScreen(d.side, u, h)) - zone.topLeft,
+    ];
     return Positioned.fromRect(
       key: const ValueKey<String>('room:iso:slot:door'),
       rect: zone,
@@ -858,31 +1149,46 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         key: const ValueKey<String>('room:door'),
         label: 'Дверь — в город',
         onTap: can ? widget.onDoorTap : null,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Positioned(
-              left: tl.dx - zone.left,
-              top: tl.dy - zone.top,
-              width: 100,
-              height: 100,
-              child: Transform(
-                alignment: Alignment.topLeft,
-                transform: _shear(tr - tl, hpx),
-                child: path == null
-                    ? const CustomPaint(painter: IsoDoorPainter())
-                    : Image.asset(path,
-                        fit: BoxFit.fill,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, __, ___) =>
-                            const CustomPaint(painter: IsoDoorPainter())),
+        child: ClipPath(
+          clipper: _PolyClip(opening),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned(
+                left: tl.dx - zone.left,
+                top: tl.dy - zone.top,
+                width: 100,
+                height: 100,
+                child: Transform(
+                  alignment: Alignment.topLeft,
+                  transform: _shear(tr - tl, hpx),
+                  child: path == null
+                      ? const CustomPaint(painter: IsoDoorPainter())
+                      : Image.asset(path,
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, __, ___) =>
+                              const CustomPaint(painter: IsoDoorPainter())),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Clip to a polygon given in the child's px.
+class _PolyClip extends CustomClipper<Path> {
+  const _PolyClip(this.points);
+  final List<Offset> points;
+
+  @override
+  Path getClip(Size size) => Path()..addPolygon(points, true);
+
+  @override
+  bool shouldReclip(_PolyClip old) => !listEquals(old.points, points);
 }
 
 /// Name of a place for TalkBack.
@@ -951,14 +1257,99 @@ Rect _atLeast(Rect r, double min) => Rect.fromCenter(
 /// Maps a 100 × 100 box onto a wall parallelogram: top edge [top], height
 /// [h] straight down (column-major).
 Matrix4 _shear(Offset top, double h) => Matrix4(
-    top.dx / 100, top.dy / 100, 0, 0, //
-    0, h / 100, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1);
+    top.dx / 100,
+    top.dy / 100,
+    0,
+    0, //
+    0,
+    h / 100,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1);
+
+/// How far a wall thing stands off the wall, cells toward the room.
+const double _wallLift = 0.08;
+
+/// Camera centre (room px) moved so the room covers the view on each axis
+/// where it is bigger than the view, and centred where it is smaller.
+Offset isoClampCentre(Offset c, Size content, Size view, double k) {
+  double axis(double v, double len, double vis) {
+    final double half = vis / 2 / k;
+    if (len <= 2 * half) return len / 2;
+    return v.clamp(half, len - half).toDouble();
+  }
+
+  return Offset(axis(c.dx, content.width, view.width),
+      axis(c.dy, content.height, view.height));
+}
+
+/// Continuous grid point under a room point, as an offset (x, y).
+Offset _gridOf(IsoGrid g, Offset c) {
+  final ({double x, double y}) p = g.toGrid(c);
+  return Offset(p.x, p.y);
+}
+
+/// Slot coordinate along [side] under a room point.
+double _wallU(IsoGrid g, IsoWall side, Offset c) => side == IsoWall.left
+    ? (g.origin.dx - c.dx) / g.halfW
+    : (c.dx - g.origin.dx) / g.halfW;
+
+/// «К Финни» / «Вся комната»: a finger-sized button over the scene.
+class _CameraButton extends StatelessWidget {
+  const _CameraButton({required this.zoomed, required this.onTap});
+
+  final bool zoomed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: zoomed ? 'Показать всю комнату' : 'Приблизить к Финни',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Material(
+          key: const ValueKey<String>('room:iso:camera'),
+          color: IsoColors.ink,
+          borderRadius: BorderRadius.circular(WorldRadii.button),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(WorldRadii.button),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  minWidth: TapSize.min, minHeight: TapSize.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(zoomed ? Icons.zoom_out_map : Icons.zoom_in,
+                        color: Colors.white, size: 22),
+                    const SizedBox(width: Gap.xs),
+                    Text(zoomed ? 'Вся комната' : 'К Финни',
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
 
 /// A thing that can be pressed: a TalkBack button and a short press
-/// feedback. Copy of the front room's `_RoomTap` without the camera part
-/// (the iso room fits the screen, there is no camera).
+/// feedback. Copy of the front room's `_RoomTap` without its follow-camera
+/// part: the iso camera lives in the scene (zoom over the fit scale).
 class _IsoTap extends StatefulWidget {
   const _IsoTap({
     super.key,

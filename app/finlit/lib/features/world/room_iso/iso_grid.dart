@@ -103,6 +103,11 @@ class IsoGrid {
     return base.translate(0, -h);
   }
 
+  /// One cell of depth off [side] toward the room, content px: the left
+  /// wall faces +x, the right wall faces +y. Negative — into the wall.
+  Offset wallNormal(IsoWall side) =>
+      side == IsoWall.left ? Offset(halfW, halfH) : Offset(-halfW, halfH);
+
   /// Content px -> wall point, or null if the point is not on a wall face.
   IsoWallPoint? wallAt(Offset p) {
     for (final IsoWall side in IsoWall.values) {
