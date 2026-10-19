@@ -101,8 +101,10 @@ void main() {
         expect(after('jobs:energy:$k'),
             energyShown(math.max(0, s.energy - o.energyCost)),
             reason: k);
-        expect(textOf(tester, 'jobs:exp:$k'), 'опыт +${o.experiencePercent} %',
-            reason: k);
+        // Опыт без процентов (Денис 19.10): словами и монетами мира.
+        final String xp =
+            experiencePayText(pay: o.pay, coins: o.experienceCoins);
+        expect(textOf(tester, 'jobs:exp:$k'), xp, reason: k);
         final String good = textOf(tester, 'jobs:bonus:$k');
         expect(good, contains('до +${o.efficiencyBonusMax}'), reason: k);
         expect(good, contains('⚡ ${energyShown(o.goodEnergyExtra)}'),
@@ -143,12 +145,7 @@ void main() {
                 '${pick(o.pay, 'монетку', 'монетки', 'монеток')}[.]')),
             findsWidgets,
             reason: k);
-        final int pct = o.experiencePercent;
-        expect(
-            find.bySemanticsLabel('Прибавка за опыт: $pct '
-                '${pick(pct, 'процент', 'процента', 'процентов')}'),
-            findsWidgets,
-            reason: k);
+        expect(find.bySemanticsLabel(xp), findsWidgets, reason: k);
       }
       expect(energyCostText(2.9), '2,9');
       expect(energyCostText(3), '3');
@@ -316,16 +313,18 @@ void main() {
     });
   });
 
-  // BG-05 = D27: числа на 1 (141, 21) — «Заплатят 141 монетку» (винительный),
-  // «21 процент». Доска мира в тестах таких чисел не даёт — карточка с ними.
-  testWidgets('озвучка карточки: 141 монетку, 21 процент',
+  // BG-05 = D27: число на 1 (141) — «Заплатят 141 монетку» (винительный).
+  // Опыт вслух — без процентов, монетами (Денис 19.10): «+21 монета».
+  // Доска мира в тестах таких чисел не даёт — карточка с ними.
+  testWidgets('озвучка карточки: 141 монетку, опыт +21 монета',
       (WidgetTester tester) async {
     final SemanticsHandle h = tester.ensureSemantics();
     const JobOffer o = JobOffer(
       jobId: 'consultant',
       title: 'Продавец-консультант',
       basePay: 140,
-      experiencePercent: 21,
+      experiencePercent: 18,
+      experienceCoins: 21,
       stageStep: 1,
       pay: 141,
       efficiencyBonusMax: 30,
@@ -347,7 +346,10 @@ void main() {
             'Заплатят 141 монетку. Монет было 760, станет 901'),
         findsOneWidget);
     expect(
-        find.bySemanticsLabel('Прибавка за опыт: 21 процент'), findsOneWidget);
+        find.bySemanticsLabel(
+            'за опыт оплата больше примерно на пятую часть (+21 монета)'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('процент|%')), findsNothing);
     h.dispose();
   });
 }
@@ -368,6 +370,7 @@ class _BoardWorld extends FakeWorld {
               title: o.title,
               basePay: o.basePay,
               experiencePercent: o.experiencePercent,
+              experienceCoins: o.experienceCoins,
               stageStep: o.jobId == 'cashier' ? 1.25 : 1,
               pay: o.pay,
               efficiencyBonusMax: o.efficiencyBonusMax,

@@ -490,10 +490,16 @@ class WorldGame implements World {
         experience: _state.experience,
         daysPerWeek: config.daysPerWeek);
     final double step = _state.stageStep;
-    final double neutral = job.pay * growth * step * _payPerk(job.id);
-    final double raw = neutral * _payMult;
+    final double perk = _payPerk(job.id);
+    final double neutral = job.pay * growth * step * perk;
     // Дни: вверх до монеты (DEN-21 A); неделя — до десятка, как сдано.
-    final int pay = days ? ceilPay(raw) : roundTens(raw);
+    final int pay = shiftPayCoins(
+        basePay: job.pay,
+        growth: growth,
+        step: step,
+        perk: perk,
+        moodMult: _payMult,
+        days: days);
     final int left = math.max(
         0,
         math.min(
@@ -511,6 +517,13 @@ class WorldGame implements World {
       experiencePercent: days
           ? ((growth - 1) * 100 - 1e-9).ceil()
           : ((growth - 1) * 100).round(),
+      experienceCoins: experienceBonusCoins(
+          basePay: job.pay,
+          growth: growth,
+          step: step,
+          perk: perk,
+          moodMult: _payMult,
+          days: days),
       stageStep: step,
       pay: pay,
       efficiencyBonusMax: roundTens(pay * config.efficiencyShare),

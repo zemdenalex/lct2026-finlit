@@ -537,6 +537,7 @@ class JobOffer {
     required this.title,
     required this.basePay,
     required this.experiencePercent,
+    this.experienceCoins = 0,
     required this.stageStep,
     required this.pay,
     required this.efficiencyBonusMax,
@@ -581,8 +582,15 @@ class JobOffer {
   /// Базовая ставка из файла.
   final int basePay;
 
-  /// «Опыт +X %» на доске: (1,02^опыт − 1) × 100, округлено.
+  /// Прибавка за опыт в процентах: (множитель опыта − 1) × 100, округлено.
+  /// 🔴 На детских экранах процентов нет (Т6 А, Денис 19.10) — там
+  /// [experienceCoins] и [experiencePayText]; поле — для взрослого и тестов.
   final int experiencePercent;
+
+  /// Надбавка за опыт в монетах для этой смены: [pay] минус та же оплата без
+  /// опыта, то же округление ([experienceBonusCoins]). Уже учтена в [pay].
+  /// По умолчанию 0 — карточки, собранные в тестах без опыта.
+  final int experienceCoins;
 
   /// Ступень стадии после переезда (`growth.stages[].pay_step`), сейчас
   /// ×1 / ×1,25 / ×1,5. 🔴 Дробная с 27.09 (была `int` при ×1 / ×3 / ×10):
@@ -720,6 +728,42 @@ int roundTens(num x) => (x / 10).round() * 10;
   if (w != null) return w;
   final String s = '$percent из каждых 100';
   return (acc: s, gen: s);
+}
+
+/// Прибавка за опыт на детском экране — словами и монетами (решение Дениса
+/// 19.10 «1 + 2», Т6 А Насти): «за опыт оплата больше на пятую часть
+/// (+28 монет)». [pay] — оплата смены с опытом, [coins] — сколько в ней
+/// монет за опыт ([JobOffer.experienceCoins]). Доля — от оплаты без опыта
+/// (`pay − coins`), словом ближайшей простой доли: десятая, пятая, четверть,
+/// треть, «в полтора раза», «вдвое»; до 7,5 % — «чуть больше». Если доля не
+/// ровная (дальше 0,5 % от слова), перед словом «примерно»: точное число —
+/// в скобках. Монет за опыт нет — «прибавки пока нет».
+String experiencePayText({required int pay, required int coins}) {
+  if (coins <= 0 || pay <= coins) return 'за опыт прибавки пока нет';
+  final String tail = ' (+$coins ${Phrases.coinsNom(coins)})';
+  // Доля в тысячных от оплаты без опыта — целыми числами: в double 29/100
+  // даёт 28,999…, и граница «29 %» уезжала бы в соседнее слово.
+  final int part = coins * 1000;
+  final int base = pay - coins;
+  bool below(int permille) => part < base * permille;
+  String about(double permille) =>
+      (part - base * permille).abs() < base * 5 ? '' : 'примерно ';
+  if (below(75)) return 'за опыт оплата чуть больше$tail';
+  if (!below(1500)) return 'за опыт оплата больше чем вдвое$tail';
+  const List<(int, double, String)> shares = <(int, double, String)>[
+    (150, 100, 'на десятую часть'),
+    (225, 200, 'на пятую часть'),
+    (290, 250, 'на четверть'),
+    (415, 1000 / 3, 'на треть'),
+  ];
+  for (final (int upTo, double exact, String words) in shares) {
+    if (below(upTo)) {
+      return 'за опыт оплата больше ${about(exact)}$words$tail';
+    }
+  }
+  final (double exact, String words) =
+      below(750) ? (500, 'в полтора раза') : (1000, 'вдвое');
+  return 'за опыт оплата ${about(exact)}$words больше$tail';
 }
 
 // ═══════════════ C2 (27.09): дыры, найденные потоком B — A10–A14 ═══════════════
