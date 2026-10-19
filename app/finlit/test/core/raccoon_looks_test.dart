@@ -64,8 +64,8 @@ double _l1(List<double> a, List<double> b) {
 }
 
 void main() {
-  final AssetRegistry reg = AssetRegistry.parse(
-      File('assets/art/registry.json').readAsStringSync());
+  final AssetRegistry reg =
+      AssetRegistry.parse(File('assets/art/registry.json').readAsStringSync());
 
   testWidgets('енот: четыре облика в выборе различаются цветом',
       (WidgetTester tester) async {
