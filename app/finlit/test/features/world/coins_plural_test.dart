@@ -25,8 +25,7 @@ bool _needsOtherForm(int n) => Phrases.coinsNom(n) != 'монет';
 RegExp _starts(String s) => RegExp('^${RegExp.escape(s)}(\\n|\$)');
 
 void main() {
-  test('урок: «{goal} монет» — со склонением по числу, которое спишет мир',
-      () {
+  test('урок: «{goal} монет» — со склонением по числу, которое спишет мир', () {
     const String finni = '{goal} монет уже в копилке, до пенала ближе.';
     for (final (int n, String want) in <(int, String)>[
       (24, '24 монеты уже в копилке, до пенала ближе.'),
@@ -46,8 +45,10 @@ void main() {
     // Раунд, где в выборе есть цена с формой «монета/монеты».
     int round = -1;
     for (int r = 0; r < 40 && round < 0; r++) {
-      if (content.setFor(r).items.any((ConsultantItem i) =>
-          _needsOtherForm(i.price))) {
+      if (content
+          .setFor(r)
+          .items
+          .any((ConsultantItem i) => _needsOtherForm(i.price))) {
         round = r;
       }
     }
@@ -70,8 +71,8 @@ void main() {
     ));
     // Шаг 1 верно: каждый товар на своей полке, «Проверить» — открыт выбор.
     for (final ConsultantItem i in set.items) {
-      final Finder f =
-          find.byKey(ValueKey<String>('consultant:shelf:${i.id}:${set.tierOf(i)}'));
+      final Finder f = find
+          .byKey(ValueKey<String>('consultant:shelf:${i.id}:${set.tierOf(i)}'));
       if (f.evaluate().isEmpty) continue;
       await tester.ensureVisible(f);
       await tester.pumpAndSettle();
@@ -123,8 +124,7 @@ void main() {
       }
     });
     await tester.pump();
-    final Finder piggy =
-        find.bySemanticsLabel(RegExp(r'^Копилка: \d+ монет'));
+    final Finder piggy = find.bySemanticsLabel(RegExp(r'^Копилка: \d+ монет'));
     expect(piggy, findsOneWidget,
         reason: 'зона копилки в комнате с подписью для TalkBack');
     expect(
