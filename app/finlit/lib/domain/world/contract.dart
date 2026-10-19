@@ -681,7 +681,7 @@ class ShiftChoiceOption {
 
 /// Мини-решение внутри смены (finni 17.10): вопрос и 2–3 варианта
 /// (`economy.json → day_cycle.shift_choices`). Выпадает с вероятностью
-/// [DayCycle.shiftChoiceChance] в режиме дней; тексты — front2.
+/// [DayCycle.shiftChoiceChance] в режиме дней; тексты — из контента.
 class ShiftChoice {
   const ShiftChoice({
     required this.id,
@@ -1489,7 +1489,7 @@ const String parentBonusReason =
 /// Код итога и записи `parentBonus`, когда бонус — монеты (DEN-27, A).
 const String parentCoinsCode = 'parent.weekly_coins';
 
-/// Причина в записи журнала бонуса монетами. ЗАГЛУШКА: строку пишет front2.
+/// Причина в записи журнала бонуса монетами. ЗАГЛУШКА: строка временная.
 const String parentCoinsReason = 'Бонус от взрослого на эту неделю';
 
 /// Отказ: дополнительная смена на этой неделе уже открыта.

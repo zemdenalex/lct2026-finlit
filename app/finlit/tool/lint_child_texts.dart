@@ -1,4 +1,4 @@
-// Линт детских текстов по правилам Насти (H004 docs/final/formulirovki-reshenija-nasti.md).
+// Линт детских текстов по правилам Насти (docs/final/formulirovki-reshenija-nasti.md).
 //
 //   dart run tool/lint_child_texts.dart [out.tsv]
 //

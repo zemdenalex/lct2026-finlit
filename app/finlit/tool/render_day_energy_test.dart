@@ -1,5 +1,5 @@
 // Рендер страницы вариантов «день по энергии» (ночь 16.10):
-// docs/final/hud-day-energy/ (H004). Настоящая комната, моковые сытость и
+// docs/final/hud-day-energy/. Настоящая комната, моковые сытость и
 // время суток ([dayMock]). Запуск:
 //   flutter test tool/render_day_energy_test.dart  → build/day/*.png
 import 'dart:io';

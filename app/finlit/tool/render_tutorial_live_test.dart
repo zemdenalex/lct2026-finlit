@@ -1,5 +1,5 @@
 // Кадры настоящей обучалки (lib/features/world/tutorial/) — все шаги, три
-// вида, портрет и альбомная. Для страницы docs/final/tutorial/ (H004) и
+// вида, портрет и альбомная. Для страницы docs/final/tutorial/ и
 // визуальной проверки.
 //   flutter test tool/render_tutorial_live_test.dart  → build/tutorial-live/*.png
 //   ONLY=spotlight-land  — только кадры, чьё имя содержит строку.

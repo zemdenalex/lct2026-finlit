@@ -197,7 +197,7 @@ class OnboardingScript {
   /// Подсказка, когда у здания «!»: по id здания (`city.event`).
   final Map<String, String> cityEvent;
 
-  /// Флаг `city.smooth_walk` (`docs/final/gorod-dvizhenie.md`, H004): дома —
+  /// Флаг `city.smooth_walk` (`docs/final/gorod-dvizhenie.md`): дома —
   /// препятствие, скольжение вдоль кромок, путь касания в обход домов.
   /// Нет ключа или не true — ходьба как на 068ed67.
   final bool citySmoothWalk;

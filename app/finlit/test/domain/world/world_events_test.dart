@@ -49,7 +49,7 @@ void main() {
       'events.json: 52 события разбираются, у каждого здание города, ссылки '
       'на досуг, товар, смену и цель есть в конфиге', () {
     final List<WorldEventSpec> events = _realEvents();
-    // 11 + 10 (29.09) + 10 + 14 front2 (7 дней, 17.10).
+    // 11 + 10 (29.09) + 10 + 14 (7 дней, 17.10).
     expect(events, hasLength(52));
     const Set<String> buildings = <String>{
       'home',

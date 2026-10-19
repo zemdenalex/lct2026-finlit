@@ -164,7 +164,7 @@ void main() {
       expect(_economyWith(explainUi: null).economy.dayCycle.explainUi, isFalse);
     });
 
-    // Ревью front2 (17.10): выключает UI именно ключ в json, а не только
+    // Ревью (17.10): выключает UI именно ключ в json, а не только
     // `WorldExplain.off` в тестах экранов. Уронит: `parse` не смотрит на
     // флаг (тексты есть при false) или смотрит не на тот.
     test('explain_ui: false в json — WorldExplain без текстов', () {

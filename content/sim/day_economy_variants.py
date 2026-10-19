@@ -1,6 +1,6 @@
 """Day mode (variant A, 3 days a week) × economy variants: submitted numbers, the pocket-vs-bills gap fixes, v2.
 
-finni / Denis question 6 of docs/final/day-energy-model.md: build the day model on the submitted numbers or on v2?
+Question 6 of docs/final/day-energy-model.md: build the day model on the submitted numbers or on v2?
 And the gap: 400 pocket money a week against 460 of bills (room 250 + 3 home meals × 70), so even a perfect plan
 does not cover the bills without a shift.
 

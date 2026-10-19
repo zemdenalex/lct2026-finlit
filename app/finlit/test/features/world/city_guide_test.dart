@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../support/world_harness.dart';
 
-/// Город понятен ребёнку 7–8 лет (`docs/final/gorod-audit.md`, H004):
+/// Город понятен ребёнку 7–8 лет (`docs/final/gorod-audit.md`):
 /// строка «Куда идти» с причиной, подписи зданий на карте, причина
 /// закрытого здания в «Все места», TalkBack со смыслом здания, «?» в три
 /// предложения. Всё это — флаг `city.guide` (по умолчанию включён).

@@ -68,7 +68,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
   ShiftChoice? _shownChoice;
 
   /// Нажали вариант старого вопроса — мир его уже сменил: над новым
-  /// вопросом одна строка, почему кнопки другие (ревью front-choices).
+  /// вопросом одна строка, почему кнопки другие (ревью).
   bool _choiceChanged = false;
   ShiftChoiceOption? _chosen;
 

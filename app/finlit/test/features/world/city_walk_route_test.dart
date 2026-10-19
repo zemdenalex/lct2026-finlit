@@ -13,7 +13,7 @@ import '../../support/world_harness.dart';
 import '../../support/world_screens.dart';
 
 /// Маршруты города с флагом `city.smooth_walk` и сам флаг
-/// (`docs/final/gorod-dvizhenie.md`, H004).
+/// (`docs/final/gorod-dvizhenie.md`).
 ///
 /// Защищает: из любой точки, где Финни может стоять, до двери каждого
 /// здания есть путь по земле мимо домов, и шаг джойстика по нему не

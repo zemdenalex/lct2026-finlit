@@ -1,5 +1,5 @@
 // Рендер страницы вариантов «Отправить родителю» (консультация 16.10, п. 4):
-// docs/final/otpravit-roditelyu/ (H004). Настоящий экран «Прогресс»,
+// docs/final/otpravit-roditelyu/. Настоящий экран «Прогресс»,
 // варианты — переключатель [shareLook].
 //   flutter test tool/render_share_test.dart  → build/share/*.png
 import 'dart:io';

@@ -627,7 +627,7 @@ class _ParentBonus extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (coins > 0)
-          // ЗАГЛУШКА: текст правила пишет front2.
+          // ЗАГЛУШКА: текст правила временный.
           PicText(
               'Раз в неделю вы можете подарить Финни $coins монет — '
               'например, за дела дома.',
@@ -657,7 +657,7 @@ class _ParentBonus extends StatelessWidget {
               OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: block == null ? () => _open(context, st) : null,
           icon: Icon(used ? Icons.check_rounded : Icons.work_history_rounded),
-          // ЗАГЛУШКА (вариант A): подписи кнопки монетами пишет front2.
+          // ЗАГЛУШКА (вариант A): подписи кнопки монетами временные.
           label: Text(
               coins > 0
                   ? (used

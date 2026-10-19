@@ -40,9 +40,12 @@ export MSYS_NO_PATHCONV=1   # Git Bash would rewrite /-arguments for flutter.bat
 export JAVA_HOME="${JAVA_HOME:-C:/Program Files/Android/Android Studio/jbr}"
 upath() { cygpath -u "$1" 2>/dev/null || echo "$1"; }
 export PATH="$(upath "$JAVA_HOME")/bin:$PATH"
-FLUTTER_DEFAULT="${LOCALAPPDATA:-C:/Users/${USERNAME:-zd}/AppData/Local}/claude-tools/flutter/bin"
-command -v flutter >/dev/null 2>&1 || { [ -d "$FLUTTER_DEFAULT" ] && export PATH="$(upath "$FLUTTER_DEFAULT"):$PATH"; }
-command -v flutter >/dev/null 2>&1 || die "flutter not on PATH"
+# Flutter: from PATH, or FLUTTER_BIN=<flutter/bin dir> (no machine-specific default).
+if ! command -v flutter >/dev/null 2>&1 && [ -n "${FLUTTER_BIN:-}" ]; then
+  [ -d "$FLUTTER_BIN" ] || die "FLUTTER_BIN is not a directory: $FLUTTER_BIN"
+  export PATH="$(upath "$FLUTTER_BIN"):$PATH"
+fi
+command -v flutter >/dev/null 2>&1 || die "flutter not on PATH; put it on PATH or set FLUTTER_BIN=<path to flutter/bin>"
 
 # Key first: without it Gradle silently signs release with the debug key.
 KEYP=android/key.properties

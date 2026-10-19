@@ -1,6 +1,6 @@
 // Рендер страницы вариантов «Ачивки и прогресс» (D3, созвон 15.10):
-// docs/final/achievements/ (H004). 🟡 Награды — моковые: домен ачивок
-// делает Мастер Саши; здесь только вид. Комната и «как сдано» — настоящие.
+// docs/final/achievements/. 🟡 Награды — моковые: домен ачивок
+// делается отдельно; здесь только вид. Комната и «как сдано» — настоящие.
 //   flutter test tool/render_achievements_test.dart → build/achievements/*.png
 import 'dart:io';
 import 'dart:ui' as ui;

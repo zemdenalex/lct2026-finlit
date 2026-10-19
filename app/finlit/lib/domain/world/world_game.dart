@@ -631,7 +631,7 @@ class WorldGame implements World {
       return WorldResult(
         ok: true,
         reasonCode: parentCoinsCode,
-        // ЗАГЛУШКА: текст итога пишет front2.
+        // ЗАГЛУШКА: текст итога временный.
         reason: '$parentCoinsReason: +$coins монет.',
         nextStep: 'Комната (S1)',
       );
@@ -2669,7 +2669,7 @@ class WorldGame implements World {
           'downgraded': bills.downgraded,
           // Режим дней: домашняя еда уже съедена вечерами (сытость), а ⚡
           // утра даёт сон по таблице — польза не переносится на неделю
-          // вперёд (иначе до +7 ⚡ в первое утро; front2 17.10).
+          // вперёд (иначе до +7 ⚡ в первое утро; 17.10).
           'foodEnergyNext': config.dayCycle.enabled
               ? 0.0
               : roundEnergy(

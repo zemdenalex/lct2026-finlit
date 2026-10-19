@@ -17,7 +17,7 @@ import 'package:provider/provider.dart';
 import '../test/support/world_harness.dart' show contentScript, contentWorld;
 import 'test_fonts.dart';
 
-/// Кадры ходьбы по городу (`docs/final/gorod-dvizhenie.md`, H004):
+/// Кадры ходьбы по городу (`docs/final/gorod-dvizhenie.md`):
 ///
 ///     flutter test tool/render_city_walk_test.dart  →  build/city-walk/*.png
 ///

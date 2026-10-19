@@ -39,6 +39,10 @@ INCLUDE=(
   .github/workflows/ci.yml
   .gitignore
 )
+# Optional: exported when present in the ref, skipped (with a warning) when absent.
+# The changelog lands at the export root: CHANGELOG.md from the repo root if it exists,
+# otherwise docs/CHANGELOG.md is copied to the root.
+CHANGELOG_SRC=(CHANGELOG.md docs/CHANGELOG.md)
 # Excluded even though they sit under an included path.
 EXCLUDE=(
   assets/gen-test
@@ -51,7 +55,7 @@ MUST_BE_ABSENT=(
   CLAUDE.md CONCEPT.md tool
 )
 # Text that must never appear in the export (grep -E, case-insensitive).
-FAIL_PATTERNS='H004|archifex|opros\.|\?k=|BEGIN [A-Z ]*PRIVATE KEY|(store|key)Password=[^<[:space:]]'
+FAIL_PATTERNS='H004|archifex|opros\.|\?k=|BEGIN [A-Z ]*PRIVATE KEY|(store|key)Password=[^<[:space:]]|finni-back|front2|front-choices|claude-tools|E:/Projects|USERNAME:-zd'
 # The public web demo and the expert page (no key, /demo/ and /eksperty/ only) are the archifex addresses allowed.
 ALLOWED_LINK='finni\.archifex\.space/(demo|eksperty)/'
 # Files that must never appear in the export.
@@ -122,6 +126,19 @@ for e in "${EXCLUDE[@]}"; do PATHSPEC+=(":(exclude)$e"); done
 git -C "$ROOT" archive --format=tar "$COMMIT" -- "${PATHSPEC[@]}" | tar -x -C "$TARGET"
 printf 'exported from %s (%s)\nref: %s\n' "$(git -C "$ROOT" remote get-url origin 2>/dev/null || echo local)" "$COMMIT" "$REF" > "$TARGET/$MARKER"
 ok "$(find "$TARGET" -type f | wc -l | tr -d ' ') files"
+
+# ───────────────────────────── 1b. CHANGELOG (optional) ─────────────────────────────
+step "CHANGELOG.md"
+changelog=""
+for c in "${CHANGELOG_SRC[@]}"; do
+  if git -C "$ROOT" cat-file -e "$COMMIT:$c" 2>/dev/null; then changelog="$c"; break; fi
+done
+if [ -n "$changelog" ]; then
+  git -C "$ROOT" show "$COMMIT:$changelog" > "$TARGET/CHANGELOG.md"
+  ok "CHANGELOG.md ← $changelog"
+else
+  warn "no CHANGELOG.md or docs/CHANGELOG.md in $REF: exported without a changelog"
+fi
 
 # ───────────────────────────── 2. README ─────────────────────────────
 # 01-readme.md is written with links relative to docs/sdacha/. At the root:

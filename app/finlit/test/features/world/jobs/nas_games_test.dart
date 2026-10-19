@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/world_harness.dart';
 
-/// Ответы Насти 18.10 по заданиям мини-игр (NAS-1…NAS-7, H004
+/// Ответы Насти 18.10 по заданиям мини-игр (NAS-1…NAS-7,
 /// `docs/final/nas-games.md`). Каждый тест — её решение, которое код
 /// нарушал на `trial/rc-7d`.
 Future<void> _host(WidgetTester tester, Widget game) async {

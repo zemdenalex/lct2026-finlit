@@ -202,7 +202,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final bool worn =
         object != null && equippedSkins(owned, st.chosenSkins)[object] == e.id;
     final BlockReason? block = have ? null : w.canDo(WorldAction.buy, id: e.id);
-    // Цель касания 48 dp (ТЗ, androidTapTargetGuideline; ревью front2
+    // Цель касания 48 dp (ТЗ, androidTapTargetGuideline; ревью
     // 17.10: было 40), точка та же — 26 dp; отступ между целями не нужен.
     final Widget dots = Wrap(
       children: <Widget>[

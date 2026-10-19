@@ -5,7 +5,7 @@ import 'package:flutter/painting.dart';
 import 'city_geometry.dart';
 
 /// Как Финни ходит по городу с флагом `city.smooth_walk`
-/// (`docs/final/gorod-dvizhenie.md`, H004): дома — препятствие, вдоль края
+/// (`docs/final/gorod-dvizhenie.md`): дома — препятствие, вдоль края
 /// поля и вдоль дома Финни скользит, а не встаёт; касание здания ведёт в
 /// обход домов, по их углам, к двери.
 ///

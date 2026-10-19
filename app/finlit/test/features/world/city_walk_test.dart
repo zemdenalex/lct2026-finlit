@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/world_harness.dart';
 import '../../support/world_screens.dart';
 
-/// Движение Финни по городу (`docs/final/gorod-dvizhenie.md`, H004): каждый
+/// Движение Финни по городу (`docs/final/gorod-dvizhenie.md`): каждый
 /// тест — дефект, воспроизведённый на 068ed67 (до флага `city.smooth_walk`).
 ///
 /// Защищает: Финни не встаёт намертво у косого края карты, не уходит с

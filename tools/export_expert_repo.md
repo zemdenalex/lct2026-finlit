@@ -36,6 +36,7 @@ tools/export_expert_repo.sh "../wt-export-test"     # из корня этого
 | `README.md` | Генерируется из `docs/sdacha/01-readme.md`: ссылки переписываются под корень |
 | `LICENSES/` | Тексты OFL обоих шрифтов, `README.md` со списком, `pub-deps.txt` (дерево зависимостей, снимается при проверке) |
 | `.github/workflows/ci.yml`, `.gitignore` | CI (analyze + test на каждый push) и игнор сборок и ключей |
+| `CHANGELOG.md` | Если есть в коммите: `CHANGELOG.md` из корня, иначе `docs/CHANGELOG.md` (кладётся в корень). Нет ни того ни другого — предупреждение, не ошибка |
 | `.export-source` | Из какого репозитория и коммита сделан экспорт. Можно удалить перед первым коммитом |
 
 Раскладка `app/finlit/` + `content/` + `assets/` в корне сохранена нарочно. Тест

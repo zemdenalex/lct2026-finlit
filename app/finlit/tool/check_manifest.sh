@@ -16,7 +16,7 @@
 #   versionCode / permissions of the AAB are not read here (same Gradle config as the APK).
 #
 # Output: "MANIFEST OK: <file> ..." per file; on the first failure "MANIFEST FAILED: <reason>", exit 1.
-# Env (optional): FINNI_CERT_SHA256, FINNI_MIN_VERSION_CODE, ANDROID_SDK_ROOT, JAVA_HOME.
+# Env (optional): FINNI_CERT_SHA256, FINNI_MIN_VERSION_CODE, ANDROID_SDK_ROOT (or ANDROID_HOME; default $LOCALAPPDATA/Android/Sdk), JAVA_HOME.
 set -euo pipefail
 
 PACKAGE=ru.lct2026.finlit
@@ -24,7 +24,7 @@ MIN_SDK=26
 MIN_VC="${FINNI_MIN_VERSION_CODE:-2}"
 CERT_SHA256="${FINNI_CERT_SHA256:-099fdbcde3427509fb1817dcebbd3925b5bee55045e4a3dfe9df422d529c2c6b}"
 ALLOWED_PERMS="$PACKAGE.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-SDK="${ANDROID_SDK_ROOT:-${LOCALAPPDATA:-C:/Users/${USERNAME:-zd}/AppData/Local}/Android/Sdk}"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-${LOCALAPPDATA:+$LOCALAPPDATA/Android/Sdk}}}"
 export JAVA_HOME="${JAVA_HOME:-C:/Program Files/Android/Android Studio/jbr}"
 export PATH="$(cygpath -u "$JAVA_HOME" 2>/dev/null || echo "$JAVA_HOME")/bin:$PATH"
 
@@ -33,6 +33,7 @@ die() { echo "MANIFEST FAILED: $*" >&2; exit 1; }
 
 bt_tool() {  # $1 tool name in the newest build-tools
   local bt; bt=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+  [ -n "$SDK" ] || die "Android SDK not found: set ANDROID_SDK_ROOT (or ANDROID_HOME) to the SDK dir"
   [ -n "$bt" ] || die "Android SDK build-tools not found under $SDK"
   local t; for t in "$bt$1.exe" "$bt$1.bat" "$bt$1"; do [ -f "$t" ] && { echo "$t"; return; }; done
   die "$1 not found in $bt"

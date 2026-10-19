@@ -6,7 +6,7 @@ import '../leisure/leisure_screen.dart';
 import '../../../core/world_theme.dart';
 
 /// Подсказки города: «Куда идти», зачем здание и почему оно сейчас закрыто
-/// (`docs/final/gorod-audit.md`, H004). Выключается
+/// (`docs/final/gorod-audit.md`). Выключается
 /// `--dart-define=city.guide=false` — город становится как на 145a127.
 const bool cityGuideOn = bool.fromEnvironment('city.guide', defaultValue: true);
 

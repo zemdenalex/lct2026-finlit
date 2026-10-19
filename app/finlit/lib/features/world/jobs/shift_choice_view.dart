@@ -13,7 +13,7 @@ import 'mini_games.dart' show gameText, gameTextCompact;
 /// [JobOffer.pay]; ответ уходит в `completeJob(choice:)`.
 
 /// Заголовок блока вопроса.
-// Нейтрально для любой работы и без рода (ревью front-choices, finni 17.10).
+// Нейтрально для любой работы и без рода (ревью 17.10).
 const String shiftChoiceHeading = 'Что сделаешь?';
 
 /// Строка под вопросом: выбор и есть начало смены.
@@ -43,7 +43,7 @@ String shiftChoiceEffects(JobOffer offer, ShiftChoiceOption option) {
 
 /// Последствия только значками со знаком, без чисел: «+💰 · −⚡ · +😊» —
 /// для альбомной при крупном шрифте, где числа рядом со словами не влезают
-/// без прокрутки (ревью front-choices: значки не убирать совсем).
+/// без прокрутки (ревью: значки не убирать совсем).
 String shiftChoiceSigns(JobOffer offer, ShiftChoiceOption option) {
   final int coins = shiftChoicePayDelta(offer, option);
   final double e = option.energy;
@@ -156,7 +156,7 @@ class ShiftChoiceBlock extends StatelessWidget {
 
 /// Кнопка варианта: подпись, под ней подсказка словами ([hint]) и
 /// последствия значками ([effects]) — слова не заменяют точных чисел
-/// (ревью front-choices). TalkBack читает подпись, подсказку и последствия
+/// (ревью). TalkBack читает подпись, подсказку и последствия
 /// словами ([spoken]).
 class ShiftChoiceButton extends StatelessWidget {
   const ShiftChoiceButton({
