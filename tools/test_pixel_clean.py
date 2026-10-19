@@ -138,11 +138,15 @@ class Guards(unittest.TestCase):
         self.assertTrue((alpha(out)[34:126, 34:126] == 255).all(), "shaded cream wall was cut")
 
     def test_white_object_without_outline_kept(self):
-        a = canvas()
-        a[50:110, 50:110] = (252, 252, 250)                   # a white sneaker, no dark outline
-        a[50:110, 49] = (245, 241, 233)                        # its soft edge
+        # full resolution (halo and speck passes on): a white sneaker with no dark outline, square corners and
+        # a diagonal staircase edge — bright pixels of a bright mass are not specks
+        a = canvas(320, 320)
+        yy, xx = np.mgrid[:320, :320]
+        shoe = (yy >= 100) & (yy < 220) & (xx >= 100) & (xx < 220) & ((xx - 100) // 3 <= (yy - 100) // 3 + 20)
+        a[shoe] = (252, 252, 250)
+        a[100:220, 99] = (245, 241, 233)                       # its soft edge
         out = pc.remove_bg(to_im(a), 60)
-        self.assertTrue((alpha(out)[50:110, 50:110] == 255).all())
+        self.assertTrue((alpha(out)[shoe] == 255).all(), "bright object nibbled at its corners")
 
     def test_one_pixel_outline_of_grid_sprite_kept(self):
         # grid mode: remove_bg runs on a ~20 px sprite where the outline is a single pixel

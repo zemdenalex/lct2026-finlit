@@ -162,12 +162,17 @@ def specks_mask(rgb: np.ndarray, clear: np.ndarray, bg: np.ndarray, tol: int) ->
     GPT often draws a 1 px white line outside the dark outline. Most of it is within `tol` and goes with the
     background, but in the steps of a diagonal outline single pixels of it survive. A pixel brighter than
     the background with >= 2 transparent 4-neighbours, or any light pixel (L1 <= 2 * tol from the
-    background) with >= 3, is such a speck."""
+    background) with >= 3, is such a speck — unless one of its opaque 4-neighbours is itself brighter than
+    the background (then it is part of a bright object)."""
     opaque = ~clear
-    n_clear = sum(_shift(clear, dy, dx, True).astype(np.int8) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)))
     d = np.abs(rgb - bg).sum(-1)
     brighter = rgb.sum(-1) > bg.sum() + 10
-    return opaque & (((n_clear >= 2) & brighter) | ((n_clear >= 3) & (d <= 2 * tol)))
+    n4 = ((0, 1), (0, -1), (1, 0), (-1, 0))
+    n_clear = sum(_shift(clear, dy, dx, True).astype(np.int8) for dy, dx in n4)
+    # a speck hangs off a non-bright body (the dark outline); a corner of a bright mass (white sneaker,
+    # steam, a white icon) has a bright opaque neighbour and stays
+    bright_nb = sum((_shift(opaque & brighter, dy, dx, False)).astype(np.int8) for dy, dx in n4)
+    return opaque & (bright_nb == 0) & (((n_clear >= 2) & brighter) | ((n_clear >= 3) & (d <= 2 * tol)))
 
 
 SPRITE_SIDE = 256  # below this the image is a grid-snapped sprite: one pixel = one GPT "pixel"
@@ -430,7 +435,8 @@ def main() -> None:
     ap.add_argument("--hires", action="store_true", help="keep resolution: no grid snap, no palette cut")
     ap.add_argument("--max", type=int, default=512, help="--hires: longest side of the output")
     ap.add_argument("--audit", action="store_true",
-                    help="write nothing: print artefact counters (singles, halo, holes) of each result")
+                    help="write no results: print artefact counters (singles, halo, holes) of each tile "
+                         "(--grid/--cols still save the cut tiles, as without --audit)")
     a = ap.parse_args()
     src = Path(a.src)
     files = sorted(p for p in src.glob("*.png") if not p.stem.endswith(("_px", "_px4", "_hi")) and not p.stem[-2:-1] == "-") if src.is_dir() else [src]
