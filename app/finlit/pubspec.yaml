@@ -65,6 +65,8 @@ flutter:
     - assets/art/hires/gen/hud/
     - assets/art/hires/gen/items/
     - assets/art/hires/gen/room/
+    # Room-lab demo (lib/roomlab/): drop-in art by item id, see README there.
+    - assets/art/roomlab/
     # Контент нового мира (копия content/*.json из корня репозитория). Папки в
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
