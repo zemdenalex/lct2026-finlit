@@ -217,7 +217,7 @@ class OnboardingScript {
           kind: SceneKind.plan,
           lines: <String>['Раздели монеты недели на три части.'],
           help:
-              '«Нужное» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
+              '«Нужно» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
       OnboardingScene(
           id: 'goal',
           kind: SceneKind.goal,
@@ -226,7 +226,7 @@ class OnboardingScript {
     ],
     envelopes: (
       need: 'Потратить на нужное',
-      want: 'Потратить на желаемое',
+      want: 'Потратить на «Хочу»',
       goal: 'Отложить на цель',
     ),
     skip: 'Пропустить',
@@ -234,12 +234,12 @@ class OnboardingScript {
       'step_of': 'Шаг {n} из {total}',
       'back': 'Назад',
       'nick_title': 'Как тебя звать?',
-      'nick_text': 'Придумай ник.',
+      'nick_text': 'Придумай имя для игры.',
       'nick_label': 'Ник',
       'nick_hint': 'Ник',
       'nick_help': 'Ник — игровое имя.',
       'look_title': 'Финни',
-      'look_help': 'Выбери облик и имя.',
+      'look_help': 'Выбери героя и имя.',
       'name_label': 'Имя',
       'boy': 'Мальчик',
       'girl': 'Девочка',

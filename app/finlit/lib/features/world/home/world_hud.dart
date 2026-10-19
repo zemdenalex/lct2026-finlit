@@ -178,7 +178,7 @@ class WorldHud extends StatelessWidget {
       iconColor: WorldColors.gold,
       value: '${s.available}',
       caption: 'монеты',
-      semantic: 'Монет доступно: ${s.available}',
+      semantic: 'Монет можно тратить: ${s.available}',
       onTap: () => hintCoins(context, coins: s.available),
     );
     // Копилки в HUD нет (Денис 29.09): её сумма — над копилкой в комнате и

@@ -158,9 +158,10 @@ void main() {
     expect(week.need.actual, greaterThanOrEqualTo(food));
     final String line = foodTakeaway(week)!;
     expect(line, contains('$food'));
-    // DEN-37 C: доля — процентом с монетами в скобках.
+    // Т6 А (Настя 19.10): доля монетами, без процентов.
     final int t = price('food_tasty');
-    expect(line, contains('съело ${(t * 100 / food).round()} % ($t из $food)'));
+    expect(line, contains('съело $t из $food'));
+    expect(line, isNot(contains('%')));
   });
 
   // Защищает: план против факта — еда посреди недели идёт в факт НУЖНО, как

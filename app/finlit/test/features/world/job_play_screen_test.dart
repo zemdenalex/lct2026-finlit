@@ -45,13 +45,13 @@ String _feedback(WidgetTester tester, String key) {
 /// эксперт 16.10). Обе с ошибкой; первая сдача — другой верной комбинацией
 /// (1 + 1 + 1 вместо 2 + 1).
 /// Первая смена кассира (C3, от простого к сложному): 9 + 1 = 10, затем
-/// 8 + 2 = 10. Первая ошибка у покупателя — только «посчитай ещё раз», со
-/// второй подряд — на сколько (NAS-3 В).
+/// 8 + 2 = 10. Уже первая ошибка показывает, на сколько, и счёт вверх с
+/// суммой ребёнка (NAS-3 A, Настя 19.10).
 Future<void> _playCashierWithMistakes(WidgetTester tester) async {
-  final String retry = contentJobGames.cashier.feedbackRetry;
   await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), retry);
+  expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('9 + 2 = 11'));
   await _tap(tester, 'cashier:undo');
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
@@ -61,9 +61,9 @@ Future<void> _playCashierWithMistakes(WidgetTester tester) async {
 
   await _coins(tester, <int>[1]);
   await _tap(tester, 'cashier:give');
-  expect(_feedback(tester, 'cashier:feedback'), retry,
-      reason: 'у нового покупателя счёт ошибок с нуля');
-  // Вторая ошибка подряд — другая сумма (1 + 2): теперь видно, на сколько.
+  expect(_feedback(tester, 'cashier:feedback'), contains('Не хватает 1'));
+  expect(_feedback(tester, 'cashier:feedback'), contains('8 + 1 = 9'));
+  // Вторая ошибка подряд — другая сумма (1 + 2).
   await _coins(tester, <int>[2]);
   await _tap(tester, 'cashier:give');
   expect(_feedback(tester, 'cashier:feedback'), contains('лишнее: 1'));
@@ -492,7 +492,7 @@ void main() {
               find.byKey(const ValueKey<String>('job:result:happiness'));
           await tester.ensureVisible(row);
           expect(tester.widget<Text>(row).data, d > 0 ? '+$d' : '−${-d}');
-          expect(find.text('Настроение (с уроком)'), findsOneWidget);
+          expect(find.text('Настроение (после урока)'), findsOneWidget);
         }
         expect(world.snapshot.free - free, offer.pay);
         final Finder toBoard =

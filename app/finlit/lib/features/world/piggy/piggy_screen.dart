@@ -183,7 +183,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
     final List<Widget> goals = <Widget>[
       const Text('На что копить', style: kitTitle),
       const SizedBox(height: Gap.xs),
-      const Text('Накопленное остаётся в копилке, если сменить цель.',
+      const Text('Монеты в копилке останутся, если выбрать другую цель.',
           style: kitSoft),
       for (final (WorldCatalogCategory sec, String name)
           in const <(WorldCatalogCategory, String)>[
@@ -352,9 +352,8 @@ class _GoalPanel extends StatelessWidget {
               key: const ValueKey<String>('piggy:numbers'), style: kitText),
           const SizedBox(height: Gap.xs),
           Semantics(
-            // DEN-37 C: проценты с монетами в скобках.
-            label: 'Накоплено '
-                '${Phrases.percentWithCoins(s.goal, g.price, spoken: true)}',
+            // Т6 А (Настя 19.10): доля монетами, без процентов.
+            label: 'Накоплено ${Phrases.partOf(s.goal, g.price)}',
             excludeSemantics: true,
             child: Row(
               children: <Widget>[
@@ -370,10 +369,9 @@ class _GoalPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Gap.sm),
-                // Длиннее, чем было «64 %»: при узкой карточке и шрифте 1,3
-                // переносится, а не вылезает.
+                // При узкой карточке и шрифте 1,3 переносится, а не вылезает.
                 Flexible(
-                  child: Text(Phrases.percentWithCoins(s.goal, g.price),
+                  child: Text(Phrases.partOf(s.goal, g.price),
                       key: const ValueKey<String>('piggy:percent'),
                       textAlign: TextAlign.end,
                       style: kitText),
@@ -407,7 +405,7 @@ class _GoalPanel extends StatelessWidget {
 String _etaLine(GoalEta e) {
   final int? weeks = e.weeks;
   if (weeks != null) {
-    return 'Если откладывать как сейчас (~${e.perWeek} в неделю) — '
+    return 'Если откладывать как сейчас (около ${e.perWeek} в неделю) — '
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
   return goalEtaGapText(e.reason!);

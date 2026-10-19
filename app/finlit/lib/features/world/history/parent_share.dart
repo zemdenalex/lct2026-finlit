@@ -43,7 +43,7 @@ String parentShareText(WeekPlanFact w, {required String petName}) {
   return '$petName · неделя ${w.weekNo} (игра «Питомец Финни»)\n'
       'Заработали: $earned ${_coins(earned)} '
       '(${shifts == 0 ? 'смен не было' : '$shifts ${Phrases.shiftWord(shifts) == 'смену' ? 'смена' : Phrases.shiftWord(shifts)}'}).\n'
-      'План → на деле: «Нужное» ${w.need.planned} → счета $need, '
+      'План → на деле: «Нужно» ${w.need.planned} → счета $need, '
       '«Хочу» ${w.want.planned} → ${w.want.actual}, '
       '«Копилка» ${w.goal.planned} → ${w.goal.actual}.\n'
       '$goal\n'

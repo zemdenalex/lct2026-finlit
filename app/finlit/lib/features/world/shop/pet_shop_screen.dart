@@ -202,7 +202,7 @@ class _PetCard extends StatelessWidget {
                           const MarkLine(Icons.star_rounded, 'Копим на него',
                               color: WorldColors.goal),
                         if (buy == null)
-                          const Text('Накоплено хватает — можно купить',
+                          const Text('Монет хватает — можно купить',
                               style: kitSoft)
                         else if (!isPhaseBlock(buy))
                           BlockNote(buy,

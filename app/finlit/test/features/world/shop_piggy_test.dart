@@ -8,6 +8,7 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -92,10 +93,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    // DEN-37 C (Денис 18.10): прогресс цели — процентом с монетами в
-    // скобках, у полосы и для TalkBack. Ловит: только монеты (вариант B) или
-    // только процент.
-    testWidgets('копилка: накоплено — «64 % (640 из 1000)»',
+    // Т6 А (Настя 19.10, решение pm): прогресс цели — монетами «640 из
+    // 1000», у полосы и для TalkBack, без процентов. Ловит: процент вернулся.
+    testWidgets('копилка: накоплено — «640 из 1000», без процентов',
         (WidgetTester tester) async {
       final SemanticsHandle sem = tester.ensureSemantics();
       final World w = _savedWorld(kind);
@@ -103,15 +103,12 @@ void main() {
       await _pump(tester, const PiggyScreen(), w);
       final int price = w.catalogItem('pet_fish')!.price;
       final int goal = w.snapshot.goal;
-      final int pct = (goal * 100 / price).round();
       expect(
           tester
               .widget<Text>(find.byKey(const ValueKey<String>('piggy:percent')))
               .data,
-          '$pct % ($goal из $price)');
-      expect(
-          find.bySemanticsLabel(RegExp(
-              'Накоплено $pct ${Phrases.percentWord(pct)} \\($goal из $price\\)')),
+          '$goal из $price');
+      expect(find.bySemanticsLabel(RegExp('Накоплено $goal из $price')),
           findsWidgets);
       sem.dispose();
     });
@@ -142,9 +139,9 @@ void main() {
           .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
           .join(' ');
       expect(dialog, contains('${fish.price}'));
-      expect(dialog, contains('Нужное'));
+      expect(dialog, contains('Нужно'));
       final int need = w.snapshot.need;
-      expect(dialog, contains('В части «Нужное» сейчас $need'),
+      expect(dialog, contains('В части «Нужно» сейчас $need'),
           reason: 'остаток конверта до еды (ревью 28d9a1f)');
       String hudEnergy() => tester
           .getSemantics(find.bySemanticsLabel(RegExp('^Сил: ')).first)
@@ -323,8 +320,8 @@ void main() {
           .data!;
       expect(
           eta(),
-          'Срок посчитаем после первого взноса в копилку — по тому, сколько '
-          'получается откладывать.');
+          'Сколько ждать, станет ясно, когда ты в первый раз отложишь '
+          'монеты.');
 
       final World w2 = kind.make();
       ok(w2.startWeek());
@@ -348,7 +345,7 @@ void main() {
       final int weeks = (left / 100).ceil();
       expect(
           eta(),
-          'Если откладывать как сейчас (~100 в неделю) — примерно $weeks '
+          'Если откладывать как сейчас (около 100 в неделю) — примерно $weeks '
           '${Phrases.weekWord(weeks)}.');
     });
 
@@ -381,10 +378,27 @@ void main() {
       final SemanticsHandle sem = tester.ensureSemantics();
       final World w = _savedWorld(kind);
       await _pump(tester, const PiggyScreen(), w);
-      String said() => tester
-          .getSemantics(find.byKey(const ValueKey<String>('withdraw:slider')))
-          .getSemanticsData()
-          .value;
+      // Узел ползунка ищем по флагу isSlider: ключ стоит на виджете Slider,
+      // и в разных версиях Flutter `getSemantics` по ключу отдаёт то сам
+      // ползунок, то панель «Снять» над ним (тогда value пустое — тест
+      // падал от устройства дерева, а не от того, что слышит TalkBack).
+      String said() {
+        SemanticsNode? found;
+        bool visit(SemanticsNode n) {
+          if (n.getSemanticsData().flagsCollection.isSlider) {
+            found = n;
+            return false;
+          }
+          n.visitChildren(visit);
+          return found == null;
+        }
+
+        visit(tester.getSemantics(
+            find.byKey(const ValueKey<String>('withdraw:slider'))));
+        expect(found, isNotNull, reason: 'у «Снять» нет узла ползунка');
+        return found!.getSemanticsData().value;
+      }
+
       expect(said(), '0 ${Phrases.coinWord(0)}');
       for (int i = 0; i < 3; i++) {
         await _tap(tester, 'withdraw:plus');

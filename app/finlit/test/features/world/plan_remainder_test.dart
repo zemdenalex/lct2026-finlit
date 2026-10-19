@@ -76,7 +76,7 @@ void main() {
 
         await type(tester, 'need', 700);
         expect(pool(tester), lessThan(start),
-            reason: 'после «Нужное» 700 — остаток уменьшился');
+            reason: 'после «Нужно» 700 — остаток уменьшился');
 
         // Больше остатка — обрезается до остатка.
         await type(tester, 'want', 100000);

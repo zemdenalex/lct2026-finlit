@@ -67,7 +67,8 @@ class CashierContent {
   final String feedbackRight;
 
   /// Неверная сдача, пока ошибок подряд меньше [diffHintFrom]: только
-  /// «посчитай ещё раз», без «на сколько» (NAS-3 В, Настя 18.10).
+  /// «посчитай ещё раз», без «на сколько». В сборке не показывается:
+  /// `diff_hint_from: 1` (NAS-3 A, Настя 19.10: недостача после любой ошибки).
   final String feedbackRetry;
 
   /// `{diff}` — на сколько ошибся; с [diffHintFrom]-й ошибки подряд.
@@ -128,7 +129,7 @@ class _CashierGameState extends State<CashierGame> {
   int _diff = 0;
   bool _missedThis = false;
 
-  /// Неверных сдач подряд у этого покупателя (NAS-3 В).
+  /// Неверных сдач подряд у этого покупателя (порог — `diffHintFrom`).
   int _misses = 0;
   int _firstTry = 0;
 
@@ -184,7 +185,7 @@ class _CashierGameState extends State<CashierGame> {
   /// Отзыв на «Отдать сдачу». Расчёт — счётом вверх от цены: верно —
   /// «цена + сдача = купюра»; с [CashierContent.diffHintFrom]-й ошибки
   /// подряд — «на сколько» и та же строка с суммой ребёнка; до неё — только
-  /// «посчитай ещё раз», без расчёта и разницы (NAS-3 В).
+  /// «посчитай ещё раз», без расчёта и разницы. Порог в сборке 1 (NAS-3 A).
   String _feedback(CashierPurchase p) {
     final CashierContent c = widget.content;
     final _Verdict v = _verdict!;

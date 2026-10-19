@@ -158,30 +158,24 @@ void main() {
       expect(cashierHelp, contains('от цены'));
     });
 
-    // NAS-2 А + NAS-3 В. Уронит: после первой ошибки снова видно, сколько не
-    // хватает, или расчёт с готовым ответом («10 − 9 = 1»).
+    // NAS-2 А + NAS-3 A (Настя 19.10, «Оставить»). Уронит: после первой
+    // ошибки снова только «посчитай ещё раз» без недостачи (её В от 18.10),
+    // или расчёт с готовым ответом вычитанием («10 − 9 = 1»).
     testWidgets(
-        'NAS-3: первая ошибка — только «посчитай ещё раз», недостача со '
-        'второй; верный ответ — «цена + сдача = купюра»',
+        'NAS-3: уже первая ошибка показывает, на сколько; счёт вверх с '
+        'суммой ребёнка; верный ответ — «цена + сдача = купюра»',
         (WidgetTester tester) async {
       await _host(tester, CashierGame(content: c, onDone: (double _) {}));
       final int wrong = c.coins.firstWhere((int x) => x > p.change);
       await _tap(tester, 'cashier:coin:$wrong');
       await _tap(tester, 'cashier:give');
       final String first = _cashierFeedback(tester);
-      expect(first, isNot(contains('${wrong - p.change}')),
-          reason: 'первая ошибка: без «на сколько»');
-      expect(first, isNot(contains('${p.change}')),
-          reason: 'первая ошибка: без готовой сдачи');
+      expect(first, contains('лишнее: ${wrong - p.change}'),
+          reason: 'первая ошибка: видно, на сколько');
+      expect(first,
+          contains('${p.price} + $wrong = ${p.price + wrong}, а покупатель'),
+          reason: 'счёт вверх с суммой ребёнка, не готовая сдача');
       expect(first, isNot(contains('−')));
-
-      // Вторая ошибка подряд (другая сумма) — теперь видно, на сколько.
-      final int wrong2 =
-          c.coins.lastWhere((int x) => x > p.change && x != wrong);
-      await _tap(tester, 'cashier:undo');
-      await _tap(tester, 'cashier:coin:$wrong2');
-      await _tap(tester, 'cashier:give');
-      expect(_cashierFeedback(tester), contains('${wrong2 - p.change}'));
 
       await _tap(tester, 'cashier:undo');
       await _tap(tester, 'cashier:coin:${p.change}');
@@ -190,23 +184,6 @@ void main() {
       expect(right, contains('${p.price} + ${p.change} = ${p.paidWith}'));
       expect(right, isNot(contains('−')));
     });
-  });
-
-  // NAS-3 В. Уронит: повторное «Отдать сдачу» с той же суммой считается
-  // второй ошибкой — разница открывается без пересчёта, одним лишним нажатием.
-  testWidgets(
-      'NAS-3: та же неверная сумма дважды — по-прежнему только '
-      '«посчитай ещё раз»', (WidgetTester tester) async {
-    final CashierContent c = contentJobGames.cashier;
-    await _host(tester, CashierGame(content: c, onDone: (double _) {}));
-    final int wrong =
-        c.coins.firstWhere((int x) => x > c.purchasesFor(0).first.change);
-    await _tap(tester, 'cashier:coin:$wrong');
-    for (int k = 0; k < 3; k++) {
-      await _tap(tester, 'cashier:give');
-      expect(_cashierFeedback(tester), c.feedbackRetry,
-          reason: 'нажатие ${k + 1}');
-    }
   });
 
   // NAS-4 А. Уронит: первой на доске снова финансовая работа с арифметикой.

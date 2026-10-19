@@ -35,7 +35,7 @@ void main() {
     ('Уют и декор', 1),
     ('Мебель', 3),
   ]) {
-    testWidgets('$tab, 360×800: «можно потратить 20», 740 — в «Нужном»',
+    testWidgets('$tab, 360×800: «можно потратить 20», 740 — в части «Нужно»',
         (WidgetTester tester) async {
       final WorldGame w = planned();
       final ResourceSnapshot s = w.snapshot;
@@ -49,7 +49,7 @@ void main() {
       expect(can, findsOneWidget);
       final Finder rest = find.textContaining('740');
       expect(rest, findsOneWidget, reason: 'объяснение, где остальные');
-      expect(tester.widget<Text>(rest).data, contains('«Нужном»'));
+      expect(tester.widget<Text>(rest).data, contains('в части «Нужно»'));
       // Видно сразу, до первой карточки, без прокрутки.
       expect(tester.getRect(rest).bottom, lessThan(800));
       expect(tester.getRect(can).top, greaterThan(0));

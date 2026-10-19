@@ -51,14 +51,13 @@ String blockText(BlockReason b) =>
     b.nextStep == null ? b.text : '${b.text} ${b.nextStep}';
 
 /// DEN-36 A: что настроение **сейчас** делает с этой сменой — одной строкой
-/// («Настроение 25 сейчас: плата −15 % (−21 монетка), сил уйдёт на 1
-/// больше»). Числа — из [MoodPayNow] мира, экран их не считает.
+/// («Настроение 25 сейчас: плата −21 монетка, сил уйдёт на 1 больше»; без
+/// процентов — Т6 А, Настя 19.10). Числа — из [MoodPayNow] мира.
 String moodNowText(MoodPayNow m) {
   final int c = m.payCoins;
   final String pay = m.payPercent == 0 || c == 0
       ? 'плата обычная'
-      : 'плата ${m.payPercent > 0 ? '+' : '−'}${m.payPercent.abs()} % '
-          '(${c > 0 ? '+' : '−'}${c.abs()} ${Phrases.coinWord(c.abs())})';
+      : 'плата ${c > 0 ? '+' : '−'}${c.abs()} ${Phrases.coinWord(c.abs())}';
   final double e = m.energyDelta;
   final String energy = e == 0
       ? 'силы как обычно'

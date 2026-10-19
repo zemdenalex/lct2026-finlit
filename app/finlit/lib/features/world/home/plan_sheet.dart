@@ -109,7 +109,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                       style: AppType.title(21, color: WorldColors.text)),
                   const SizedBox(height: Gap.xs),
                   Text('Счёт недели — $bill (${billPartsText(parts)}): он '
-                      'его оплатит «Нужное» в конце недели.'),
+                      'его оплатит «Нужно» в конце недели.'),
                   const SizedBox(height: Gap.xs),
                   PlanPool(
                     amount: total,
@@ -146,7 +146,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                     ),
                   ),
                   const SizedBox(height: Gap.xs),
-                  row('need', Pic.basket, 'Нужное', WorldColors.needs, need,
+                  row('need', Pic.basket, 'Нужно', WorldColors.needs, need,
                       (int v) => need = v),
                   row('want', Pic.heart, 'Хочу', WorldColors.wants, want,
                       (int v) => want = v),
@@ -155,13 +155,13 @@ class _PlanSheetState extends State<_PlanSheet> {
                   const SizedBox(height: Gap.xs),
                   Text(
                     rest > 0
-                        ? 'Не разложено: $rest — останется свободными монетами.'
+                        ? 'Не разложено: $rest — уйдёт в заработок.'
                         : planAllSpentLine,
                     key: const ValueKey<String>('plan:rest'),
                     style: const TextStyle(color: WorldColors.textSoft),
                   ),
                   if (need < bill)
-                    PicText('⚠️ «Нужное» меньше счёта на ${bill - need}.',
+                    PicText('⚠️ «Нужно» меньше счёта на ${bill - need}.',
                         style: const TextStyle(color: WorldColors.wants)),
                   if (refusal != null)
                     Text(refusal!,
@@ -236,7 +236,7 @@ class _EnvelopeRow extends StatelessWidget {
               key: ValueKey<String>('sheet:minus:$id'),
               outlined: false,
               icon: Icons.remove_circle_outline,
-              label: '$name меньше',
+              label: '$name: меньше',
               value: value,
               max: max,
               step: step,
@@ -265,7 +265,7 @@ class _EnvelopeRow extends StatelessWidget {
               key: ValueKey<String>('sheet:plus:$id'),
               outlined: false,
               icon: Icons.add_circle_outline,
-              label: '$name больше',
+              label: '$name: больше',
               value: value,
               max: max,
               step: step,

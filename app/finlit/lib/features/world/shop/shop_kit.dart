@@ -135,7 +135,7 @@ String billPartsText(WeekBillParts p) => <String>[
 enum PayFrom { need, want, goal }
 
 (IconData, String, Color) payFromLook(PayFrom p) => switch (p) {
-      PayFrom.need => (Icons.receipt_long_rounded, 'Нужное', WorldColors.needs),
+      PayFrom.need => (Icons.receipt_long_rounded, 'Нужно', WorldColors.needs),
       PayFrom.want => (Icons.favorite_rounded, 'Хочу', WorldColors.wants),
       PayFrom.goal => (Icons.savings_rounded, 'Копилка', WorldColors.goal),
     };

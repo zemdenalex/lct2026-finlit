@@ -102,7 +102,7 @@ class HudStrip extends StatelessWidget {
                         icon: _icon('hud_coin', Pic.coin, WorldColors.gold),
                         value: '${s.available}',
                         word: 'монеты',
-                        semantic: 'Монет доступно: ${s.available}',
+                        semantic: 'Монет можно тратить: ${s.available}',
                         onTap: () =>
                             WorldHud.hintCoins(context, coins: s.available),
                       ),

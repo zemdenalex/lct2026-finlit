@@ -1275,7 +1275,7 @@ class FakeWorld implements World {
         _FakeChoice(
             'cheap_one',
             'Купить простой рюкзак',
-            '{nick}, новый рюкзак есть, и недорого. Минус из части «Нужное» — значит, '
+            '{nick}, новый рюкзак есть, и недорого. Минус из части «Нужно» — значит, '
                 'план немного поменялся.',
             billX: 0.4),
         _FakeChoice('good_from_savings', 'Купить хороший из копилки',
@@ -1304,7 +1304,7 @@ class FakeWorld implements World {
                 'поутихнет, а вещь останется.',
             buy: 'cloth_hoodie',
             discount: 0.5,
-            nextStep: 'Если на обязательное станет не хватать, выручит смена.'),
+            nextStep: 'Если на нужное не хватит, поможет смена.'),
         _FakeChoice(
             'put_on_list',
             'Добавить в список «хочу потом»',
@@ -1550,11 +1550,12 @@ class FakeWorld implements World {
       ?..events.add('Урок: ${l.title}')
       ..saved += m.toGoal
       ..wantSpent += m.fromFree + m.fromWant;
-    _write(WorldLedgerKind.lessonChoice, 'Урок: ${l.title} — ${c.label}');
+    _write(WorldLedgerKind.lessonChoice,
+        'Урок: ${l.title} — ${lessonText(c.label, m, pay: _lessonPay)}');
     return WorldResult(
       ok: true,
       reasonCode: 'lesson.choice',
-      reason: lessonReason(l, c),
+      reason: lessonReason(l, c, m, pay: _lessonPay),
       nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
       coins: _need + _want + _free + _unallocated - coinsBefore,
       goal: m.toGoal,
@@ -1670,7 +1671,7 @@ class FakeWorld implements World {
           : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
               'сделанную смену.$tail',
       nextStep: _activeGoalId == null
-          ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
+          ? 'Выбери цель в копилке — и сможешь откладывать монеты'
           : 'Сколько отложить на цель?',
       coins: pay,
       energy: -spent,

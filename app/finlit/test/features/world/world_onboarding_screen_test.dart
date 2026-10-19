@@ -395,7 +395,7 @@ void main() {
           find.descendant(
               of: find.byType(AlertDialog),
               matching:
-                  find.textContaining('Счета недели — $bill, а в «Нужном»')),
+                  find.textContaining('Счета недели — $bill, а в части «Нужно»')),
           findsOneWidget);
       // Правило формулировок 1А: части бюджета — «Нужное», «Хочу», «Копилка»
       // обычными буквами (капс озвучка читает по буквам).
@@ -460,7 +460,7 @@ void main() {
           world: kind.make());
       await _register(tester, customise: false);
       await _talkToPlan(tester);
-      await _fillNeeds(tester); // всё в «Нужное», в копилку ничего
+      await _fillNeeds(tester); // всё в «Нужно», в копилку ничего
       await _confirmPlan(tester);
       final Finder none = find.byKey(const ValueKey<String>('goal:eta:none'));
       expect(none, findsOneWidget);

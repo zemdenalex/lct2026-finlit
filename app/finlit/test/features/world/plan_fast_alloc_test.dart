@@ -114,7 +114,7 @@ int _sheet(WidgetTester tester, String name) {
 }
 
 (int, int, int) _sheetPlan(WidgetTester tester) => (
-      _sheet(tester, 'Нужное'),
+      _sheet(tester, 'Нужно'),
       _sheet(tester, 'Хочу'),
       _sheet(tester, 'Копилка'),
     );
@@ -235,7 +235,7 @@ void main() {
       await tester.tap(_ok);
       await tester.pumpAndSettle();
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Копилка больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Копилка: больше')));
       await tester.pump(const Duration(milliseconds: 1150));
       expect(_sheet(tester, 'Копилка'), 70, reason: '7 шагов по 10');
       await tester.pump(const Duration(milliseconds: 300));
@@ -253,7 +253,7 @@ void main() {
         (WidgetTester tester) async {
       await _openSheet(tester, dayWorldKind);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(milliseconds: 600));
       expect(_sheet(tester, 'Хочу'), 20, reason: 'шаги на 0,4 и 0,52 с');
       await g.up();
@@ -265,7 +265,7 @@ void main() {
         (WidgetTester tester) async {
       await _openSheet(tester, dayWorldKind);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(milliseconds: 600));
       await g.moveBy(const Offset(-120, 0));
       await tester.pump(const Duration(seconds: 2));
@@ -283,7 +283,7 @@ void main() {
       final int goal = _sheet(tester, 'Копилка');
       expect(goal, greaterThan(0));
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Копилка меньше')));
+          .startGesture(tester.getCenter(find.byTooltip('Копилка: меньше')));
       await tester.pump(const Duration(seconds: 4));
       expect(_sheet(tester, 'Копилка'), 0);
       await g.up();
@@ -297,7 +297,7 @@ void main() {
       await tester.pump();
       final (int, int, int) before = _sheetPlan(tester);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(seconds: 3));
       await g.up();
       await tester.pump();
@@ -345,7 +345,7 @@ void main() {
       await tester.tap(_ok);
       await tester.pumpAndSettle();
       expect(_sheet(tester, 'Хочу'), 5);
-      await tester.tap(find.byTooltip('Хочу меньше'));
+      await tester.tap(find.byTooltip('Хочу: меньше'));
       await tester.pump();
       expect(_sheet(tester, 'Хочу'), 0, reason: '5 − 10 → 0, а не погашено');
     });
@@ -390,7 +390,7 @@ void main() {
       await tester.tap(_advice);
       await tester.pump();
       expect(
-          _sheet(tester, 'Нужное') +
+          _sheet(tester, 'Нужно') +
               _sheet(tester, 'Хочу') +
               _sheet(tester, 'Копилка'),
           w.snapshot.unallocated);
@@ -410,17 +410,17 @@ void main() {
   });
 
   group('TalkBack', () {
-    testWidgets('метки «Нужное: меньше/больше» на месте; касание — один шаг',
+    testWidgets('метки «Нужно: меньше/больше» на месте; касание — один шаг',
         (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await _toPlanScene(tester, worldKinds.first);
-      for (final String l in <String>['Нужное: меньше', 'Нужное: больше']) {
+      for (final String l in <String>['Нужно: меньше', 'Нужно: больше']) {
         expect(find.byTooltip(l), findsOneWidget, reason: l);
       }
       // TalkBack: у «+» действие «касание», двойное касание — один шаг.
       final FinderBase<SemanticsNode> plus = find.semantics.byPredicate(
           (SemanticsNode n) =>
-              n.getSemanticsData().tooltip == 'Нужное: больше' &&
+              n.getSemanticsData().tooltip == 'Нужно: больше' &&
               n.getSemanticsData().hasAction(SemanticsAction.tap));
       expect(plus, findsOne);
       tester.semantics.tap(plus);
@@ -459,7 +459,7 @@ void main() {
       expect(adv(460, 125), (need: 130, want: 90, goal: 240));
       expect(adv(460, 460), (need: 460, want: 0, goal: 0));
       expect(adv(460, 600), (need: 460, want: 0, goal: 0),
-          reason: 'счета больше, чем пришло: всё в «Нужное»');
+          reason: 'счета больше, чем пришло: всё в «Нужно»');
       expect(adv(465, 0), (need: 0, want: 130, goal: 335),
           reason: 'нечётный остаток уходит в копилку, ничего не теряется');
     });

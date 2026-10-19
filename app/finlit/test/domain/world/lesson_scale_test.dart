@@ -27,8 +27,12 @@ WorldGame _afterShift(WorldConfig c, String job) {
 void main() {
   for (final (String name, WorldConfig c, int spend, String situation)
       in <(String, WorldConfig, int, String)>[
-    ('дни, профиль mid: 150 × 0,45 = 67,5 → 70', contentDayConfig, 70,
-        '70 монет вместо 90'),
+    (
+      'дни, профиль mid: 150 × 0,45 = 67,5 → 70',
+      contentDayConfig,
+      70,
+      '70 монет вместо 90'
+    ),
     ('«неделя»: как написано, 150', contentConfig, 150, '150 монет вместо 200'),
   ]) {
     test(name, () {
@@ -45,7 +49,10 @@ void main() {
   }
 
   test('плейсхолдер {coins:…} не доходит до текстов уроков', () {
-    for (final WorldConfig c in <WorldConfig>[contentConfig, contentDayConfig]) {
+    for (final WorldConfig c in <WorldConfig>[
+      contentConfig,
+      contentDayConfig
+    ]) {
       for (final WorldLesson l in c.lessons) {
         final List<String> texts = <String>[
           l.title,
@@ -58,9 +65,11 @@ void main() {
         ];
         for (final String t in texts) {
           // `{name}` — имя героя, его подставляет урок для экрана (BG-01,
-          // hero_name_texts_test.dart).
-          expect(t.replaceAll('{name}', ''), isNot(contains('{')),
-              reason: '${l.jobId}: $t');
+          // hero_name_texts_test.dart); `{goal}`, `{need}`, `{pay}` — монеты
+          // доли, их подставляет `lessonText` (NAS-5 A, lessons_test.dart).
+          final String rest = <String>['{name}', '{goal}', '{need}', '{pay}']
+              .fold(t, (String s, String p) => s.replaceAll(p, ''));
+          expect(rest, isNot(contains('{')), reason: '${l.jobId}: $t');
         }
       }
     }

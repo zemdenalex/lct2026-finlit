@@ -2120,7 +2120,7 @@ class WorldGame implements World {
           : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
               'сделанную смену.$tail',
       nextStep: _state.activeGoalId == null
-          ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
+          ? 'Выбери цель в копилке — и сможешь откладывать монеты'
           : 'Сколько отложить на цель?',
       coins: pay,
       energy: -spent,
@@ -2205,7 +2205,7 @@ class WorldGame implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'lesson.choice',
-      reason: lessonReason(l, c),
+      reason: lessonReason(l, c, m, pay: _state.lessonPay),
       nextStep: 'Новое слово в Словарике: ${l.wordTerm}',
       coins: after.available - before.available,
       goal: after.goal - before.goal,

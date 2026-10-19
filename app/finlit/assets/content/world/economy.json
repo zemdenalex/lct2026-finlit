@@ -81,7 +81,7 @@
     {"id": "three_goals", "title": "Три цели", "topic": "money", "hint": "Купи три цели из копилки", "metric": "goals_bought", "target": 3},
     {"id": "week_no_family", "title": "Неделя без нехватки", "topic": "money", "hint": "Оплати счета недели без помощи семьи", "metric": "weeks_no_family_help", "target": 1},
     {"id": "streak_no_family_3", "title": "Без долга", "topic": "money", "hint": "Три недели подряд без помощи семьи", "metric": "no_family_streak", "target": 3},
-    {"id": "piggy_1000", "title": "Копилка 1000", "topic": "money", "hint": "Накопи 1000 в копилке", "metric": "goal_saved_max", "target": 1000},
+    {"id": "piggy_1000", "title": "1000 монет в копилке", "topic": "money", "hint": "Накопи 1000 в копилке", "metric": "goal_saved_max", "target": 1000},
     {"id": "first_lesson", "title": "Первый урок", "topic": "knowledge", "hint": "Пройди урок после смены", "metric": "lessons_done", "target": 1},
     {"id": "lessons_5", "title": "Знаток", "topic": "knowledge", "hint": "Пройди пять уроков после смен", "metric": "lessons_done", "target": 5},
     {"id": "own_pet", "title": "Свой питомец", "topic": "finni", "hint": "Заведи питомца", "metric": "pets_owned", "target": 1},

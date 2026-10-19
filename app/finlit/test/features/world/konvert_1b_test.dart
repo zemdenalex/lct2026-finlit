@@ -23,7 +23,7 @@ void main() {
         .firstWhere((OnboardingScene s) => s.id == 'envelopes');
     expect(sc.showEnvelopes, isTrue);
     expect(
-        sc.lines.single, contains('Три конверта: «Нужное», «Хочу», «Копилка»'));
+        sc.lines.single, contains('Три конверта: «Нужно», «Хочу», «Копилка»'));
   });
 
   test('«конверт» в детских строках — только в сценке envelopes', () {
@@ -31,19 +31,8 @@ void main() {
     for (final File f in lint.childDartFiles()) {
       for (final (int line, String s)
           in lint.dartStrings(f.readAsStringSync())) {
-        // Экраны банка (ТЗ Насти 18.10, экраны 10–11) — тексты дословно и
-        // позже её ответа Т1 Б: «конверты» там по её ТЗ, за флагом bank.transfer.
-        if (f.path.endsWith('bank${Platform.pathSeparator}transfer_screen.dart')) {
-          continue;
-        }
-        // Три тела отказов и итога перевода в contract.dart — те же тексты ТЗ
-        // (экран 11), дословно.
-        if (f.path.endsWith('contract.dart') &&
-            (s.contains('В этом конверте не хватает') ||
-                s.contains('Выбери другой конверт') ||
-                s.contains('из конверта'))) {
-          continue;
-        }
+        // Экраны банка (ТЗ Насти 18.10, экраны 10–11) больше не исключение:
+        // тексты переписаны по Т1 Б («часть»), решение pm 19.10.
         if (RegExp('[Кк]онверт').hasMatch(s)) where.add('${f.path}:$line');
       }
     }
