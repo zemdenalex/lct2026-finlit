@@ -62,16 +62,19 @@ void main() {
             o.jobId,
       ];
       expect(shown, isNotEmpty);
-      final Map<String, String> texts = <String, String>{
-        for (final String id in shown) id: picText(tester, 'jobs:exp:$id'),
-      };
       expect(find.bySemanticsLabel(RegExp('опыт.*(%|процент)')), findsNothing,
           reason: 'вслух — тоже без процентов');
       h.dispose();
       int checked = 0;
       for (final String id in shown) {
         if (a.canDo(WorldAction.job, id: id) != null) continue;
-        final String t = texts[id]!;
+        // Строка — заново перед сменой: прошлая смена сдвинула настроение,
+        // а с ним оплату (mood_pay_live).
+        await pumpWorldScreen(tester, const JobBoardScreen(),
+            world: a, size: size, textScale: 1.3);
+        final Finder line = find.byKey(ValueKey<String>('jobs:exp:$id'));
+        if (line.evaluate().isEmpty) continue;
+        final String t = picText(tester, 'jobs:exp:$id');
         expect(t, isNot(matches(percent)), reason: '$id: $t');
         expect(t, matches(xpWords), reason: '$id: $t');
         final int coins = creditedXpCoins(a, b, id);
