@@ -352,9 +352,8 @@ class _GoalPanel extends StatelessWidget {
               key: const ValueKey<String>('piggy:numbers'), style: kitText),
           const SizedBox(height: Gap.xs),
           Semantics(
-            // DEN-37 C: проценты с монетами в скобках.
-            label: 'Накоплено '
-                '${Phrases.percentWithCoins(s.goal, g.price, spoken: true)}',
+            // Т6 А (Настя 19.10): доля монетами, без процентов.
+            label: 'Накоплено ${Phrases.partOf(s.goal, g.price)}',
             excludeSemantics: true,
             child: Row(
               children: <Widget>[
@@ -370,10 +369,9 @@ class _GoalPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Gap.sm),
-                // Длиннее, чем было «64 %»: при узкой карточке и шрифте 1,3
-                // переносится, а не вылезает.
+                // При узкой карточке и шрифте 1,3 переносится, а не вылезает.
                 Flexible(
-                  child: Text(Phrases.percentWithCoins(s.goal, g.price),
+                  child: Text(Phrases.partOf(s.goal, g.price),
                       key: const ValueKey<String>('piggy:percent'),
                       textAlign: TextAlign.end,
                       style: kitText),

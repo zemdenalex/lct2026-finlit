@@ -8,7 +8,7 @@ import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:finlit/features/world/pic_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SemanticsFlag, SemanticsNode;
+import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -93,10 +93,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    // DEN-37 C (Денис 18.10): прогресс цели — процентом с монетами в
-    // скобках, у полосы и для TalkBack. Ловит: только монеты (вариант B) или
-    // только процент.
-    testWidgets('копилка: накоплено — «64 % (640 из 1000)»',
+    // Т6 А (Настя 19.10, решение pm): прогресс цели — монетами «640 из
+    // 1000», у полосы и для TalkBack, без процентов. Ловит: процент вернулся.
+    testWidgets('копилка: накоплено — «640 из 1000», без процентов',
         (WidgetTester tester) async {
       final SemanticsHandle sem = tester.ensureSemantics();
       final World w = _savedWorld(kind);
@@ -104,15 +103,12 @@ void main() {
       await _pump(tester, const PiggyScreen(), w);
       final int price = w.catalogItem('pet_fish')!.price;
       final int goal = w.snapshot.goal;
-      final int pct = (goal * 100 / price).round();
       expect(
           tester
               .widget<Text>(find.byKey(const ValueKey<String>('piggy:percent')))
               .data,
-          '$pct % ($goal из $price)');
-      expect(
-          find.bySemanticsLabel(RegExp(
-              'Накоплено $pct ${Phrases.percentWord(pct)} \\($goal из $price\\)')),
+          '$goal из $price');
+      expect(find.bySemanticsLabel(RegExp('Накоплено $goal из $price')),
           findsWidgets);
       sem.dispose();
     });
@@ -389,7 +385,7 @@ void main() {
       String said() {
         SemanticsNode? found;
         bool visit(SemanticsNode n) {
-          if (n.getSemanticsData().hasFlag(SemanticsFlag.isSlider)) {
+          if (n.getSemanticsData().flagsCollection.isSlider) {
             found = n;
             return false;
           }

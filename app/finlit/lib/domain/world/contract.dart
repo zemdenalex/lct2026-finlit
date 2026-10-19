@@ -703,11 +703,22 @@ class ShiftChoice {
 /// Половина — от нуля, как `num.round()` и `dround` симулятора.
 int roundTens(num x) => (x / 10).round() * 10;
 
-/// Доля без суммы (DEN-37 C, Денис 18.10: проценты с монетами в скобках):
-/// «10 % (10 из каждых 100)». `acc` и `gen` совпадают — оставлены, чтобы
-/// фразы «на …» и «не меньше …» читались как раньше.
+/// Доля без суммы — словами (правило Насти Т6 А, 19.10: «всё дешевле на
+/// пятую часть»): `acc` — «на десятую часть», `gen` — «не меньше десятой
+/// части». Доля, у которой нет простого слова, — монетами: «10 из каждых
+/// 100» (без знака %).
 ({String acc, String gen}) shareWords(int percent) {
-  final String s = '$percent % ($percent из каждых 100)';
+  const Map<int, ({String acc, String gen})> words =
+      <int, ({String acc, String gen})>{
+    50: (acc: 'половину', gen: 'половины'),
+    25: (acc: 'четверть', gen: 'четверти'),
+    20: (acc: 'пятую часть', gen: 'пятой части'),
+    10: (acc: 'десятую часть', gen: 'десятой части'),
+    5: (acc: 'двадцатую часть', gen: 'двадцатой части'),
+  };
+  final ({String acc, String gen})? w = words[percent];
+  if (w != null) return w;
+  final String s = '$percent из каждых 100';
   return (acc: s, gen: s);
 }
 

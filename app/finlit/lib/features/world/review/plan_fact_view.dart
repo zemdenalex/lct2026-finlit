@@ -167,9 +167,9 @@ String? foodTakeaway(WeekPlanFact w) {
       ? 'Еда: ${w.food} из плана «Нужно» ${w.need.planned}'
       : 'Еда: ${w.food}';
   if (w.treats <= 0) return '$head — без лишнего на вкусное.';
-  // DEN-37 C: доля — процентом с монетами в скобках.
+  // Т6 А (Настя 19.10): доля монетами, без процентов.
   return '$head. Вкусное без пользы (пицца, бургер) съело '
-      '${Phrases.percentWithCoins(w.treats, w.food)} — на полезное и '
+      '${Phrases.partOf(w.treats, w.food)} — на полезное и '
       'простое ушло бы меньше.';
 }
 
