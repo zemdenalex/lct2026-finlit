@@ -492,7 +492,7 @@ void main() {
               find.byKey(const ValueKey<String>('job:result:happiness'));
           await tester.ensureVisible(row);
           expect(tester.widget<Text>(row).data, d > 0 ? '+$d' : '−${-d}');
-          expect(find.text('Настроение (с уроком)'), findsOneWidget);
+          expect(find.text('Настроение (после урока)'), findsOneWidget);
         }
         expect(world.snapshot.free - free, offer.pay);
         final Finder toBoard =

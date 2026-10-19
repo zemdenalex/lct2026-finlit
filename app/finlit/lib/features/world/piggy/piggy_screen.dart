@@ -183,7 +183,7 @@ class _PiggyScreenState extends State<PiggyScreen> {
     final List<Widget> goals = <Widget>[
       const Text('На что копить', style: kitTitle),
       const SizedBox(height: Gap.xs),
-      const Text('Накопленное остаётся в копилке, если сменить цель.',
+      const Text('Монеты в копилке останутся, если выбрать другую цель.',
           style: kitSoft),
       for (final (WorldCatalogCategory sec, String name)
           in const <(WorldCatalogCategory, String)>[
@@ -405,7 +405,7 @@ class _GoalPanel extends StatelessWidget {
 String _etaLine(GoalEta e) {
   final int? weeks = e.weeks;
   if (weeks != null) {
-    return 'Если откладывать как сейчас (~${e.perWeek} в неделю) — '
+    return 'Если откладывать как сейчас (около ${e.perWeek} в неделю) — '
         'примерно $weeks ${Phrases.weekWord(weeks)}.';
   }
   return goalEtaGapText(e.reason!);

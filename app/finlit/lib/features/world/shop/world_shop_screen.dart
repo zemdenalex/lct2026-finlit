@@ -74,11 +74,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             : 'В части «Нужно» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
                 'заработка.',
         if (effectText(food) case final String fx) fx,
-        if (full) '⚡ почти полная — лишняя польза не сохранится.',
+        if (full) 'Силы почти полные: лишнего Финни не запасёт.',
         leftAfter > 0
             ? 'Потом на этой неделе можно поесть ещё $leftAfter '
                 '${Phrases.timesWord(leftAfter)}.'
-            : 'Это последний приём пищи на этой неделе.',
+            : 'Это последний раз поесть на этой неделе.',
       ],
       preview: BillPreview(now: now, after: after, when: 'сразу'),
       yes: 'Съесть',
@@ -634,7 +634,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                 'необязательно: перекус и вещи для комнаты',
               ),
               _itemsTab(w, catalogOf(w, WorldCatalogCategory.clothes),
-                  'необязательно: радость от обновки со временем угасает'),
+                  'необязательно: радость от новой вещи со временем проходит'),
               _itemsTab(w, decor.where(furniture).toList(),
                   'необязательно: купленный вид сразу встаёт в комнату'),
               _itemsTab(

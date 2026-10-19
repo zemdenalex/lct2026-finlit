@@ -463,7 +463,7 @@ class _ProgrammerGameState extends State<ProgrammerGame>
         Text(_task.goal, style: land ? gameText(context) : text.bodyMedium);
     final Widget device =
         _DeviceView(task: _task, frame: frame, cell: land ? 36 : 48);
-    final Widget programTitle = Text('Программа: ${_program.length} из $_slots',
+    final Widget programTitle = Text('Блоков: ${_program.length} из $_slots',
         style: text.titleSmall);
     final List<Widget> slots = <Widget>[
       for (int i = 0; i < _slots; i++)

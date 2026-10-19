@@ -701,7 +701,7 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
         if (mood != 0)
           _Row(
               icon: Pic.smile,
-              label: lessonMood != 0 ? 'Настроение (с уроком)' : 'Настроение',
+              label: lessonMood != 0 ? 'Настроение (после урока)' : 'Настроение',
               value: mood > 0 ? '+$mood' : '−${-mood}',
               valueKey: 'job:result:happiness',
               help: moodWhy == null

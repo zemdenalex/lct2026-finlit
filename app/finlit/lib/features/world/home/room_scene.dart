@@ -10,6 +10,7 @@ import '../../../core/art/sprite_anim.dart';
 import '../../../core/feel.dart';
 import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
+import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../finni_walker.dart';
@@ -464,7 +465,7 @@ List<Rect> fridgeSpots(List<Rect> shelves, int count, {int perShelf = 2}) {
 /// Подпись холодильника для TalkBack: сколько приёмов пищи осталось на
 /// неделю (после переделки еды на ветке правил 29.09 порция — приём пищи).
 String fridgeLabel(FridgeStock f) =>
-    'Холодильник, приёмов пищи осталось: ${f.portions}';
+    'В холодильнике еды на ${f.portions} ${Phrases.timesWord(f.portions)}';
 
 /// Прямоугольник предмета [id] в px фона — к нему подходит Финни в
 /// сценке. Копилка — зона в арте (город, Москва) или комод (деревня).

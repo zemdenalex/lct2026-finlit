@@ -34,8 +34,8 @@ abstract final class BankTexts {
   static const String title = 'Перевод монет';
   static const String subtitle = 'Из одной части в другую';
   static const String hello = 'Иногда планы меняются! Например, хочется '
-      'отложить больше монет на цель. В банке монеты можно переводить из '
-      'одной части в другую. Давай попробуем!';
+      'отложить больше на цель. В банке монеты можно переводить из части в '
+      'часть. Давай попробуем!';
   static const String from = 'Откуда';
   static const String to = 'Куда';
   static const String howMuch = 'Сколько монет перевести?';

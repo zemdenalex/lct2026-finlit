@@ -366,7 +366,7 @@ class _Empty extends StatelessWidget {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: Gap.sm),
               const Text(
-                  'События приходят, когда неделя идёт. Загляни в город: '
+                  'События случаются в течение недели. Загляни в город: '
                   'где «!» — там что-то ждёт.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16)),
@@ -407,7 +407,7 @@ class _Outcome extends StatelessWidget {
       happiness: result.happiness,
       weeklyBill: choice.preview.weeklyBill,
     );
-    return real.isEmpty ? 'числа не изменились.' : real.text;
+    return real.isEmpty ? 'ничего не изменилось.' : real.text;
   }
 
   @override

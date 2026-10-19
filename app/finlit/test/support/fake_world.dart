@@ -1304,7 +1304,7 @@ class FakeWorld implements World {
                 'поутихнет, а вещь останется.',
             buy: 'cloth_hoodie',
             discount: 0.5,
-            nextStep: 'Если на обязательное станет не хватать, выручит смена.'),
+            nextStep: 'Если на нужное не хватит, поможет смена.'),
         _FakeChoice(
             'put_on_list',
             'Добавить в список «хочу потом»',
@@ -1671,7 +1671,7 @@ class FakeWorld implements World {
           : '${o.title}: заплатили ${o.pay}. Опыт и бонус — за хорошо '
               'сделанную смену.$tail',
       nextStep: _activeGoalId == null
-          ? 'Выбери цель в Копилке — и сможешь откладывать с заработка'
+          ? 'Выбери цель в копилке — и сможешь откладывать монеты'
           : 'Сколько отложить на цель?',
       coins: pay,
       energy: -spent,

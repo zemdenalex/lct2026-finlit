@@ -21,7 +21,7 @@ class OnboardingKeeper {
     final String nick = raw.trim();
     if (nick.isEmpty) {
       return const WorldResult.refused(
-          'onboarding.nick_empty', 'Придумай ник — хотя бы одну букву.');
+          'onboarding.nick_empty', 'Придумай имя для игры — хотя бы одну букву.');
     }
     if (nick.length > OnboardingProgress.maxNameLength) {
       return const WorldResult.refused('onboarding.nick_long',
