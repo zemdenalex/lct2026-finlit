@@ -117,7 +117,7 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 | `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode ⟦ЗАМЕР:build⟧`, `versionName ⟦ЗАМЕР:version⟧`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
 `versionCode` выложенной сборки больше, чем у сданной 29.09 (1), поэтому она ставится обновлением поверх, без удаления
-(`tool/check_manifest.sh` требует `versionCode` ≥ 2). Основной вес APK — пиксель-арт высокого разрешения
+(`tool/check_manifest.sh` требует `versionCode` ≥ 3). Основной вес APK — пиксель-арт высокого разрешения
 (`assets/art/hires/`) и три архитектуры в одном файле: движок Flutter и код игры лежат в трёх копиях.
 
 **Контрольная сумма.** Рядом с APK в https://finni.archifex.space/eksperty/files/ лежит SHA-256 того же файла
