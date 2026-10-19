@@ -235,7 +235,7 @@ void main() {
       await tester.tap(_ok);
       await tester.pumpAndSettle();
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Копилка больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Копилка: больше')));
       await tester.pump(const Duration(milliseconds: 1150));
       expect(_sheet(tester, 'Копилка'), 70, reason: '7 шагов по 10');
       await tester.pump(const Duration(milliseconds: 300));
@@ -253,7 +253,7 @@ void main() {
         (WidgetTester tester) async {
       await _openSheet(tester, dayWorldKind);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(milliseconds: 600));
       expect(_sheet(tester, 'Хочу'), 20, reason: 'шаги на 0,4 и 0,52 с');
       await g.up();
@@ -265,7 +265,7 @@ void main() {
         (WidgetTester tester) async {
       await _openSheet(tester, dayWorldKind);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(milliseconds: 600));
       await g.moveBy(const Offset(-120, 0));
       await tester.pump(const Duration(seconds: 2));
@@ -283,7 +283,7 @@ void main() {
       final int goal = _sheet(tester, 'Копилка');
       expect(goal, greaterThan(0));
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Копилка меньше')));
+          .startGesture(tester.getCenter(find.byTooltip('Копилка: меньше')));
       await tester.pump(const Duration(seconds: 4));
       expect(_sheet(tester, 'Копилка'), 0);
       await g.up();
@@ -297,7 +297,7 @@ void main() {
       await tester.pump();
       final (int, int, int) before = _sheetPlan(tester);
       final TestGesture g = await tester
-          .startGesture(tester.getCenter(find.byTooltip('Хочу больше')));
+          .startGesture(tester.getCenter(find.byTooltip('Хочу: больше')));
       await tester.pump(const Duration(seconds: 3));
       await g.up();
       await tester.pump();
@@ -345,7 +345,7 @@ void main() {
       await tester.tap(_ok);
       await tester.pumpAndSettle();
       expect(_sheet(tester, 'Хочу'), 5);
-      await tester.tap(find.byTooltip('Хочу меньше'));
+      await tester.tap(find.byTooltip('Хочу: меньше'));
       await tester.pump();
       expect(_sheet(tester, 'Хочу'), 0, reason: '5 − 10 → 0, а не погашено');
     });
