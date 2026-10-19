@@ -125,7 +125,7 @@ app/finlit/
   test/                                    245 тестов на 4c26cc9 (242 зелёных в полном прогоне на 59280ff)
     domain/economy_walkthrough_test.dart   пять недель, четыре стратегии
     domain/period_rules_test.dart          асимметрия отклонения, накопление не грустит,
-                                           «Нужное закрыто» — только после покупки
+                                           «„Нужно“ закрыто» — только после покупки
     domain/task_variants_test.dart         недельные варианты: по кругу, только числа и тексты
     domain/finni_habits_test.dart          раскладка Финни по привычке ребёнка
     domain/unexpected_events_test.dart     непредвиденное каждые три недели, без двойного списания
