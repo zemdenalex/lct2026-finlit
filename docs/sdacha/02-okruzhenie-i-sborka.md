@@ -23,7 +23,7 @@
 | Пакет | `ru.lct2026.finlit` | там же |
 
 Проект также проходит `flutter analyze` и `flutter test` на Flutter 3.47.4: второй версией
-пользуется один из разработчиков. Сборка, которую получают эксперты, делается на 3.41.7.
+пользуется один из разработчиков. Версия Flutter выложенной сборки записана в разделе 4 (из отчёта гейта).
 
 🔴 **В пути к репозиторию не должно быть кириллицы.** Analysis server Flutter на таком пути
 падает с `FormatException … exited with code 255`, и про путь в сообщении ничего нет.
@@ -101,21 +101,24 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 Её добавляет `androidx.core` при targetSdk 33+. Уровень защиты у неё `signature`, у пользователя
 она не запрашивается (подробно — в [09-razresheniya-i-dannye.md](09-razresheniya-i-dannye.md)).
 
-**Замеры сборки.** Подпись и состав `aapt2 dump badging` проверены на release-APK с ключом команды; размер — последний
-замер размера (сборка на коммите `a3e0fe8`, подпись при замере отладочная — на размер она не влияет;
-МБ = 10⁶ байт):
+**Замеры выложенной сборки.** Числа ниже вписываются только из отчётов той сборки, которая выложена
+(`tools/release_gate.sh` → `release-gate.txt`, `tools/stage_release.sh` → `finni.apk.sha256`), скриптом
+`tools/fill_release_facts.py`; руками их не набирают. Сборки не воспроизводятся побайтно, поэтому SHA-256 и размер
+относятся ровно к выложенному файлу. МБ = 10⁶ байт.
 
 | Параметр | Значение |
 |---|---|
-| Размер universal `app-release.apk` (последний замер) | **89,3 МБ** |
-| Размер split-per-abi: arm64-v8a / armeabi-v7a / x86_64 (последний замер) | 52,4 / 50,0 / 53,8 МБ |
-| Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`) |
-| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 1`, `versionName 0.1.0`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
+| Коммит сборки (строка «Сборка …» в «Настройках», файл `finni.apk.build`) | `⟦ЗАМЕР:commit⟧` (`⟦ЗАМЕР:commit_full⟧`) |
+| Версия · номер сборки (`version:` в `pubspec.yaml` = `versionName` · `versionCode`) | `⟦ЗАМЕР:version⟧` · `⟦ЗАМЕР:build⟧` |
+| Flutter, на котором прошёл гейт (`flutter analyze` + полный `flutter test`) | ⟦ЗАМЕР:flutter⟧, ⟦ЗАМЕР:date⟧ |
+| Размер universal APK (`finni.apk`) | **⟦ЗАМЕР:apk_universal_size⟧** (⟦ЗАМЕР:apk_universal_bytes⟧ байт) |
+| SHA-256 `finni.apk` | `⟦ЗАМЕР:apk_sha256⟧` |
+| Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`); `tool/check_manifest.sh` сверяет SHA-256 сертификата |
+| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode ⟦ЗАМЕР:build⟧`, `versionName ⟦ЗАМЕР:version⟧`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
-Размер выложенной сборки может отличаться от замера: после него в приложение добавлены скины мебели (сейчас в
-`economy.json → decor.items` 125 предметов) и код комнаты на сетке (по умолчанию выключена). Основной вес — пиксель-арт высокого разрешения
-(`assets/art/hires/`, PNG) и три архитектуры в одном файле: движок Flutter и код игры лежат в трёх копиях.
-SHA-256 выложенного файла лежит рядом с ним, в `finni.apk.sha256`.
+`versionCode` выложенной сборки больше, чем у сданной 29.09 (1), поэтому она ставится обновлением поверх, без удаления
+(`tool/check_manifest.sh` требует `versionCode` ≥ 2). Основной вес APK — пиксель-арт высокого разрешения
+(`assets/art/hires/`) и три архитектуры в одном файле: движок Flutter и код игры лежат в трёх копиях.
 
 **Контрольная сумма.** Рядом с APK в https://finni.archifex.space/eksperty/files/ лежит SHA-256 того же файла
 (`finni.apk.sha256`), чтобы эксперт сверил скачанное: `sha256sum app-release.apk`
@@ -128,7 +131,7 @@ SHA-256 выложенного файла лежит рядом с ним, в `f
 | AAB: «failed to strip debug symbols from native libraries» | Нет `cmdline-tools` в Android SDK: AAB проверяется утилитой `apkanalyzer` | SDK Manager → Android SDK Command-line Tools (latest). CI проверяет это отдельным шагом |
 | Сборка падает на старом `GeneratedPluginRegistrant.java` | Сгенерированный файл остался от прошлой версии плагинов | Удалить его перед сборкой (шаг в разделе 3) |
 | Сборка успешна, а подпись `Android Debug` | Нет `key.properties` | Раздел 2 |
-| Google Play Защита блокирует установку (проверено на реальном телефоне) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
+| Google Play Защита блокирует установку (так было на телефоне участника команды 28.09) | APK не из магазина, ключ команды Google не знаком | «Подробнее» → «Всё равно установить»; порядок — [01-readme.md](01-readme.md#установка-apk-на-телефон) |
 | `flutter analyze` падает с `FormatException` | Кириллица в пути | Перенести репозиторий |
 
 ## 6. Минификация — не обфускация
