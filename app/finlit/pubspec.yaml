@@ -65,6 +65,7 @@ flutter:
     - assets/art/hires/gen/hud/
     - assets/art/hires/gen/items/
     - assets/art/hires/gen/room/
+    - assets/art/roomlab_b/
     # Контент нового мира (копия content/*.json из корня репозитория). Папки в
     # assets не рекурсивны, поэтому world/ указана отдельно. Копию сверяет
     # test/world_content_test.dart.
