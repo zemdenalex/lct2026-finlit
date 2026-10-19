@@ -109,7 +109,7 @@ void main() {
         expect(e.args, containsPair('to', to.name));
         expect(e.args, containsPair('amount', n));
         expect(r.reason,
-            'Готово! Ты перевёл $n монет из конверта „${from.title}“ в „${to.title}“');
+            'Готово! Мы перевели $n монет из части «${from.title}» в «${to.title}».');
       });
     }
 
@@ -122,8 +122,7 @@ void main() {
           from: MoneyPart.want, to: MoneyPart.goal, amount: want + 1);
       expect(r.ok, isFalse);
       expect(r.reasonCode, 'transfer.too_much');
-      expect(
-          r.reason, 'В этом конверте не хватает монет. Выбери сумму поменьше.');
+      expect(r.reason, 'В этой части не хватает монет. Выбери сумму поменьше.');
       expect(_parts(w.snapshot), before);
       expect(w.journal.length, len);
       ok(w.transfer(from: MoneyPart.want, to: MoneyPart.goal, amount: want));
@@ -138,7 +137,7 @@ void main() {
       for (final MoneyPart p in MoneyPart.values) {
         final WorldResult r = w.transfer(from: p, to: p, amount: 10);
         expect(r.reasonCode, 'transfer.same');
-        expect(r.reason, 'Выбери другой конверт для перевода.');
+        expect(r.reason, 'Выбери другую часть для перевода.');
       }
       for (final int n in <int>[0, -10]) {
         expect(

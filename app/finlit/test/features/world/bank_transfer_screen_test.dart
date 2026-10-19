@@ -99,7 +99,7 @@ void main() {
       expect(
           find.text('В банке люди хранят деньги, переводят их и копят на '
               'большие покупки. А иногда берут деньги в долг. Пока мы '
-              'научимся самому простому — переводить монеты между конвертами!'),
+              'научимся самому простому — переводить монеты из одной части в другую!'),
           findsOneWidget);
       expect(find.text('Попробовать перевод'), findsOneWidget);
       expect(w.seen(bankIntroSeen), isTrue, reason: 'отмечено сразу');
@@ -155,7 +155,7 @@ void main() {
       final ResourceSnapshot s = w.snapshot;
       await pumpWorldScreen(tester, const TransferScreen(), world: w);
       expect(find.text('Перевод монет'), findsOneWidget);
-      expect(find.text('Из одного конверта в другой'), findsOneWidget);
+      expect(find.text('Из одной части в другую'), findsOneWidget);
       expect(_k('transfer:hello'), findsOneWidget);
       for (int i = 0; i < 3; i++) {
         await _tap(tester, 'transfer:plus');
@@ -179,12 +179,12 @@ void main() {
       expect(w.snapshot.want, s.want - 30);
       expect(w.snapshot.goal, s.goal + 30);
       expect(
-          find.text('Готово! Ты перевёл 30 монет из конверта „Хочу“ в '
-              '„Копилка“'),
+          find.text('Готово! Мы перевели 30 монет из части «Хочу» в '
+              '«Копилка».'),
           findsOneWidget);
       expect(
           find.text('Видишь? Мы ничего не потратили! Просто переложили '
-              'монеты в другой конверт'),
+              'монеты в другую часть.'),
           findsOneWidget);
       await tester.tap(_k('transfer:done:ok'));
       await tester.pumpAndSettle();
@@ -204,7 +204,7 @@ void main() {
       await pumpWorldScreen(tester, const TransferScreen(), world: w);
       await _tap(tester, 'transfer:to:want');
       await tester.pump();
-      expect(find.text('Выбери другой конверт для перевода.'), findsOneWidget);
+      expect(find.text('Выбери другую часть для перевода.'), findsOneWidget);
       await _tap(tester, 'transfer:to:goal');
       await tester.pump();
       expect(_k('transfer:error'), findsNothing);
@@ -214,7 +214,7 @@ void main() {
         await tester.pump();
       }
       expect(
-          find.text('В этом конверте не хватает монет. Выбери сумму '
+          find.text('В этой части не хватает монет. Выбери сумму '
               'поменьше.'),
           findsOneWidget);
       // Копилка больше: взяли из неё, потом источником снова «Хочу» —
@@ -230,7 +230,7 @@ void main() {
       await _tap(tester, 'transfer:from:want');
       await tester.pump();
       expect(
-          find.text('В этом конверте не хватает монет. Выбери сумму '
+          find.text('В этой части не хватает монет. Выбери сумму '
               'поменьше.'),
           findsOneWidget);
       final FilledButton go = tester.widget<FilledButton>(_k('transfer:go'));
