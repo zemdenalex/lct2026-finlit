@@ -5,7 +5,7 @@
 #   tools/test_stage_release.sh              # every case; exit code = number of failed cases
 #   tools/test_stage_release.sh --mutants    # break each check in a copy of the script and show the suite goes red
 #
-# Needs one APK signed with the team key, versionCode >= 2 (no secrets: only the signed output):
+# Needs one APK signed with the team key, versionCode >= 3 (no secrets: only the signed output):
 #   FINNI_TEST_APK=<path>   or the newest stage/*/eksperty/files/finni-arm64-v8a.apk in the repo root.
 # Debug-signed and "same DN, other key" APKs are made from it with throwaway keystores (test-only passwords);
 # manifest_debug_key re-signs it with this machine's ~/.android/debug.keystore (public password "android").
