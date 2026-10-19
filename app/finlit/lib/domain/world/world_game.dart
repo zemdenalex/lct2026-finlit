@@ -632,7 +632,7 @@ class WorldGame implements World {
         ok: true,
         reasonCode: parentCoinsCode,
         // ЗАГЛУШКА: текст итога временный.
-        reason: '$parentCoinsReason: +$coins монет.',
+        reason: '$parentCoinsReason: +$coins ${Phrases.coinsNom(coins)}.',
         nextStep: 'Комната (S1)',
       );
     }
