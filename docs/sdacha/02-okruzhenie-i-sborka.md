@@ -108,13 +108,13 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 
 | Параметр | Значение |
 |---|---|
-| Коммит сборки (строка «Сборка …» в «Настройках», файл `finni.apk.build`) | `⟦ЗАМЕР:commit⟧` (`⟦ЗАМЕР:commit_full⟧`) |
-| Версия · номер сборки (`version:` в `pubspec.yaml` = `versionName` · `versionCode`) | `⟦ЗАМЕР:version⟧` · `⟦ЗАМЕР:build⟧` |
-| Flutter, на котором прошёл гейт (`flutter analyze` + полный `flutter test`) | ⟦ЗАМЕР:flutter⟧, ⟦ЗАМЕР:date⟧ |
-| Размер universal APK (`finni.apk`) | **⟦ЗАМЕР:apk_universal_size⟧** (⟦ЗАМЕР:apk_universal_bytes⟧ байт) |
-| SHA-256 `finni.apk` | `⟦ЗАМЕР:apk_sha256⟧` |
+| Коммит сборки (строка «Сборка …» в «Настройках», файл `finni.apk.build`) | `6af7ef7` (`6af7ef72b616115acd52250006181c7e3baee7c3`) |
+| Версия (`version:` в `pubspec.yaml` = `versionName+versionCode`) | `0.1.2+3`: `versionName` 0.1.2, `versionCode` 3 |
+| Flutter, на котором прошёл гейт (`flutter analyze` + полный `flutter test`) | 3.41.7, 19.10.2026 |
+| Размер universal APK (`finni.apk`) | **103,9 МБ** (103 913 730 байт) |
+| SHA-256 `finni.apk` | `808fd56bc0b84a38cddc3b028d288fb4f88c903dcd43ec2adff9d8d162c6a7a6` |
 | Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`); `tool/check_manifest.sh` сверяет SHA-256 сертификата |
-| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode ⟦ЗАМЕР:build⟧`, `versionName ⟦ЗАМЕР:version⟧`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
+| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 3`, `versionName 0.1.2`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
 `versionCode` выложенной сборки больше, чем у сданной 29.09 (1), поэтому она ставится обновлением поверх, без удаления
 (`tool/check_manifest.sh` требует `versionCode` ≥ 3). Основной вес APK — пиксель-арт высокого разрешения
