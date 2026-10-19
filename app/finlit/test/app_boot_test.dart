@@ -105,6 +105,10 @@ void main() {
     final Finder demo = find.byKey(const ValueKey<String>('settings:demo'));
     await tester.scrollUntilVisible(demo, 200,
         scrollable: find.byType(Scrollable).last);
+    // scrollUntilVisible сдвигает список (ensureVisible), но кадр не
+    // перестраивает: без pump касание идёт в старую точку — с нижним меню
+    // она под меню, а не на кнопке.
+    await tester.pump();
     await tester.tap(demo);
     await _step(tester);
     await _step(tester);
@@ -135,6 +139,10 @@ void main() {
     final Finder demo = find.byKey(const ValueKey<String>('settings:demo'));
     await tester.scrollUntilVisible(demo, 200,
         scrollable: find.byType(Scrollable).last);
+    // scrollUntilVisible сдвигает список (ensureVisible), но кадр не
+    // перестраивает: без pump касание идёт в старую точку — с нижним меню
+    // она под меню, а не на кнопке.
+    await tester.pump();
     await tester.tap(demo);
     await _step(tester);
     await _step(tester);

@@ -11,6 +11,7 @@ import '../world_state.dart';
 import '../pic_text.dart';
 import 'shop_kit.dart';
 import '../../../core/world_theme.dart';
+import '../world_dock.dart';
 
 /// S5 — зоомагазин: питомцы как цели накопления (`docs/game/pets.md`).
 ///
@@ -61,6 +62,7 @@ class _PetShopScreenState extends State<PetShopScreen> {
         pets.isEmpty ? null : w.canDo(WorldAction.buy, id: pets.first.id);
     return WorldPage(
       id: 'pets',
+      dock: DockSection.city,
       title: 'Зоомагазин',
       snapshot: s,
       helpTitle: 'Зоомагазин',

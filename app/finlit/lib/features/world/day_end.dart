@@ -74,7 +74,7 @@ class DayEndStrip extends StatelessWidget {
         decoration: boxed
             ? BoxDecoration(
                 color: WorldColors.panel,
-                borderRadius: BorderRadius.circular(Radii.chip),
+                borderRadius: BorderRadius.circular(WorldRadii.button),
                 border: Border.all(color: WorldColors.line, width: 1.5),
               )
             : const BoxDecoration(

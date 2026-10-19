@@ -149,7 +149,7 @@ class FinniBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 4),
       decoration: BoxDecoration(
         color: WorldColors.panel.withValues(alpha: r == null ? 0.78 : 0.94),
-        borderRadius: BorderRadius.circular(Radii.chip),
+        borderRadius: BorderRadius.circular(WorldRadii.button),
         border: r == null ? null : Border.all(color: _edge(r.mood), width: 2),
       ),
       // PicText: «+1 😊» за поглаживание — значком приложения, не эмодзи.

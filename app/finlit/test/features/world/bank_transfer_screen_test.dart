@@ -81,9 +81,21 @@ void main() {
       expect(find.text(BankTexts.title), findsNothing);
       expect(find.text(BankTexts.intro), findsNothing);
       expect(w.seen(bankIntroSeen), isFalse);
-      // Прежние панели копилки на месте.
+      // Прежние панели копилки на месте. Нижнее меню (стиль Алины) забрало
+      // 60 dp: «Снять» — ниже первого экрана, ленивый список строит её,
+      // когда до неё докрутили (как в shop_piggy_test, 0861aaa5). Кнопка
+      // перевода стояла бы над «Отложить» — та построена, значит проверка
+      // «перевода нет» выше не пустая.
       expect(_k('piggy:deposit'), findsOneWidget);
+      await tester.scrollUntilVisible(_k('piggy:withdraw'), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byType(PiggyScreen),
+                  matching: find.byWidgetPredicate((Widget s) =>
+                      s is Scrollable && s.axisDirection == AxisDirection.down))
+              .first);
       expect(_k('piggy:withdraw'), findsOneWidget);
+      expect(_k('piggy:transfer'), findsNothing);
     });
   });
 

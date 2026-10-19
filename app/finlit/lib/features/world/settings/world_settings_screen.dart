@@ -15,6 +15,7 @@ import '../world_layout.dart';
 import '../world_routes.dart';
 import '../world_state.dart';
 import 'world_reset.dart';
+import '../world_dock.dart';
 
 /// S15 — настройки нового мира: звук и анимации (ТЗ 3.6.7), лицензии.
 ///
@@ -64,7 +65,11 @@ class WorldSettingsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.more, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final AppState? app = _appOrNull(context);
     final bool land = WorldLayout.isLandscape(context);
     // Мелодии нет в сборке (`audio.background_music`, DEN-34) — нет и
@@ -72,7 +77,6 @@ class WorldSettingsScreen extends StatelessWidget {
     final bool music = BackgroundMusic.available(context);
     final bool adult = adultOn(context);
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, как у «Взрослым».
         toolbarHeight: land ? 48 : null,

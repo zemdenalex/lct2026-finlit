@@ -13,6 +13,7 @@ import '../world_routes.dart';
 import '../world_state.dart';
 import '../../../core/world_theme.dart';
 import '../pic_text.dart';
+import '../world_dock.dart';
 
 /// S8 · Парк / Кино и кафе (`docs/game/leisure.md`).
 ///
@@ -107,7 +108,11 @@ class _LeisureScreenState extends State<LeisureScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      WithDock(current: DockSection.city, child: _screen(context));
+
+  /// Экран без нижнего меню ([WithDock] — снаружи).
+  Widget _screen(BuildContext context) {
     final WorldState ws = context.watch<WorldState>();
     // Каталог живой: ⚡ досуга зависит от 😊 — читаем при каждой перерисовке.
     final World w = ws.world;
@@ -183,7 +188,6 @@ class _LeisureScreenState extends State<LeisureScreen> {
         );
 
     return Scaffold(
-      backgroundColor: WorldColors.night,
       appBar: AppBar(
         // Альбомная — основная: низкая шапка, высота нужна карточкам.
         toolbarHeight: land ? 48 : null,
@@ -407,7 +411,7 @@ class _OptionCard extends StatelessWidget {
       padding: EdgeInsets.all(compact ? Gap.sm : Gap.sm + Gap.xs),
       decoration: BoxDecoration(
         color: WorldColors.panel,
-        borderRadius: BorderRadius.circular(Radii.chip),
+        borderRadius: BorderRadius.circular(WorldRadii.button),
         border: Border.all(color: WorldColors.line),
       ),
       child: Column(
@@ -501,7 +505,7 @@ class _ResultCard extends StatelessWidget {
       padding: const EdgeInsets.all(Gap.sm + Gap.xs),
       decoration: BoxDecoration(
         color: r.ok ? WorldColors.needsBg : WorldColors.wantsBg,
-        borderRadius: BorderRadius.circular(Radii.chip),
+        borderRadius: BorderRadius.circular(WorldRadii.button),
         border: Border.all(color: r.ok ? WorldColors.needs : WorldColors.wants),
       ),
       child: Column(
@@ -556,7 +560,7 @@ class _Note extends StatelessWidget {
         padding: const EdgeInsets.all(Gap.sm + Gap.xs),
         decoration: BoxDecoration(
           color: WorldColors.goalBg,
-          borderRadius: BorderRadius.circular(Radii.chip),
+          borderRadius: BorderRadius.circular(WorldRadii.button),
           border: Border.all(color: WorldColors.goal),
         ),
         child: Row(

@@ -19,6 +19,7 @@ import 'leisure/leisure_screen.dart';
 import 'onboarding/world_onboarding_screen.dart';
 import 'piggy/piggy_screen.dart';
 import 'review/week_review_screen.dart';
+import 'world_dock.dart';
 import 'world_state.dart';
 import 'settings/world_settings_screen.dart';
 import 'shop/pet_shop_screen.dart';
@@ -97,10 +98,14 @@ final Map<String, WidgetBuilder> worldRoutes = <String, WidgetBuilder>{
   WorldRoutes.resetGate: (_) => const WorldTheme(
       child: WorldAdultScreen(title: 'Начать игру заново', popOnUnlock: true)),
   WorldRoutes.settings: (_) => const WorldTheme(child: WorldSettingsScreen()),
+  // Словарик общий со старой игрой — нижнее меню мира даёт маршрут.
   WorldRoutes.glossary: (BuildContext context) => WorldTheme(
-          child: GlossaryScreen(allOpen: true, learned: <String>{
-        for (final ({String id, String term}) w
-            in context.read<WorldState>().world.learning.words)
-          w.id,
-      })),
+          child: WithDock(
+        current: DockSection.more,
+        child: GlossaryScreen(allOpen: true, learned: <String>{
+          for (final ({String id, String term}) w
+              in context.read<WorldState>().world.learning.words)
+            w.id,
+        }),
+      )),
 };

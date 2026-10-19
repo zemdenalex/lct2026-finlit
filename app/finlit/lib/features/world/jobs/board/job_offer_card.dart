@@ -237,7 +237,7 @@ class JobOfferCard extends StatelessWidget {
                     horizontal: Gap.sm, vertical: Gap.xs),
                 decoration: BoxDecoration(
                   color: WorldColors.night,
-                  borderRadius: BorderRadius.circular(Radii.chip),
+                  borderRadius: BorderRadius.circular(WorldRadii.button),
                   border: Border.all(color: WorldColors.line),
                 ),
                 child: Column(
@@ -353,7 +353,7 @@ class _Fact extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 2),
           decoration: BoxDecoration(
             color: WorldColors.night,
-            borderRadius: BorderRadius.circular(Radii.chip),
+            borderRadius: BorderRadius.circular(WorldRadii.button),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

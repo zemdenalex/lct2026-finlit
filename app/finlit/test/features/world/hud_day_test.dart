@@ -3,6 +3,7 @@ import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,8 +45,7 @@ void main() {
     expect(_label(tester, 'hud:daytime'),
         'День ${s.dayInWeek} из ${s.daysPerWeek}');
     // Сытость — во втором ряду HUD словом и числом (вид E, 17.10).
-    expect(
-        _label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
+    expect(_label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
     // Верх шкалы ⚡ — мира (7 дней: 20), а не прежние 14 недели (17.10).
     final double top = (w as WorldGame).config.energyMax;
     expect(top, isNot(14), reason: 'контент: шкала дней');
@@ -59,8 +59,7 @@ void main() {
     expect(s.dayInWeek, 2);
     expect(_label(tester, 'hud:daytime'), 'День 2 из ${s.daysPerWeek}');
     // Сытость — во втором ряду HUD словом и числом (вид E, 17.10).
-    expect(
-        _label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
+    expect(_label(tester, 'hud:fed'), 'Сытость: ${s.satiety} из 100');
     sem.dispose();
   });
 
@@ -109,5 +108,32 @@ void main() {
         '+$d');
     await tester.pump(const Duration(seconds: 4));
     expect(find.byKey(badge), findsNothing);
+  });
+  // Стиль Алины, шаг 5: верхняя строка экранов — монеты · силы · настроение
+  // · день. Защищает: «День N из M» на экране не-комнаты из снимка мира, и
+  // HUD в одну строку (не выше 56 dp, прежние две строки — 104) при шрифте
+  // 1,3. Уронит: дня нет в HUD экрана, день не тот, HUD снова в две строки.
+  testWidgets('HUD экрана: «День N из M» в строке, высота ≤ 56 при ×1,3',
+      (WidgetTester tester) async {
+    final SemanticsHandle sem = tester.ensureSemantics();
+    final World w = contentDayWorld()..startWeek();
+    ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+    await tester.runAsync(() async {
+      await pumpWorldScreen(tester, const PiggyScreen(),
+          world: w, textScale: 1.3);
+    });
+    await _settle(tester);
+    final ResourceSnapshot s = w.snapshot;
+    expect(
+        _label(tester, 'hud:day'), 'День ${s.dayInWeek} из ${s.daysPerWeek}');
+    final Rect hud = tester.getRect(find.byType(WorldHud));
+    expect(hud.height, lessThanOrEqualTo(WorldHud.landscapeHeight));
+    final Rect coins =
+        tester.getRect(find.byKey(const ValueKey<String>('hud:coins')));
+    final Rect mood =
+        tester.getRect(find.byKey(const ValueKey<String>('hud:happiness')));
+    expect(mood.top, coins.top, reason: 'одна строка');
+    expect(coins.height, greaterThanOrEqualTo(48));
+    sem.dispose();
   });
 }

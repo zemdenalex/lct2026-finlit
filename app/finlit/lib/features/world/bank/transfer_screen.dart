@@ -10,6 +10,7 @@ import '../../../domain/world/world_game.dart';
 import '../home/plan_amount.dart';
 import '../shop/shop_kit.dart';
 import '../world_state.dart';
+import '../world_dock.dart';
 
 /// Банк с переводами включён (`economy.json → bank.transfer`, ТЗ Насти
 /// «Начальное обучение» 18.10, экраны 10–11). Фейк-мир — выключен: экраны на
@@ -211,6 +212,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
     return WorldPage(
       id: 'transfer',
+      dock: DockSection.plan,
       title: BankTexts.title,
       snapshot: s,
       helpTitle: BankTexts.title,

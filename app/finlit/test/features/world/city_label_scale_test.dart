@@ -1,4 +1,5 @@
 import 'package:finlit/core/theme.dart';
+import 'package:finlit/core/world_theme.dart';
 import 'package:finlit/features/world/city/city_guide.dart' show cityLabelScale;
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
@@ -10,8 +11,9 @@ import '../../support/world_harness.dart';
 
 /// DEN-30, вариант A за флагом `city.label_scale`: подписи зданий на карте —
 /// радиус из шкалы проекта (`Radii.label`), а не «пилюля» (радиус ≥ половины
-/// высоты, запрет design-bans). Защищает: флаг выключен — как сдано
-/// (`Radii.chip`); включён — у каждой подписи радиус шкалы и меньше половины
+/// высоты, запрет design-bans). Защищает: флаг выключен — прежняя подпись
+/// (`Radii.chip` 12, в шкале мира стиля Алины — `WorldRadii.button` 14, шаг 3);
+/// включён — у каждой подписи радиус шкалы и меньше половины
 /// её высоты. Уронит: флаг не действует, радиус вне шкалы, подпись снова
 /// пилюлей.
 Future<void> _pumpCity(WidgetTester tester, Size size) async {
@@ -62,12 +64,15 @@ List<(double radius, double height)> _labels(WidgetTester tester) {
 void main() {
   tearDown(() => cityLabelScale = false);
 
-  testWidgets('флаг выключен — как сдано (Radii.chip)',
+  // Стиль Алины, шаг 3: радиусы мира сведены к шкале 6/10/14/20, прежний
+  // `Radii.chip` 12 стал `WorldRadii.button` 14. Ветка «выключен» — та же
+  // прежняя подпись, в новой шкале; проверяет, что флаг действует (14 ≠ 6).
+  testWidgets('флаг выключен — прежняя подпись (WorldRadii.button)',
       (WidgetTester tester) async {
     cityLabelScale = false;
     await _pumpCity(tester, const Size(360, 640));
     for (final (double r, double _) in _labels(tester)) {
-      expect(r, Radii.chip);
+      expect(r, WorldRadii.button);
     }
   });
 

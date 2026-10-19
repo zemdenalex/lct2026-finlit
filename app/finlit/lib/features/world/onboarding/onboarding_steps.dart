@@ -452,7 +452,7 @@ class _LookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius r = BorderRadius.circular(Radii.chip);
+    final BorderRadius r = BorderRadius.circular(WorldRadii.button);
     return Semantics(
       button: true,
       selected: selected,
