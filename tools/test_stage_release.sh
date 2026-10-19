@@ -169,7 +169,7 @@ run_check_cases() {
     want stage_gate_log_tampered "does not match log_sha256" chk "$d"; fi
   # stage --check runs app/finlit/tool/check_manifest.sh on each APK (versionCode >= 2 by default)
   if selected old_version_code; then
-    d=$(make_stage "$W/vc"); want old_version_code "versionCode '2001' < 3000" env FINNI_MIN_VERSION_CODE=3000 bash "$SCRIPT" --check "$d"; fi
+    d=$(make_stage "$W/vc"); want old_version_code "' < 3000 (must be above the 29.09 build" env FINNI_MIN_VERSION_CODE=3000 bash "$SCRIPT" --check "$d"; fi
   rm -rf "$W"
 }
 
