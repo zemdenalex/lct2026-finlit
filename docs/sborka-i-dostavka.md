@@ -321,7 +321,7 @@ broadcast-приёмники; уровень защиты `signature`, то ес
 | Подписанный APK релизной сборки, ставится без среды разработки | раздел 3 | 🟢 собран, подпись проверена |
 | Дополнительно AAB | `flutter build appbundle --release` | 🟢 42,0 МБ |
 | Имя пакета уникально | `ru.lct2026.finlit` | 🟡 собран; поиском в RuStore не проверяли |
-| Версия и номер сборки в документации | versionName 0.1.0 / versionCode 1 — сдача 29.09; 0.1.0+2 — первая сборка финала; **0.1.2+3 — финал** (`version: 0.1.2+3`) | 🟢 разделы 4, 9 |
+| Версия и номер сборки в документации | versionName 0.1.0 / versionCode 1 — сдача 29.09; 0.1.0+2 — первая сборка финала; 0.1.2+3 — кандидат; **0.1.3+4 — финал** (`version: 0.1.3+4`) | 🟢 разделы 4, 9 |
 | Иконка 512×512 | `app/finlit/assets/store/icon-512.png` | 🟢 |
 | Адаптивная иконка на устройстве | `mipmap-anydpi-v26/ic_launcher.xml` | 🟢 два слоя + monochrome |
 | Название приложения | `android:label="Питомец Финни"` | 🟢 в badging |
@@ -568,11 +568,11 @@ note=CI не запускался из-за биллинга GitHub, гейт л
 файла нет. Отчёт и лог кладутся в `stage/<sha>/` рядом с артефактами, `--check` сверяет их снова.
 Любой новый коммит делает гейт недействительным — прогонять на финальном коммите.
 
-**versionCode.** `pubspec.yaml`: `version: 0.1.2+3`. Universal APK и AAB получают versionCode **3** (выше 2 у сборки 0.1.0+2 и 1 у сданной
-29.09 сборки — ставится поверх неё обновлением, ключ тот же). Сплиты Flutter нумерует `1000 × ABI + 3`: arm64-v8a = **2003**,
-armeabi-v7a = 1003, x86_64 = 4003 (`FlutterPlugin.kt`, `ABI_VERSION`). Поэтому `finni.apk` = universal, arm64 — только
-отдельный файл: кто поставил arm64 (2003), universal (3) поверх не поставит без удаления. `check_manifest.sh` требует
-versionCode ≥ 3 (`FINNI_MIN_VERSION_CODE`).
+**versionCode.** `pubspec.yaml`: `version: 0.1.3+4`. Universal APK и AAB получают versionCode **4** (выше 3 у 0.1.2+3, 2 у сборки 0.1.0+2 и 1 у сданной
+29.09 сборки — ставится поверх неё обновлением, ключ тот же). Сплиты Flutter нумерует `1000 × ABI + 4`: arm64-v8a = **2004**,
+armeabi-v7a = 1004, x86_64 = 4004 (`FlutterPlugin.kt`, `ABI_VERSION`). Поэтому `finni.apk` = universal, arm64 — только
+отдельный файл: кто поставил arm64 (2004), universal (4) поверх не поставит без удаления. `check_manifest.sh` требует
+versionCode ≥ 4 (`FINNI_MIN_VERSION_CODE`).
 
 **Что проверяет `check_manifest.sh`.** APK: package `ru.lct2026.finlit`, minSdk 26, versionCode ≥ 2, нет
 `application-debuggable` и атрибута `debuggable` в манифесте (контроль: в том же дампе есть `minSdkVersion`), разрешений нет,

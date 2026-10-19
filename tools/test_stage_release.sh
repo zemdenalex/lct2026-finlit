@@ -5,7 +5,7 @@
 #   tools/test_stage_release.sh              # every case; exit code = number of failed cases
 #   tools/test_stage_release.sh --mutants    # break each check in a copy of the script and show the suite goes red
 #
-# Needs one APK signed with the team key, versionCode >= 3 (no secrets: only the signed output):
+# Needs one APK signed with the team key, versionCode >= 4 (no secrets: only the signed output):
 #   FINNI_TEST_APK=<path>   or the newest stage/*/eksperty/files/finni-arm64-v8a.apk in the repo root.
 # Debug-signed and "same DN, other key" APKs are made from it with throwaway keystores (test-only passwords);
 # manifest_debug_key re-signs it with this machine's ~/.android/debug.keystore (public password "android").
@@ -167,7 +167,7 @@ run_check_cases() {
   if selected stage_gate_log_tampered; then
     d=$(make_stage "$W/glog"); make_gate "$d" "$SHA" >/dev/null; echo 'extra' >> "$d/release-gate.log"
     want stage_gate_log_tampered "does not match log_sha256" chk "$d"; fi
-  # stage --check runs app/finlit/tool/check_manifest.sh on each APK (versionCode >= 2 by default)
+  # stage --check runs app/finlit/tool/check_manifest.sh on each APK (versionCode >= 4 by default)
   if selected old_version_code; then
     d=$(make_stage "$W/vc"); want old_version_code "' < 3000 (must be above the 29.09 build" env FINNI_MIN_VERSION_CODE=3000 bash "$SCRIPT" --check "$d"; fi
   rm -rf "$W"
