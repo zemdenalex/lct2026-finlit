@@ -31,17 +31,19 @@ WorldGame _restart(WorldGame w) =>
 
 void main() {
   group('флаг', () {
-    test('сборка: bank.transfer = false в обеих копиях economy.json', () {
+    // DEN-41 A (Настя 19.10): перевод включён в сборке. Уронит: копии
+    // economy.json разошлись или флаг выключили в одной из них.
+    test('сборка: bank.transfer = true в обеих копиях economy.json', () {
       for (final String f in <String>[
         '${WorldContentLoader.base}/economy.json',
         '../../content/economy.json',
       ]) {
         final Map<String, Object?> e =
             jsonDecode(File(f).readAsStringSync()) as Map<String, Object?>;
-        expect((e['bank']! as Map<String, Object?>)['transfer'], isFalse,
+        expect((e['bank']! as Map<String, Object?>)['transfer'], isTrue,
             reason: f);
       }
-      expect(bankConfig().bankTransfer, isFalse);
+      expect(bankConfig().bankTransfer, isTrue);
     });
 
     test('в коде по умолчанию false: нет ключа — перевода нет', () {
