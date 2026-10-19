@@ -1038,6 +1038,18 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         // TalkBack: in «Расставить» every cell and wall slot is its own
         // node (room-lab A could not be used with TalkBack on). The node is
         // at least a finger; touch still goes to the diamond detector.
+        // The ghost's outline over the furniture: a refused place is often
+        // under another thing.
+        if (ghost != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: const ValueKey<String>('room:iso:ghost'),
+                painter: IsoGhostPainter(
+                    spec: spec, k: k, offset: off, ghost: ghost, ok: ghostOk),
+              ),
+            ),
+          ),
         if (arrange)
           for (int x = 0; x < g.cols; x++)
             for (int y = 0; y < g.rows; y++)
@@ -1099,8 +1111,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
               ),
             ),
           ),
+          // Top left: the top right of the room screen holds the «!» of the
+          // week's event.
           Positioned(
-            right: Gap.sm,
+            left: Gap.sm,
             top: widget.topInset + Gap.sm,
             child: _CameraButton(zoomed: zoomed, onTap: _toggleCamera),
           ),

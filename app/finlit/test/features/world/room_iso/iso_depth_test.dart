@@ -17,7 +17,9 @@ List<String> ids(List<IsoBox> boxes) =>
 const double r = 0.25;
 
 void main() {
-  test('T1: boxes separated in opposite directions get no edge; order is the tie-break, both ways', () {
+  test(
+      'T1: boxes separated in opposite directions get no edge; order is the tie-break, both ways',
+      () {
     final IsoBox a = box('a', 1, 2, 0, 1);
     final IsoBox b = box('b', 0, 1, 5, 6);
     expect(isoFrontOf(a, b), 0);
@@ -26,7 +28,9 @@ void main() {
     expect(ids(<IsoBox>[b, a]), <String>['a', 'b']);
   });
 
-  test('T2: long box behind a short one: b after a (single x1+y1 key would say a after b)', () {
+  test(
+      'T2: long box behind a short one: b after a (single x1+y1 key would say a after b)',
+      () {
     final IsoBox a = box('a', 0, 1, 0, 3);
     final IsoBox b = box('b', 1, 2, 0, 1);
     expect(isoFrontOf(b, a), 1);
@@ -74,7 +78,8 @@ void main() {
     expect(got.indexOf('b') < got.indexOf('c'), isTrue);
   });
 
-  test('T6: every pair of footprints 1x1..3x3 on a 6x6 floor is antisymmetric', () {
+  test('T6: every pair of footprints 1x1..3x3 on a 6x6 floor is antisymmetric',
+      () {
     final List<IsoBox> all = <IsoBox>[];
     for (int w = 1; w <= 3; w++) {
       for (int d = 1; d <= 3; d++) {
@@ -99,7 +104,9 @@ void main() {
     expect(pairs, greaterThan(10000));
   });
 
-  test('T6: random floors with Finni boxes sort without cycles and respect every edge', () {
+  test(
+      'T6: random floors with Finni boxes sort without cycles and respect every edge',
+      () {
     final Random rnd = Random(6);
     for (int run = 0; run < 400; run++) {
       final List<List<bool>> taken =

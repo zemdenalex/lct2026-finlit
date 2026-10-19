@@ -8,6 +8,7 @@ import 'package:finlit/data/world_config_from_content.dart';
 import 'package:finlit/data/world_content.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_autopilot.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
@@ -34,7 +35,7 @@ import 'test_fonts.dart';
 /// перетаскивание (призрак зелёный и красный). На CI не гоняется.
 
 String _read(String f) =>
-    File('${WorldContent.base}/$f').readAsStringSync();
+    File('${WorldContentLoader.base}/$f').readAsStringSync();
 
 WorldConfig _isoConfig() {
   final Map<String, Object?> eco =
@@ -129,7 +130,12 @@ void main() {
       });
     });
 
-    for (final String frame in <String>['all', 'finni', 'drag-ok', 'drag-bad']) {
+    for (final String frame in <String>[
+      'all',
+      'finni',
+      'drag-ok',
+      'drag-bad'
+    ]) {
       testWidgets('scene-$frame-$tag', (WidgetTester tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -169,8 +175,8 @@ void main() {
           }
           TestGesture? g;
           if (frame.startsWith('drag')) {
-            Offset cell(int x, int y) => tester.getCenter(
-                find.byKey(ValueKey<String>('room:iso:cell:$x:$y')));
+            Offset cell(int x, int y) => tester
+                .getCenter(find.byKey(ValueKey<String>('room:iso:cell:$x:$y')));
             // The globe (5,1): to a free cell, or onto the bed.
             final Offset from = cell(5, 1);
             final Offset to = frame == 'drag-ok' ? cell(3, 4) : cell(1, 0);

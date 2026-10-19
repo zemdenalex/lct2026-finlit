@@ -86,9 +86,9 @@ void main() {
   test('каждый декор каталога встаёт на место iso-раскладки', () {
     final List<String> decor = catalog.where(isDecorId).toList();
     expect(decor, isNotEmpty);
-    expect(<String>{for (final String id in decor) decorPlace(id).slot},
-        decorSlots,
-        reason: 'каталог покрывает все 8 мест декора');
+    expect(<String>{
+      for (final String id in decor) decorPlace(id).slot
+    }, decorSlots, reason: 'каталог покрывает все 8 мест декора');
     for (final String id in decor) {
       expect(spec.slots.containsKey(decorPlace(id).slot), isTrue,
           reason: '$id → ${decorPlace(id).slot}');
@@ -98,7 +98,8 @@ void main() {
   test('скины мебели — по именам слотов iso: bed, desk_chair, bedside_cabinet',
       () {
     final Map<String, String> skins = oneSkinEach();
-    expect(skins.keys.toSet(), <String>{'bed', 'desk_chair', 'bedside_cabinet'});
+    expect(
+        skins.keys.toSet(), <String>{'bed', 'desk_chair', 'bedside_cabinet'});
     for (final String slot in skins.keys) {
       expect(spec.slots[slot]?.layer, IsoLayer.floor, reason: slot);
     }
@@ -159,8 +160,8 @@ void main() {
     await pump(tester, scene(decor: decor, skins: skins));
     for (final String id in decor) {
       final String slot = decorPlace(id).slot;
-      expect(find.byKey(ValueKey<String>('room:iso:slot:$slot')),
-          findsOneWidget,
+      expect(
+          find.byKey(ValueKey<String>('room:iso:slot:$slot')), findsOneWidget,
           reason: slot);
       final String? want = reg.item(id);
       expect(want, isNotNull, reason: 'нет картинки у $id');
@@ -169,7 +170,8 @@ void main() {
     for (final MapEntry<String, String> e in skins.entries) {
       final Set<String> got = assetsIn(tester, e.key);
       expect(got, contains(reg.item(e.value)), reason: '${e.key} ← ${e.value}');
-      final String? def = spec.slots[e.key]!.sprite?.replaceAll('{stage}', 'town');
+      final String? def =
+          spec.slots[e.key]!.sprite?.replaceAll('{stage}', 'town');
       final String? defPath =
           def == null ? null : (reg.item(def) ?? reg.roomObject(def)?.path);
       expect(got, isNot(contains(defPath)),
@@ -185,8 +187,8 @@ void main() {
     };
     int index(String key) {
       final Finder f = find.byKey(const ValueKey<String>('room:finni:spot'));
-      final Stack s = tester
-          .widget<Stack>(find.ancestor(of: f, matching: find.byType(Stack)).first);
+      final Stack s = tester.widget<Stack>(
+          find.ancestor(of: f, matching: find.byType(Stack)).first);
       return s.children
           .indexWhere((Widget w) => w.key == ValueKey<String>(key));
     }
@@ -251,8 +253,8 @@ void main() {
     test('центр камеры держит комнату в кадре', () {
       const Size content = Size(384, 304), view = Size(360, 560);
       // Zoomed ×3 from fit 0.9: the room is wider than the view.
-      final Offset c = isoClampCentre(
-          const Offset(-500, 9000), content, view, 2.7);
+      final Offset c =
+          isoClampCentre(const Offset(-500, 9000), content, view, 2.7);
       expect(c.dx, closeTo(180 / 2.7, 1e-9));
       expect(c.dy, closeTo(content.height - 280 / 2.7, 1e-9));
       // At fit the room is smaller than the view: centred.
@@ -329,8 +331,8 @@ void main() {
             decor: const <String>['poster_space'],
             onPlace: (String s, RoomIsoSpot p) => placed.add((s, p)),
           ));
-      Offset wall(String side, int u) =>
-          tester.getCenter(find.byKey(ValueKey<String>('room:iso:wall:$side:$u')));
+      Offset wall(String side, int u) => tester
+          .getCenter(find.byKey(ValueKey<String>('room:iso:wall:$side:$u')));
       // The poster spans left 1–2: its centre is between slots 1 and 2.
       // Grabbed at slot 2 (the fridge stands before slot 1).
       final Offset from = (wall('left', 1) + wall('left', 2)) / 2;

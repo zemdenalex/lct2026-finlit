@@ -286,20 +286,11 @@ class IsoShellPainter extends CustomPainter {
     }
     final IsoPlacement? gh = ghost;
     if (gh != null) {
-      final Color col = ghostOk ? IsoColors.ok : IsoColors.bad;
-      final (double lo, double hi) = spec.bandOf(gh.spec.band);
-      final Path p = gh.isWall
-          ? _poly(_wallQuad(g, gh.side!, gh.u.toDouble(),
-              gh.u + gh.spec.len.toDouble(), lo, hi))
-          : _poly(g.footprint(gh.x.toDouble(), gh.y.toDouble(),
-              gh.x1.toDouble(), gh.y1.toDouble()));
-      c.drawPath(p, Paint()..color = col.withValues(alpha: 0.4));
       c.drawPath(
-          p,
+          _ghostPath(spec, gh),
           Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5
-            ..color = col);
+            ..color = (ghostOk ? IsoColors.ok : IsoColors.bad)
+                .withValues(alpha: 0.4));
     }
     c.restore();
   }
@@ -508,4 +499,56 @@ class IsoDoorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(IsoDoorPainter old) => false;
+}
+
+Path _ghostPath(IsoRoomSpec spec, IsoPlacement gh) {
+  final IsoGrid g = spec.grid;
+  final (double lo, double hi) = spec.bandOf(gh.spec.band);
+  return gh.isWall
+      ? _poly(_wallQuad(
+          g, gh.side!, gh.u.toDouble(), gh.u + gh.spec.len.toDouble(), lo, hi))
+      : _poly(g.footprint(gh.x.toDouble(), gh.y.toDouble(), gh.x1.toDouble(),
+          gh.y1.toDouble()));
+}
+
+/// Outline of the drag ghost over everything (the fill is under the
+/// furniture, in [IsoShellPainter]).
+class IsoGhostPainter extends CustomPainter {
+  const IsoGhostPainter({
+    required this.spec,
+    required this.k,
+    required this.offset,
+    required this.ghost,
+    required this.ok,
+  });
+
+  final IsoRoomSpec spec;
+  final double k;
+  final Offset offset;
+  final IsoPlacement ghost;
+  final bool ok;
+
+  @override
+  void paint(Canvas c, Size size) {
+    c.save();
+    c.translate(offset.dx, offset.dy);
+    c.scale(k);
+    final Color col = ok ? IsoColors.ok : IsoColors.bad;
+    final Path p = _ghostPath(spec, ghost);
+    if (!ok) c.drawPath(p, Paint()..color = col.withValues(alpha: 0.25));
+    c.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 / k * 1.2
+          ..color = col);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(IsoGhostPainter old) =>
+      old.ghost.spot != ghost.spot ||
+      old.ok != ok ||
+      old.k != k ||
+      old.offset != offset;
 }

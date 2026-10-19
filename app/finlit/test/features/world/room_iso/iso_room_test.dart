@@ -51,8 +51,8 @@ void main() {
   });
 
   test('defaults: all places of the file fit the room together', () {
-    final IsoArrangement a =
-        IsoArrangement.resolve(spec, spec.slots.keys, const <String, RoomIsoSpot>{});
+    final IsoArrangement a = IsoArrangement.resolve(
+        spec, spec.slots.keys, const <String, RoomIsoSpot>{});
     expect(a.placed.keys.toSet(), spec.slots.keys.toSet());
     for (final IsoPlacement p in a.placed.values) {
       expect(p.spot, p.spec.home, reason: '${p.id} moved off its default');
@@ -76,7 +76,8 @@ void main() {
       }
     });
 
-    test('points near a cell corner stay in their own cell (floor, not round)', () {
+    test('points near a cell corner stay in their own cell (floor, not round)',
+        () {
       expect(grid.cellAt(grid.toScreen(3.1, 4.1)), (3, 4));
       expect(grid.cellAt(grid.toScreen(3.9, 4.9)), (3, 4));
       expect(grid.cellAt(grid.toScreen(-0.1, 2)), isNull);
@@ -134,7 +135,9 @@ void main() {
           IsoBlock.ok);
     });
 
-    test('wall things stay off the door and the window; sill only in the window', () {
+    test(
+        'wall things stay off the door and the window; sill only in the window',
+        () {
       final IsoArrangement a = IsoArrangement(spec);
       final IsoFeature door = spec.door, win = spec.window;
       expect(a.check(wall('decor_wall', door.side, door.u)), IsoBlock.feature);
@@ -175,14 +178,15 @@ void main() {
       expect(a.placed['decor_globe']!.spot, spec.slots['decor_globe']!.home);
     });
 
-    test('a saved spot on a default place pushes that place to a free cell', () {
+    test('a saved spot on a default place pushes that place to a free cell',
+        () {
       // The globe is moved onto the bear's default cell: the bear still gets
       // a place.
       final IsoSlotSpec bear = spec.slots['decor_bear']!;
-      final IsoArrangement a = IsoArrangement.resolve(spec, boughtSlots,
-          <String, RoomIsoSpot>{
-            'decor_globe': (plane: 'floor', x: bear.x, y: bear.y)
-          });
+      final IsoArrangement a = IsoArrangement.resolve(
+          spec, boughtSlots, <String, RoomIsoSpot>{
+        'decor_globe': (plane: 'floor', x: bear.x, y: bear.y)
+      });
       expect(a.placed['decor_globe']!.spot, bear.home);
       expect(a.placed['decor_bear'], isNotNull);
       expect(a.placed['decor_bear']!.spot, isNot(bear.home));
@@ -207,7 +211,9 @@ void main() {
     });
 
     test('unreachable or blocked target gives no path', () {
-      final Set<(int, int)> wall = <(int, int)>{for (int y = 0; y < 6; y++) (3, y)};
+      final Set<(int, int)> wall = <(int, int)>{
+        for (int y = 0; y < 6; y++) (3, y)
+      };
       expect(isoPath((0, 0), (5, 5), wall, cols: 6, rows: 6), isNull);
       expect(isoPath((0, 0), (3, 1), wall, cols: 6, rows: 6), isNull);
       expect(isoPath((0, 0), (9, 1), const <(int, int)>{}, cols: 6, rows: 6),
@@ -221,8 +227,7 @@ void main() {
           spec, spec.slots.keys, const <String, RoomIsoSpot>{});
       final Set<(int, int)> blocked = a.blockedCells();
       for (final IsoPlacement p in a.placed.values) {
-        final (int, int)? c =
-            isoStandCell(a, p, (spec.finniX, spec.finniY));
+        final (int, int)? c = isoStandCell(a, p, (spec.finniX, spec.finniY));
         expect(c, isNotNull, reason: p.id);
         expect(blocked.contains(c), isFalse, reason: p.id);
       }
