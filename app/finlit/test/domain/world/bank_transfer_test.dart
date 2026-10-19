@@ -218,7 +218,7 @@ void main() {
       final WeekPlanFact after = w.weekHistory.last;
       for (final (String name, EnvelopePlanFact b, EnvelopePlanFact a)
           in <(String, EnvelopePlanFact, EnvelopePlanFact)>[
-        ('Нужное', before.need, after.need),
+        ('Нужно', before.need, after.need),
         ('Хочу', before.want, after.want),
         ('Копилка', before.goal, after.goal),
       ]) {
@@ -233,8 +233,8 @@ void main() {
       expect(after.savedAtEnd, before.savedAtEnd);
       expect(after.transfers, <String>[
         'Перевод: Хочу → Копилка, 30 монет',
-        'Перевод: Нужное → Хочу, 40 монет',
-        'Перевод: Копилка → Нужное, 30 монет',
+        'Перевод: Нужно → Хочу, 40 монет',
+        'Перевод: Копилка → Нужно, 30 монет',
       ]);
       expect(parentShareText(after, petName: 'Финни'), parentBefore);
     });

@@ -23,7 +23,7 @@ void main() {
         .firstWhere((OnboardingScene s) => s.id == 'envelopes');
     expect(sc.showEnvelopes, isTrue);
     expect(
-        sc.lines.single, contains('Три конверта: «Нужное», «Хочу», «Копилка»'));
+        sc.lines.single, contains('Три конверта: «Нужно», «Хочу», «Копилка»'));
   });
 
   test('«конверт» в детских строках — только в сценке envelopes', () {

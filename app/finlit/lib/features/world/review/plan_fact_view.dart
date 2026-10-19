@@ -42,7 +42,7 @@ class PlanFactRows extends StatelessWidget {
         _Row(
           key: ValueKey<String>('$keyPrefix:need'),
           envelope: Envelope.needs,
-          label: 'Нужное',
+          label: 'Нужно',
           planned: week.need.planned,
           planMade: week.planMade,
           fact: needFact,
@@ -164,7 +164,7 @@ class _Row extends StatelessWidget {
 String? foodTakeaway(WeekPlanFact w) {
   if (w.food <= 0) return null;
   final String head = w.planMade
-      ? 'Еда: ${w.food} из плана «Нужное» ${w.need.planned}'
+      ? 'Еда: ${w.food} из плана «Нужно» ${w.need.planned}'
       : 'Еда: ${w.food}';
   if (w.treats <= 0) return '$head — без лишнего на вкусное.';
   // DEN-37 C: доля — процентом с монетами в скобках.
@@ -183,7 +183,7 @@ String planFactTakeaway(WeekPlanFact w) {
     // иначе карманных просто меньше счёта — разницу закрывают смены.
     return w.want.planned + w.goal.planned > 0
         ? 'Счета больше плана на $need — в следующий раз '
-            'положим в «Нужное» больше.'
+            'положим в «Нужно» больше.'
         : 'Счета вышли на $need больше стипендии — такую разницу мы '
             'закрываем сменами.';
   }

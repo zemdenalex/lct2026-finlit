@@ -67,11 +67,11 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       context,
       title: '${food.title} — съесть сейчас?',
       lines: <String>[
-        'Цена: ${food.price} — обязательная трата, из части «Нужное» '
+        'Цена: ${food.price} — обязательная трата, из части «Нужно» '
             '(не хватит — из заработка).',
         s.need >= food.price
-            ? 'В части «Нужное» сейчас ${s.need}, останется ${s.need - food.price}.'
-            : 'В части «Нужное» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+            ? 'В части «Нужно» сейчас ${s.need}, останется ${s.need - food.price}.'
+            : 'В части «Нужно» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
                 'заработка.',
         if (effectText(food) case final String fx) fx,
         if (full) '⚡ почти полная — лишняя польза не сохранится.',
@@ -328,7 +328,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
                   s.unallocated > 0
                       ? 'Остальные $rest из ${s.available} ещё не разложены '
                           'по плану — сначала план недели.'
-                      : 'Остальные $rest из ${s.available} лежат в «Нужном» — '
+                      : 'Остальные $rest из ${s.available} лежат в части «Нужно» — '
                           'на еду и счета. На покупки их не тратят.',
                   key: const ValueKey<String>('shop:spendable:rest'),
                   style: kitSoft),
@@ -475,7 +475,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
       title: '${food.title} — готовить дома?',
       lines: <String>[
         'Приёмы, которые ты не выберешь сам, Финни съест дома: '
-            '${food.price} за раз, из части «Нужное» в конце недели.',
+            '${food.price} за раз, из части «Нужно» в конце недели.',
         if (effectText(food) case final String fx) fx,
         s.daysPerWeek > 1
             ? heroGendered(st.profile.gender,
@@ -566,7 +566,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         result: _last,
         // Режим дней: домашняя еда — вечером каждого дня; «неделя» — в конце
         // недели, и её польза переходит на следующую (day_help_texts_test).
-        help: 'Еду оплачивает «Нужное», у каждого блюда есть цена, польза (⚡) '
+        help: 'Еду оплачивает «Нужно», у каждого блюда есть цена, польза (⚡) '
             'и вкус (😊); ${s.daysPerWeek > 1 ? homeMealByDay : 'не выберешь — Финни поест дома, а польза перейдёт на следующую неделю.'} '
             'Вещи и одежда — по желанию: платим из «Хочу», потом из '
             'заработка. Если монет не хватает, ничего не спишется.',

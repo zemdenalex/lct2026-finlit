@@ -217,7 +217,7 @@ class OnboardingScript {
           kind: SceneKind.plan,
           lines: <String>['Раздели монеты недели на три части.'],
           help:
-              '«Нужное» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
+              '«Нужно» — еда и жильё. «Хочу» — приятное. «Копилка» — на цель.'),
       OnboardingScene(
           id: 'goal',
           kind: SceneKind.goal,

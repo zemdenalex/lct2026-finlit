@@ -142,9 +142,9 @@ void main() {
           .map((Text t) => t.data ?? t.textSpan?.toPlainText() ?? '')
           .join(' ');
       expect(dialog, contains('${fish.price}'));
-      expect(dialog, contains('Нужное'));
+      expect(dialog, contains('Нужно'));
       final int need = w.snapshot.need;
-      expect(dialog, contains('В части «Нужное» сейчас $need'),
+      expect(dialog, contains('В части «Нужно» сейчас $need'),
           reason: 'остаток конверта до еды (ревью 28d9a1f)');
       String hudEnergy() => tester
           .getSemantics(find.bySemanticsLabel(RegExp('^Сил: ')).first)

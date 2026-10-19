@@ -165,7 +165,7 @@ class EnvelopeCards extends StatelessWidget {
               key: const ValueKey<String>('envelope:need'),
               color: WorldColors.needs,
               bg: WorldColors.needsBg,
-              title: 'Нужное',
+              title: 'Нужно',
               text: need),
           const SizedBox(height: Gap.xs),
           _Decision(
@@ -568,7 +568,7 @@ class _PlanEditorState extends State<PlanEditor> {
             spacing: Gap.md,
             runSpacing: Gap.xs,
             children: <Widget>[
-              _Sum('Нужное', snapshot.need, WorldColors.needs),
+              _Sum('Нужно', snapshot.need, WorldColors.needs),
               _Sum('Хочу', snapshot.want, WorldColors.wants),
               _Sum('Копилка', snapshot.goal, WorldColors.goal),
             ],
@@ -603,7 +603,7 @@ class _PlanEditorState extends State<PlanEditor> {
     final List<Widget> steppers = <Widget>[
       _Stepper(
         id: 'need',
-        title: 'Нужное',
+        title: 'Нужно',
         // Счета — в реплике Финни («Счета недели — …»): строка конверта
         // короткая, копилке под «На неделю» хватает места на 360 dp.
         hint: ui.envelopesShort.need,

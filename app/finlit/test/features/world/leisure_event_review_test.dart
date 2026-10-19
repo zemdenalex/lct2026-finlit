@@ -271,7 +271,7 @@ void main() {
         expect(fact.need.actual, greaterThan(250), reason: 'счёт больше плана');
         expect(
             row('need'),
-            allOf(contains('Нужное'), contains('план 250'),
+            allOf(contains('Нужно'), contains('план 250'),
                 contains('счета ${fact.need.actual}')));
         expect(row('want'), allOf(contains('Хочу'), contains('план 0')));
         expect(row('goal'), allOf(contains('Копилка'), contains('план 0')));

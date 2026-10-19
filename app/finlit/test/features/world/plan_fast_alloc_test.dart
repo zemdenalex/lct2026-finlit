@@ -114,7 +114,7 @@ int _sheet(WidgetTester tester, String name) {
 }
 
 (int, int, int) _sheetPlan(WidgetTester tester) => (
-      _sheet(tester, 'Нужное'),
+      _sheet(tester, 'Нужно'),
       _sheet(tester, 'Хочу'),
       _sheet(tester, 'Копилка'),
     );
@@ -390,7 +390,7 @@ void main() {
       await tester.tap(_advice);
       await tester.pump();
       expect(
-          _sheet(tester, 'Нужное') +
+          _sheet(tester, 'Нужно') +
               _sheet(tester, 'Хочу') +
               _sheet(tester, 'Копилка'),
           w.snapshot.unallocated);
@@ -410,17 +410,17 @@ void main() {
   });
 
   group('TalkBack', () {
-    testWidgets('метки «Нужное: меньше/больше» на месте; касание — один шаг',
+    testWidgets('метки «Нужно: меньше/больше» на месте; касание — один шаг',
         (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await _toPlanScene(tester, worldKinds.first);
-      for (final String l in <String>['Нужное: меньше', 'Нужное: больше']) {
+      for (final String l in <String>['Нужно: меньше', 'Нужно: больше']) {
         expect(find.byTooltip(l), findsOneWidget, reason: l);
       }
       // TalkBack: у «+» действие «касание», двойное касание — один шаг.
       final FinderBase<SemanticsNode> plus = find.semantics.byPredicate(
           (SemanticsNode n) =>
-              n.getSemanticsData().tooltip == 'Нужное: больше' &&
+              n.getSemanticsData().tooltip == 'Нужно: больше' &&
               n.getSemanticsData().hasAction(SemanticsAction.tap));
       expect(plus, findsOne);
       tester.semantics.tap(plus);
@@ -459,7 +459,7 @@ void main() {
       expect(adv(460, 125), (need: 130, want: 90, goal: 240));
       expect(adv(460, 460), (need: 460, want: 0, goal: 0));
       expect(adv(460, 600), (need: 460, want: 0, goal: 0),
-          reason: 'счета больше, чем пришло: всё в «Нужное»');
+          reason: 'счета больше, чем пришло: всё в «Нужно»');
       expect(adv(465, 0), (need: 0, want: 130, goal: 335),
           reason: 'нечётный остаток уходит в копилку, ничего не теряется');
     });

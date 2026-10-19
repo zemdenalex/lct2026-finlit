@@ -21,7 +21,7 @@ int _shown(WidgetTester tester, String name) {
 }
 
 (int, int, int) _plan(WidgetTester tester) => (
-      _shown(tester, 'Нужное'),
+      _shown(tester, 'Нужно'),
       _shown(tester, 'Хочу'),
       _shown(tester, 'Копилка')
     );
@@ -91,11 +91,11 @@ void main() {
       await _press(tester, 'Хочу больше');
       expect(_plan(tester), (0, 10, 20));
       while (_rest(tester) != planAllSpentLine) {
-        await _press(tester, 'Нужное больше');
+        await _press(tester, 'Нужно больше');
       }
       final (int need, int want, int goal) = _plan(tester);
       expect(need + want + goal, total);
-      for (final String t in <String>['Нужное больше', 'Хочу больше']) {
+      for (final String t in <String>['Нужно больше', 'Хочу больше']) {
         expect(_enabled(tester, t), isTrue, reason: '$t не гаснет');
         await _press(tester, t);
         expect(_plan(tester), (need, want, goal), reason: '$t при остатке 0');
@@ -131,7 +131,7 @@ void main() {
       ok(w.startWeek());
       await open(tester, w, app: app);
       while (_rest(tester) != planAllSpentLine) {
-        await _press(tester, 'Нужное больше');
+        await _press(tester, 'Нужно больше');
       }
       expect(find.byKey(const ValueKey<String>('plan:full')), findsNothing);
       await _press(tester, 'Хочу больше');
@@ -146,7 +146,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(poolShift(tester), 0, reason: 'встал на место');
       // Переложил — надпись ушла.
-      await _press(tester, 'Нужное меньше');
+      await _press(tester, 'Нужно меньше');
       expect(find.byKey(const ValueKey<String>('plan:full')), findsNothing);
     });
   }
