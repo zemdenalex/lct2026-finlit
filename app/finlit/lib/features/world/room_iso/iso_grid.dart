@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 /// Iso room (V2, flag `room.view: "iso"`): grid <-> screen projection.
 ///
 /// Ported from room-lab A (`final/room-iso-demo-a`, `lib/roomlab/iso.dart`).
@@ -7,6 +5,8 @@ import 'dart:ui';
 /// (`features/world/city/city_geometry.dart`, tile 128x64). Sizes come from
 /// `room_layout_iso.json`, not from code.
 library;
+
+import 'dart:ui';
 
 /// Which back wall: left is the plane x = 0 (u runs along y), right is the
 /// plane y = 0 (u runs along x).

@@ -11,6 +11,7 @@ import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../../../core/music.dart';
 import '../joystick.dart';
+import '../room_iso/iso_room_scene.dart';
 import '../world_explain.dart';
 import '../world_help.dart';
 import '../world_routes.dart';
@@ -114,6 +115,15 @@ class _RoomScreenState extends State<RoomScreen>
           ? r.reason
           : (r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}.'),
     );
+  }
+
+  /// Iso-комната (V2): выбранное место встало в клетку или слот стены.
+  void _isoPlace(String slot, RoomIsoSpot spot) {
+    final WorldResult r =
+        _state.act((World w) => w.placeRoomIso(slot, spot.plane, spot.x, spot.y));
+    setState(() => _arrangeSay = r.ok
+        ? r.reason
+        : (r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}.'));
   }
 
   void _removeSel() {
@@ -377,6 +387,79 @@ class _RoomScreenState extends State<RoomScreen>
   Future<void> _openEvent() => Navigator.of(
         context,
       ).pushNamed(WorldRoutes.event, arguments: _state.world.eventBuildingId);
+
+  /// Iso-комната (V2, флаг `room.view: "iso"`): те же предметы, действия и
+  /// ключи, что у фронтальной сцены; места — по именам слотов.
+  Widget _isoScene(
+    RoomArt? art,
+    WorldState s,
+    ResourceSnapshot snap,
+    WorldProfile profile,
+    double inset,
+    List<String> decor,
+    Map<String, String> skins, {
+    required FinniReaction status,
+    required FinniReaction? reaction,
+    required String? pose,
+    required DayView day,
+  }) =>
+      IsoRoomScene(
+        art: art,
+        stage: snap.stage,
+        species: profile.species,
+        idleTag: profile.idleTag,
+        finniName: profile.finniName,
+        happiness: snap.happiness,
+        topInset: inset,
+        petId: snap.activePetId,
+        petAwake: _petAwake,
+        decorIds: decor,
+        decorTitle: (String id) => s.world.catalogItem(id)?.title ?? id,
+        furnitureSkins: furnitureSkins(skins),
+        saved: snap.roomIso,
+        arrange: _arrange,
+        selected: _sel,
+        onSelect: (String slot) => setState(() {
+          _sel = slot;
+          _arrangeSay = null;
+        }),
+        onPlace: _isoPlace,
+        onRefuse: (String why) => setState(() => _arrangeSay = why),
+        onFinniTap: _tapFinni,
+        finniPose: pose,
+        finniKey: _finniKey,
+        aboveFinni: FinniBadge(
+          name: s.world.room.petName ? profile.finniName : null,
+          status: status,
+          reaction: reaction,
+          hearts: _hearts,
+          leading: switch (day.look) {
+            HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
+            HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
+            HudLook.fedWhenLow when day.fedInHud => MoodOnFinni(snap.happiness),
+            _ => null,
+          },
+        ),
+        onPetTap: snap.activePetId == null
+            ? null
+            : () => _tapPet(snap.activePetId!),
+        onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
+        onDoorTap:
+            _arrange ? null : () => _walkThen('door', () => _go(WorldRoutes.city)),
+        onPiggyTap: _arrange
+            ? null
+            : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+        onDeskTap:
+            _arrange ? null : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+        onFridgeTap: _arrange
+            ? null
+            : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
+        onWalkTo: _arrange ? null : (String id) => _walkThen(id, () {}),
+        piggySaved: snap.saved,
+        fridge: fridgeOf(snap),
+        finniNear: _near,
+        walkTime: RoomScene.roomWalk,
+      );
 
   /// Касание предмета комнаты: Финни идёт к нему, потом действие (Денис, 938:
   /// «механика хождения Финни по квартире»). Путь — [RoomScene.roomWalk],
@@ -808,9 +891,16 @@ class _RoomScreenState extends State<RoomScreen>
                 s.world.canPlaceRoomItem(_sel!, x, y) == null)
               (x: x, y: y),
     };
+    final bool iso = s.world.room.iso;
     final Widget? tray = !_arrange
         ? null
-        : _ArrangeTray(
+        : iso
+            ? _IsoArrangeTray(
+                say: _arrangeSay,
+                selected: _sel,
+                onDone: _arrangeOff,
+              )
+            : _ArrangeTray(
             room: s.world.room,
             owned: snap.roomOwned,
             placed: snap.roomPlaced,
@@ -857,7 +947,7 @@ class _RoomScreenState extends State<RoomScreen>
             _go(v == 'adult' ? WorldRoutes.adult : WorldRoutes.settings);
           },
           itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-            if (s.world.room.enabled)
+            if (s.world.room.enabled || iso)
               const PopupMenuItem<String>(
                 key: ValueKey<String>('room:arrange'),
                 value: 'arrange',
@@ -935,8 +1025,10 @@ class _RoomScreenState extends State<RoomScreen>
     Widget sceneWith(double inset) => FutureBuilder<RoomArt>(
           future: _art,
           // Шаг обучалки о предмете (дверь) — камера держит его в кадре.
-          builder: (BuildContext context, AsyncSnapshot<RoomArt> a) =>
-              ValueListenableBuilder<String?>(
+          builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => iso
+              ? _isoScene(a.data, s, snap, profile, inset, decor, skins,
+                  status: status, reaction: reaction, pose: pose, day: day)
+              : ValueListenableBuilder<String?>(
             valueListenable: tutorialRoomFocus,
             builder: (BuildContext context, String? spot, _) => RoomScene(
               cameraFocus: spot,
@@ -1175,7 +1267,8 @@ class _RoomScreenState extends State<RoomScreen>
             // «Расставить»: Финни не ходит, касание — клеткам сетки. Обёртка
             // джойстика остаётся (без жестов): иначе сцена пересобирается и
             // кадр мигает комнатой без арта.
-            final bool walk = withStick && !_arrange;
+            // Iso-комната (V2): Финни ходит по клеткам касанием, без джойстика.
+            final bool walk = withStick && !_arrange && !iso;
             // Сцена — на всю область; комната (общая раскладка) встаёт сразу
             // под показатели. Масштаб ограничивает сама сцена (кровать и стол
             // в покое видны на ¾, camera.foreground_shown), лишнее снизу —
@@ -2242,6 +2335,49 @@ class _ArrangeTray extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Панель «Расставить» iso-комнаты (V2): вещи выбираются касанием в самой
+/// комнате, клетки и слоты стены подсвечены; здесь — подсказка и «Готово».
+class _IsoArrangeTray extends StatelessWidget {
+  const _IsoArrangeTray({
+    required this.say,
+    required this.selected,
+    required this.onDone,
+  });
+
+  final String? say;
+  final String? selected;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        key: const ValueKey<String>('room:arrange:tray'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            say ??
+                (selected == null
+                    ? 'Нажми на вещь в комнате, потом — на клетку пола или стену.'
+                    : 'Куда поставить? Подходящие места подсвечены зелёным.'),
+            key: const ValueKey<String>('room:arrange:say'),
+            style: const TextStyle(fontSize: 15, color: WorldColors.text),
+          ),
+          const SizedBox(height: Gap.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              key: const ValueKey<String>('room:arrange:done'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(TapSize.min, TapSize.min),
+              ),
+              onPressed: onDone,
+              child: const Text('Готово'),
+            ),
+          ),
+        ],
+      );
 }
 
 /// Вещь в панели «Расставить»: картинка 64 dp; выбранная — в рамке,

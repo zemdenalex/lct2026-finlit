@@ -181,6 +181,7 @@ class FakeWorld implements World {
   /// ([roomPlaceBlock]).
   final Set<String> _roomOwned = <String>{};
   final Map<String, RoomCell> _roomPlaced = <String, RoomCell>{};
+  final Map<String, RoomIsoSpot> _roomIso = <String, RoomIsoSpot>{};
 
   // Недельные счётчики.
   int _shiftsThisWeek = 0;
@@ -397,6 +398,7 @@ class FakeWorld implements World {
         mealsPerWeek: config.mealsPerWeek,
         roomOwned: Set<String>.unmodifiable(_roomOwned),
         roomPlaced: Map<String, RoomCell>.unmodifiable(_roomPlaced),
+        roomIso: Map<String, RoomIsoSpot>.unmodifiable(_roomIso),
         chosenSkins: Map<String, String>.unmodifiable(_chosenSkins),
       );
 
@@ -1851,6 +1853,16 @@ class FakeWorld implements World {
         ok: true,
         reasonCode: 'room.placed',
         reason: '${config.room.item(itemId)!.name} — на новом месте.');
+  }
+
+  @override
+  WorldResult placeRoomIso(String slot, String plane, int x, int y) {
+    final BlockReason? block = roomIsoBlock(slot, plane, x, y);
+    if (block != null) return block.refusal;
+    _roomIso[slot] = (plane: plane, x: x, y: y);
+    _write(WorldLedgerKind.roomItemPlaced, '$slot → $plane $x, $y');
+    return const WorldResult(
+        ok: true, reasonCode: 'room.placed', reason: 'Вещь — на новом месте.');
   }
 
   @override
