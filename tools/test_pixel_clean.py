@@ -83,6 +83,48 @@ class Halo(unittest.TestCase):
         self.assertTrue((alpha(self.out)[80:240, 80:240] == 255).all())
 
 
+class SeparatorFrame(unittest.TestCase):
+    """A tile cut from a 2x2 answer keeps a 3 px lighter separator line on three sides (F-22 v1-4, 19.10)."""
+
+    def test_background_behind_frame_removed(self):
+        a = canvas(320, 320)
+        a[100:220, 120:200] = (60, 90, 160)
+        for sl in (np.s_[:3, :], np.s_[-3:, :], np.s_[:, -3:]):
+            a[sl] = BG + 13
+        out = alpha(pc.remove_bg(to_im(a), 60))
+        self.assertEqual(int((out[10:90, 10:310] > 0).sum()), 0, "background behind the frame left opaque")
+        self.assertEqual(int((out[:3, :] > 0).sum()), 0, "separator line left")
+        self.assertTrue((out[100:220, 120:200] == 255).all())
+
+
+class WhiteSpecks(unittest.TestCase):
+    """GPT's 1 px white line outside a diagonal (staircase) dark outline: its pieces left in the steps were
+    the white dots of 19.10 (F-22 v1-4)."""
+
+    def test_no_light_pixels_hanging_on_contour(self):
+        a = canvas(320, 320)
+        yy, xx = np.mgrid[:320, :320]
+        body = (xx // 3 < yy // 3) & (yy > 60) & (yy < 260) & (xx > 40)
+        a[body] = (40, 30, 50)
+        ring = np.zeros_like(body)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1)):
+            ring |= np.roll(np.roll(body, dy, 0), dx, 1)
+        ring &= ~body
+        # (white, how many transparent neighbours make a speck): a line within tol is mostly eaten with the
+        # background and its leftovers in the steps must go; a whiter line (beyond tol) stays as a drawn
+        # outline, but no pixel of it may hang on its own
+        for k, (white, lim) in enumerate((((247, 243, 235), 2), ((252, 250, 246), 3))):
+            b = a.copy()
+            b[ring] = white
+            out = alpha(pc.remove_bg(to_im(b), 60)) > 0
+            pad = np.pad(out, 1)
+            n_clear = sum((~pad[1 + dy:321 + dy, 1 + dx:321 + dx]).astype(int)
+                          for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)))
+            bright = b.sum(-1) > BG.sum() + 10
+            self.assertEqual(int((out & bright & (n_clear >= lim)).sum()), 0, f"white specks left (white #{k})")
+            self.assertTrue(out[body].all(), "the dark body was cut")
+
+
 class Guards(unittest.TestCase):
     """What must survive: shaded light interiors, light objects without an outline, 1 px outlines."""
 

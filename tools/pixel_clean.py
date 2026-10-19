@@ -19,7 +19,7 @@ Writes next to the input: <name>_px.png (true size) and <name>_px4.png (x4 previ
 
     python tools/pixel_clean.py tile.png --hires --audit     # write nothing, print artefact counters
 
-Background removal (remove_bg, 19.10 fix): flat-background core flood from the border + a few px of soft rim,
+Background removal (remove_bg, 19.10 fix): flat-background core flood from the border (+1 px),
 closed background holes cleared, light halo unmixed off the edge; nothing is ever painted over.
 Tests: python -m pytest tools/test_pixel_clean.py
 Needs Pillow, numpy, scipy.
@@ -86,13 +86,19 @@ RING = 3  # border band that seeds the background: the edge + 2 inset rings (GPT
 FLAT_D = 15  # "exactly the background": L1 distance a flat GPT background stays within (noise +-3..5)
 
 
+BG_BAND = 15  # how deep into the tile the background colour is sampled
+
+
 def border_bg(rgb: np.ndarray, tol: int) -> np.ndarray:
-    """The background colour: the dominant 4-bit bucket of the border band, refined to the median of the
-    border pixels near it. The bucket centre alone is up to 8 per channel off (24 of the L1 tolerance)."""
+    """The background colour: the dominant 4-bit bucket of a BG_BAND-px border band, refined to the median
+    of the band pixels near it. The bucket centre alone is up to 8 per channel off (24 of the L1 tolerance).
+    The band is deeper than RING because a tile cut from a grid often keeps a 3 px lighter separator line
+    on some sides (F-22 v1-4, 19.10): in the outer 3 px that line is the majority, in 15 px it is not."""
     h, w = rgb.shape[:2]
+    k = max(1, min(BG_BAND, h // 4, w // 4))
     band = np.zeros((h, w), bool)
-    band[:RING] = band[-RING:] = True
-    band[:, :RING] = band[:, -RING:] = True
+    band[:k] = band[-k:] = True
+    band[:, :k] = band[:, -k:] = True
     b = rgb[band]
     q = (b >> 4).astype(np.int64)
     keys = q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2]
@@ -150,6 +156,20 @@ def halo_mask(rgb: np.ndarray, clear: np.ndarray, bg: np.ndarray, tol: int) -> n
     return edge & (best_s >= 2 * tol) & (a > -0.15) & (a < 0.5) & (resid <= np.maximum(8, 0.25 * np.abs(p).sum(-1)))
 
 
+def specks_mask(rgb: np.ndarray, clear: np.ndarray, bg: np.ndarray, tol: int) -> np.ndarray:
+    """Light pixels left hanging on the contour: the white dots of 19.10.
+
+    GPT often draws a 1 px white line outside the dark outline. Most of it is within `tol` and goes with the
+    background, but in the steps of a diagonal outline single pixels of it survive. A pixel brighter than
+    the background with >= 2 transparent 4-neighbours, or any light pixel (L1 <= 2 * tol from the
+    background) with >= 3, is such a speck."""
+    opaque = ~clear
+    n_clear = sum(_shift(clear, dy, dx, True).astype(np.int8) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)))
+    d = np.abs(rgb - bg).sum(-1)
+    brighter = rgb.sum(-1) > bg.sum() + 10
+    return opaque & (((n_clear >= 2) & brighter) | ((n_clear >= 3) & (d <= 2 * tol)))
+
+
 SPRITE_SIDE = 256  # below this the image is a grid-snapped sprite: one pixel = one GPT "pixel"
 
 
@@ -160,28 +180,30 @@ def remove_bg(im: Image.Image, tol: int, *, core: int = 24, grow: int | None = N
     1. Background colour = border_bg (dominant bucket of the border band, refined by the median).
     2. Outer background, two thresholds: the core is the 4-connected "L1 distance <= core" region touching
        the border band (GPT's background is flat: 95 % of border pixels are within 3-4); it then grows at
-       most `grow` px into pixels within `tol` — that takes the soft rim, but a light ground patch or
-       shadow (distance 25..60, drawn as part of the object) is no longer eaten half-way, which left ragged
-       islands. Gaps open to the outside (between legs, under a handle) are part of it and become
+       most `grow` px into pixels within `tol` — that takes the noisy edge of the background, but a light
+       ground patch or shadow (distance 25..60, drawn as part of the object) is no longer eaten half-way,
+       which left ragged islands. Gaps open to the outside (between legs, under a handle) are part of it and become
        transparent. core >= tol gives the old single-threshold flood.
     3. Enclosed holes (`holes`): a component of the `tol` mask that does NOT touch the border — background
        seen through a closed loop (a collar, a leash handle, legs closed by the ground shadow). Cleared only
        when it is flat background: mean distance <= hole_mean and >= hole_flat of its pixels within FLAT_D.
        Light parts of the object (cream walls, a face, white sneakers) are shaded and fail this test
        (measured on the 19.10 batch: holes mean 7-9 / flat 0.84-0.88, object parts mean >= 18 / flat <= 0.56).
-    4. Halo (`halo` passes): halo_mask — rim pixels that are more background than object.
+    4. Halo (`halo` passes): halo_mask — rim pixels that are more background than object; then specks_mask —
+       light pixels left hanging on the contour (the remains of GPT's white outline).
     Nothing is ever filled with colour: pixels only go from opaque to transparent.
 
-    grow / halo default by scale: full-resolution GPT tiles get 3 / 2 (their soft rim is 1-3 px); a
-    grid-snapped sprite (longest side < SPRITE_SIDE, grid mode and pet_anim) gets 1 / 0 — downscale_mode
-    already picked each cell's dominant colour, and there a halo pass would bite whole cells out of a warm
-    ground shadow next to a red object (seen on the leash, 19.10).
+    grow defaults to 1: wider growth ate thin light structures (cage bars, P-04 19.10) — the rim towards a
+    dark object is the halo pass's job. halo defaults by scale: 2 passes on full-resolution GPT tiles, 0 on a
+    grid-snapped sprite (longest side < SPRITE_SIDE: grid mode, pet_anim) — downscale_mode already picked
+    each cell's dominant colour, and a halo pass there bit whole cells out of a warm ground shadow next to a
+    red object (the leash, 19.10).
     """
     a = np.array(im.convert("RGBA"))
     rgb = a[..., :3].astype(np.int32)
     h, w = rgb.shape[:2]
     sprite = max(h, w) < SPRITE_SIDE
-    grow = (1 if sprite else 3) if grow is None else grow
+    grow = 1 if grow is None else grow
     halo = (0 if sprite else 2) if halo is None else halo
     bg = border_bg(rgb, tol)
     d = np.abs(rgb - bg).sum(-1)
@@ -190,9 +212,12 @@ def remove_bg(im: Image.Image, tol: int, *, core: int = 24, grow: int | None = N
     band[:RING] = band[-RING:] = True
     band[:, :RING] = band[:, -RING:] = True
     tight = d <= min(core, tol)
+    # the band itself goes where it is near the background (a separator line, a soft frame); the core
+    # flood starts from it, so a background behind such a frame is still reached
+    edge_bg = band & near
     clbl, _ = ndimage.label(tight)
-    cseeds = np.unique(clbl[band & tight])
-    clear = np.isin(clbl, cseeds[cseeds > 0])
+    cseeds = np.unique(clbl[ndimage.binary_dilation(edge_bg) & tight])
+    clear = np.isin(clbl, cseeds[cseeds > 0]) | edge_bg
     for _ in range(grow if core < tol else 0):
         clear |= ndimage.binary_dilation(clear) & near
     if holes:
@@ -217,6 +242,11 @@ def remove_bg(im: Image.Image, tol: int, *, core: int = 24, grow: int | None = N
         if not ring.any():
             break
         clear |= ring
+    for _ in range(halo):
+        dots = specks_mask(rgb, clear, bg, tol)
+        if not dots.any():
+            break
+        clear |= dots
     a[clear] = 0
     return Image.fromarray(a, "RGBA")
 
