@@ -40,8 +40,9 @@ OUT_DOCX = ROOT / "docs" / "Питомец-Финни-сопроводитель
 BUILD = ROOT / "build" / "docs"
 
 PRODUCT = "Питомец Финни"
-REPO_URL = "https://github.com/zemdenalex/lct2026-finlit"
-AUTHOR = "Команда lct2026-finlit"
+# The public expert repository. The team repository is private: a link to it is a 404 for the jury.
+REPO_URL = "https://github.com/zemdenalex/finni-lct2026"
+AUTHOR = "Команда finni-lct2026"
 
 # Документ не помечается инструментом, которым его собрали: ни в тексте,
 # ни в свойствах файла. Список ниже — страховка, а не украшение: сборка
@@ -54,6 +55,9 @@ AUTHOR = "Команда lct2026-finlit"
 FORBIDDEN = (
     "claude", "anthropic", "gpt-4", "copilot",
     "generated with", "ai-generated",
+    # Имя приватного командного репозитория: эксперт по такой ссылке получит 404.
+    # Пакет `ru.lct2026.finlit` под это правило не попадает.
+    "lct2026-finlit",
 )
 # Раскрытие по Q&A №11 (решение Дениса 29.09): промпты к графике готовились с
 # этой моделью — ровно эта строка в тексте разрешена, любое другое «claude» —

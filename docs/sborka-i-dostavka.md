@@ -190,8 +190,8 @@ git check-ignore -v app/finlit/android/key.properties
 
 ```bash
 # 1. Исходники
-git clone https://github.com/zemdenalex/lct2026-finlit.git
-cd lct2026-finlit/app/finlit
+git clone https://github.com/zemdenalex/finni-lct2026.git
+cd finni-lct2026/app/finlit
 
 # 2. Ключ подписи (раздел 2). Без этого шага получится debug-подпись
 cp android/key.properties.example android/key.properties
