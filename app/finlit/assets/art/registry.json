@@ -45,6 +45,7 @@
       "default": "hires/city/market@4x.png",
       "variants": {
         "d045": "city/d045/grocery.png",
+        "town": "hires/gen/city/grocery-town@4x.png",
         "d072": "city/d072/grocery.png",
         "hires": "hires/city/market@4x.png",
         "village": "hires/gen/city/grocery-village@4x.png"
