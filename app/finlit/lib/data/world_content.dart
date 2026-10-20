@@ -30,12 +30,18 @@ class WorldContentLoader {
 
   static const String base = 'assets/content/world';
 
-  Future<WorldContent> load() async => WorldContent.parse(
-        economy: await read('$base/economy.json'),
-        jobs: await read('$base/jobs.json'),
-        events: await read('$base/events.json'),
-        roomItems: await read('$base/room_items.json'),
-      );
+  /// Четыре файла читаются разом: в браузере это четыре сетевых запроса,
+  /// и подряд они складывали задержки до первого кадра (Настя 20.10).
+  Future<WorldContent> load() async {
+    final List<String> f = await Future.wait(<Future<String>>[
+      read('$base/economy.json'),
+      read('$base/jobs.json'),
+      read('$base/events.json'),
+      read('$base/room_items.json'),
+    ]);
+    return WorldContent.parse(
+        economy: f[0], jobs: f[1], events: f[2], roomItems: f[3]);
+  }
 }
 
 /// Ошибка схемы контента: какой файл, какое поле и что с ним не так.
