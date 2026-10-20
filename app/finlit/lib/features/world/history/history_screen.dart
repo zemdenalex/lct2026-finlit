@@ -262,7 +262,7 @@ class _WeekCard extends StatelessWidget {
   static String _parentLine(BuildContext context) {
     final int coins = context.read<WorldState>().world.parentBonusCoins;
     return coins > 0
-        ? '💼 от взрослого: +$coins ${Phrases.coinWord(coins)}'
+        ? '💼 от взрослого: +$coins ${Phrases.coinsNom(coins)}'
         : '💼 от взрослого: дополнительная смена';
   }
 
