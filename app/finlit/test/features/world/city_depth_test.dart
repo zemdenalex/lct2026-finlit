@@ -79,6 +79,10 @@ void main() {
         (WidgetTester tester) async {
       await pumpCity(tester);
       final Set<String> bad = <String>{};
+      // Магазин у правого края — за окном 640 × 360: камеру к нему.
+      await tester.ensureVisible(
+          find.byKey(ValueKey<String>('city:building:$to')));
+      await tester.pump();
       await tester.tapAt(pointOn(tester, 'city:building:$to'));
       await tester.pump();
       for (int t = 0; t < 1000; t += 16) {
