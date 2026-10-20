@@ -427,6 +427,23 @@ void main() {
       expect(ws.phase, WeekPhase.living, reason: '«Так и оставить» — дальше');
     });
 
+    // Настя 20.10 16:28: в реплике плана было только «Счета недели — 740»,
+    // а разложить можно 820 — казалось, что в конверты кладут больше, чем
+    // есть. Уронит: реплика плана снова не называет, сколько монет на неделю.
+    testWidgets('план: реплика называет монеты недели и счета',
+        (WidgetTester tester) async {
+      final WorldState ws = await pumpWorldScreen(
+          tester, const WorldOnboardingScreen(),
+          world: kind.make());
+      await _register(tester, customise: false);
+      await _talkToPlan(tester);
+      final ResourceSnapshot s = ws.snapshot;
+      expect(
+          find.textContaining('Монет на неделю: ${s.unallocated}. '
+              'Счета — ${s.weeklyBill}'),
+          findsOneWidget);
+    });
+
     // Путь ребёнка 16.10, дефект 12: «Шаг 1 из 2», а впереди ещё 7 сценок.
     // Уронит: счётчик снова считает только регистрацию или пропал в сценках.
     testWidgets('счётчик шагов — весь путь знакомства, и в сценках тоже',
