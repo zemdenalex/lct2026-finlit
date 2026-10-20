@@ -1217,10 +1217,14 @@ class _CityMapState extends State<_CityMap>
               math.max(pad, (view.height - base.height * k) / 2));
           final AssetRegistry? reg = widget.registry;
           final List<Widget> layers = <Widget>[
+            // Свой слой у земли, декора, зданий и башен: Финни идёт или
+            // камера едет — они не перерисовываются (лаги ходьбы, 20.10).
             Positioned.fill(
-              child: CustomPaint(
-                painter:
-                    CityGroundPainter(geo: _geo, stage: widget.stage, k: k),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter:
+                      CityGroundPainter(geo: _geo, stage: widget.stage, k: k),
+                ),
               ),
             ),
           ];
@@ -1239,15 +1243,17 @@ class _CityMapState extends State<_CityMap>
                 // Верх картинки срезан по кадру — растворяем его в небе,
                 // чтобы башня уходила вверх, а не обрывалась.
                 child: IgnorePointer(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (Rect r) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: <Color>[Color(0x00000000), Color(0xFF000000)],
-                      stops: <double>[0, 0.3],
-                    ).createShader(r),
-                    child: PixelImage(reg?.building(id), scale: k),
+                  child: RepaintBoundary(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (Rect r) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[Color(0x00000000), Color(0xFF000000)],
+                        stops: <double>[0, 0.3],
+                      ).createShader(r),
+                      child: PixelImage(reg?.building(id), scale: k),
+                    ),
                   ),
                 ),
               ));
@@ -1298,7 +1304,8 @@ class _CityMapState extends State<_CityMap>
                 top: r.top * k,
                 width: r.width * k,
                 height: r.height * k,
-                child: CityDecorView(decor: d, k: k, registry: reg),
+                child: RepaintBoundary(
+                    child: CityDecorView(decor: d, k: k, registry: reg)),
               ),
             ));
           }
@@ -1324,12 +1331,14 @@ class _CityMapState extends State<_CityMap>
                   excludeSemantics: true,
                   child: KeyedSubtree(
                     key: ValueKey<String>('city:building:${b.id}'),
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: PixelImage(
-                        _art(reg, b.id),
-                        scale: k,
-                        fallback: _NoArt(b),
+                    child: RepaintBoundary(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: PixelImage(
+                          _art(reg, b.id),
+                          scale: k,
+                          fallback: _NoArt(b),
+                        ),
                       ),
                     ),
                   ),
