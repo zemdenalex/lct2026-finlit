@@ -601,7 +601,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           from);
     } else if (room.placed[IsoRoomScene.objectSlot[target] ?? target]
         case final IsoPlacement p) {
-      to = isoStandCell(room, p, from);
+      // The bed is low and wide: Finni right at its side covered its middle
+      // (in the morning a finger on the bed patted Finni). He stands one
+      // cell further in front when that cell is free.
+      if (target == 'bed') to = isoStandBack(room, p, from);
+      to ??= isoStandCell(room, p, from);
     }
     if (to != null) _go(spec, room, from, to);
   }

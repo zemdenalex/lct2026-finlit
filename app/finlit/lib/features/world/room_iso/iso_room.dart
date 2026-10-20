@@ -510,3 +510,22 @@ String? isoNearThing(IsoRoomSpec spec, IsoArrangement a,
   }
   return best;
 }
+
+/// A free cell one step further in front of the floor thing [p] (two cells
+/// from its front edge), the nearest to [from]; null — none free.
+(int, int)? isoStandBack(IsoArrangement a, IsoPlacement p, (int, int) from) {
+  if (p.isWall) return null;
+  final Set<(int, int)> blocked = a.blockedCells();
+  (int, int)? best;
+  int bestD = 1 << 30;
+  for (int cx = p.x; cx < p.x1; cx++) {
+    final (int, int) c = (cx, p.y1 + 1);
+    if (c.$2 >= a.grid.rows || (blocked.contains(c) && c != from)) continue;
+    final int d = (c.$1 - from.$1).abs() + (c.$2 - from.$2).abs();
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}

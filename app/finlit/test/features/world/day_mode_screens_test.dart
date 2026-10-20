@@ -43,9 +43,7 @@ void main() {
       // ждём, пока уйдёт (в front-ui-fixes касания проходят сквозь него).
       await tester.pump(const Duration(seconds: 5));
       await tester.pump(const Duration(seconds: 1));
-      // Палец — на ту часть кровати, которую не накрывает Финни: утром он
-      // стоит у кровати и в iso-комнате заслоняет её середину.
-      await tester.tapAt(pointOn(tester, 'room:bed'));
+      await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
       await settle(tester);
       expect(
           find.textContaining(d < days

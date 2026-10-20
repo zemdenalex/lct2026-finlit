@@ -308,6 +308,39 @@ void main() {
         reason: 'под комнатой');
   });
 
+  // Утро: Финни подошёл к кровати и закрывал её середину — касание по
+  // кровати гладило Финни (day_mode_screens_test, 20.10). Would fail on:
+  // Finni standing right at the bed's side again.
+  for (final WorldStage stage in WorldStage.values) {
+    for (final Size size in const <Size>[Size(360, 640), Size(640, 360)]) {
+      testWidgets(
+          '${stage.name} · ${size.width.toInt()}×${size.height.toInt()}: '
+          'Финни у кровати — середина кровати нажимается',
+          (WidgetTester tester) async {
+        int bed = 0, finni = 0;
+        IsoRoomScene at(String? near) => IsoRoomScene(
+              art: art,
+              stage: stage,
+              species: 'finni-a2',
+              idleTag: 'idle-1',
+              finniName: 'Финни',
+              happiness: 60,
+              spec: spec,
+              topInset: 108,
+              finniNear: near,
+              onBedTap: () => bed++,
+              onFinniTap: () => finni++,
+            );
+        await pump(tester, at(null), size: size);
+        await pump(tester, at('bed'), size: size);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
+        await tester.pump();
+        expect((bed, finni), (1, 0), reason: 'касание середины кровати');
+      });
+    }
+  }
+
   testWidgets('Финни перед кроватью и за ней — по порядку §6',
       (WidgetTester tester) async {
     // Bed moved to (2,3)–(4,4); Finni at (2,4) is in front, at (2,2) behind.
