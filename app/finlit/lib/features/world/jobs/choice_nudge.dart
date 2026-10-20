@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 import '../../../core/feel.dart';
+import '../../../core/theme.dart';
 import '../../../core/world_theme.dart';
 
 /// «Выбери вариант» на шаге-задании мини-игры (Настя 20.10, п. 13: второй
