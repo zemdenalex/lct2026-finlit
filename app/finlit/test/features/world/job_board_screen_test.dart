@@ -283,6 +283,51 @@ void main() {
           startsWith(w.offer('consultant')!.blockReason!.text));
     });
 
+    // Настя 20.10: на плашке «Сначала план недели…» — кнопка «План недели»,
+    // ведёт на план (как «План» в меню). Ловит: кнопки нет, она меньше
+    // пальца, TalkBack не видит её за подписью причины, она не открывает
+    // план, она осталась, когда план уже есть.
+    testWidgets('до плана недели: на плашке кнопка «План недели» открывает план',
+        (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final World w = kind.make();
+      ok(w.startWeek());
+      expect(w.phase, WeekPhase.planning);
+      await pump(tester, w, textScale: 1.3);
+      final Finder plan =
+          find.byKey(const ValueKey<String>('jobs:plan:consultant'));
+      expect(plan, findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey<String>('jobs:blocked:consultant')),
+              matching: plan),
+          findsOneWidget,
+          reason: 'кнопка — на плашке причины');
+      expect(tester.getSize(plan).height, greaterThanOrEqualTo(48));
+      expect(
+          tester.getSemantics(plan),
+          containsSemantics(
+              label: 'План недели', isButton: true, hasTapAction: true));
+      await tester.ensureVisible(plan);
+      await tester.tap(plan);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey<String>('plan:confirm')), findsOneWidget,
+          reason: 'открылся план недели');
+      sem.dispose();
+    });
+
+    testWidgets('план есть — кнопки «План недели» на карточках нет',
+        (WidgetTester tester) async {
+      await pump(tester, livingWorld());
+      expect(
+          find.byWidgetPredicate((Widget x) {
+            final Key? key = x.key;
+            return key is ValueKey<String> && key.value.startsWith('jobs:plan:');
+          }),
+          findsNothing);
+    });
+
     // Ловит: доска держит свою копию правил и расходится с миром — пишет
     // свою причину или гасит не ту карточку.
     testWidgets('причина и ступень — из карточки мира: «×1,25», blockReason',
