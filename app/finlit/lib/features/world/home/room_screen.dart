@@ -400,8 +400,10 @@ class _RoomScreenState extends State<RoomScreen>
     required FinniReaction? reaction,
     required String? pose,
     required DayView day,
+    String? focus,
   }) =>
       IsoRoomScene(
+        cameraFocus: focus,
         art: art,
         stage: snap.stage,
         species: profile.species,
@@ -875,8 +877,16 @@ class _RoomScreenState extends State<RoomScreen>
           future: _art,
           // Шаг обучалки о предмете (дверь) — камера держит его в кадре.
           builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => iso
-              ? _isoScene(a.data, s, snap, profile, inset, decor, skins,
-                  status: status, reaction: reaction, pose: pose, day: day)
+              ? ValueListenableBuilder<String?>(
+                  valueListenable: tutorialRoomFocus,
+                  builder: (BuildContext context, String? spot, _) =>
+                      _isoScene(a.data, s, snap, profile, inset, decor, skins,
+                          focus: spot,
+                          status: status,
+                          reaction: reaction,
+                          pose: pose,
+                          day: day),
+                )
               : ValueListenableBuilder<String?>(
             valueListenable: tutorialRoomFocus,
             builder: (BuildContext context, String? spot, _) => RoomScene(

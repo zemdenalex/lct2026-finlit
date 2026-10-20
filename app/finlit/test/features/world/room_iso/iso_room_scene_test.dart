@@ -119,6 +119,7 @@ void main() {
 
   IsoRoomScene scene({
     IsoRoomSpec? s,
+    WorldStage stage = WorldStage.town,
     List<String> decor = const <String>[],
     Map<String, String> skins = const <String, String>{},
     Map<String, RoomIsoSpot> saved = const <String, RoomIsoSpot>{},
@@ -129,7 +130,7 @@ void main() {
   }) =>
       IsoRoomScene(
         art: art,
-        stage: WorldStage.town,
+        stage: stage,
         species: 'finni-a2',
         idleTag: 'idle-1',
         finniName: 'Финни',
@@ -178,6 +179,51 @@ void main() {
           reason: '${e.key}: видна мебель по умолчанию, а не скин');
     }
   });
+
+  // Per stage and per place (финал 20.10): the room of each stage has its
+  // own default furniture, and a place lost at one stage must fail by name.
+  for (final WorldStage stage in WorldStage.values) {
+    group('стадия ${stage.name}', () {
+      for (final String slot in decorSlots) {
+        testWidgets('декор «$slot» — на своём месте, своя картинка',
+            (WidgetTester tester) async {
+          final String id =
+              onePerDecorPlace().firstWhere((String d) => decorPlace(d).slot == slot);
+          await pump(tester, scene(stage: stage, decor: onePerDecorPlace()));
+          expect(find.byKey(ValueKey<String>('room:iso:slot:$slot')),
+              findsOneWidget);
+          expect(assetsIn(tester, slot), contains(art.registry.item(id)),
+              reason: '$slot ← $id');
+          expect(tester.getRect(find.byKey(ValueKey<String>('room:iso:slot:$slot'))).overlaps(
+                  Offset.zero & const Size(360, 640)),
+              isTrue,
+              reason: '$slot в кадре');
+        });
+      }
+      for (final String slot in <String>['bed', 'desk_chair', 'bedside_cabinet']) {
+        testWidgets('скин «$slot» — вместо мебели по умолчанию',
+            (WidgetTester tester) async {
+          final Map<String, String> skins = oneSkinEach();
+          await pump(tester, scene(stage: stage, skins: skins));
+          final Set<String> got = assetsIn(tester, slot);
+          expect(got, contains(art.registry.item(skins[slot]!)),
+              reason: '$slot ← ${skins[slot]}');
+          final String? def =
+              spec.slots[slot]!.sprite?.replaceAll('{stage}', stage.name);
+          final String? defPath = def == null
+              ? null
+              : (art.registry.item(def) ?? art.registry.roomObject(def)?.path);
+          expect(defPath, isNotNull, reason: '$slot: у стадии есть мебель');
+          expect(got, isNot(contains(defPath)));
+          // Without the skin the stage's own furniture is drawn.
+          await pump(tester, Container());
+          await pump(tester, scene(stage: stage));
+          expect(assetsIn(tester, slot), contains(defPath),
+              reason: '$slot: мебель стадии ${stage.name}');
+        });
+      }
+    });
+  }
 
   testWidgets('Финни перед кроватью и за ней — по порядку §6',
       (WidgetTester tester) async {

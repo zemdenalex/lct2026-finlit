@@ -1,0 +1,131 @@
+import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
+import 'package:finlit/features/world/city/city_screen.dart';
+import 'package:finlit/features/world/home/room_scene.dart';
+import 'package:finlit/features/world/home/room_screen.dart';
+import 'package:finlit/features/world/jobs/job_board_screen.dart';
+import 'package:finlit/features/world/piggy/piggy_screen.dart';
+import 'package:finlit/features/world/room_iso/iso_room_scene.dart';
+import 'package:finlit/features/world/shop/world_shop_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fake_world.dart';
+import '../../../support/world_harness.dart';
+
+/// The room screen as shipped (`room.view: "iso"`, Денис 20.10).
+///
+/// Protects: the shipped room screen draws the iso room (not the front one);
+/// its furniture does what the front room's did — bed asks «Лечь спать?»,
+/// piggy opens the piggy bank, the door the city, the fridge the shop on
+/// «Еда», the desk the job board — at every stage and on a phone held either
+/// way; «Расставить вещи» is in the menu although `room.customize` is off;
+/// leaving the room does not throw (a lazy controller first created in
+/// `dispose` did, 20.10).
+/// Would fail on: the flag not reaching `RoomScreen`, a callback of the front
+/// scene not wired into the iso one, a thing drawn but not reachable by a
+/// finger, the arrange item gated on `room.customize` only.
+/// Not covered elsewhere: `iso_room_scene_test` pumps the scene alone with
+/// its own callbacks; `room_objects_test` runs the front room (rollback).
+
+/// Mid-week at [stage]: the week runs, sleep is allowed.
+World _livingAt(WorldStage stage) {
+  final World w = FakeWorld(
+      config: WorldConfig(stageByRent: false, stageMinPoints: <int>[
+    for (final WorldStage s in WorldStage.values)
+      s.index <= stage.index ? 0 : 1000,
+  ]));
+  ok(w.startWeek());
+  ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+  expect(w.snapshot.stage, stage, reason: 'настройка теста');
+  expect(w.room.iso, isTrue, reason: 'сборка — iso');
+  return w;
+}
+
+const Map<String, Size> _sizes = <String, Size>{
+  ...bothOrientations,
+  'альбомная 800×360': Size(800, 360),
+  'портрет 360×800': Size(360, 800),
+};
+
+Future<void> _pumpRoom(WidgetTester tester, World w, Size size) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.runAsync(() async {
+    await pumpWorldScreen(tester, const RoomScreen(), world: w, size: size);
+    for (int i = 0; i < 10; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await tester.pump();
+    }
+  });
+  await tester.pump();
+}
+
+/// Finni walks to the thing first, then the screen or the dialog opens.
+Future<void> _step(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(RoomScene.roomWalk + const Duration(milliseconds: 150));
+  await tester.pump();
+}
+
+void main() {
+  test('сборка: комната в изометрии', () {
+    expect(shippedDayContent.room.iso, isTrue);
+    expect(contentConfig.room.iso, isTrue);
+  });
+
+  for (final WorldStage stage in WorldStage.values) {
+    for (final MapEntry<String, Size> o in _sizes.entries) {
+      testWidgets(
+          '${stage.name} · ${o.key}: iso-комната; кровать, копилка, дверь, '
+          'холодильник, стол — каждый ведёт на свой экран',
+          (WidgetTester tester) async {
+        Future<void> tapThing(String key) async {
+          await _pumpRoom(tester, _livingAt(stage), o.value);
+          expect(find.byType(IsoRoomScene), findsOneWidget);
+          expect(find.byType(RoomScene), findsNothing);
+          await tester.tapAt(pointOn(tester, key));
+          await _step(tester);
+        }
+
+        await tapThing('room:bed');
+        expect(find.text('Лечь спать?'), findsOneWidget);
+
+        await tapThing('room:piggy');
+        expect(find.byType(PiggyScreen), findsOneWidget);
+
+        await tapThing('room:door');
+        expect(find.byType(CityScreen), findsOneWidget);
+
+        await tapThing('room:fridge');
+        expect(find.byType(WorldShopScreen), findsOneWidget);
+        expect(
+            DefaultTabController.of(tester.element(find.byType(TabBar))).index,
+            0,
+            reason: 'холодильник открывает «Еду»');
+
+        await tapThing('room:desk');
+        expect(find.byType(JobBoardScreen), findsOneWidget);
+
+        // Leaving the room (the screen above replaced it) threw no error.
+        await tester.pumpWidget(const SizedBox());
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('«Расставить вещи» есть, хотя room.customize выключен',
+      (WidgetTester tester) async {
+    final World w = _livingAt(WorldStage.village);
+    expect(w.room.enabled, isFalse, reason: 'кастомизация выключена');
+    await _pumpRoom(tester, w, portrait);
+    await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey<String>('room:arrange')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('room:arrange')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<IsoRoomScene>(find.byType(IsoRoomScene)).arrange,
+        isTrue);
+  });
+}

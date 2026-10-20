@@ -12,7 +12,9 @@ import '../../../core/world_theme.dart' show WorldRadii;
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../home/finni_reaction.dart';
-import '../home/room_scene.dart' show RoomArt, decorPlace, fridgeLabel;
+import '../../../domain/phrases.dart';
+import '../home/room_scene.dart'
+    show PiggyAmount, RoomArt, decorPlace, fridgeLabel;
 import 'iso_depth.dart';
 import 'iso_grid.dart';
 import 'iso_painter.dart';
@@ -70,6 +72,7 @@ class IsoRoomScene extends StatefulWidget {
     this.finniNear,
     this.walkTime,
     this.topInset = 0,
+    this.cameraFocus,
     this.spec,
   });
 
@@ -127,6 +130,11 @@ class IsoRoomScene extends StatefulWidget {
 
   /// HUD over the top of the scene: the room fits below it.
   final double topInset;
+
+  /// A tutorial step points at a thing of the room (`tutorialRoomFocus`):
+  /// while it is set the camera shows the whole room, so the lit thing is
+  /// in the picture even after «К Финни» or a pinch.
+  final String? cameraFocus;
 
   /// Room data; null — read from [IsoRoomSpec.asset].
   final IsoRoomSpec? spec;
@@ -191,8 +199,9 @@ typedef _IsoView = ({
 class _IsoRoomSceneState extends State<IsoRoomScene>
     with TickerProviderStateMixin {
   IsoRoomSpec? _spec;
-  late final AnimationController _walk = AnimationController(vsync: this)
-    ..addListener(() => setState(() {}));
+  // Created in initState, not lazily: a lazy controller first touched in
+  // dispose() would look up TickerMode on a deactivated element.
+  late final AnimationController _walk;
 
   /// Finni's cell and the path he is walking (cells, from the start).
   (int, int)? _cell;
@@ -208,8 +217,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
   /// The camera keeps Finni in the centre (after «К Финни»).
   bool _follow = false;
-  late final AnimationController _cam = AnimationController(vsync: this)
-    ..addListener(() => setState(() {}));
+  late final AnimationController _cam;
   double _camFromZoom = 1;
   Offset? _camFromCentre;
 
@@ -233,6 +241,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   @override
   void initState() {
     super.initState();
+    _walk = AnimationController(vsync: this)..addListener(_tick);
+    _cam = AnimationController(vsync: this)..addListener(_tick);
     _spec = widget.spec;
     if (_spec == null) {
       IsoRoomScene._load ??=
@@ -244,6 +254,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       });
     }
   }
+
+  void _tick() => setState(() {});
 
   @override
   void dispose() {
@@ -528,6 +540,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
       zoom = _zoom;
       centre = _follow ? finniCentre : (_centre ?? roomCentre);
     }
+    if (widget.cameraFocus != null) {
+      zoom = 1;
+      centre = roomCentre;
+    }
     zoom = zoom.clamp(1.0, IsoRoomScene.maxZoom).toDouble();
     final double k = fit * zoom;
     centre = isoClampCentre(centre, content, Size(size.width, availH), k);
@@ -626,7 +642,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             key: 'room:piggy',
             label: widget.piggySaved == null
                 ? 'Копилка'
-                : 'Копилка: ${widget.piggySaved} монет',
+                : 'Копилка: ${widget.piggySaved} '
+                    '${Phrases.coinsNom(widget.piggySaved!)}',
             onTap: widget.onPiggyTap
           ),
         'fridge' => (
@@ -809,12 +826,13 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
                   sprite: poseSheet != null && !moving ? poseSheet : sheet,
                   tag: poseSheet != null && !moving ? pose : widget.idleTag,
                   height: h);
-      return Positioned(
+      // The picture keeps its size; the touch zone is at least a finger
+      // (a small room on a phone on its side shrinks Finni below 48 dp).
+      final Rect pic = Rect.fromLTWH(f.dx - w / 2, f.dy - h * 0.97, w, h);
+      final Rect zone = _atLeast(pic, TapSize.min);
+      return Positioned.fromRect(
         key: const ValueKey<String>('room:finni:spot'),
-        left: f.dx - w / 2,
-        top: f.dy - h * 0.97,
-        width: w,
-        height: h,
+        rect: zone,
         child: Semantics(
           button: true,
           label: '${widget.finniName}. Настроение ${widget.happiness}',
@@ -824,9 +842,15 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             key: const ValueKey<String>('room:finni'),
             behavior: HitTestBehavior.opaque,
             onTap: widget.onFinniTap,
-            child: KeyedSubtree(
-              key: widget.finniKey,
-              child: IgnorePointer(child: sprite),
+            child: Center(
+              child: SizedBox(
+                width: w,
+                height: h,
+                child: KeyedSubtree(
+                  key: widget.finniKey,
+                  child: IgnorePointer(child: sprite),
+                ),
+              ),
             ),
           ),
         ),
@@ -892,27 +916,15 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
                         errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               if (widget.piggySaved != null && !arrange)
                 Positioned(
-                  left: -20,
-                  right: -20,
+                  // As wide as the front room's label: four digits fit.
+                  left: w / 2 - 60,
+                  width: 120,
                   bottom: h + 2,
                   child: ExcludeSemantics(
                     child: Center(
-                      child: DecoratedBox(
+                      child: PiggyAmount(
                         key: const ValueKey<String>('room:piggy:amount'),
-                        decoration: BoxDecoration(
-                          color: IsoColors.ink,
-                          borderRadius: BorderRadius.circular(Radii.chip),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          child: Text('${widget.piggySaved}',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800)),
-                        ),
+                        amount: widget.piggySaved!,
                       ),
                     ),
                   ),
@@ -1044,8 +1056,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         ),
         // One detector for the floor and the walls: the diamond under the
         // finger, not a rectangle around it.
+        // No node of its own for TalkBack: things, cells and wall slots
+        // have theirs; a nameless 360 dp «button» would only confuse.
         Positioned.fill(
-          child: GestureDetector(
+          child: ExcludeSemantics(
+           child: GestureDetector(
             key: const ValueKey<String>('room:iso:floor'),
             behavior: HitTestBehavior.translucent,
             onTapUp: (TapUpDetails d) {
@@ -1055,6 +1070,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
               final IsoWallPoint? w = g.wallAt(p);
               if (w != null) tapWall(w.side, w.u.floor());
             },
+           ),
           ),
         ),
         // Door: the game's picture sheared onto the left wall, set back in

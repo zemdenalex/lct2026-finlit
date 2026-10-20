@@ -87,21 +87,24 @@ void main() {
     expect(_sec(e, 'day_cycle')['mood_pay_daily'], isFalse,
         reason: 'заменит DEN-36');
     expect(_sec(e, 'room')['customize'], isFalse);
-    // Комната в изометрии (V2, ветка final/room-iso-v2) — не в релиз: в
-    // сборке и в content/ только фронтальная. Уронит: «iso» в любой копии.
-    expect(_sec(e, 'room')['view'], 'front', reason: 'V2 iso не в релиз');
-    expect(shippedDayContent.room.view, 'front');
-    expect(shippedDayContent.room.iso, isFalse);
+    // Комната в изометрии (V2) — вид по умолчанию (Денис 20.10, «1 + 4»): в
+    // сборке и в content/ — iso. Уронит: «front» в любой копии. Откат —
+    // «front» в обеих копиях (фронтальная комната осталась в коде).
+    expect(_sec(e, 'room')['view'], 'iso', reason: 'Денис 20.10: iso');
+    expect(shippedDayContent.room.view, 'iso');
+    expect(shippedDayContent.room.iso, isTrue);
     final Map<String, Object?> src = jsonDecode(
             File('../../content/economy.json').readAsStringSync())
         as Map<String, Object?>;
-    expect(_sec(src, 'room')['view'], 'front', reason: 'content/economy.json');
+    expect(_sec(src, 'room')['view'], 'iso', reason: 'content/economy.json');
   });
 
-  test('room.view: «iso» читается, чужое значение — ошибка с путём', () {
+  test('room.view: «iso» и «front» читаются, чужое значение — ошибка с путём', () {
     final Map<String, Object?> e = _eco();
     _sec(e, 'room')['view'] = 'iso';
     expect(_parse(e).room.iso, isTrue);
+    _sec(e, 'room')['view'] = 'front';
+    expect(_parse(e).room.iso, isFalse, reason: 'откат флагом');
     _sec(e, 'room')['view'] = 'side';
     expect(() => _parse(e), throwsA(isA<WorldContentError>()));
   });

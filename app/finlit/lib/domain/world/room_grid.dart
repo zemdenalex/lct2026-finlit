@@ -170,9 +170,9 @@ class RoomCatalog {
 
   static const RoomCatalog empty = RoomCatalog();
 
-  /// `room.view` без ключа в файле — то же, что в сборке: фронтальная
-  /// комната. `iso` — комната V2 (ветка `final/room-iso-v2`, не релиз).
-  static const String viewDefault = 'front';
+  /// `room.view` без ключа в файле — то же, что в сборке: комната V2 в
+  /// изометрии (Денис 20.10). `front` — фронтальная, как сдано 29.09.
+  static const String viewDefault = 'iso';
 
   /// Допустимые значения `room.view`.
   static const Set<String> views = <String>{'front', 'iso'};

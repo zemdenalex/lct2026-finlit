@@ -246,7 +246,7 @@ void main() {
             world: _livingWorld(kind), size: landscape);
       });
       await _settle(tester);
-      final Rect scene = tester.getRect(find.byType(RoomScene));
+      final Rect scene = tester.getRect(roomSceneFinder);
       final Rect now =
           tester.getRect(find.byKey(const ValueKey<String>('room:now')));
       expect(scene.right, lessThanOrEqualTo(now.left));
@@ -371,7 +371,7 @@ void main() {
               world: world, size: o.value);
         });
         await _settle(tester);
-        final Rect scene = tester.getRect(find.byType(RoomScene));
+        final Rect scene = tester.getRect(roomSceneFinder);
         final Finder goalKey = find.byKey(const ValueKey<String>('room:goal'));
         final Rect goal = tester.getRect(goalKey);
         final Rect now =
