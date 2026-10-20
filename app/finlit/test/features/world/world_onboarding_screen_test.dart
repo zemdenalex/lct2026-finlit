@@ -120,7 +120,7 @@ Future<WorldState> _walk(WidgetTester tester, WorldKind kind,
 }
 
 /// Шагов знакомства: два экрана регистрации и все сценки.
-final int _steps = 2 + contentScript.scenes.length;
+final int _steps = 2 + contentScript.sceneSteps;
 
 /// Текст на экране целиком (в том числе внутри [Text.rich]).
 Finder _say(String text) => find.byWidgetPredicate(
@@ -169,11 +169,24 @@ void main() {
           find.byKey(const ValueKey<String>('onboarding-nick')), findsOneWidget,
           reason: 'первый экран — ник');
       expect(find.text('Шаг 1 из $_steps'), findsOneWidget);
+      // ТЗ Насти, экран 1 (утверждён дословно). Уронит: старые подписи.
+      expect(find.text('Как тебя зовут?'), findsOneWidget);
+      expect(find.text('Начать приключение'), findsOneWidget);
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
       await _tapNext(tester);
       expect(find.text('Шаг 2 из $_steps'), findsOneWidget);
+      // Денис 20.10: имя меняется — шаг спрашивает имя друга, а не «какой
+      // будет Финни». Уронит: заголовок или подпись поля вернулись.
+      expect(find.text('Как будут звать твоего друга?'), findsOneWidget);
+      expect(
+          tester
+              .widget<TextField>(
+                  find.byKey(const ValueKey<String>('onboarding-finni-name')))
+              .decoration!
+              .labelText,
+          'Имя друга');
       expect(
           find.byWidgetPredicate((Widget w) =>
               w.key is ValueKey<String> &&
@@ -426,6 +439,14 @@ void main() {
       final Finder bar = find.byKey(const ValueKey<String>('onboarding:steps'));
       expect(bar, findsOneWidget, reason: 'полоса шагов видна в сценках');
       expect(tester.getSemantics(bar).label, 'Шаг 3 из $_steps');
+      // Денис 20.10: «почему 9 шагов?» Разговор Финни подряд — один шаг:
+      // ник · имя друга · комната · план · цель. Уронит: шаг снова на
+      // каждую сценку (было «Шаг 1 из 9»).
+      expect(_steps, 5);
+      await _tapNext(tester); // вторая реплика привета — тот же шаг
+      expect(tester.getSemantics(bar).label, 'Шаг 3 из 5');
+      await _talkToPlan(tester);
+      expect(tester.getSemantics(bar).label, 'Шаг 4 из 5');
     });
 
     // Путь ребёнка 16.10, дефект 11, и вариант A 17.10: в знакомстве ни одна
