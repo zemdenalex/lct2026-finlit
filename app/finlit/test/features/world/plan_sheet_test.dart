@@ -82,8 +82,7 @@ void main() {
       await open(tester, w);
 
       expect(_plan(tester), (0, 0, 0), reason: 'конверты с нуля');
-      expect(_rest(tester),
-          'Не разложено: $total — уйдёт в заработок.');
+      expect(_rest(tester), 'Не разложено: $total — уйдёт в заработок.');
       for (int i = 0; i < 3; i++) {
         await _press(tester, 'Копилка: больше');
       }

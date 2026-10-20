@@ -191,8 +191,7 @@ void main() {
       final SemanticsHandle h = tester.ensureSemantics();
       final World w = make();
       await tester.runAsync(() async {
-        await pumpWorldScreen(tester, screen,
-            world: w, explain: explainFor(w));
+        await pumpWorldScreen(tester, screen, world: w, explain: explainFor(w));
         for (int i = 0; i < 10; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 30));
           await tester.pump();
@@ -201,8 +200,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       // Контроль: на экране вообще озвучиваются монеты — иначе пустой
       // результат ниже ничего не доказывает.
-      expect(find.semantics.byPredicate((SemanticsNode n) =>
-          spoken(n, RegExp(r'\d+ монет'))), findsAtLeast(1),
+      expect(
+          find.semantics.byPredicate(
+              (SemanticsNode n) => spoken(n, RegExp(r'\d+ монет'))),
+          findsAtLeast(1),
           reason: '$name: нет ни одной метки «N монет…»');
       final List<String> bad = <String>[
         for (final SemanticsNode n in find.semantics
