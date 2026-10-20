@@ -290,12 +290,42 @@ def insert(img: Image.Image, repo: Path, slot: str, stage: str, source: str) -> 
         (b / rel).parent.mkdir(parents=True, exist_ok=True)
         img.save(b / rel, optimize=True)
         (b / 'registry.json').write_text(json.dumps(r, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    _marker(repo, slot, stage).parent.mkdir(parents=True, exist_ok=True)
+    _marker(repo, slot, stage).write_text('', encoding='utf-8')
+    return rel
+
+
+def _marker(repo: Path, slot: str, stage: str) -> Path:
+    """Empty file app/finlit/test/core/stage_art/<slot>.<stage>: art_slots_filled_test then requires the slot's
+    own stage picture. One file per slot, so reverting one slot's commit drops only its check."""
+    return repo / 'app' / 'finlit' / 'test' / 'core' / 'stage_art' / f'{slot}.{stage}'
+
+
+def drop(repo: Path, slot: str, stage: str) -> str:
+    """Undo an insert: the slot goes back to the building's default picture (what the 11 empty slots of 0.1.3
+    showed). Removes the stage entries from both registries, the PNG from both trees and the test marker."""
+    rel = f'hires/gen/city/{slot}-{stage}@4x.png'
+    for b in (repo / 'assets', repo / 'app' / 'finlit' / 'assets' / 'art'):
+        r = json.loads((b / 'registry.json').read_text(encoding='utf-8'))
+        e = r.get('buildings', {}).get(slot)
+        if e is None or e.get('variants', {}).get(stage) != rel:
+            raise Refused(f'{slot}/{stage} was not inserted by this tool ({b / "registry.json"})')
+        for k in ('variants', 'stage_size_px', 'stage_source'):
+            e.get(k, {}).pop(stage, None)
+            if k != 'variants' and k in e and not e[k]:
+                del e[k]
+        if 'stage_source' not in e:
+            e.pop('licence_stages', None)
+        (b / 'registry.json').write_text(json.dumps(r, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        (b / rel).unlink(missing_ok=True)
+    _marker(repo, slot, stage).unlink(missing_ok=True)
     return rel
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('tile', type=Path)
+    ap.add_argument('tile', type=Path, nargs='?')
+    ap.add_argument('--drop', action='store_true', help='undo: --slot/--stage back to the default picture')
     ap.add_argument('--slot', help='building id from registry.json (home, grocery, cinema, piggy-bank, ...)')
     ap.add_argument('--stage', choices=STAGES)
     ap.add_argument('--source', help='stage_source text: sheet, tag, tile, who chose it')
@@ -311,6 +341,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--keep-angle', action='store_true', help='do not stretch the edges to exact 2:1')
     ap.add_argument('--force', action='store_true', help='pixelize even if the angle gate fails (never with --slot)')
     a = ap.parse_args(argv)
+    if a.drop:
+        if not (a.slot and a.stage):
+            ap.error('--drop needs --slot and --stage')
+        try:
+            print('dropped', drop(a.repo, a.slot, a.stage))
+        except Refused as e:
+            print(f'REFUSED: {e}', file=sys.stderr)
+            return 2
+        return 0
+    if a.tile is None:
+        ap.error('TILE is required')
     if a.slot and (not a.stage or not a.source):
         ap.error('--slot needs --stage and --source')
     if a.slot and a.force:

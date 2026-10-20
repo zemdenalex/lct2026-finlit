@@ -145,6 +145,20 @@ class InsertBuilding(unittest.TestCase):
         want = [big.max() - (abs(x - mid + 0.5) + 0.5) // 2 for x in range(mid - 32, mid + 32)]
         self.assertEqual(list(big[mid - 32:mid + 32]), want)
 
+    def test_drop_returns_the_slot_to_its_old_picture(self) -> None:
+        before = [(b / 'registry.json').read_text(encoding='utf-8')
+                  for b in (self.root / 'assets', self.root / 'app' / 'finlit' / 'assets' / 'art')]
+        self.assertEqual(self.insert(smooth_house()).returncode, 0)
+        marker = self.root / 'app' / 'finlit' / 'test' / 'core' / 'stage_art' / 'home.town'
+        self.assertTrue(marker.exists(), 'slot test marker not written')
+        r = run('--drop', '--slot', 'home', '--stage', 'town', '--repo', str(self.root))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        after = [(b / 'registry.json').read_text(encoding='utf-8')
+                 for b in (self.root / 'assets', self.root / 'app' / 'finlit' / 'assets' / 'art')]
+        self.assertEqual(after, before)
+        self.assertFalse(marker.exists())
+        self.assertFalse((self.root / 'assets' / 'hires' / 'gen' / 'city' / 'home-town@4x.png').exists())
+
     def test_wrong_angle_is_refused(self) -> None:
         r = self.insert(smooth_house(angle_deg=20))
         self.assertNotEqual(r.returncode, 0)
