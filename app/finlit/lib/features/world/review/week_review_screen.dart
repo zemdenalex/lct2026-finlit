@@ -78,6 +78,11 @@ class WeekReviewScreen extends StatefulWidget {
   /// Названия стадий — решение Дениса 28.09 (`economy.json →
   /// growth.stages[].name`). 🟡 Контракт их не отдаёт, поэтому копия здесь;
   /// меняются в файле — меняются и тут.
+  /// «живёт в деревне» — со строчной, внутри фразы (n5: было
+  /// «живёт: В деревне»).
+  static String livesIn(String name, WorldStage s) =>
+      '$name живёт ${_lowerFirst(stageName(s))}';
+
   static String stageName(WorldStage s) => switch (s) {
         WorldStage.village => 'В деревне',
         WorldStage.town => 'В городе',
@@ -660,8 +665,7 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
       title: _paidOnOpen ? 'Звёзды' : 'Звёзды: +$gained за неделю',
       lines: <String>[
         '⭐ Всего: ${now.growthPoints}',
-        '🏠 ${world.onboarding.finniName} живёт: '
-            '${WeekReviewScreen.stageName(now.stage)}'
+        '🏠 ${WeekReviewScreen.livesIn(world.onboarding.finniName, now.stage)}'
             '${moved ? ' — переезд!' : ''}',
         move ?? '🏁 Дальше переездов нет.',
       ],

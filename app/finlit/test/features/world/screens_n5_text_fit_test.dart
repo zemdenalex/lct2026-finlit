@@ -97,4 +97,16 @@ void main() {
     expect(find.text('Копилка'), findsWidgets, reason: 'метка «из копилки»');
     expect(find.textContaining('копим в копилке'), findsNothing);
   });
+
+  // До оплаты блока «Звёзды» с этой строкой в итогах ещё нет.
+  for (final String name in <String>['S11 итоги · оплачено', 'S12 прогресс']) {
+    testWidgets('$name: «живёт в деревне» — со строчной, без двоеточия',
+        (WidgetTester tester) async {
+      await pumpListedScreen(tester, name, _screens[name]!, size: portrait);
+      expect(find.textContaining('живёт в деревне', findRichText: true),
+          findsOneWidget);
+      expect(find.textContaining(RegExp('живёт: В'), findRichText: true),
+          findsNothing);
+    });
+  }
 }
