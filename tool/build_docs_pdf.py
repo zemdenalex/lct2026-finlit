@@ -61,6 +61,8 @@ def main() -> int:
     text = MD.read_text(encoding="utf-8")
     if "⟦ЗАМЕР:" in text:
         sys.exit("markdown still has ⟦ЗАМЕР:…⟧ markers: run tools/fill_release_facts.py, then build_docs.py")
+    if "⟦" in text:
+        sys.exit("markdown still has a ⟦…⟧ marker (e.g. ⟦РЕШЕНИЕ:…⟧): resolve it by hand, then build_docs.py")
     if not shutil.which("pandoc"):
         sys.exit("pandoc not in PATH")
     with tempfile.TemporaryDirectory() as td:

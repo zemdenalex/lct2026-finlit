@@ -853,6 +853,10 @@ def _audit_markdown(md: str) -> list[str]:
     for m in sorted(set(re.findall(r"⟦ЗАМЕР:[^⟧]*⟧", md))):
         problems.append(f"незаполненный замер {m}: сначала python tools/fill_release_facts.py "
                         "--gate <release-gate.txt> --sums <finni.apk.sha256>")
+    # Any other ⟦…⟧ marker (e.g. ⟦РЕШЕНИЕ:…⟧ — a paragraph that waits for a decision) is not filled by
+    # any script: the text around it is rewritten by hand once the decision is made.
+    for m in sorted(set(re.findall(r"⟦(?!ЗАМЕР:)[^⟧]*⟧", md))):
+        problems.append(f"маркер {m} не снят: текст рядом ждёт решения, поправить руками и убрать маркер")
     for pattern in SECRET_PATTERNS:
         for m in pattern.finditer(md):
             problems.append(f"похоже на секрет: {m.group(0)[:60]}")
