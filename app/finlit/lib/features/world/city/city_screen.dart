@@ -972,7 +972,9 @@ class _CityMapState extends State<_CityMap>
     }
     setState(() {
       _free = to;
-      _moving = true;
+      // Кадры ходьбы — только когда Финни правда сдвинулся: упёрся в дом
+      // или край поля — стоит, а не шагает на месте.
+      _moving = (to - from).distance > 0.01;
       _walk = Duration.zero;
       if (near != null) _at = near;
     });
