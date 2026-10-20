@@ -46,6 +46,23 @@ Future<void> _step(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+/// Открытая вкладка магазина. n5 #4: касание по надписи вкладки за краем
+/// ленты не попадало (hit-test warning), и проверка «влезает» на других
+/// отделах молча шла по первому.
+int _tabIndex(WidgetTester tester) =>
+    DefaultTabController.of(tester.element(find.byType(TabBarView))).index;
+
+/// Касание вкладки [id] (`tab:<id>`): лента вкладок прокручивается, и
+/// вкладка за краем сначала подводится под палец — иначе касание уходит
+/// мимо (n5 #4: 12 hit-test warnings в двух тестах «влезает при шрифте 1,3»).
+Future<void> _tapTab(WidgetTester tester, String id) async {
+  final Finder tab = find.byKey(ValueKey<String>('tab:$id'));
+  await tester.ensureVisible(tab);
+  await _step(tester);
+  await tester.tap(tab);
+  await _step(tester);
+}
+
 /// Список экрана (вертикальный), а не вкладки.
 final Finder _list = find.byWidgetPredicate(
     (Widget w) => w is Scrollable && w.axisDirection == AxisDirection.down);
@@ -457,13 +474,14 @@ void main() {
           expect(find.byType(SpriteAnim), findsWidgets);
         }
         if (screen is WorldShopScreen) {
-          for (final String tab in <String>[
-            'Уют и декор',
-            'Одежда',
-            'Мебель'
+          for (final (int index, String tab) in <(int, String)>[
+            (1, 'want'),
+            (2, 'clothes'),
+            (3, 'furniture')
           ]) {
-            await tester.tap(find.text(tab));
-            await _step(tester);
+            await _tapTab(tester, tab);
+            expect(_tabIndex(tester), index,
+                reason: 'касание «$tab» не попало во вкладку');
             expect(tester.takeException(), isNull);
           }
         }
@@ -579,13 +597,14 @@ void main() {
           await _pump(tester, screen, w, textScale: 1.3, size: landscape);
           expect(tester.takeException(), isNull);
           if (screen is WorldShopScreen) {
-            for (final String tab in <String>[
-              'Уют и декор',
-              'Одежда',
-              'Мебель'
+            for (final (int index, String tab) in <(int, String)>[
+              (1, 'want'),
+              (2, 'clothes'),
+              (3, 'furniture')
             ]) {
-              await tester.tap(find.text(tab));
-              await _step(tester);
+              await _tapTab(tester, tab);
+              expect(_tabIndex(tester), index,
+                  reason: 'касание «$tab» не попало во вкладку');
               expect(tester.takeException(), isNull);
             }
           }
