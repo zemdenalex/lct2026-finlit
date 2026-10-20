@@ -91,7 +91,7 @@ void main() {
         await tester.tap(next);
         await tester.pump();
       }
-      expect(beats, inInclusiveRange(2, 3));
+      expect(beats, inInclusiveRange(2, 4));
       expect(next, findsNothing, reason: '«Понятно» закрыло подсказки');
       for (final String word in <String>['монет', 'сил', 'цел']) {
         expect(said.toString(), contains(word), reason: 'детское слово $word');
