@@ -24,8 +24,7 @@ Future<String> _read(String path) => File(path).readAsString();
 ReadAsset _readAs(String view) => (String path) async {
       final String text = await File(path).readAsString();
       if (!path.endsWith('economy.json')) return text;
-      final Map<String, Object?> eco =
-          jsonDecode(text) as Map<String, Object?>;
+      final Map<String, Object?> eco = jsonDecode(text) as Map<String, Object?>;
       eco['room'] = <String, Object?>{
         ...(eco['room']! as Map<String, Object?>),
         'view': view,
@@ -82,7 +81,8 @@ void main() {
   // Rollback by the flag (финал 20.10): the save is one journal for both
   // views. Would fail on: an iso move folded into the front grid (or the
   // other way), a purchase that the other view drops, a skin choice lost.
-  test('сейв фронтальной комнаты открывается в iso и обратно — ничего не '
+  test(
+      'сейв фронтальной комнаты открывается в iso и обратно — ничего не '
       'пропадает', () async {
     final Directory dir = _dir();
     final SavedWorld front =
@@ -90,8 +90,7 @@ void main() {
     expect(front.config.room.iso, isFalse, reason: 'настройка');
     final WorldGame w = front.world;
     expect(w.startWeek().ok, isTrue);
-    expect(w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0).ok,
-        isTrue);
+    expect(w.plan(needs: 0, wants: w.snapshot.unallocated, goal: 0).ok, isTrue);
     const List<String> buy = <String>[
       'decor_books',
       'skin_cabinet__19a',

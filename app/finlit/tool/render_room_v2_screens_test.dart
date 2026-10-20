@@ -16,7 +16,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../test/support/world_harness.dart' show contentDayConfig, contentScript;
+import '../test/support/world_harness.dart'
+    show contentDayConfig, contentScript;
 import 'test_fonts.dart';
 
 /// Кадры экрана комнаты в сборке (`room.view: "iso"` по умолчанию, 20.10):
@@ -66,8 +67,8 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<GlobalKey> _pumpRoom(WidgetTester tester, World w, _Device d,
-    double font) async {
+Future<GlobalKey> _pumpRoom(
+    WidgetTester tester, World w, _Device d, double font) async {
   tester.view.physicalSize = d.physical;
   tester.view.devicePixelRatio = d.dpr;
   tester.platformDispatcher.textScaleFactorTestValue = font;
@@ -100,7 +101,8 @@ void main() {
   for (final WorldStage stage in WorldStage.values) {
     for (final _Device d in _devices) {
       for (final double font in <double>[1.0, 1.3]) {
-        final String name = '${stage.name}-${d.tag}-f${font == 1 ? '10' : '13'}';
+        final String name =
+            '${stage.name}-${d.tag}-f${font == 1 ? '10' : '13'}';
         testWidgets(name, (WidgetTester tester) async {
           await tester.runAsync(() async {
             final GlobalKey key =
@@ -112,7 +114,8 @@ void main() {
       }
     }
 
-    testWidgets('${stage.name}-360x640-f13-arrange', (WidgetTester tester) async {
+    testWidgets('${stage.name}-360x640-f13-arrange',
+        (WidgetTester tester) async {
       await tester.runAsync(() async {
         final GlobalKey key =
             await _pumpRoom(tester, _worldAt(stage), _devices.first, 1.3);
@@ -123,6 +126,23 @@ void main() {
         await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
         await _settle(tester);
         await _shot(key, '${stage.name}-360x640-f13-arrange', 1);
+        // Drop the bed on a free cell by touch (select → cell): the words
+        // under the room change; the room must not jump (D3).
+        await tester
+            .tap(find.byKey(const ValueKey<String>('room:iso:cell:3:4')));
+        await _settle(tester);
+        await _shot(key, '${stage.name}-360x640-f13-arrange-after', 1);
+      });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('${stage.name}-360x640-f10-zoom', (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        final GlobalKey key =
+            await _pumpRoom(tester, _worldAt(stage), _devices.first, 1.0);
+        await tester.tap(find.byKey(const ValueKey<String>('room:iso:camera')));
+        await _settle(tester);
+        await _shot(key, '${stage.name}-360x640-f10-zoom', 1);
       });
       expect(tester.takeException(), isNull);
     });

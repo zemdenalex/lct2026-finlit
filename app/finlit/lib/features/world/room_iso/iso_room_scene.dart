@@ -249,16 +249,14 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     if (_spec == null) {
       // Each room reads until one read succeeded (the bundle caches the
       // text): a shared pending future could belong to a room already gone.
-      rootBundle
-          .loadString(IsoRoomSpec.asset)
-          .then(IsoRoomSpec.parse)
-          .then((IsoRoomSpec s) {
+      rootBundle.loadString(IsoRoomSpec.asset).then(IsoRoomSpec.parse).then(
+          (IsoRoomSpec s) {
         IsoRoomScene._loaded = s;
         if (mounted) setState(() => _spec = s);
       }, onError: (Object e, StackTrace st) {
         // A broken room file must be seen, not leave a blank room.
-        FlutterError.reportError(FlutterErrorDetails(
-            exception: e, stack: st, library: 'room_iso'));
+        FlutterError.reportError(
+            FlutterErrorDetails(exception: e, stack: st, library: 'room_iso'));
       });
     }
   }
@@ -1075,17 +1073,17 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         // have theirs; a nameless 360 dp «button» would only confuse.
         Positioned.fill(
           child: ExcludeSemantics(
-           child: GestureDetector(
-            key: const ValueKey<String>('room:iso:floor'),
-            behavior: HitTestBehavior.translucent,
-            onTapUp: (TapUpDetails d) {
-              final Offset p = (d.localPosition - off) / k;
-              final (int, int)? c = g.cellAt(p);
-              if (c != null) return tapCell(c.$1, c.$2);
-              final IsoWallPoint? w = g.wallAt(p);
-              if (w != null) tapWall(w.side, w.u.floor());
-            },
-           ),
+            child: GestureDetector(
+              key: const ValueKey<String>('room:iso:floor'),
+              behavior: HitTestBehavior.translucent,
+              onTapUp: (TapUpDetails d) {
+                final Offset p = (d.localPosition - off) / k;
+                final (int, int)? c = g.cellAt(p);
+                if (c != null) return tapCell(c.$1, c.$2);
+                final IsoWallPoint? w = g.wallAt(p);
+                if (w != null) tapWall(w.side, w.u.floor());
+              },
+            ),
           ),
         ),
         // Door: the game's picture sheared onto the left wall, set back in

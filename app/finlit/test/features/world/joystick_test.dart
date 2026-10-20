@@ -39,7 +39,9 @@ void main() {
             .copyWith(settings: const GameSettings(animationsOn: false)));
       }
       await pumpWorldScreen(tester, const RoomScreen(),
-          world: world ?? livingWorld(frontWorldKinds.last), size: size, app: app);
+          world: world ?? livingWorld(frontWorldKinds.last),
+          size: size,
+          app: app);
       for (int i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();

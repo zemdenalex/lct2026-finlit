@@ -117,8 +117,8 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Iso-комната (V2): выбранное место встало в клетку или слот стены.
   void _isoPlace(String slot, RoomIsoSpot spot) {
-    final WorldResult r =
-        _state.act((World w) => w.placeRoomIso(slot, spot.plane, spot.x, spot.y));
+    final WorldResult r = _state
+        .act((World w) => w.placeRoomIso(slot, spot.plane, spot.x, spot.y));
     setState(() => _arrangeSay = r.ok
         ? r.reason
         : (r.nextStep == null ? r.reason : '${r.reason} ${r.nextStep}.'));
@@ -440,17 +440,18 @@ class _RoomScreenState extends State<RoomScreen>
             _ => null,
           },
         ),
-        onPetTap: snap.activePetId == null
-            ? null
-            : () => _tapPet(snap.activePetId!),
+        onPetTap:
+            snap.activePetId == null ? null : () => _tapPet(snap.activePetId!),
         onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
-        onDoorTap:
-            _arrange ? null : () => _walkThen('door', () => _go(WorldRoutes.city)),
+        onDoorTap: _arrange
+            ? null
+            : () => _walkThen('door', () => _go(WorldRoutes.city)),
         onPiggyTap: _arrange
             ? null
             : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
-        onDeskTap:
-            _arrange ? null : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+        onDeskTap: _arrange
+            ? null
+            : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
         onFridgeTap: _arrange
             ? null
             : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
@@ -844,18 +845,18 @@ class _RoomScreenState extends State<RoomScreen>
                 onDone: _arrangeOff,
               )
             : _ArrangeTray(
-            room: s.world.room,
-            owned: snap.roomOwned,
-            placed: snap.roomPlaced,
-            selected: _sel,
-            say: _arrangeSay,
-            onSelect: (String id) => setState(() {
-              _sel = id;
-              _arrangeSay = null;
-            }),
-            onRemove: _removeSel,
-            onDone: _arrangeOff,
-          );
+                room: s.world.room,
+                owned: snap.roomOwned,
+                placed: snap.roomPlaced,
+                selected: _sel,
+                say: _arrangeSay,
+                onSelect: (String id) => setState(() {
+                  _sel = id;
+                  _arrangeSay = null;
+                }),
+                onRemove: _removeSel,
+                onDone: _arrangeOff,
+              );
 
     // Событие без ответа (флаг `room.event_badge`): раньше его было видно
     // только по «!» у здания в городе — теперь и в комнате, одно касание.
@@ -879,94 +880,97 @@ class _RoomScreenState extends State<RoomScreen>
           builder: (BuildContext context, AsyncSnapshot<RoomArt> a) => iso
               ? ValueListenableBuilder<String?>(
                   valueListenable: tutorialRoomFocus,
-                  builder: (BuildContext context, String? spot, _) =>
-                      _isoScene(a.data, s, snap, profile, inset, decor, skins,
-                          focus: spot,
-                          status: status,
-                          reaction: reaction,
-                          pose: pose,
-                          day: day),
+                  builder: (BuildContext context, String? spot, _) => _isoScene(
+                      a.data, s, snap, profile, inset, decor, skins,
+                      focus: spot,
+                      status: status,
+                      reaction: reaction,
+                      pose: pose,
+                      day: day),
                 )
               : ValueListenableBuilder<String?>(
-            valueListenable: tutorialRoomFocus,
-            builder: (BuildContext context, String? spot, _) => RoomScene(
-              cameraFocus: spot,
-              topInset: inset,
-              art: a.data,
-              stage: snap.stage,
-              species: profile.species,
-              idleTag: profile.idleTag,
-              finniName: profile.finniName,
-              // Таблички с именем в комнате нет (решение 29.09): имя слышно в
-              // подписи TalkBack самого Финни.
-              showName: false,
-              happiness: snap.happiness,
-              petId: snap.activePetId,
-              petAwake: _petAwake,
-              decorIds: decor,
-              room: s.world.room,
-              roomPlaced: snap.roomPlaced,
-              gridEdit: _arrange,
-              gridOk: okCells,
-              onCellTap: _cellTap,
-              furnitureSkins: furnitureSkins(skins),
-              onFinniTap: _tapFinni,
-              finniPose: pose,
-              finniKey: _finniKey,
-              aboveFinni: FinniBadge(
-                // DEN-25 A (флаг `room.pet_name`): имя ребёнка над Финни.
-                name: s.world.room.petName ? profile.finniName : null,
-                status: status,
-                reaction: reaction,
-                hearts: _hearts,
-                leading: switch (day.look) {
-                  HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
-                  HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
-                  HudLook.fedWhenLow when day.fedInHud =>
-                    MoodOnFinni(snap.happiness),
-                  _ => null,
-                },
-              ),
-              onPetTap: snap.activePetId == null
-                  ? null
-                  : () => _tapPet(snap.activePetId!),
-              // «Расставить»: мебель не ведёт на экраны — касание мимо
-              // клетки ничего не делает (кровать не открывает сон).
-              onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
-              onDoorTap: _arrange
-                  ? null
-                  : () => _walkThen('door', () => _go(WorldRoutes.city)),
-              onPiggyTap: _arrange
-                  ? null
-                  : () => _walkThen('piggy', () => _go(WorldRoutes.piggy)),
-              // Стол (общая раскладка комнаты) — работа: доска смен.
-              onDeskTap: _arrange
-                  ? null
-                  : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
-              // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
-              piggySaved: snap.saved,
-              fridge: fridgeOf(snap),
-              // Магазин открывается на вкладке «Еда» (initialTab 0).
-              onFridgeTap: _arrange
-                  ? null
-                  : () => _walkThen('fridge', () => _go(WorldRoutes.shop)),
-              // Кнопка у края (камера): Финни подходит, камера за ним.
-              onWalkTo: _arrange ? null : (String id) => _walkThen(id, () {}),
-              finniNear: _near,
-              walkTime: RoomScene.roomWalk,
-              finniFree: _free,
-              finniMoving: _moving,
-              onGeometry: (RoomGeometry g) {
-                final bool first = _geo == null;
-                _geo = g;
-                if (first) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() {});
-                  });
-                }
-              },
-            ),
-          ),
+                  valueListenable: tutorialRoomFocus,
+                  builder: (BuildContext context, String? spot, _) => RoomScene(
+                    cameraFocus: spot,
+                    topInset: inset,
+                    art: a.data,
+                    stage: snap.stage,
+                    species: profile.species,
+                    idleTag: profile.idleTag,
+                    finniName: profile.finniName,
+                    // Таблички с именем в комнате нет (решение 29.09): имя слышно в
+                    // подписи TalkBack самого Финни.
+                    showName: false,
+                    happiness: snap.happiness,
+                    petId: snap.activePetId,
+                    petAwake: _petAwake,
+                    decorIds: decor,
+                    room: s.world.room,
+                    roomPlaced: snap.roomPlaced,
+                    gridEdit: _arrange,
+                    gridOk: okCells,
+                    onCellTap: _cellTap,
+                    furnitureSkins: furnitureSkins(skins),
+                    onFinniTap: _tapFinni,
+                    finniPose: pose,
+                    finniKey: _finniKey,
+                    aboveFinni: FinniBadge(
+                      // DEN-25 A (флаг `room.pet_name`): имя ребёнка над Финни.
+                      name: s.world.room.petName ? profile.finniName : null,
+                      status: status,
+                      reaction: reaction,
+                      hearts: _hearts,
+                      leading: switch (day.look) {
+                        HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
+                        HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
+                        HudLook.fedWhenLow when day.fedInHud =>
+                          MoodOnFinni(snap.happiness),
+                        _ => null,
+                      },
+                    ),
+                    onPetTap: snap.activePetId == null
+                        ? null
+                        : () => _tapPet(snap.activePetId!),
+                    // «Расставить»: мебель не ведёт на экраны — касание мимо
+                    // клетки ничего не делает (кровать не открывает сон).
+                    onBedTap: _arrange ? null : () => _walkThen('bed', _tapBed),
+                    onDoorTap: _arrange
+                        ? null
+                        : () => _walkThen('door', () => _go(WorldRoutes.city)),
+                    onPiggyTap: _arrange
+                        ? null
+                        : () =>
+                            _walkThen('piggy', () => _go(WorldRoutes.piggy)),
+                    // Стол (общая раскладка комнаты) — работа: доска смен.
+                    onDeskTap: _arrange
+                        ? null
+                        : () => _walkThen('desk', () => _go(WorldRoutes.jobs)),
+                    // Сумма копилки — над копилкой (из HUD убрана, Денис 29.09).
+                    piggySaved: snap.saved,
+                    fridge: fridgeOf(snap),
+                    // Магазин открывается на вкладке «Еда» (initialTab 0).
+                    onFridgeTap: _arrange
+                        ? null
+                        : () =>
+                            _walkThen('fridge', () => _go(WorldRoutes.shop)),
+                    // Кнопка у края (камера): Финни подходит, камера за ним.
+                    onWalkTo:
+                        _arrange ? null : (String id) => _walkThen(id, () {}),
+                    finniNear: _near,
+                    walkTime: RoomScene.roomWalk,
+                    finniFree: _free,
+                    finniMoving: _moving,
+                    onGeometry: (RoomGeometry g) {
+                      final bool first = _geo == null;
+                      _geo = g;
+                      if (first) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) setState(() {});
+                        });
+                      }
+                    },
+                  ),
+                ),
         );
     // Джойстик (Денис, 1001) — ввод, а не анимация: есть и с выключенными
     // «Анимациями» / «Уменьшить движение», тогда Финни идёт шагами (ТЗ
@@ -2060,16 +2064,17 @@ class _IsoArrangeTray extends StatelessWidget {
           // used to shorten the tray, and the room jumped ~20 px down.
           ConstrainedBox(
             constraints: BoxConstraints(
-                minHeight: MediaQuery.textScalerOf(context).scale(15) * 1.35 * 2),
+                minHeight:
+                    MediaQuery.textScalerOf(context).scale(15) * 1.35 * 2),
             child: Text(
-            say ??
-                (selected == null
-                    ? 'Перетащи вещь пальцем или нажми на неё, потом — на клетку пола или стену.'
-                    : 'Куда поставить? Подходящие места подсвечены зелёным.'),
-            key: const ValueKey<String>('room:arrange:say'),
-            style: const TextStyle(
-                fontSize: 15, height: 1.35, color: WorldColors.text),
-          ),
+              say ??
+                  (selected == null
+                      ? 'Перетащи вещь пальцем или нажми на неё, потом — на клетку пола или стену.'
+                      : 'Куда поставить? Подходящие места подсвечены зелёным.'),
+              key: const ValueKey<String>('room:arrange:say'),
+              style: const TextStyle(
+                  fontSize: 15, height: 1.35, color: WorldColors.text),
+            ),
           ),
           const SizedBox(height: Gap.xs),
           Align(

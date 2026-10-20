@@ -187,20 +187,26 @@ void main() {
       for (final String slot in decorSlots) {
         testWidgets('декор «$slot» — на своём месте, своя картинка',
             (WidgetTester tester) async {
-          final String id =
-              onePerDecorPlace().firstWhere((String d) => decorPlace(d).slot == slot);
+          final String id = onePerDecorPlace()
+              .firstWhere((String d) => decorPlace(d).slot == slot);
           await pump(tester, scene(stage: stage, decor: onePerDecorPlace()));
           expect(find.byKey(ValueKey<String>('room:iso:slot:$slot')),
               findsOneWidget);
           expect(assetsIn(tester, slot), contains(art.registry.item(id)),
               reason: '$slot ← $id');
-          expect(tester.getRect(find.byKey(ValueKey<String>('room:iso:slot:$slot'))).overlaps(
-                  Offset.zero & const Size(360, 640)),
+          expect(
+              tester
+                  .getRect(find.byKey(ValueKey<String>('room:iso:slot:$slot')))
+                  .overlaps(Offset.zero & const Size(360, 640)),
               isTrue,
               reason: '$slot в кадре');
         });
       }
-      for (final String slot in <String>['bed', 'desk_chair', 'bedside_cabinet']) {
+      for (final String slot in <String>[
+        'bed',
+        'desk_chair',
+        'bedside_cabinet'
+      ]) {
         testWidgets('скин «$slot» — вместо мебели по умолчанию',
             (WidgetTester tester) async {
           final Map<String, String> skins = oneSkinEach();
@@ -239,7 +245,8 @@ void main() {
     'pet_dog',
   ]) {
     for (final Size size in const <Size>[Size(360, 640), Size(640, 360)]) {
-      testWidgets('$petId · ${size.width.toInt()}×${size.height.toInt()}: '
+      testWidgets(
+          '$petId · ${size.width.toInt()}×${size.height.toInt()}: '
           'зона ≥ 48 dp, кнопка «Питомец»', (WidgetTester tester) async {
         final SemanticsHandle sem = tester.ensureSemantics();
         await pump(

@@ -141,7 +141,8 @@ String frontRoom(String economyJson) {
 const RoomCatalog frontRoomCatalog = RoomCatalog(view: 'front');
 
 /// Числа сборки (режим «неделя») с фронтальной комнатой.
-final WorldConfig contentFrontConfig = worldConfigFromContent(WorldContent.parse(
+final WorldConfig contentFrontConfig =
+    worldConfigFromContent(WorldContent.parse(
   economy: frontRoom(weekMode(_readContent('economy.json'))),
   jobs: _readContent('jobs.json'),
   events: _readContent('events.json'),

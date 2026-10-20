@@ -94,7 +94,8 @@ void main() {
   // picture, no button role, no label.
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
     for (final double font in <double>[1.0, 1.3]) {
-      testWidgets('питомец · ${o.key} · шрифт ×$font: зона ≥ 48 dp, кнопка '
+      testWidgets(
+          'питомец · ${o.key} · шрифт ×$font: зона ≥ 48 dp, кнопка '
           '«Питомец»', (WidgetTester tester) async {
         final SemanticsHandle sem = tester.ensureSemantics();
         await tester.pumpWidget(const SizedBox());
@@ -108,7 +109,8 @@ void main() {
             await tester.pump();
           }
         });
-        final Finder pet = find.byKey(const ValueKey<String>('room:pet:pet_fish'));
+        final Finder pet =
+            find.byKey(const ValueKey<String>('room:pet:pet_fish'));
         expect(pet, findsOneWidget);
         final Size s = tester.getSize(pet);
         expect(s.width, greaterThanOrEqualTo(48), reason: '$s');
@@ -179,7 +181,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('room:arrange')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.widget<IsoRoomScene>(find.byType(IsoRoomScene)).arrange,
-        isTrue);
+    expect(
+        tester.widget<IsoRoomScene>(find.byType(IsoRoomScene)).arrange, isTrue);
   });
 }

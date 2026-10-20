@@ -93,13 +93,14 @@ void main() {
     expect(_sec(e, 'room')['view'], 'iso', reason: 'Денис 20.10: iso');
     expect(shippedDayContent.room.view, 'iso');
     expect(shippedDayContent.room.iso, isTrue);
-    final Map<String, Object?> src = jsonDecode(
-            File('../../content/economy.json').readAsStringSync())
-        as Map<String, Object?>;
+    final Map<String, Object?> src =
+        jsonDecode(File('../../content/economy.json').readAsStringSync())
+            as Map<String, Object?>;
     expect(_sec(src, 'room')['view'], 'iso', reason: 'content/economy.json');
   });
 
-  test('room.view: «iso» и «front» читаются, чужое значение — ошибка с путём', () {
+  test('room.view: «iso» и «front» читаются, чужое значение — ошибка с путём',
+      () {
     final Map<String, Object?> e = _eco();
     _sec(e, 'room')['view'] = 'iso';
     expect(_parse(e).room.iso, isTrue);
