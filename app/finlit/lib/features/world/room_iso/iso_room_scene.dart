@@ -173,6 +173,13 @@ class IsoRoomScene extends StatefulWidget {
   /// Zoom of the «К Финни» button.
   static const double finniZoom = 2.2;
 
+  /// Width / height of the view above which the room is framed without
+  /// the wall tops and the front floor corner ([wideCropTop],
+  /// [wideCropBottom], content px).
+  static const double wideRatio = 1.6;
+  static const double wideCropTop = 40;
+  static const double wideCropBottom = 28;
+
   /// Joystick circle, as in the front room and the city.
   static const double stickSize = 96;
 
@@ -646,14 +653,21 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     // ───────────── camera ─────────────
     // Fit scale: the whole room under the HUD. Zoom multiplies it; the
     // centre is a room point kept inside the room's edges.
+    // A wide, low view (a phone on its side, 800×360): the whole room fitted
+    // by height came out small (Finni ~45 dp). There the frame leaves out
+    // the empty wall tops above the door and the window and the bare floor
+    // corner in front — every thing stays in the picture, bigger.
+    final bool wide = size.width / availH > IsoRoomScene.wideRatio;
+    final double cropTop = wide ? IsoRoomScene.wideCropTop : 0;
+    final double frameH =
+        content.height - cropTop - (wide ? IsoRoomScene.wideCropBottom : 0);
     final double fit = math.min(
       IsoRoomScene.maxScale,
-      math.min(
-          size.width * 0.96 / content.width, availH * 0.96 / content.height),
+      math.min(size.width * 0.96 / content.width, availH * 0.96 / frameH),
     );
     final Offset viewCentre =
         Offset(size.width / 2, widget.topInset + availH / 2);
-    final Offset roomCentre = Offset(content.width / 2, content.height / 2);
+    final Offset roomCentre = Offset(content.width / 2, cropTop + frameH / 2);
     final Offset finniCentre =
         g.toScreen(feet.x, feet.y) - Offset(0, spec.finniH * 0.45);
     double zoom;

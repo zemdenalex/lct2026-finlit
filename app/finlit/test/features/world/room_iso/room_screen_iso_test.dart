@@ -177,6 +177,48 @@ void main() {
     });
   }
 
+  // Телефон на боку (800×360): комната, вписанная по высоте, выходила
+  // мелкой — Финни ~45 dp (кадры 20.10). Would fail on: the room fitted
+  // with the empty wall tops again, a thing pushed out of the frame.
+  for (final double font in <double>[1.0, 1.3]) {
+    testWidgets('800×360 · шрифт ×$font: Финни крупнее 56 dp, все вещи в кадре',
+        (WidgetTester tester) async {
+      await _pumpRoom(tester, _livingAt(WorldStage.town), const Size(800, 360));
+      if (font != 1.0) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() async {
+          await pumpWorldScreen(tester, const RoomScreen(),
+              world: _livingAt(WorldStage.town),
+              size: const Size(800, 360),
+              textScale: font);
+          for (int i = 0; i < 10; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 30));
+            await tester.pump();
+          }
+        });
+      }
+      final Size finni = tester.getSize(find
+          .descendant(
+              of: find.byKey(const ValueKey<String>('room:finni')),
+              matching: find.byType(SizedBox))
+          .first);
+      expect(finni.height, greaterThanOrEqualTo(56), reason: '$finni');
+      final Rect view = Offset.zero & const Size(800, 360);
+      for (final String k in <String>[
+        'room:bed',
+        'room:piggy',
+        'room:door',
+        'room:fridge',
+        'room:desk',
+      ]) {
+        final Rect r = tester.getRect(find.byKey(ValueKey<String>(k)));
+        expect(view.intersect(r).height, greaterThan(r.height * 0.6),
+            reason: '$k в кадре: $r');
+        pointOn(tester, k);
+      }
+    });
+  }
+
   test('сборка: комната в изометрии', () {
     expect(shippedDayContent.room.iso, isTrue);
     expect(contentConfig.room.iso, isTrue);
