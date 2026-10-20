@@ -557,7 +557,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey<String>('learned:words')))
             .data,
-        contains('Смета'));
+        contains('Бюджет'));
     expect(find.textContaining('оценк'), findsNothing);
   });
 }
