@@ -13,7 +13,7 @@
 |---|---|---|
 | ![Комната Финни](app/finlit/assets/store/world/02-room-port.png) | ![Город](app/finlit/assets/store/world/03-city-port.png) | ![Копилка](app/finlit/assets/store/world/05-piggy-port.png) |
 
-Версия ⟦ЗАМЕР:version⟧: что изменилось после 0.1.3 — [01-readme.md](docs/sdacha/01-readme.md), раздел «Что нового».
+Версия 0.1.4: что изменилось после 0.1.3 — [01-readme.md](docs/sdacha/01-readme.md), раздел «Что нового».
 
 ## Документация для экспертов
 

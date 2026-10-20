@@ -108,13 +108,13 @@ aapt2 dump badging app-release.apk | head -5        # пакет, версия, 
 
 | Параметр | Значение |
 |---|---|
-| Коммит сборки (строка «Сборка …» в «Настройках», файл `finni.apk.build`) | `⟦ЗАМЕР:commit⟧` (`⟦ЗАМЕР:commit_full⟧`) |
-| Версия (`version:` в `pubspec.yaml` = `versionName+versionCode`) | `⟦ЗАМЕР:version⟧+⟦ЗАМЕР:build⟧`: `versionName` ⟦ЗАМЕР:version⟧, `versionCode` ⟦ЗАМЕР:build⟧ |
-| Flutter, на котором прошёл гейт (`flutter analyze` + полный `flutter test`) | ⟦ЗАМЕР:flutter⟧, ⟦ЗАМЕР:date⟧ |
-| Размер universal APK (`finni.apk`) | **⟦ЗАМЕР:apk_universal_size⟧** (⟦ЗАМЕР:apk_universal_bytes⟧ байт) |
-| SHA-256 `finni.apk` | `⟦ЗАМЕР:apk_sha256⟧` |
+| Коммит сборки (строка «Сборка …» в «Настройках», файл `finni.apk.build`) | `b1659a4` (`b1659a4ae202eac310af918355846c0bb434c4d1`) |
+| Версия (`version:` в `pubspec.yaml` = `versionName+versionCode`) | `0.1.4+5`: `versionName` 0.1.4, `versionCode` 5 |
+| Flutter, на котором прошёл гейт (`flutter analyze` + полный `flutter test`) | 3.41.7, 20.10.2026 |
+| Размер universal APK (`finni.apk`) | **104,8 МБ** (104 773 805 байт) |
+| SHA-256 `finni.apk` | `d2c08bc9a8a42cf45e8a3d1a7d2a99c80729129f4b6c3a8d18df285c202c3183` |
 | Подпись (`apksigner verify --print-certs`) | `CN=LCT 2026 Team` (ключ команды, не `Android Debug`); `tool/check_manifest.sh` сверяет SHA-256 сертификата |
-| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode ⟦ЗАМЕР:build⟧`, `versionName ⟦ЗАМЕР:version⟧`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
+| `aapt2 dump badging` | `package: ru.lct2026.finlit`, `versionCode 5`, `versionName 0.1.4`, `minSdkVersion 26`, `targetSdkVersion 36`, `application-label 'Питомец Финни'`, `native-code arm64-v8a armeabi-v7a x86_64` |
 
 `versionCode` выложенной сборки больше, чем у сданной 29.09 (1), поэтому она ставится обновлением поверх, без удаления
 (`tool/check_manifest.sh` не пропускает `versionCode` ниже порога `FINNI_MIN_VERSION_CODE`, значение по умолчанию задано в скрипте). Основной вес APK — пиксель-арт высокого разрешения
