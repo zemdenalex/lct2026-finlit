@@ -175,6 +175,10 @@ WorldConfig worldConfigFromContent(WorldContent content) {
     startHomeId: e.homeStart,
     mealsPerWeek:
         dc.enabled ? dc.mealsPerWeek ?? e.mealsPerWeek : e.mealsPerWeek,
+    // Каша дома и акции дня (Настя 20.10) — правила 7 дней: запасной режим
+    // «неделя» (days_per_week 1) остаётся как сдано 29.09.
+    homeFoodFixed: dc.enabled && e.homeFoodFixed,
+    foodSale: dc.enabled ? e.foodSale : const FoodSaleRule(),
     stageByRent: e.stageByRent,
     maxShiftsPerWeek: dc.enabled
         ? dc.maxShiftsPerWeek ?? e.maxShiftsPerWeek
