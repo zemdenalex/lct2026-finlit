@@ -404,11 +404,11 @@ void main() {
         return found!.getSemanticsData().value;
       }
 
-      expect(said(), '0 ${Phrases.coinWord(0)}');
+      expect(said(), '0 ${Phrases.coinsNom(0)}');
       for (int i = 0; i < 3; i++) {
         await _tap(tester, 'withdraw:plus');
       }
-      expect(said(), '30 ${Phrases.coinWord(30)}');
+      expect(said(), '30 ${Phrases.coinsNom(30)}');
       sem.dispose();
     });
 
