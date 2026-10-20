@@ -553,9 +553,10 @@ class EconomyContent {
   /// включённом — T1 ([tutorialLookFor]). Нет ключа — [tutorialUiDefault].
   final bool tutorialUi;
 
-  /// Значение [tutorialUi] без ключа в файле — то же, что в сборке (DEN-4
-  /// T1, Денис 18.10).
-  static const bool tutorialUiDefault = true;
+  /// Значение [tutorialUi] без ключа в файле — то же, что в сборке. Было
+  /// включено (DEN-4 T1, Денис 18.10); 20.10 Денис: второе знакомство в
+  /// комнате после сценок — дубль, «надо старый убрать».
+  static const bool tutorialUiDefault = false;
 
   /// `day_cycle.xp_stages` без ключа в файле — то же, что в сборке (DEN-35
   /// B, Денис 18.10). Прямой `DayCycle()` в домене — по-прежнему без ступеней.

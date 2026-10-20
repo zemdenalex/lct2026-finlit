@@ -26,6 +26,7 @@ class OnboardingScript {
     this.cityHint,
     this.cityEvent = const <String, String>{},
     this.citySmoothWalk = false,
+    this.cityIntro = cityIntroDefault,
   });
 
   /// Подписи знакомства, которые должны быть в `ui` (регистрация, кнопки,
@@ -163,7 +164,22 @@ class OnboardingScript {
       },
       citySmoothWalk:
           city is Map<String, Object?> && city['smooth_walk'] == true,
+      cityIntro: _cityIntro(city),
     );
+  }
+
+  /// `city.intro`: нет ключа — [cityIntroDefault]; есть, но не список
+  /// непустых строк — ошибка с путём (файл проверяет тест до сборки).
+  static List<String> _cityIntro(Object? city) {
+    final Object? intro = city is Map<String, Object?> ? city['intro'] : null;
+    if (intro == null) return cityIntroDefault;
+    if (intro is! List<Object?> ||
+        intro.isEmpty ||
+        intro.any((Object? l) => l is! String || l.isEmpty)) {
+      throw const FormatException(
+          'onboarding.json → city.intro: ждали непустой список строк');
+    }
+    return intro.cast<String>();
   }
 
   final List<OnboardingScene> scenes;
@@ -201,6 +217,17 @@ class OnboardingScript {
   /// препятствие, скольжение вдоль кромок, путь касания в обход домов.
   /// Нет ключа или не true — ходьба как на 068ed67.
   final bool citySmoothWalk;
+
+  /// Подсказки первого выхода в город облачком Финни (`city.intro`, Денис
+  /// 20.10): куда идти, зачем Дом работы и Банк, как ходить.
+  final List<String> cityIntro;
+
+  /// Запасные подсказки города, если в файле нет `city.intro`.
+  static const List<String> cityIntroDefault = <String>[
+    'Это город! Нажми на здание — и я туда пойду. Или веди меня пальцем.',
+    'В Доме работы — смены: за них платят монеты, но тратятся силы ⚡.',
+    'В Банке — копилка: монеты на нашу цель.',
+  ];
 
   /// Подпись [key] с подстановками [values] (`{n}`, `{left}`, …).
   String t(String key,
