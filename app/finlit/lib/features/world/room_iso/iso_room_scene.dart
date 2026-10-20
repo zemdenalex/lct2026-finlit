@@ -170,8 +170,27 @@ class IsoRoomScene extends StatefulWidget {
   /// Zoom over the fit scale: pinch stops here.
   static const double maxZoom = 3;
 
-  /// Zoom of the «К Финни» button.
+  /// Largest zoom of the first frame and of the «К Финни» button: the room
+  /// opens close to Finni, «Вся комната» shows it whole (Денис 20.10 12:51:
+  /// «камеру нужно ближе к Финни»).
   static const double finniZoom = 2.2;
+
+  /// Close up, Finni is this share of the view's height under the HUD: on
+  /// a big screen a fixed ×2.2 blew him up past the frame (1440×900).
+  static const double finniShare = 0.3;
+
+  /// The close camera is at least this much closer than the whole room: a
+  /// low view (800×360) already shows Finni at [finniShare].
+  static const double minCloseZoom = 1.3;
+
+  /// Zoom of the close camera: Finni [finniShare] of [viewH], between
+  /// [minCloseZoom] and [finniZoom]. [finniH] — Finni in the whole room, px.
+  static double closeZoom({required double finniH, required double viewH}) =>
+      finniH <= 0
+          ? finniZoom
+          : (viewH * finniShare / finniH)
+              .clamp(minCloseZoom, finniZoom)
+              .toDouble();
 
   /// Width / height of the view above which the room is framed without
   /// the wall tops and the front floor corner ([wideCropTop],
@@ -240,7 +259,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   List<(int, int)> _path = const <(int, int)>[];
 
   // ───────────── camera ─────────────
-  /// Zoom over the fit scale, 1 — the whole room.
+  /// Zoom over the fit scale, 1 — the whole room. The room opens close to
+  /// Finni ([initState]).
   double _zoom = 1;
 
   /// Room point (content px) at the centre of the view; null — the room's
@@ -369,6 +389,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     _walk = AnimationController(vsync: this)..addListener(_tick);
     _cam = AnimationController(vsync: this)..addListener(_tick);
     _hop = AnimationController(vsync: this);
+    // Close to Finni from the first frame; «Расставить» shows the room whole.
+    if (!widget.arrange) {
+      _follow = true;
+    }
     _spec = widget.spec ?? IsoRoomScene._loaded;
     if (_spec == null) {
       // Each room reads until one read succeeded (the bundle caches the
@@ -401,10 +425,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final _IsoView? v = _view;
     final bool toFinni = !(_follow || (v?.zoom ?? _zoom) > 1.01);
     _camFromZoom = v?.zoom ?? _zoom;
+    // Following, the zoom is the close one of the build ([closeZoom]).
     _camFromCentre = v?.centre;
     final Duration d = context.motion(const Duration(milliseconds: 380));
     setState(() {
-      _zoom = toFinni ? IsoRoomScene.finniZoom : 1;
+      _zoom = 1;
       _follow = toFinni;
       _centre = null;
     });
@@ -569,6 +594,12 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   @override
   void didUpdateWidget(IsoRoomScene old) {
     super.didUpdateWidget(old);
+    // «Расставить» shows the room whole, as a room opened in it.
+    if (widget.arrange && !old.arrange) {
+      _follow = false;
+      _zoom = 1;
+      _centre = null;
+    }
     if (!widget.arrange && _dragId != null) {
       _dragId = null;
       _ghost = null;
@@ -696,15 +727,18 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final Offset roomCentre = Offset(content.width / 2, cropTop + frameH / 2);
     final Offset finniCentre =
         g.toScreen(feet.x, feet.y) - Offset(0, spec.finniH * 0.45);
+    final double close =
+        IsoRoomScene.closeZoom(finniH: spec.finniH * fit, viewH: availH);
     double zoom;
     Offset centre;
     if (_cam.isAnimating) {
       final double t = Curves.easeInOut.transform(_cam.value);
-      zoom = _camFromZoom + (_zoom - _camFromZoom) * t;
+      final double to = _follow ? close : _zoom;
+      zoom = _camFromZoom + (to - _camFromZoom) * t;
       centre = Offset.lerp(_camFromCentre ?? roomCentre,
           _follow ? finniCentre : (_centre ?? roomCentre), t)!;
     } else {
-      zoom = _zoom;
+      zoom = _follow ? close : _zoom;
       centre = _follow ? finniCentre : (_centre ?? roomCentre);
     }
     if (widget.cameraFocus != null) {

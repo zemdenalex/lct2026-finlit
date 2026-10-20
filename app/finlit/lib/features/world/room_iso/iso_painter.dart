@@ -308,27 +308,27 @@ class IsoShellPainter extends CustomPainter {
     // The view in content px: the canvas is already moved and scaled.
     final double top = -offset.dy / k, bottom = (size.height - offset.dy) / k;
     final double left = -offset.dx / k, right = (size.width - offset.dx) / k;
-    final double up = math.max(0, g.wallH - top) + 8;
+    // Height on a wall at slot [u] whose top edge is above the view's top.
+    double over(double u) => g.origin.dy + u * g.halfH - top + 8;
     for (final IsoWall side in IsoWall.values) {
       final double len = g.wallLen(side).toDouble();
       final Color col =
           side == IsoWall.left ? IsoColors.wallLeft : IsoColors.wallRight;
-      final double hi = g.wallH + up;
-      c.drawPath(
-          _poly(<Offset>[
-            g.wallToScreen(side, 0, g.wallH - 1),
-            g.wallToScreen(side, len, g.wallH - 1),
-            g.wallToScreen(side, len, hi),
-            g.wallToScreen(side, 0, hi),
-          ]),
-          Paint()..color = col);
-      _onWall(c, g, side, 0, len, hi, up, (Canvas u) {
-        final int stripes = (len * 2).round();
-        for (int s = 0; s < stripes; s += 2) {
-          u.drawRect(Rect.fromLTWH(s / stripes, 0, 1 / stripes, 1),
-              Paint()..color = IsoColors.wallStripe);
-        }
-      });
+      // Up: the wall goes on above its top edge, at the front end too (the
+      // end sits lower on screen than the back corner).
+      _wallBand(c, g, side, 0, len, g.wallH - 1,
+          math.max(g.wallH + 8, over(len)), col);
+      // Sideways: past its front end the wall goes on, a shade darker as the
+      // floor in front, to the view's side (n6-room2 20.10: a wide view
+      // left bare bands beside the room's front corners).
+      final double reach = side == IsoWall.left
+          ? (g.origin.dx - left) / g.halfW
+          : (right - g.origin.dx) / g.halfW;
+      final double ext = (reach - len).ceilToDouble() + 1;
+      if (ext > 0) {
+        _wallBand(c, g, side, len, len + ext, 0, over(len + ext),
+            Color.lerp(col, IsoColors.back, 0.35)!);
+      }
     }
     // Floor in front: whole cells past the front edges, to the view's bottom.
     final int far = ((bottom - g.toScreen(0, 0).dy) / g.halfH).ceil() + 2;
@@ -351,6 +351,28 @@ class IsoShellPainter extends CustomPainter {
             Paint()..color = (x + y).isEven ? a : b);
       }
     }
+  }
+
+  /// A band of [side] from slot [u0] to [u1], heights [lo]..[hi], with the
+  /// wall's stripes (whole cells, so they line up with the room's wall).
+  void _wallBand(Canvas c, IsoGrid g, IsoWall side, double u0, double u1,
+      double lo, double hi, Color col) {
+    c.drawPath(
+        _poly(<Offset>[
+          g.wallToScreen(side, u0, lo),
+          g.wallToScreen(side, u1, lo),
+          g.wallToScreen(side, u1, hi),
+          g.wallToScreen(side, u0, hi),
+        ]),
+        Paint()..color = col);
+    final double len = u1 - u0;
+    _onWall(c, g, side, u0, len, hi, hi - lo, (Canvas u) {
+      final int stripes = (len * 2).round();
+      for (int s = 0; s < stripes; s += 2) {
+        u.drawRect(Rect.fromLTWH(s / stripes, 0, 1 / stripes, 1),
+            Paint()..color = IsoColors.wallStripe);
+      }
+    });
   }
 
   /// The walls have a thickness: a light band on the top edge (with the
