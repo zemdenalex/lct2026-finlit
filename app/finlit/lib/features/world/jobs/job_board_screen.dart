@@ -14,6 +14,7 @@ import '../world_state.dart';
 import 'board/job_offer_card.dart';
 import 'job_games.dart';
 import '../../../core/world_theme.dart';
+import '../pic_text.dart';
 import '../world_dock.dart';
 import '../review/week_review_link.dart';
 
@@ -105,6 +106,15 @@ class JobBoardScreen extends StatelessWidget {
             energy: snap.energy,
             onTake: () => Navigator.of(context).pushNamed(WorldRoutes.job,
                 arguments: JobPlayArgs(o.jobId, variant: o.variant)),
+            // До плана недели — кнопка «План недели» на плашке причины.
+            onPlan: phase == WeekPhase.weekStart || phase == WeekPhase.planning
+                ? () => openWeekPlan(context, ws, say: (String text) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(content: PicText(text)));
+                    })
+                : null,
           ),
         );
     // Одиночные работы подряд — одной сеткой, уровни одной работы — своей
