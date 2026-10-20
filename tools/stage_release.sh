@@ -19,7 +19,7 @@
 #      Every build gets --dart-define=BUILD_SHA=<7 hex> (the "Сборка ..." line, = finni.apk.build).
 #   5. Signature: every signer of every APK must be the team certificate (DN and SHA-256 pin);
 #      app/finlit/tool/check_manifest.sh: package, minSdk 26, not debuggable, no extra permissions,
-#      versionCode >= 4 (0.1.3+4: installs as an update over 0.1.2+3, 0.1.0+2 and the 29.09 build, versionCode 1).
+#      versionCode >= 5 (0.1.4+5: installs as an update over 0.1.3+4, 0.1.2+3, 0.1.0+2 and the 29.09 build, versionCode 1).
 #   6. $FINNI_STAGE_ROOT/<sha>/ (default ./stage):
 #        demo/                         web build for https://.../demo/
 #        demo.sha256sums               sha256 of every file under demo/ (sha256sum -c format)
