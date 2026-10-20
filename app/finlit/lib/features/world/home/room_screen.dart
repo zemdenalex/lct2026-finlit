@@ -20,6 +20,7 @@ import '../world_dock.dart';
 import '../world_state.dart';
 import 'day_energy_looks.dart';
 import 'finni_reaction.dart';
+import 'finni_talk.dart';
 import 'game_calendar.dart';
 import 'room_hud.dart';
 import 'room_scene.dart';
@@ -137,7 +138,10 @@ class _RoomScreenState extends State<RoomScreen>
   /// комната под другим экраном, снимок не обновляется.
   ResourceSnapshot? _seen;
   FinniReaction? _reaction;
-  int _hearts = 0;
+
+  /// Касаний Финни за жизнь экрана — номер реплики друга ([finniTalkLine]).
+  int _talks = 0;
+  String? _lastTalk;
   Timer? _reactionTimer;
 
   /// Спрайт Финни — над ним строка состояния ([FinniBadgeLayer]).
@@ -439,7 +443,6 @@ class _RoomScreenState extends State<RoomScreen>
           name: s.world.room.petName ? profile.finniName : null,
           status: status,
           reaction: reaction,
-          hearts: _hearts,
           leading: switch (day.look) {
             HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
             HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
@@ -657,24 +660,11 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   /// Показать реакцию: поза и строка над Финни на [time].
-  void _react(
-    FinniReaction r, {
-    Duration time = reactionTime,
-    bool pet = false,
-  }) {
+  void _react(FinniReaction r, {Duration time = reactionTime}) {
     _reactionTimer?.cancel();
-    setState(() {
-      _reaction = r;
-      // Реакция мира сменила поглаживание — сердечки уходят вместе с ним.
-      _hearts = pet ? _hearts + 1 : 0;
-    });
+    setState(() => _reaction = r);
     _reactionTimer = Timer(time, () {
-      if (mounted) {
-        setState(() {
-          _reaction = null;
-          _hearts = 0;
-        });
-      }
+      if (mounted) setState(() => _reaction = null);
     });
   }
 
@@ -695,24 +685,41 @@ class _RoomScreenState extends State<RoomScreen>
     });
   }
 
-  /// Тап по Финни — погладить (решение Дениса 16.10): мир даёт +1 😊 раз
-  /// в игровой день (`finni.pet`), повтор в тот же день — без начисления
-  /// (`finni.pet_again`). Реакция — на каждое касание: сердечки, поза по
-  /// настроению, фраза мира; «+1 😊» — только когда начислено.
+  /// Тап по Финни — поговорить (Денис 20.10: «Финни друг, и при нажатии на
+  /// него он должен говорить как друг с игроком»; было «погладить» 16.10).
+  /// Мир по-прежнему даёт +1 😊 раз в игровой день (`finni.pet`), повтор в
+  /// тот же день — без начисления (`finni.pet_again`). Финни отвечает
+  /// облачком — реплика друга по ситуации ([finniTalkLine]), без повтора
+  /// подряд; «+1 😊» — только когда начислено.
   void _tapFinni() {
     final WorldState s = _state;
     final WorldResult r = s.act((World w) => w.petFinni());
     // Снимок после касания — уже «виденный»: иначе +1 😊 повторится второй
     // реакцией «Стало веселее» при следующей перерисовке.
-    _seen = s.snapshot;
+    final ResourceSnapshot snap = s.snapshot;
+    _seen = snap;
+    final double tiredBelow = s.world.cheapestActionEnergy;
     final FinniMood mood = finniStatus(
-      s.snapshot,
+      snap,
       living: s.phase == WeekPhase.living,
-      tiredBelow: s.world.cheapestActionEnergy,
+      tiredBelow: tiredBelow,
     ).mood;
+    final String? goalId = snap.activeGoalId;
+    final WorldCatalogItem? goal =
+        goalId == null ? null : s.world.catalogItem(goalId);
+    final String talk = finniTalkLine(
+      situations: talkSituations(snap,
+          tiredBelow: tiredBelow, hasGoal: goal != null),
+      n: _talks++,
+      nick: s.onboarding.nickname,
+      goalTitle: goal?.title,
+      goalLeft: goal == null ? 0 : math.max(0, goal.price - snap.saved),
+      last: _lastTalk,
+    );
+    _lastTalk = talk;
     final String line =
-        r.happiness > 0 ? '${r.reason}\n+${r.happiness} 😊' : r.reason;
-    _react(FinniReaction(mood, line), time: reasonTime, pet: true);
+        r.happiness > 0 ? '$talk\n+${r.happiness} 😊' : talk;
+    _react(FinniReaction(mood, line, speech: true), time: reasonTime);
   }
 
   void _help() {
@@ -936,8 +943,7 @@ class _RoomScreenState extends State<RoomScreen>
                       name: s.world.room.petName ? profile.finniName : null,
                       status: status,
                       reaction: reaction,
-                      hearts: _hearts,
-                      leading: switch (day.look) {
+                                  leading: switch (day.look) {
                         HudLook.fedOnFinni => FedOnFinni(day.fed ?? 0),
                         HudLook.moodOnFinni => MoodOnFinni(snap.happiness),
                         HudLook.fedWhenLow when day.fedInHud =>
