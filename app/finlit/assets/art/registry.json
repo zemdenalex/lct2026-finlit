@@ -188,6 +188,7 @@
       "variants": {
         "village": "hires/gen/city/piggy-bank-village@4x.png",
         "d045": "city/d045/piggy-bank.png",
+        "town": "hires/gen/city/piggy-bank-town@4x.png",
         "d072": "city/d072/piggy-bank.png",
         "lowres": "city/d072/piggy-bank.png"
       },
