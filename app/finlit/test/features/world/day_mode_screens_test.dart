@@ -43,6 +43,7 @@ void main() {
       // ждём, пока уйдёт (в front-ui-fixes касания проходят сквозь него).
       await tester.pump(const Duration(seconds: 5));
       await tester.pump(const Duration(seconds: 1));
+      await showWholeRoom(tester);
       await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
       await settle(tester);
       expect(

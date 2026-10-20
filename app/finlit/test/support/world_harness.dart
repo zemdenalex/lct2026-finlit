@@ -411,3 +411,15 @@ Future<void> openCityPlaces(WidgetTester tester) async {
   await tester.tap(chip);
   await tester.pumpAndSettle();
 }
+
+/// The iso room opens close to Finni (n6-room2 20.10): a test that taps
+/// the furniture first shows the whole room, as a child would with
+/// «Вся комната». Nothing to do when the button is not there (front room,
+/// another screen) or the room is already whole.
+Future<void> showWholeRoom(WidgetTester tester) async {
+  final Finder whole = find.text('Вся комната');
+  if (whole.evaluate().isEmpty) return;
+  await tester.tap(whole);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
