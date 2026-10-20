@@ -467,32 +467,34 @@ class _Clock extends StatelessWidget {
       liveRegion: true,
       label: 'Осталось $spoken ${_secWord(spoken)}',
       excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: TapSize.min),
-        child: Row(
-          children: <Widget>[
-            Icon(Icons.timer_outlined, color: warn),
-            const SizedBox(width: Gap.xs),
-            Text('Осталось $left с',
-                key: const ValueKey<String>('gardener:left'),
-                style: gameText(context)
-                    .copyWith(fontWeight: FontWeight.w700, color: warn)),
-            const SizedBox(width: Gap.sm),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(WorldRadii.button),
-                child: LinearProgressIndicator(
-                  value: left / total,
-                  minHeight: 10,
-                  color: left <= 10
-                      ? SceneColors.barkDark
-                      : SceneColors.leafDark,
-                  backgroundColor: WorldColors.line,
-                ),
+      // Строка и полоса под ней: в узкой колонке альбомной при крупном
+      // шрифте они не помещаются в одну строку.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.timer_outlined, color: warn),
+              const SizedBox(width: Gap.xs),
+              Flexible(
+                child: Text('Осталось $left с',
+                    key: const ValueKey<String>('gardener:left'),
+                    style: gameText(context)
+                        .copyWith(fontWeight: FontWeight.w700, color: warn)),
               ),
+            ],
+          ),
+          const SizedBox(height: Gap.xs),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(WorldRadii.button),
+            child: LinearProgressIndicator(
+              value: left / total,
+              minHeight: 8,
+              color: left <= 10 ? SceneColors.barkDark : SceneColors.leafDark,
+              backgroundColor: WorldColors.line,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
