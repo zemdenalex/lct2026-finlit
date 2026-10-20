@@ -564,11 +564,15 @@ void main() {
           ));
       Offset wall(String side, int u) => tester
           .getCenter(find.byKey(ValueKey<String>('room:iso:wall:$side:$u')));
-      // The poster spans left 1–2: its centre is between slots 1 and 2.
-      // Grabbed at slot 2 (the fridge stands before slot 1).
-      final Offset from = (wall('left', 1) + wall('left', 2)) / 2;
+      // The poster spans left 1–2, high over the fridge (n6-room 20.10:
+      // the fridge stands before the wall there). Grabbed by its top, moved
+      // so that its centre lands between right slots 0 and 1.
+      final Rect poster = tester.getRect(
+          find.byKey(const ValueKey<String>('room:iso:slot:decor_wall')));
       final Offset to = (wall('right', 0) + wall('right', 1)) / 2;
-      await tester.dragFrom(wall('left', 2), to - from);
+      await tester.dragFrom(
+          Offset(poster.center.dx, poster.top + poster.height * 0.2),
+          to - poster.center);
       await tester.pumpAndSettle();
       expect(placed, <(String, RoomIsoSpot)>[
         ('decor_wall', (plane: 'right', x: 0, y: 0)),
