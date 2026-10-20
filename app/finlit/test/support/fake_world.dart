@@ -1573,6 +1573,9 @@ class FakeWorld implements World {
   }
 
   @override
+  Map<String, int> get foodSalesToday => const <String, int>{};
+
+  @override
   WorldResult eat(String foodId) {
     final BlockReason? block = canDo(WorldAction.eat, id: foodId);
     if (block != null) return block.refusal;
