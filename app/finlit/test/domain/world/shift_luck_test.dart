@@ -158,7 +158,7 @@ void main() {
     int all = 0;
     for (int k = 0; k < 40; k++) {
       final WorldGame w = _living(contentDayConfig);
-      // Разные пути: k смен цели — k записей журнала (повторное «погладить»
+      // Разные пути: k смен цели — k записей журнала (повторное «поговорить»
       // записи не пишет, и все миры совпадали бы).
       for (int i = 0; i < k; i++) {
         ok(w.chooseGoal(i.isEven ? 'pet_fish' : 'pet_hamster'));
