@@ -302,7 +302,7 @@ class _PadArt extends StatelessWidget {
         fit: BoxFit.contain,
         filterQuality: FilterQuality.none,
         excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => DecoratedBox(
+        errorBuilder: (_, __, ___) => DecoratedBox(
           decoration: BoxDecoration(
             color: knob
                 ? WorldColors.raised

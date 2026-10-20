@@ -174,7 +174,7 @@ class WorldDock extends StatelessWidget {
                 height: size,
                 filterQuality: FilterQuality.none,
                 excludeFromSemantics: true,
-                errorBuilder: (_, _, _) =>
+                errorBuilder: (_, __, ___) =>
                     Pictogram(s.pic, size: size, color: color)));
     final Widget column = Column(
       mainAxisSize: MainAxisSize.min,
