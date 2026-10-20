@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_skins.dart';
+import 'package:finlit/features/world/room_iso/iso_painter.dart';
 import 'package:finlit/features/world/room_iso/iso_room.dart';
 import 'package:finlit/features/world/room_iso/iso_room_scene.dart';
 import 'package:flutter/material.dart';
@@ -277,6 +280,33 @@ void main() {
       });
     }
   }
+
+  // Высокий экран (1440×3120 → 411×891 dp): над и под комнатой оставалась
+  // голая полоса фона (кадры 20.10); в 0.1.3 комната заполняла высокие
+  // экраны. Would fail on: nothing painted around the room.
+  test('высокий экран: над комнатой стена, под ней пол — не пусто', () async {
+    const Size view = Size(411, 891);
+    final double k = 411 * 0.96 / spec.grid.contentSize.width;
+    final Offset off = Offset(
+        (view.width - spec.grid.contentSize.width * k) / 2,
+        (view.height - spec.grid.contentSize.height * k) / 2);
+    final ui.PictureRecorder rec = ui.PictureRecorder();
+    IsoShellPainter(spec: spec, k: k, offset: off).paint(Canvas(rec), view);
+    final ui.Image img = await rec
+        .endRecording()
+        .toImage(view.width.toInt(), view.height.toInt());
+    final ByteData bytes = (await img.toByteData())!;
+    int alpha(double x, double y) =>
+        bytes.getUint8(((y.toInt() * view.width.toInt()) + x.toInt()) * 4 + 3);
+    final double roomTop = off.dy,
+        roomBottom = off.dy + spec.grid.contentSize.height * k;
+    expect(roomTop, greaterThan(150), reason: 'настройка: место над комнатой');
+    // Off the centre line: walls and tiles meet there (anti-aliased seam).
+    expect(alpha(view.width / 2 + 13, roomTop / 2), 255,
+        reason: 'над комнатой');
+    expect(alpha(view.width / 2 + 13, (roomBottom + view.height) / 2), 255,
+        reason: 'под комнатой');
+  });
 
   testWidgets('Финни перед кроватью и за ней — по порядку §6',
       (WidgetTester tester) async {

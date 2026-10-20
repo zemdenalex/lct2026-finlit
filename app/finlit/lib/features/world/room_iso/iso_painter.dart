@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -178,6 +179,7 @@ class IsoShellPainter extends CustomPainter {
     c.translate(offset.dx, offset.dy);
     c.scale(k);
     final double cols = g.cols.toDouble(), rows = g.rows.toDouble();
+    _fillAround(c, g, size);
     const double slab = 10;
     c.drawPath(
         _poly(<Offset>[
@@ -293,6 +295,59 @@ class IsoShellPainter extends CustomPainter {
                 .withValues(alpha: 0.4));
     }
     c.restore();
+  }
+
+  /// A tall screen (or a wide one) has room around the room: the walls go on
+  /// up to the top of the view and the floor goes on in front, a shade
+  /// darker, so no bare background band is left (as the front room of 0.1.3,
+  /// «комната заполняет высокие экраны»).
+  void _fillAround(Canvas c, IsoGrid g, Size size) {
+    // The view in content px: the canvas is already moved and scaled.
+    final double top = -offset.dy / k, bottom = (size.height - offset.dy) / k;
+    final double left = -offset.dx / k, right = (size.width - offset.dx) / k;
+    final double up = math.max(0, g.wallH - top) + 8;
+    for (final IsoWall side in IsoWall.values) {
+      final double len = g.wallLen(side).toDouble();
+      final Color col =
+          side == IsoWall.left ? IsoColors.wallLeft : IsoColors.wallRight;
+      final double hi = g.wallH + up;
+      c.drawPath(
+          _poly(<Offset>[
+            g.wallToScreen(side, 0, g.wallH - 1),
+            g.wallToScreen(side, len, g.wallH - 1),
+            g.wallToScreen(side, len, hi),
+            g.wallToScreen(side, 0, hi),
+          ]),
+          Paint()..color = col);
+      _onWall(c, g, side, 0, len, hi, up, (Canvas u) {
+        final int stripes = (len * 2).round();
+        for (int s = 0; s < stripes; s += 2) {
+          u.drawRect(Rect.fromLTWH(s / stripes, 0, 1 / stripes, 1),
+              Paint()..color = IsoColors.wallStripe);
+        }
+      });
+    }
+    // Floor in front: whole cells past the front edges, to the view's bottom.
+    final int far = ((bottom - g.toScreen(0, 0).dy) / g.halfH).ceil() + 2;
+    final Color a = Color.lerp(IsoColors.floorA, IsoColors.back, 0.35)!;
+    final Color b = Color.lerp(IsoColors.floorB, IsoColors.back, 0.35)!;
+    // Only in front of the room (x ≥ 0 and y ≥ 0): behind the walls there
+    // is no floor.
+    for (int x = 0; x < g.cols + far; x++) {
+      for (int y = 0; y < g.rows + far; y++) {
+        if (x < g.cols && y < g.rows) continue;
+        // Only the cells in the view are drawn (the shell repaints often).
+        final Offset at = g.toScreen(x + 0.5, y + 0.5);
+        if (at.dy > bottom + g.tileH ||
+            at.dx < left - g.tileW ||
+            at.dx > right + g.tileW) {
+          continue;
+        }
+        c.drawPath(
+            _poly(g.footprint(x.toDouble(), y.toDouble(), x + 1.0, y + 1.0)),
+            Paint()..color = (x + y).isEven ? a : b);
+      }
+    }
   }
 
   /// The walls have a thickness: a light band on the top edge (with the

@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../test/support/world_harness.dart'
-    show contentDayConfig, contentScript;
+    show contentDayConfig, contentScript, roomOnConfig;
 import 'test_fonts.dart';
 
 /// Кадры экрана комнаты в сборке (`room.view: "iso"` по умолчанию, 20.10):
@@ -29,8 +29,10 @@ import 'test_fonts.dart';
 /// шрифт ×1,0 и ×1,3; плюс «Расставить» на 360×640. Мир — числа сборки с
 /// днями, автопилот доводит до стадии. На CI не гоняется.
 
-World _worldAt(WorldStage stage) {
-  final WorldGame w = WorldGame(config: contentDayConfig);
+World _worldAt(WorldStage stage, {bool customize = false}) {
+  // «Расставить вещи» — только при room.customize (как в 0.1.3).
+  final WorldGame w =
+      WorldGame(config: customize ? roomOnConfig : contentDayConfig);
   WorldAutopilot(w).playToStage(stage);
   if (w.phase == WeekPhase.review) w.payBills();
   if (w.phase == WeekPhase.weekStart) w.startWeek();
@@ -117,8 +119,8 @@ void main() {
     testWidgets('${stage.name}-360x640-f13-arrange',
         (WidgetTester tester) async {
       await tester.runAsync(() async {
-        final GlobalKey key =
-            await _pumpRoom(tester, _worldAt(stage), _devices.first, 1.3);
+        final GlobalKey key = await _pumpRoom(
+            tester, _worldAt(stage, customize: true), _devices.first, 1.3);
         await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
         await _settle(tester);
         await tester.tap(find.byKey(const ValueKey<String>('room:arrange')));
