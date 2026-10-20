@@ -95,17 +95,49 @@ class _LeisureScreenState extends State<LeisureScreen> {
             'бесплатно. Если отдыхать очень много, радости становится меньше.');
   }
 
+  /// Защита от двойного касания (Саша 20.10: «нажал ещё раз, не понял, что
+  /// произошло; оказалось, уже два дня прошло»): повтор в течение
+  /// [goCooldown] после отдыха не засчитывается.
+  static const Duration goCooldown = Duration(seconds: 1);
+  DateTime? _lastGo;
+
   void _go(String kind) {
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastGo;
+    if (last != null && now.difference(last) < goCooldown) return;
     final WorldState ws = context.read<WorldState>();
     final int dayBefore = ws.snapshot.dayInWeek;
     final double energyBefore = ws.snapshot.energy;
     final WorldResult r = ws.act((World w) => w.leisure(kind));
+    if (r.ok) _lastGo = now;
     setState(() {
       _result = r;
       _resultKind = kind;
       _dayBefore = dayBefore;
       _energyBefore = energyBefore;
     });
+    if (r.ok) {
+      final String title = ws.world.catalogItem(kind)?.title ?? '';
+      _toast(leisureToast(
+          title: title,
+          energy: r.energy,
+          happiness: r.happiness,
+          dayBefore: dayBefore,
+          dayAfter: ws.snapshot.dayInWeek));
+    }
+  }
+
+  /// Короткая плашка внизу сразу после отдыха: итог виден, даже если
+  /// карточка итога ниже края экрана.
+  void _toast(String text) {
+    final ScaffoldMessengerState? m = ScaffoldMessenger.maybeOf(context);
+    if (m == null) return;
+    m
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          key: const ValueKey<String>('leisure:toast'),
+          duration: const Duration(seconds: 3),
+          content: Text(text, style: const TextStyle(fontSize: 16))));
   }
 
   @override
@@ -578,4 +610,27 @@ class _Note extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Текст плашки после отдыха: «Парк: ⚡ −2 · 😊 +5.» и, если отдых
+/// закончил день, «Прошёл день: 3 → 4.»
+String leisureToast({
+  required String title,
+  required double energy,
+  required int happiness,
+  required int dayBefore,
+  required int dayAfter,
+}) {
+  String signed(num v, String Function(num) f) =>
+      v > 0 ? '+${f(v)}' : (v < 0 ? '−${f(-v)}' : '0');
+  final StringBuffer b = StringBuffer()
+    ..write(title.isEmpty ? '' : '$title: ')
+    ..write('⚡ ${signed(energy, (num v) => WorldHud.energyText(v.toDouble()))}')
+    ..write(' · 😊 ${signed(happiness, (num v) => '$v')}.');
+  if (dayAfter != dayBefore) {
+    b.write(dayAfter > dayBefore
+        ? ' Прошёл день: $dayBefore → $dayAfter.'
+        : ' Прошёл день, началась новая неделя.');
+  }
+  return b.toString();
 }
