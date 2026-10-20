@@ -2265,9 +2265,17 @@ class WorldGame implements World {
       reasonCode: 'meal.eaten',
       reason: '${f.title}: ⚡ +${energyShown(gain)}$full, '
           '😊 ${dh < 0 ? dh : '+$dh'}${f.why.isEmpty ? '' : ' — ${f.why}'}.',
+      // n5 (кадр D5): в режиме дней — про сегодня, а не «на этой неделе
+      // ещё N», когда приём на сегодня уже съеден.
       nextStep: mealsLeft > 0
-          ? 'Поесть на этой неделе можно ещё $mealsLeft '
-              '${Phrases.timesWord(mealsLeft)}'
+          ? config.dayCycle.enabled
+              ? _state.mealsToday >= _state.mealsPerDay
+                  ? 'Сегодня уже поели — следующий приём завтра'
+                  : 'Сегодня можно поесть ещё '
+                      '${_state.mealsPerDay - _state.mealsToday} '
+                      '${Phrases.timesWord(_state.mealsPerDay - _state.mealsToday)}'
+              : 'Поесть на этой неделе можно ещё $mealsLeft '
+                  '${Phrases.timesWord(mealsLeft)}'
           : heroGendered(_heroGender,
               neutral: 'Больше на этой неделе поесть нельзя',
               boy: 'На этой неделе $_hero наелся',

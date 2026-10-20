@@ -362,15 +362,25 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         neutral: 'На этой неделе больше поесть нельзя.',
         boy: 'На этой неделе $hero наелся.',
         girl: 'На этой неделе $hero наелась.');
+    // n5 (кадр D5): в режиме дней — про сегодня. Над карточкой «на сегодня
+    // еда кончилась» стояло «поесть на этой неделе можно ещё 6 раз».
+    final bool days = s.daysPerWeek > 1;
+    final bool ateToday = days &&
+        foods.isNotEmpty &&
+        w.canDo(WorldAction.eat, id: foods.first.id)?.code == 'eat.day_limit';
+    final String homeTail = 'Что не выберешь, Финни съест '
+        'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
+        'уже в счёте недели: ${s.weeklyBill}.';
     return _list(<Widget>[
       _intro(
           PayFrom.need,
           'обязательная трата',
           left > 0
-              ? 'Поесть на этой неделе можно ещё $left '
-                  '${Phrases.timesWord(left)}. Что не выберешь, Финни съест '
-                  'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
-                  'уже в счёте недели: ${s.weeklyBill}.'
+              ? days
+                  ? '${ateToday ? 'Сегодня уже поели — следующий приём '
+                      'завтра.' : 'Сегодня ещё можно поесть.'} $homeTail'
+                  : 'Поесть на этой неделе можно ещё $left '
+                      '${Phrases.timesWord(left)}. $homeTail'
               : '$full Счёт недели: ${s.weeklyBill}.'),
       if (phase != null) phase,
       CardGrid(children: <Widget>[
