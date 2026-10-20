@@ -160,7 +160,6 @@
       "default": "hires/city/cinema@4x.png",
       "variants": {
         "d045": "city/d045/cinema.png",
-        "town": "hires/gen/city/cinema-town@4x.png",
         "d072": "city/d072/cinema.png",
         "lowres": "city/d072/cinema.png",
         "moscow": "hires/gen/city/cinema-moscow@4x.png"
