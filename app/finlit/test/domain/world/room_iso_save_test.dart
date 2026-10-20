@@ -115,7 +115,7 @@ void main() {
     expect(iso.config.room.iso, isTrue, reason: 'настройка');
     final ResourceSnapshot a = iso.world.snapshot;
     expect(a.owned, was.owned);
-    expect(a.coins, was.coins);
+    expect((a.free, a.want, a.saved), (was.free, was.want, was.saved));
     expect(a.roomOwned, was.roomOwned);
     expect(a.roomPlaced, <String, RoomCell>{'room_toybox': (x: 2, y: 4)});
     expect(a.roomIso, isEmpty);
@@ -129,7 +129,7 @@ void main() {
         await openSavedWorld(read: _readAs('front'), storage: FileStorage(dir));
     final ResourceSnapshot b = back.world.snapshot;
     expect(b.owned, was.owned);
-    expect(b.coins, was.coins);
+    expect((b.free, b.want, b.saved), (was.free, was.want, was.saved));
     expect(b.chosenSkins, was.chosenSkins);
     expect(b.roomPlaced, <String, RoomCell>{'room_toybox': (x: 2, y: 4)});
     expect(b.roomIso, <String, RoomIsoSpot>{

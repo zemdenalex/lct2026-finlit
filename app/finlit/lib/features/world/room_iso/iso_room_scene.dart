@@ -165,7 +165,9 @@ class IsoRoomScene extends StatefulWidget {
   /// Zoom of the «К Финни» button.
   static const double finniZoom = 2.2;
 
-  static Future<IsoRoomSpec>? _load;
+  /// The file once read: a room built again (back from the city) draws at
+  /// once instead of one blank frame waiting for the future.
+  static IsoRoomSpec? _loaded;
 
   /// Slots present for [decorIds]: fixed furniture plus every decor place
   /// that has a bought thing.
@@ -243,14 +245,20 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     super.initState();
     _walk = AnimationController(vsync: this)..addListener(_tick);
     _cam = AnimationController(vsync: this)..addListener(_tick);
-    _spec = widget.spec;
+    _spec = widget.spec ?? IsoRoomScene._loaded;
     if (_spec == null) {
-      IsoRoomScene._load ??=
-          rootBundle.loadString(IsoRoomSpec.asset).then(IsoRoomSpec.parse);
-      IsoRoomScene._load!.then((IsoRoomSpec s) {
+      // Each room reads until one read succeeded (the bundle caches the
+      // text): a shared pending future could belong to a room already gone.
+      rootBundle
+          .loadString(IsoRoomSpec.asset)
+          .then(IsoRoomSpec.parse)
+          .then((IsoRoomSpec s) {
+        IsoRoomScene._loaded = s;
         if (mounted) setState(() => _spec = s);
-      }, onError: (Object _) {
-        IsoRoomScene._load = null;
+      }, onError: (Object e, StackTrace st) {
+        // A broken room file must be seen, not leave a blank room.
+        FlutterError.reportError(FlutterErrorDetails(
+            exception: e, stack: st, library: 'room_iso'));
       });
     }
   }
@@ -547,7 +555,14 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     zoom = zoom.clamp(1.0, IsoRoomScene.maxZoom).toDouble();
     final double k = fit * zoom;
     centre = isoClampCentre(centre, content, Size(size.width, availH), k);
-    final Offset off = viewCentre - centre * k;
+    Offset off = viewCentre - centre * k;
+    // A tutorial card needs a strip next to the lit thing: on a tall phone
+    // the whole room sits in the middle and leaves two strips too short for
+    // the card (its buttons were cut off). While a step points at the room,
+    // the room moves up under the HUD and the strip below it is one.
+    if (widget.cameraFocus != null && content.height * k < availH - Gap.md) {
+      off = Offset(off.dx, widget.topInset + Gap.sm);
+    }
     Offset toView(Offset p) => off + p * k;
     Rect rectView(Rect r) => Rect.fromLTRB(off.dx + r.left * k,
         off.dy + r.top * k, off.dx + r.right * k, off.dy + r.bottom * k);

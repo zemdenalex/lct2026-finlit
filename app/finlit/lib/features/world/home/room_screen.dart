@@ -2056,13 +2056,20 @@ class _IsoArrangeTray extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
+          // Two lines kept for the words: a one-line answer after a drop
+          // used to shorten the tray, and the room jumped ~20 px down.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                minHeight: MediaQuery.textScalerOf(context).scale(15) * 1.35 * 2),
+            child: Text(
             say ??
                 (selected == null
                     ? 'Перетащи вещь пальцем или нажми на неё, потом — на клетку пола или стену.'
                     : 'Куда поставить? Подходящие места подсвечены зелёным.'),
             key: const ValueKey<String>('room:arrange:say'),
-            style: const TextStyle(fontSize: 15, color: WorldColors.text),
+            style: const TextStyle(
+                fontSize: 15, height: 1.35, color: WorldColors.text),
+          ),
           ),
           const SizedBox(height: Gap.xs),
           Align(
