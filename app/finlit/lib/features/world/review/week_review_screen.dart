@@ -407,8 +407,14 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
           onPressed: _back,
         ),
         automaticallyImplyLeading: false,
-        title: Text(
-            now.weekNo > 0 ? 'Итоги недели ${now.weekNo}' : 'Итоги недели'),
+        // n5 (кадры 0.1.3): в портрете при шрифте 1,3 «Итоги неде…» — заголовок
+        // ужимается, а не режется многоточием.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+              now.weekNo > 0 ? 'Итоги недели ${now.weekNo}' : 'Итоги недели'),
+        ),
         actions: <Widget>[
           // История всех недель (S12) — отсюда тоже, не только из комнаты.
           // В портрете шапка узкая: значок съел бы заголовок, а прогресс и
