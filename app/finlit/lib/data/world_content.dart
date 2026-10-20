@@ -274,9 +274,14 @@ class JobTier {
     required this.energy,
     this.name,
     this.unlockedBy,
+    this.payAdd = 0,
   });
 
   final String id;
+
+  /// `pay_add` — прибавка к оплате смены в режиме 7 дней, монет, уже после
+  /// `pay_scale` (Настя 20.10: «к прошлым зарплатам добавь те суммы»).
+  final int payAdd;
 
   /// Название уровня для доски («лёгкая», «близко»); у работы без уровней — null.
   final String? name;
@@ -1035,7 +1040,11 @@ EconomyContent _parseEconomy(_Node r) {
     final _Node? tiersNode = j.opt('tiers');
     final List<JobTier> tiers = tiersNode == null
         ? <JobTier>[
-            JobTier(id: '', pay: j['pay'].integer, energy: j['energy'].number),
+            JobTier(
+                id: '',
+                pay: j['pay'].integer,
+                energy: j['energy'].number,
+                payAdd: j.opt('pay_add')?.integer ?? 0),
           ]
         : tiersNode.items
             .map(
@@ -1045,6 +1054,7 @@ EconomyContent _parseEconomy(_Node r) {
                 pay: t['pay'].integer,
                 energy: t['energy'].number,
                 unlockedBy: t.opt('unlocked_by')?.string,
+                payAdd: t.opt('pay_add')?.integer ?? 0,
               ),
             )
             .toList();
