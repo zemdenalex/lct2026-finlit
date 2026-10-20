@@ -2456,6 +2456,23 @@ class WorldGame implements World {
   }
 
   @override
+  WorldResult placeRoomIso(String slot, String plane, int x, int y) {
+    final BlockReason? block = roomIsoBlock(slot, plane, x, y);
+    if (block != null) return block.refusal;
+    if (_state.roomIso[slot] != (plane: plane, x: x, y: y)) {
+      _write(WorldLedgerKind.roomItemPlaced, 'room.placed',
+          args: <String, Object?>{
+            'itemId': slot,
+            'x': x,
+            'y': y,
+            'plane': plane,
+          });
+    }
+    return const WorldResult(
+        ok: true, reasonCode: 'room.placed', reason: 'Вещь — на новом месте.');
+  }
+
+  @override
   WorldResult removeRoomItem(String itemId) {
     if (!_state.roomPlaced.containsKey(itemId)) {
       return const WorldResult.refused(

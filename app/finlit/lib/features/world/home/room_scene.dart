@@ -1620,7 +1620,7 @@ class RoomScene extends StatelessWidget {
                     child: IgnorePointer(
                       child: ExcludeSemantics(
                         child: Center(
-                          child: _PiggyAmount(
+                          child: PiggyAmount(
                             key: const ValueKey<String>('room:piggy:amount'),
                             amount: piggySaved!,
                           ),
@@ -2404,8 +2404,8 @@ double followCameraX({
 
 /// Табличка суммы над копилкой: крупно, на тёмной подложке — читается на
 /// любом фоне при 360 dp.
-class _PiggyAmount extends StatelessWidget {
-  const _PiggyAmount({super.key, required this.amount});
+class PiggyAmount extends StatelessWidget {
+  const PiggyAmount({super.key, required this.amount});
 
   final int amount;
 
