@@ -1,5 +1,6 @@
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/world_game.dart';
+import 'package:finlit/features/world/home/game_calendar.dart';
 import 'package:finlit/features/world/leisure/leisure_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,8 @@ import '../../support/world_harness.dart';
 /// Саша 20.10: «в парке нажал "сходить", показатели изменились, нажал ещё
 /// раз, не понял, что произошло; оказалось, уже два дня прошло». Защищает:
 /// после отдыха сразу плашка с силами и настроением, а если отдых закончил
-/// день — «Прошёл день: N → N+1»; повторное касание в ту же секунду не
+/// день — «Прошёл день: Вт, 6 окт → Ср, 7 окт»; повторное касание
+/// в ту же секунду не
 /// засчитывается. Уронит: плашки нет; двойное касание снова тратит два
 /// отдыха (и второй день).
 WorldGame _tired() {
@@ -35,6 +37,7 @@ void main() {
       (WidgetTester tester) async {
     final WorldGame w = _tired();
     final int day = w.snapshot.dayInWeek;
+    final int week = w.snapshot.weekNo;
     await pumpWorldScreen(tester, const LeisureScreen(place: 'park'),
         world: w, size: const Size(360, 800));
     await tester.pumpAndSettle();
@@ -52,7 +55,10 @@ void main() {
         .data!;
     expect(text, contains('⚡ −'));
     expect(text, contains('😊 '));
-    expect(text, contains('Прошёл день: $day → ${day + 1}.'));
+    expect(
+        text,
+        contains('Прошёл день: ${GameCalendar.short(week: week, day: day)} → '
+            '${GameCalendar.short(week: week, day: day + 1)}.'));
     expect(text, isNot(contains('недел')));
 
     final double energy = w.snapshot.energy;
@@ -68,7 +74,12 @@ void main() {
 
   test('текст плашки без смены дня — только силы и настроение', () {
     final String t = leisureToast(
-        title: 'Парк', energy: -2, happiness: 5, dayBefore: 3, dayAfter: 3);
+        title: 'Парк',
+        energy: -2,
+        happiness: 5,
+        dateBefore: 'Ср, 7 окт',
+        dateAfter: 'Ср, 7 окт');
     expect(t, 'Парк: ⚡ −2 · 😊 +5.');
   });
 }
+

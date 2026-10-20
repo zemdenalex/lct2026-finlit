@@ -15,6 +15,7 @@ import '../../../core/world_theme.dart';
 import '../pic_text.dart';
 import '../world_dock.dart';
 import '../review/week_review_link.dart';
+import '../home/game_calendar.dart';
 
 /// S8 · Парк / Кино и кафе (`docs/game/leisure.md`).
 ///
@@ -107,6 +108,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
     if (last != null && now.difference(last) < goCooldown) return;
     final WorldState ws = context.read<WorldState>();
     final int dayBefore = ws.snapshot.dayInWeek;
+    final int weekBefore = ws.snapshot.weekNo;
     final double energyBefore = ws.snapshot.energy;
     final WorldResult r = ws.act((World w) => w.leisure(kind));
     if (r.ok) _lastGo = now;
@@ -122,8 +124,9 @@ class _LeisureScreenState extends State<LeisureScreen> {
           title: title,
           energy: r.energy,
           happiness: r.happiness,
-          dayBefore: dayBefore,
-          dayAfter: ws.snapshot.dayInWeek));
+          dateBefore: GameCalendar.short(week: weekBefore, day: dayBefore),
+          dateAfter: GameCalendar.short(
+              week: ws.snapshot.weekNo, day: ws.snapshot.dayInWeek)));
     }
   }
 
@@ -613,13 +616,14 @@ class _Note extends StatelessWidget {
 }
 
 /// Текст плашки после отдыха: «Парк: ⚡ −2 · 😊 +5.» и, если отдых
-/// закончил день, «Прошёл день: 3 → 4.»
+/// закончил день, «Прошёл день: Вт, 6 окт → Ср, 7 окт.» (игровой календарь,
+/// Настя 20.10).
 String leisureToast({
   required String title,
   required double energy,
   required int happiness,
-  required int dayBefore,
-  required int dayAfter,
+  required String dateBefore,
+  required String dateAfter,
 }) {
   String signed(num v, String Function(num) f) =>
       v > 0 ? '+${f(v)}' : (v < 0 ? '−${f(-v)}' : '0');
@@ -627,10 +631,8 @@ String leisureToast({
     ..write(title.isEmpty ? '' : '$title: ')
     ..write('⚡ ${signed(energy, (num v) => WorldHud.energyText(v.toDouble()))}')
     ..write(' · 😊 ${signed(happiness, (num v) => '$v')}.');
-  if (dayAfter != dayBefore) {
-    b.write(dayAfter > dayBefore
-        ? ' Прошёл день: $dayBefore → $dayAfter.'
-        : ' Прошёл день, началась новая неделя.');
+  if (dateAfter != dateBefore) {
+    b.write(' Прошёл день: $dateBefore → $dateAfter.');
   }
   return b.toString();
 }
