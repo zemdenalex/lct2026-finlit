@@ -29,16 +29,20 @@ import '../../../support/world_harness.dart';
 /// its own callbacks; `room_objects_test` runs the front room (rollback).
 
 /// Mid-week at [stage]: the week runs, sleep is allowed.
+const RoomCatalog _iso = RoomCatalog(view: 'iso');
+
 World _livingAt(WorldStage stage) {
   final World w = FakeWorld(
-      config: WorldConfig(stageByRent: false, stageMinPoints: <int>[
+      // iso явно: в сборке комната фронтальная (Денис 20.10 22:49), iso —
+      // флагом room.view.
+      config: WorldConfig(room: _iso, stageByRent: false, stageMinPoints: <int>[
     for (final WorldStage s in WorldStage.values)
       s.index <= stage.index ? 0 : 1000,
   ]));
   ok(w.startWeek());
   ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
   expect(w.snapshot.stage, stage, reason: 'настройка теста');
-  expect(w.room.iso, isTrue, reason: 'сборка — iso');
+  expect(w.room.iso, isTrue, reason: 'настройка — iso');
   return w;
 }
 
@@ -74,7 +78,9 @@ Future<void> _step(WidgetTester tester) async {
 /// Mid-week, the fish bought (a goal reached): it lives in the room.
 World _withFish(WorldStage stage) {
   final World w = FakeWorld(
-      config: WorldConfig(stageByRent: false, stageMinPoints: <int>[
+      // iso явно: в сборке комната фронтальная (Денис 20.10 22:49), iso —
+      // флагом room.view.
+      config: WorldConfig(room: _iso, stageByRent: false, stageMinPoints: <int>[
     for (final WorldStage s in WorldStage.values)
       s.index <= stage.index ? 0 : 1000,
   ]));
@@ -231,9 +237,10 @@ void main() {
     });
   }
 
-  test('сборка: комната в изометрии', () {
-    expect(shippedDayContent.room.iso, isTrue);
-    expect(contentConfig.room.iso, isTrue);
+  // Сдано — фронтальная комната (Денис 20.10 22:49); iso — только флагом.
+  test('сборка: комната фронтальная, iso — флагом', () {
+    expect(shippedDayContent.room.iso, isFalse);
+    expect(contentConfig.room.iso, isFalse);
   });
 
   for (final WorldStage stage in WorldStage.values) {
@@ -285,7 +292,8 @@ void main() {
         '${customize ? 'вкл' : 'выкл'}', (WidgetTester tester) async {
       final World w = customize
           ? FakeWorld(
-              config: const WorldConfig(room: RoomCatalog(enabled: true)))
+              config: const WorldConfig(
+                  room: RoomCatalog(enabled: true, view: 'iso')))
           : _livingAt(WorldStage.village);
       if (customize) {
         ok(w.startWeek());
