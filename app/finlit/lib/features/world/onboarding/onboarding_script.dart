@@ -238,9 +238,9 @@ class OnboardingScript {
       'nick_label': 'Ник',
       'nick_hint': 'Ник',
       'nick_help': 'Ник — игровое имя.',
-      'look_title': 'Финни',
-      'look_help': 'Выбери героя и имя.',
-      'name_label': 'Имя',
+      'look_title': 'Как будут звать твоего друга?',
+      'look_help': 'Придумай имя другу и выбери облик.',
+      'name_label': 'Имя друга',
       'boy': 'Мальчик',
       'girl': 'Девочка',
       'look_tile': '{species} {n}',
@@ -279,6 +279,25 @@ class OnboardingScript {
 
   /// Номер сцены цели: с неё продолжают, когда план уже подтверждён.
   int get goalIndex => scenes.indexWhere((OnboardingScene s) => s.isGoal);
+
+  /// Шаг полосы «Шаг N из …» для сцены [scene], с нуля, без регистрации.
+  /// Разговор подряд — один шаг «Финни показывает комнату»: реплики идут
+  /// касанием по комнате, а не решением ребёнка (Денис 20.10: «почему 9
+  /// шагов?» — было по шагу на каждую сценку). План и цель — по шагу.
+  int stepOfScene(int scene) {
+    int step = -1;
+    for (int i = 0; i <= scene && i < scenes.length; i++) {
+      final bool talkRun = i > 0 &&
+          scenes[i].kind == SceneKind.talk &&
+          scenes[i - 1].kind == SceneKind.talk;
+      if (!talkRun) step++;
+    }
+    return step < 0 ? 0 : step;
+  }
+
+  /// Сколько шагов в сценках: [stepOfScene] последней сцены + 1.
+  int get sceneSteps =>
+      scenes.isEmpty ? 0 : stepOfScene(scenes.length - 1) + 1;
 }
 
 /// Что делает ребёнок в сцене.

@@ -144,10 +144,13 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
 
   /// Весь путь знакомства: регистрация и сценки (путь ребёнка 16.10,
   /// дефект 12: «Шаг 1 из 2» обещал два шага, а впереди было ещё семь).
-  int get _total => _regTotal + _ui.scenes.length;
+  /// Разговор Финни подряд — один шаг (Денис 20.10: «почему 9 шагов?»):
+  /// ник · имя друга · Финни показывает комнату · план · цель = 5.
+  int get _total => _regTotal + _ui.sceneSteps;
 
-  /// Номер шага с нуля: регистрация, потом сценка.
-  int get _stepIndex => _inScenes ? _regTotal + _scene : _regStep;
+  /// Номер шага с нуля: регистрация, потом шаг сценки.
+  int get _stepIndex =>
+      _inScenes ? _regTotal + _ui.stepOfScene(_scene) : _regStep;
 
   String get _stepOf => _ui.t('step_of',
       <String, String>{'n': '${_stepIndex + 1}', 'total': '$_total'});
