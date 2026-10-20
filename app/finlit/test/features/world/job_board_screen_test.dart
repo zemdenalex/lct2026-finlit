@@ -243,6 +243,28 @@ void main() {
       });
     }
 
+    // Ловит: плашка «Неделя кончилась» без кнопки — до итогов только через
+    // город и комнату (Настя 20.10: «добавить кнопку Посмотреть»).
+    testWidgets('неделя кончилась: «Посмотреть» ведёт в итоги недели',
+        (WidgetTester tester) async {
+      final World w = livingWorld();
+      WorldResult s = w.sleep();
+      while (s.ok && s.reasonCode == 'day.next') {
+        s = w.sleep();
+      }
+      expect(w.phase, WeekPhase.review);
+      await pump(tester, w);
+      final Finder open =
+          find.byKey(const ValueKey<String>('jobs:banner:review'));
+      expect(open, findsOneWidget);
+      expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(pushed.map((RouteSettings r) => r.name),
+          contains(WorldRoutes.review));
+    });
+
     testWidgets('до плана недели смену не взять, и сказано почему',
         (WidgetTester tester) async {
       final World w = kind.make();
@@ -250,6 +272,9 @@ void main() {
       expect(w.phase, WeekPhase.planning);
       await pump(tester, w);
       expect(find.byKey(const ValueKey<String>('jobs:banner')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('jobs:banner:review')),
+          findsNothing,
+          reason: 'до итогов ещё далеко — кнопки «Посмотреть» нет');
       expect(find.byWidgetPredicate((Widget x) {
         final Key? key = x.key;
         return key is ValueKey<String> && key.value.startsWith('jobs:take:');

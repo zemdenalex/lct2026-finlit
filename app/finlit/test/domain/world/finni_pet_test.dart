@@ -37,6 +37,8 @@ void main() {
         final WorldResult r = w.petFinni();
         expect(r.ok, isTrue);
         expect(r.reasonCode, 'finni.pet');
+        // Настя 20.10: «Финни не кот» — на касание «радуется», не «мурлычет».
+        expect(r.reason, contains('радуется'));
         expect(r.happiness, 1);
         expect(w.snapshot.happiness, before.happiness + 1);
         expect(w.snapshot.free, before.free, reason: 'касание не даёт монет');
@@ -53,7 +55,8 @@ void main() {
           expect(r.ok, isTrue, reason: 'Финни всегда реагирует');
           expect(r.reasonCode, 'finni.pet_again');
           expect(r.happiness, 0);
-          expect(r.reason, isNotEmpty);
+          expect(r.reason, contains('радуется'));
+          expect(r.reason, isNot(contains('мурл')));
         }
         expect(w.snapshot.happiness, after1);
       });

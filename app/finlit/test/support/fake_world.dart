@@ -1928,7 +1928,7 @@ class FakeWorld implements World {
   WorldResult petFinni() {
     if (_lastFinniPetDay == _day) {
       return WorldResult(
-          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero мурлычет.');
+          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero радуется.');
     }
     _lastFinniPetDay = _day;
     final int before = _happiness;
@@ -1938,7 +1938,7 @@ class FakeWorld implements World {
     return WorldResult(
       ok: true,
       reasonCode: 'finni.pet',
-      reason: 'Погладили — настроение чуть лучше.',
+      reason: '$_hero радуется — настроение чуть лучше.',
       happiness: _happiness - before,
     );
   }
