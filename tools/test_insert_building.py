@@ -76,7 +76,8 @@ def tiny_repo(root: Path) -> None:
         'buildings': {
             'home': {
                 'default': 'hires/city/khrushchyovka@4x.png',
-                'variants': {'hires': 'hires/city/khrushchyovka@4x.png'},
+                'variants': {'d045': 'city/d045/home.png', 'd072': 'city/d072/home.png',
+                             'hires': 'hires/city/khrushchyovka@4x.png'},
                 'size_px': [90, 84],
                 'anchor': 'bottom-centre of the ground tile',
             }
@@ -122,7 +123,8 @@ class InsertBuilding(unittest.TestCase):
             self.assertTrue((b / rel).exists(), b)
         im = np.array(Image.open(self.root / 'assets' / rel).convert('RGBA'))
         h, w = im.shape[:2]
-        self.assertEqual(e['stage_size_px']['town'], [w // 4, h // 4])
+        side = json.loads((self.root / 'assets' / rel.replace('.png', '.json')).read_text(encoding='utf-8'))
+        self.assertEqual(side['size_px'], [w // 4, h // 4])
         self.assertEqual((w % 4, h % 4), (0, 0), 'size not whole logical px at @4x')
         s = 6  # 64 big px across the plot, 96 logical = 384 px @4x
         self.assertEqual((w % s, h % s), (0, 0))
@@ -158,6 +160,24 @@ class InsertBuilding(unittest.TestCase):
         self.assertEqual(after, before)
         self.assertFalse(marker.exists())
         self.assertFalse((self.root / 'assets' / 'hires' / 'gen' / 'city' / 'home-town@4x.png').exists())
+
+    def test_two_slots_of_one_building_revert_separately(self) -> None:
+        git = lambda *a: subprocess.run(['git', '-C', str(self.root), *a], capture_output=True, text=True)  # noqa: E731
+        git('init', '-q')
+        git('-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '-A')
+        git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'base')
+        heads = []
+        for stage in ('village', 'town', 'moscow'):
+            smooth_house().save(self.tile)
+            r = run(str(self.tile), '--slot', 'home', '--stage', stage, '--repo', str(self.root), '--source', stage)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            git('add', '-A')
+            git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', stage)
+            heads.append(git('rev-parse', 'HEAD').stdout.strip())
+        for h in heads:  # each one alone, on top of all three
+            rv = git('-c', 'user.email=t@t', '-c', 'user.name=t', 'revert', '--no-edit', h)
+            self.assertEqual(rv.returncode, 0, f'revert of one slot conflicts: {rv.stdout}{rv.stderr}')
+            git('reset', '-q', '--hard', 'HEAD~1')
 
     def test_wrong_angle_is_refused(self) -> None:
         r = self.insert(smooth_house(angle_deg=20))
