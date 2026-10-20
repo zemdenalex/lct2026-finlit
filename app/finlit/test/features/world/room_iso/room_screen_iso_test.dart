@@ -67,7 +67,61 @@ Future<void> _step(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Mid-week, the fish bought (a goal reached): it lives in the room.
+World _withFish(WorldStage stage) {
+  final World w = FakeWorld(
+      config: WorldConfig(stageByRent: false, stageMinPoints: <int>[
+    for (final WorldStage s in WorldStage.values)
+      s.index <= stage.index ? 0 : 1000,
+  ]));
+  ok(w.chooseGoal('pet_fish'));
+  ok(w.startWeek());
+  ok(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated));
+  for (int i = 0; i < 6 && w.snapshot.goal < 400; i++) {
+    w.completeJob('consultant', score: 1);
+    if (w.snapshot.free > 0) {
+      ok(w.plan(needs: 0, wants: 0, goal: w.snapshot.unallocated));
+    }
+  }
+  ok(w.buy('pet_fish'));
+  expect(w.snapshot.activePetId, 'pet_fish', reason: 'настройка');
+  return w;
+}
+
 void main() {
+  // Питомец — кнопка под палец (проверка Саши 20.10: во фронтальной комнате
+  // зона питомца меньше 48 dp). Would fail on: the pet zone sized by its
+  // picture, no button role, no label.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    for (final double font in <double>[1.0, 1.3]) {
+      testWidgets('питомец · ${o.key} · шрифт ×$font: зона ≥ 48 dp, кнопка '
+          '«Питомец»', (WidgetTester tester) async {
+        final SemanticsHandle sem = tester.ensureSemantics();
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() async {
+          await pumpWorldScreen(tester, const RoomScreen(),
+              world: _withFish(WorldStage.village),
+              size: o.value,
+              textScale: font);
+          for (int i = 0; i < 10; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 30));
+            await tester.pump();
+          }
+        });
+        final Finder pet = find.byKey(const ValueKey<String>('room:pet:pet_fish'));
+        expect(pet, findsOneWidget);
+        final Size s = tester.getSize(pet);
+        expect(s.width, greaterThanOrEqualTo(48), reason: '$s');
+        expect(s.height, greaterThanOrEqualTo(48), reason: '$s');
+        expect(
+            tester.getSemantics(pet),
+            matchesSemantics(
+                label: 'Питомец', isButton: true, hasTapAction: true));
+        sem.dispose();
+      });
+    }
+  }
+
   test('сборка: комната в изометрии', () {
     expect(shippedDayContent.room.iso, isTrue);
     expect(contentConfig.room.iso, isTrue);

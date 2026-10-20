@@ -225,6 +225,52 @@ void main() {
     });
   }
 
+  // Every pet of the game, on a phone held either way: its zone is a finger
+  // and TalkBack reads a button «Питомец» (the front room's pet was smaller
+  // than 48 dp, проверка Саши 20.10).
+  for (final String petId in <String>[
+    'pet_fish',
+    'pet_hamster',
+    'pet_frog',
+    'pet_turtle',
+    'pet_kitten',
+    'pet_snake',
+    'pet_axolotl',
+    'pet_dog',
+  ]) {
+    for (final Size size in const <Size>[Size(360, 640), Size(640, 360)]) {
+      testWidgets('$petId · ${size.width.toInt()}×${size.height.toInt()}: '
+          'зона ≥ 48 dp, кнопка «Питомец»', (WidgetTester tester) async {
+        final SemanticsHandle sem = tester.ensureSemantics();
+        await pump(
+            tester,
+            IsoRoomScene(
+              art: art,
+              stage: WorldStage.village,
+              species: 'finni-a2',
+              idleTag: 'idle-1',
+              finniName: 'Финни',
+              happiness: 60,
+              spec: spec,
+              topInset: 108,
+              petId: petId,
+              onPetTap: () {},
+            ),
+            size: size);
+        final Finder pet = find.byKey(ValueKey<String>('room:pet:$petId'));
+        expect(art.registry.pet(petId), isNotNull, reason: 'картинка $petId');
+        final Size s = tester.getSize(pet);
+        expect(s.width, greaterThanOrEqualTo(48), reason: '$s');
+        expect(s.height, greaterThanOrEqualTo(48), reason: '$s');
+        expect(
+            tester.getSemantics(pet),
+            matchesSemantics(
+                label: 'Питомец', isButton: true, hasTapAction: true));
+        sem.dispose();
+      });
+    }
+  }
+
   testWidgets('Финни перед кроватью и за ней — по порядку §6',
       (WidgetTester tester) async {
     // Bed moved to (2,3)–(4,4); Finni at (2,4) is in front, at (2,2) behind.
