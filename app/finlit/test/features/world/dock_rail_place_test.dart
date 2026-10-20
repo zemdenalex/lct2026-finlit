@@ -50,7 +50,8 @@ void main() {
     const Size(1440, 900),
   ]) {
     for (final double scale in <double>[1.0, 1.3]) {
-      testWidgets('меню на месте: комната = город = мой путь = настройки · '
+      testWidgets(
+          'меню на месте: комната = город = мой путь = настройки · '
           '$size · ×$scale', (WidgetTester tester) async {
         final Map<String, Rect> room = await _navRects(
             tester, const RoomScreen(), 'room',

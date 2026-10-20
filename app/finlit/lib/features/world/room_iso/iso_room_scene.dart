@@ -1359,7 +1359,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     );
     final Widget? above = widget.aboveFinni;
     final bool zoomed = _follow || zoom > 1.01;
-    return ColoredBox(
+    // Clipped: the walls and the floor that continue past the room (tall
+    // screens) are painted beyond the scene's box and covered the menu rail
+    // on its left (n6-room 20.10).
+    return ClipRect(
+        child: ColoredBox(
       color: IsoColors.back,
       child: Stack(
         children: <Widget>[
@@ -1436,7 +1440,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _door(AssetRegistry? reg, Rect r, Offset Function(Offset) toView,

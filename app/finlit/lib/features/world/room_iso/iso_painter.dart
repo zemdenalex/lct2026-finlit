@@ -8,22 +8,25 @@ import 'iso_grid.dart';
 import 'iso_room.dart';
 
 /// Iso room colours (placeholders until Denis's iso backgrounds): walls and
-/// floor follow the «Лес» world palette, as in room-lab A. Taste is Denis's —
-/// these are not a chosen palette.
+/// floor follow the warm room of the 29.09 palette («Уютный вечер», back
+/// 20.10). Taste is Denis's — these are not a chosen palette (ratify).
 abstract final class IsoColors {
-  static const Color back = Color(0xFF1D2B2F);
-  static const Color wallLeft = Color(0xFF739E80);
-  static const Color wallRight = Color(0xFF5E8869);
+  // «Уютный вечер» (палитра 29.09, ratify n6-style 20.10): тёплая комната
+  // под тёмно-синим интерфейсом. Стены и пол — тона фронтальной комнаты 29.09
+  // (room_layout.json edge_wall / edge_floor), фон — WorldColors.night 29.09.
+  static const Color back = Color(0xFF151833);
+  static const Color wallLeft = Color(0xFFDAA879);
+  static const Color wallRight = Color(0xFFC8956A);
   static const Color wallStripe = Color(0x14FFFFFF);
-  static const Color baseboard = Color(0xFF6A4328);
-  static const Color floorA = Color(0xFFCB9364);
-  static const Color floorB = Color(0xFFC08858);
-  static const Color slab = Color(0xFF7A5232);
+  static const Color baseboard = Color(0xFF6E3F27);
+  static const Color floorA = Color(0xFFA8643F);
+  static const Color floorB = Color(0xFF9C5A39);
+  static const Color slab = Color(0xFF5E3422);
   static const Color gridLine = Color(0x22000000);
   static const Color gridEdit = Color(0x88FFF1D7);
-  static const Color ink = Color(0xC81D2B2F);
+  static const Color ink = Color(0xC8151833);
   static const Color ok = Color(0xFF43C46B);
-  static const Color gold = Color(0xFFFFCF74);
+  static const Color gold = Color(0xFFF4C542);
   static const Color wood = Color(0xFF8E5F3D);
   static const Color skyTop = Color(0xFF7CC4EE);
   static const Color skyLow = Color(0xFFD6F0FB);
@@ -41,7 +44,7 @@ abstract final class IsoColors {
   static const Color contact = Color(0x30000000);
 
   /// Inside of an opening (door, window), away from the light.
-  static const Color jamb = Color(0xFF3E5E47);
+  static const Color jamb = Color(0xFF8A6244);
 }
 
 /// How deep the door leaf and the window glass sit in the wall, cells.
