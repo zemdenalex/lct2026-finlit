@@ -298,7 +298,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
   void _scaleStart(ScaleStartDetails d) {
     final _IsoView? v = _view;
-    if (v == null) return;
+    // A tutorial step holds the camera (and dims the room anyway).
+    if (v == null || widget.cameraFocus != null) return;
     final Offset? down = _downAt;
     _downAt = null;
     _cancelled = false;
@@ -336,7 +337,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
   void _scaleUpdate(ScaleUpdateDetails d) {
     final _IsoView? v = _view;
-    if (v == null) return;
+    if (v == null || widget.cameraFocus != null) return;
     if (_dragId != null) return _dragMove(v, d.localFocalPoint);
     final double z =
         (_zoomAtStart * d.scale).clamp(1.0, IsoRoomScene.maxZoom).toDouble();
@@ -888,7 +889,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             behavior: HitTestBehavior.opaque,
             onTap: widget.onPetTap,
             child: Align(
-              alignment: Alignment.bottomCenter,
+              // Centred: the zone grows evenly from the picture.
+              alignment: Alignment.center,
               child: SizedBox(
                 width: r.width,
                 height: r.height,
@@ -1186,11 +1188,12 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           ),
           // Top left: the top right of the room screen holds the «!» of the
           // week's event.
-          Positioned(
-            left: Gap.sm,
-            top: widget.topInset + Gap.sm,
-            child: _CameraButton(zoomed: zoomed, onTap: _toggleCamera),
-          ),
+          if (widget.cameraFocus == null)
+            Positioned(
+              left: Gap.sm,
+              top: widget.topInset + Gap.sm,
+              child: _CameraButton(zoomed: zoomed, onTap: _toggleCamera),
+            ),
           if (above != null && widget.finniKey != null)
             Positioned.fill(
               child: FinniBadgeLayer(

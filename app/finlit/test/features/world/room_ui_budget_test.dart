@@ -2,7 +2,6 @@ import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/core/theme.dart';
 import 'package:finlit/features/world/city/city_screen.dart';
 import 'package:finlit/features/world/home/hud_chips.dart';
-import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:finlit/features/world/world_help.dart';
 import 'package:flutter/material.dart';
