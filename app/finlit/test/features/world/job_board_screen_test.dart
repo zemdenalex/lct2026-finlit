@@ -306,7 +306,7 @@ void main() {
       expect(tester.getSize(plan).height, greaterThanOrEqualTo(48));
       expect(
           tester.getSemantics(plan),
-          containsSemantics(
+          isSemantics(
               label: 'План недели', isButton: true, hasTapAction: true));
       await tester.ensureVisible(plan);
       await tester.tap(plan);
