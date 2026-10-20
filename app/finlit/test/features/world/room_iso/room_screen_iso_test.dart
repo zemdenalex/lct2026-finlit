@@ -124,6 +124,59 @@ void main() {
     }
   }
 
+  // Джойстик (в 0.1.3 Финни в комнате водили пальцем по полу; в iso его не
+  // было — регресс, finni 20.10). Would fail on: no joystick in the iso
+  // room, the finger on the floor panning the camera instead of walking,
+  // no thing button when Finni stops by the bed, a pad smaller than a finger.
+  for (final MapEntry<String, Size> o in bothOrientations.entries) {
+    testWidgets(
+        'джойстик · ${o.key} · шрифт ×1,3: палец по полу ведёт '
+        'Финни, у вещи — её кнопка', (WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        await pumpWorldScreen(tester, const RoomScreen(),
+            world: _livingAt(WorldStage.village),
+            size: o.value,
+            textScale: 1.3);
+        for (int i = 0; i < 10; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          await tester.pump();
+        }
+      });
+      final Finder rest =
+          find.byKey(const ValueKey<String>('room:iso:joystick'));
+      expect(rest, findsOneWidget, reason: 'джойстик в покое виден');
+      expect(tester.getSize(rest).shortestSide, greaterThanOrEqualTo(48));
+      const ValueKey<String> spot = ValueKey<String>('room:finni:spot');
+      final Offset before = tester.getCenter(find.byKey(spot));
+      final TestGesture g = await tester.startGesture(tester.getCenter(rest));
+      // Up on the screen — into the room, toward the bed.
+      for (int i = 1; i <= 6; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byKey(const ValueKey<String>('room:iso:pad')), findsOneWidget,
+          reason: 'под пальцем — джойстик');
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final Offset after = tester.getCenter(find.byKey(spot));
+      expect(after.dy, lessThan(before.dy - 20),
+          reason: 'Финни ушёл вглубь комнаты: $before → $after');
+      await g.up();
+      await tester.pump();
+      expect(find.byKey(const ValueKey<String>('room:iso:pad')), findsNothing);
+      final Offset stopped = tester.getCenter(find.byKey(spot));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getCenter(find.byKey(spot)), stopped,
+          reason: 'отпустил — стоит');
+      final Finder near = find.byKey(const ValueKey<String>('room:near'));
+      expect(near, findsOneWidget, reason: 'Финни у вещи — её кнопка');
+      expect(tester.getSize(near).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test('сборка: комната в изометрии', () {
     expect(shippedDayContent.room.iso, isTrue);
     expect(contentConfig.room.iso, isTrue);

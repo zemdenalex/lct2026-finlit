@@ -404,6 +404,12 @@ class _RoomScreenState extends State<RoomScreen>
   }) =>
       IsoRoomScene(
         cameraFocus: focus,
+        // Joystick (0.1.3 had it in the room): Finni stopped by a thing —
+        // its button, the same as the front room's.
+        onStickNear: (String? object) => setState(() {
+          _near = null;
+          _nearFree = object;
+        }),
         art: art,
         stage: snap.stage,
         species: profile.species,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:finlit/domain/world/room_grid.dart';
 import 'package:finlit/features/world/home/room_skins.dart';
@@ -190,6 +191,62 @@ void main() {
       expect(a.placed['decor_globe']!.spot, bear.home);
       expect(a.placed['decor_bear'], isNotNull);
       expect(a.placed['decor_bear']!.spot, isNot(bear.home));
+    });
+  });
+
+  // Joystick on the iso floor (finni 20.10: 0.1.3 had it). Would fail on:
+  // feet entering furniture or leaving the floor, a blocked step that does
+  // not slide along the wall, «up» on the screen not leading into the room.
+  group('joystick', () {
+    final IsoArrangement a = IsoArrangement.resolve(
+        spec, spec.slots.keys, const <String, RoomIsoSpot>{});
+    const double r = 0.25;
+
+    test('a step into the bed stops at its edge, a step off the floor too', () {
+      final IsoPlacement bed = a.placed['bed']!;
+      final ({double x, double y}) at = (x: bed.x + 1.5, y: bed.y1 + 0.5);
+      final ({double x, double y}) got =
+          isoSlide(a, at, (x: at.x, y: bed.y1 - 0.2), r);
+      expect(got, at, reason: 'в кровать не заходит');
+      final ({double x, double y}) edge =
+          isoSlide(a, (x: 5.5, y: 3.5), (x: grid.cols + 0.3, y: 3.5), r);
+      expect(edge, (x: 5.5, y: 3.5), reason: 'за пол не выходит');
+    });
+
+    test('a blocked diagonal slides along the free axis', () {
+      // From the middle toward the back corner: y is blocked by the bed row,
+      // x still moves.
+      final IsoPlacement bed = a.placed['bed']!;
+      final ({double x, double y}) at = (x: 1.5, y: bed.y1 + r + 0.01);
+      final ({double x, double y}) got =
+          isoSlide(a, at, (x: 1.3, y: bed.y1.toDouble()), r);
+      expect(got.x, closeTo(1.3, 1e-9));
+      expect(got.y, at.y);
+    });
+
+    test('up on the screen is into the room, right is along x', () {
+      final ({double x, double y}) up = isoStickDir(grid, const Offset(0, -1));
+      expect(up.x, lessThan(0));
+      expect(up.y, lessThan(0));
+      final ({double x, double y}) right =
+          isoStickDir(grid, const Offset(1, 0));
+      expect(right.x, greaterThan(0));
+      expect(right.y, lessThan(0));
+      expect(math.sqrt(up.x * up.x + up.y * up.y), closeTo(1, 1e-9));
+    });
+
+    test('next to the bed the bed is near; in the middle nothing', () {
+      final IsoPlacement bed = a.placed['bed']!;
+      expect(
+          isoNearThing(spec, a, (x: bed.x + 1.5, y: bed.y1 + 0.3),
+              <String>['bed', 'fridge', 'door']),
+          'bed');
+      expect(isoNearThing(spec, a, (x: 3.5, y: 3.5), <String>['bed', 'door']),
+          isNull);
+      expect(
+          isoNearThing(
+              spec, a, (x: 0.3, y: spec.door.u + 1.0), <String>['door']),
+          'door');
     });
   });
 

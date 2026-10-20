@@ -5,6 +5,8 @@ library;
 
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import '../../../domain/world/room_grid.dart';
 import 'iso_depth.dart';
@@ -435,6 +437,75 @@ List<(int, int)>? isoPath(
     if (d < bestD) {
       bestD = d;
       best = c;
+    }
+  }
+  return best;
+}
+
+/// A free step of the hero by the joystick (continuous cell units): from
+/// [from] toward [to], feet a square of half-size [r]. Stays on the floor and
+/// out of every standing thing (rugs are walked on). A blocked step slides
+/// along the free axis, as along a wall; fully blocked — stays.
+({double x, double y}) isoSlide(
+  IsoArrangement a,
+  ({double x, double y}) from,
+  ({double x, double y}) to,
+  double r,
+) {
+  bool free(double x, double y) {
+    if (x < r || y < r || x > a.grid.cols - r || y > a.grid.rows - r) {
+      return false;
+    }
+    for (final IsoPlacement p in a.placed.values) {
+      if (p.isWall || p.spec.layer == IsoLayer.rug) continue;
+      if (x + r > p.x && x - r < p.x1 && y + r > p.y && y - r < p.y1) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (free(to.x, to.y)) return to;
+  if (free(to.x, from.y)) return (x: to.x, y: from.y);
+  if (free(from.x, to.y)) return (x: from.x, y: to.y);
+  return from;
+}
+
+/// A joystick direction on the screen (dp, any length) as a unit direction on
+/// the floor: «up» on the screen is into the room, along both axes.
+({double x, double y}) isoStickDir(IsoGrid g, Offset screen) {
+  final double u = screen.dx / g.halfW, v = screen.dy / g.halfH;
+  final double x = (v + u) / 2, y = (v - u) / 2;
+  final double n = math.sqrt(x * x + y * y);
+  return n == 0 ? (x: 0, y: 0) : (x: x / n, y: y / n);
+}
+
+/// Thing of the room the hero stands next to ([reach] cells from its base),
+/// the nearest one; the door counts as a thing on its wall. Null — none.
+String? isoNearThing(IsoRoomSpec spec, IsoArrangement a,
+    ({double x, double y}) feet, Iterable<String> things,
+    {double reach = 0.75}) {
+  String? best;
+  double bestD = reach;
+  for (final String id in things) {
+    final double d;
+    if (id == 'door') {
+      final IsoFeature f = spec.door;
+      final double along = f.side == IsoWall.left ? feet.y : feet.x;
+      final double off = f.side == IsoWall.left ? feet.x : feet.y;
+      final double out =
+          math.max(0, math.max(f.u - along, along - (f.u + f.len)));
+      d = math.sqrt(out * out + off * off);
+    } else {
+      final IsoPlacement? p = a.placed[id];
+      if (p == null || p.isWall) continue;
+      final double dx = math.max(0, math.max(p.x - feet.x, feet.x - p.x1));
+      final double dy = math.max(0, math.max(p.y - feet.y, feet.y - p.y1));
+      d = math.sqrt(dx * dx + dy * dy);
+    }
+    if (d <= bestD) {
+      bestD = d;
+      best = id;
     }
   }
   return best;

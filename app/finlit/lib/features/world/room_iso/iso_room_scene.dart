@@ -12,6 +12,7 @@ import '../../../core/world_theme.dart' show WorldRadii;
 import '../../../domain/world/contract.dart';
 import '../../../domain/world/fridge_stock.dart';
 import '../home/finni_reaction.dart';
+import '../joystick.dart';
 import '../../../domain/phrases.dart';
 import '../home/room_scene.dart'
     show PiggyAmount, RoomArt, decorPlace, fridgeLabel;
@@ -73,6 +74,7 @@ class IsoRoomScene extends StatefulWidget {
     this.walkTime,
     this.topInset = 0,
     this.cameraFocus,
+    this.onStickNear,
     this.spec,
   });
 
@@ -131,6 +133,12 @@ class IsoRoomScene extends StatefulWidget {
   /// HUD over the top of the scene: the room fits below it.
   final double topInset;
 
+  /// Joystick (finger drawn over the floor, not in «Расставить»): Finni
+  /// stopped next to a thing with an action (`bed`, `desk`, `piggy`,
+  /// `fridge`, `door`) or left it (null). The screen shows the thing's
+  /// button, as in the front room. Null — no joystick.
+  final ValueChanged<String?>? onStickNear;
+
   /// A tutorial step points at a thing of the room (`tutorialRoomFocus`):
   /// while it is set the camera shows the whole room, so the lit thing is
   /// in the picture even after «К Финни» or a pinch.
@@ -164,6 +172,21 @@ class IsoRoomScene extends StatefulWidget {
 
   /// Zoom of the «К Финни» button.
   static const double finniZoom = 2.2;
+
+  /// Joystick circle, as in the front room and the city.
+  static const double stickSize = 96;
+
+  /// Joystick speed, cells per second: across the room in about 2 s.
+  static const double stickSpeed = 3;
+
+  /// Slots of the things with an action → their name for [onStickNear].
+  static const Map<String, String> slotObject = <String, String>{
+    'bed': 'bed',
+    'desk_chair': 'desk',
+    'bedside_cabinet': 'piggy',
+    'fridge': 'fridge',
+    'door': 'door',
+  };
 
   /// The file once read: a room built again (back from the city) draws at
   /// once instead of one blank frame waiting for the future.
@@ -235,6 +258,79 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   double _zoomAtStart = 1;
   Offset _anchor = Offset.zero;
 
+  // ───────────── joystick ─────────────
+  /// Feet moved by the joystick (cell units); null — Finni stands on [_cell].
+  ({double x, double y})? _free;
+
+  /// Where the finger put the joystick; null — not shown.
+  Offset? _padCenter;
+  Offset _padKnob = Offset.zero;
+  String? _stickNear;
+  bool _sticking = false;
+
+  /// Created at the first touch; not `late final` (dispose must not make it).
+  JoystickDriver? _driveOrNull;
+  JoystickDriver get _drive =>
+      _driveOrNull ??= JoystickDriver(this, onStep: _stickStep);
+
+  static const double _padTravel =
+      IsoRoomScene.stickSize / 2 - IsoRoomScene.stickSize * 0.21;
+
+  void _padStart(Offset at) => setState(() {
+        _sticking = true;
+        _padCenter = at;
+        _padKnob = Offset.zero;
+      });
+
+  void _padMove(Offset at) {
+    final Offset? c = _padCenter;
+    if (c == null) return;
+    Offset d = at - c;
+    if (d.distance > _padTravel) d = d / d.distance * _padTravel;
+    setState(() => _padKnob = d);
+    _drive.set(d / _padTravel, stepped: !context.motionOn);
+  }
+
+  void _padEnd() {
+    if (!_sticking) return;
+    _driveOrNull?.set(Offset.zero, stepped: !context.motionOn);
+    setState(() {
+      _sticking = false;
+      _padCenter = null;
+      _padKnob = Offset.zero;
+    });
+  }
+
+  /// One joystick step: along the floor, around the furniture.
+  void _stickStep(double seconds, Offset dir) {
+    final _IsoView? v = _view;
+    if (v == null || !mounted) return;
+    final ({double x, double y}) d = isoStickDir(v.spec.grid, dir);
+    final double len =
+        math.min(1, dir.distance) * IsoRoomScene.stickSpeed * seconds;
+    final (int, int) c = _cell ?? (v.spec.finniX, v.spec.finniY);
+    final ({double x, double y}) from = _free ?? (x: c.$1 + 0.5, y: c.$2 + 0.5);
+    final ({double x, double y}) to = isoSlide(v.room, from,
+        (x: from.x + d.x * len, y: from.y + d.y * len), v.spec.finniR);
+    final String? near = isoNearThing(
+        v.spec,
+        v.room,
+        to,
+        IsoRoomScene.slotObject.keys
+            .where((String k) => k == 'door' || v.room.placed.containsKey(k)));
+    _walk.stop();
+    setState(() {
+      _free = to;
+      _path = const <(int, int)>[];
+      _cell = (to.x.floor(), to.y.floor());
+    });
+    final String? name = near == null ? null : IsoRoomScene.slotObject[near];
+    if (name != _stickNear) {
+      _stickNear = name;
+      widget.onStickNear?.call(name);
+    }
+  }
+
   // ───────────── drag in «Расставить» ─────────────
   String? _dragId;
   IsoPlacement? _ghost;
@@ -265,6 +361,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
   @override
   void dispose() {
+    _driveOrNull?.dispose();
     _walk.dispose();
     _cam.dispose();
     super.dispose();
@@ -323,9 +420,21 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
         return;
       }
     }
+    if (down != null &&
+        d.pointerCount == 1 &&
+        !widget.arrange &&
+        widget.onStickNear != null) {
+      _padStart(down);
+      _padMove(d.localFocalPoint);
+      return;
+    }
+    _startZoom(v, d.localFocalPoint);
+  }
+
+  void _startZoom(_IsoView v, Offset focal) {
     _cam.stop();
     _zoomAtStart = v.zoom;
-    _anchor = (d.localFocalPoint - v.off) / v.k;
+    _anchor = (focal - v.off) / v.k;
     if (_follow || _centre == null || _zoom != v.zoom) {
       setState(() {
         _follow = false;
@@ -339,6 +448,12 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     final _IsoView? v = _view;
     if (v == null || widget.cameraFocus != null) return;
     if (_dragId != null) return _dragMove(v, d.localFocalPoint);
+    if (_sticking) {
+      // A second finger: the joystick lets go, the pinch zooms.
+      if (d.pointerCount < 2) return _padMove(d.localFocalPoint);
+      _padEnd();
+      return _startZoom(v, d.localFocalPoint);
+    }
     final double z =
         (_zoomAtStart * d.scale).clamp(1.0, IsoRoomScene.maxZoom).toDouble();
     final double k = v.fit * z;
@@ -357,6 +472,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
   }
 
   void _scaleEnd(ScaleEndDetails d) {
+    _padEnd();
     final _IsoView? v = _view;
     final String? id = _dragId;
     final IsoPlacement? ghost = _ghost;
@@ -448,6 +564,8 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
 
   /// Where Finni is now (continuous grid point, cell centre at rest).
   ({double x, double y}) _feet((int, int) cell) {
+    final ({double x, double y})? free = _free;
+    if (free != null && !_walk.isAnimating) return free;
     if (!_walk.isAnimating || _path.length < 2) {
       return (x: cell.$1 + 0.5, y: cell.$2 + 0.5);
     }
@@ -489,8 +607,10 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     if (path == null) return;
     final Duration d =
         context.motion(widget.walkTime ?? const Duration(milliseconds: 450));
+    _stickNear = null;
     setState(() {
       _cell = to;
+      _free = null;
       _path = <(int, int)>[from, ...path];
     });
     if (d == Duration.zero || path.isEmpty) return;
@@ -1193,6 +1313,37 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
               left: Gap.sm,
               top: widget.topInset + Gap.sm,
               child: _CameraButton(zoomed: zoomed, onTap: _toggleCamera),
+            ),
+          // Joystick at rest, pale (as in the front room): it says «draw a
+          // finger over the floor». Bottom left: the screen's main button
+          // lies on the bottom right of the scene.
+          if (widget.onStickNear != null &&
+              !widget.arrange &&
+              widget.cameraFocus == null &&
+              _padCenter == null)
+            const Positioned(
+              left: Gap.sm,
+              bottom: Gap.sm,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.55,
+                  child: JoystickPad(
+                      key: ValueKey<String>('room:iso:joystick'),
+                      knob: Offset.zero,
+                      size: IsoRoomScene.stickSize),
+                ),
+              ),
+            ),
+          if (_padCenter case final Offset c)
+            Positioned(
+              left: c.dx - IsoRoomScene.stickSize / 2,
+              top: c.dy - IsoRoomScene.stickSize / 2,
+              child: IgnorePointer(
+                child: JoystickPad(
+                    key: const ValueKey<String>('room:iso:pad'),
+                    knob: _padKnob,
+                    size: IsoRoomScene.stickSize),
+              ),
             ),
           if (above != null && widget.finniKey != null)
             Positioned.fill(
