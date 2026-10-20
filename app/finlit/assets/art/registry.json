@@ -186,6 +186,7 @@
       "screen": "S9",
       "default": "hires/city/piggy-bank@4x.png",
       "variants": {
+        "village": "hires/gen/city/piggy-bank-village@4x.png",
         "d045": "city/d045/piggy-bank.png",
         "d072": "city/d072/piggy-bank.png",
         "lowres": "city/d072/piggy-bank.png"
