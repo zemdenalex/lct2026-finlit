@@ -124,6 +124,7 @@ class _CityIntroGateState extends State<CityIntroGate> {
                     key: const ValueKey<String>('city:intro'),
                     bubbleKey: ValueKey<String>('city:intro:$_i'),
                     locate: _finni,
+                    scroll: false,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,

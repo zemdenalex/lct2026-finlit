@@ -144,7 +144,13 @@ class FinniSpeechLayer extends StatefulWidget {
     this.maxWidth = 380,
     this.bubbleKey = const ValueKey<String>('finni:bubble'),
     this.onTap,
+    this.scroll = true,
   });
+
+  /// Облачко выше места над головой — текст прокручивается внутри, а не
+  /// вылезает за кромку (шрифт ×1,3 на 640 × 360). false — [child] сам
+  /// решает (подсказки города: кнопки всегда видны).
+  final bool scroll;
 
   final FinniLocator locate;
   final Widget child;
@@ -264,7 +270,9 @@ class _FinniSpeechLayerState extends State<FinniSpeechLayer>
                       child: SpeechBubble(
                         key: widget.bubbleKey,
                         tailAt: cx - x,
-                        child: widget.child,
+                        child: widget.scroll
+                            ? SingleChildScrollView(child: widget.child)
+                            : widget.child,
                       ),
                     ),
                   ),

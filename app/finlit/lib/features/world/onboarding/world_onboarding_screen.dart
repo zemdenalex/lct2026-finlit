@@ -667,7 +667,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   /// [airTop] — полоса над комнатой под облачко (портрет): комната не
   /// растягивается на освободившуюся высоту, и Финни остаётся у предметов
   /// в том же масштабе, что был с репликой в панели.
-  Widget _room(WorldState ws, {required bool bubble, double airTop = 0}) {
+  Widget _room(WorldState ws,
+      {required bool bubble, double airTop = 0, double bubbleWidth = 380}) {
     final OnboardingScene? sc = _current;
     final VoidCallback? next =
         sc?.kind == SceneKind.talk && _canGoOn ? _next : null;
@@ -703,6 +704,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
             child: FinniSpeechLayer(
               locate: (RenderBox layer) => finniRectByKey(_finniKey, layer),
               onTap: next,
+              maxWidth: bubbleWidth,
               child: _lineView(ws),
             ),
           ),
@@ -718,13 +720,18 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
     if (sc == null) return false;
     // Портрет, конверты: панель с тремя конвертами высокая, комнате остаётся
     // полоса, где облачко легло бы на Финни, — облачко над конвертами.
-    if (sc.showEnvelopes && !landscape) return false;
+    if (sc.showEnvelopes && (!landscape || roomWidth < _envelopesBubbleMin)) {
+      return false;
+    }
     if (sc.kind == SceneKind.talk) return true;
     return landscape && roomWidth >= _roomBubbleMin;
   }
 
   /// Уже — облачко плана и цели в комнату не ставится.
   static const double _roomBubbleMin = 320;
+
+  /// Реплика про конверты длинная: в комнату — только с такой шириной.
+  static const double _envelopesBubbleMin = 420;
 
   /// Реплика Финни: имя и строка (облачко над Финни или в панели).
   Widget _lineView(WorldState ws, {bool name = true}) {
@@ -907,7 +914,15 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                     Expanded(
                       child: Stack(
                         children: <Widget>[
-                          Positioned.fill(child: _room(ws, bubble: true)),
+                          Positioned.fill(
+                              child: _room(ws,
+                                  bubble: true,
+                                  bubbleWidth: 560,
+                                  // Телефон в альбомной: над головой Финни
+                                  // мало неба — полоса под облачко.
+                                  airTop: box.maxHeight < 500
+                                      ? box.maxHeight * 0.3
+                                      : 0)),
                           Positioned(
                             right: Gap.md,
                             bottom: Gap.md,
@@ -931,7 +946,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(child: _room(ws, bubble: inRoom)),
+                  Expanded(
+                      child: _room(ws, bubble: inRoom, bubbleWidth: 520)),
                   SizedBox(
                     width: side,
                     child: Material(

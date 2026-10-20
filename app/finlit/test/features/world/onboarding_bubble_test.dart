@@ -64,16 +64,23 @@ void main() {
         final Rect f = tester.getRect(finni);
         final Rect room = tester.getRect(stage);
         final Rect n = tester.getRect(next);
-        if (size.value == portrait &&
+        // Телефон, конверты: комнате мало места — облачко над конвертами
+        // (портрет: хвостиком вверх, альбомная: влево к Финни).
+        if (size.value.width < 1000 &&
             find
                 .byKey(const ValueKey<String>('envelope:need'))
                 .evaluate()
                 .isNotEmpty) {
-          // Портрет, конверты: комнате остаётся полоса — облачко над
-          // конвертами, хвостиком вверх к Финни, целиком над «Дальше».
-          expect(b.top, greaterThanOrEqualTo(room.bottom - 0.5),
-              reason: 'облачко $b под комнатой $room');
-          expect(b.bottom, lessThanOrEqualTo(n.top));
+          expect(b.overlaps(room), isFalse,
+              reason: 'облачко $b в панели, не в комнате $room');
+          // Узкая панель при ×1,3 прокручивается: начало реплики видно.
+          expect(b.top, lessThan(n.top));
+          expect(
+              find
+                  .byKey(const ValueKey<String>('envelope:need'))
+                  .evaluate()
+                  .isNotEmpty,
+              isTrue);
           talks++;
           await tester.tap(next);
           await tester.pump();
