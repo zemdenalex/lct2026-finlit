@@ -72,4 +72,12 @@ void main() {
       expect(go.height, greaterThanOrEqualTo(48));
     }
   });
+
+  testWidgets('S5 зоомагазин: без «Копилка копим в копилке»',
+      (WidgetTester tester) async {
+    const String name = 'S5 зоомагазин';
+    await pumpListedScreen(tester, name, _screens[name]!, size: portrait);
+    expect(find.text('Копилка'), findsWidgets, reason: 'метка «из копилки»');
+    expect(find.textContaining('копим в копилке'), findsNothing);
+  });
 }
