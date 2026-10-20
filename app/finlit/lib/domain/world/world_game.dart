@@ -2558,14 +2558,14 @@ class WorldGame implements World {
         : _state.lastFinniPetDay == _state.day;
     if (again) {
       return WorldResult(
-          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero мурлычет.');
+          ok: true, reasonCode: 'finni.pet_again', reason: '$_hero радуется.');
     }
     final int dh = _happinessDelta(config.finniPetHappiness);
     _write(WorldLedgerKind.finniPetted, 'finni.pet', happiness: dh);
     return WorldResult(
       ok: true,
       reasonCode: 'finni.pet',
-      reason: 'Погладили — настроение чуть лучше.',
+      reason: '$_hero радуется — настроение чуть лучше.',
       happiness: dh,
     );
   }
