@@ -2047,7 +2047,7 @@ class FakeWorld implements World {
       missing -= withdrawn;
       // Очко «откладывал» — за чистое отложенное, как в домене.
       _depositsThisWeek -= withdrawn;
-      steps.add('$withdrawn из копилки');
+      steps.add('$withdrawn взяли из копилки');
     }
 
     // 4. Остаток — «семья помогает».
@@ -2067,7 +2067,7 @@ class FakeWorld implements World {
     int pointsFor(String reason) => config.growthPointsPerReason[reason] ?? 0;
     if (!familyHelped) {
       points += pointsFor('required_covered');
-      why.add('обязательное закрыто своими деньгами');
+      why.add('счета оплачены без помощи семьи');
     }
     if (steps.isEmpty) {
       points += pointsFor('plan_kept');
@@ -2152,12 +2152,12 @@ class FakeWorld implements World {
       ..billsPaid = true;
 
     final String shortfall =
-        steps.isEmpty ? '' : ' Не хватало: ${steps.join(', ')}.';
+        steps.isEmpty ? '' : ' Монет на счета не хватило: ${steps.join(', ')}.';
     return WorldResult(
       ok: true,
       reasonCode: familyHelped ? 'bills.family_help' : 'bills.paid',
       reason: '${weekBillLine(_week?.bills ?? due, due)}$shortfall '
-          'Звёзды: +$points'
+          'Звёзды для переезда: +$points'
           '${why.isEmpty ? '' : ' (${why.join(', ')})'}.'
           '${growth == weekGrowthUp ? ' Неделя роста: +$growthDelta 😊.' : ''}'
           '${growth == weekGrowthFlat ? ' Неделя без роста: $growthDelta 😊.' : ''}'
