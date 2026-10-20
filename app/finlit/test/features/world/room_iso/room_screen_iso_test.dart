@@ -264,19 +264,37 @@ void main() {
     }
   }
 
-  testWidgets('«Расставить вещи» есть, хотя room.customize выключен',
-      (WidgetTester tester) async {
-    final World w = _livingAt(WorldStage.village);
-    expect(w.room.enabled, isFalse, reason: 'кастомизация выключена');
-    await _pumpRoom(tester, w, portrait);
-    await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey<String>('room:arrange')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey<String>('room:arrange')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(
-        tester.widget<IsoRoomScene>(find.byType(IsoRoomScene)).arrange, isTrue);
-  });
+  // «Расставить вещи» — как в 0.1.3: только при `room.customize` (finni
+  // 20.10). Would fail on: the item shown with the flag off (the V2 branch
+  // showed it for iso always), or missing with the flag on.
+  for (final bool customize in <bool>[false, true]) {
+    testWidgets(
+        '«Расставить вещи» ${customize ? 'есть' : 'нет'} при room.customize '
+        '${customize ? 'вкл' : 'выкл'}', (WidgetTester tester) async {
+      final World w = customize
+          ? FakeWorld(
+              config: const WorldConfig(room: RoomCatalog(enabled: true)))
+          : _livingAt(WorldStage.village);
+      if (customize) {
+        ok(w.startWeek());
+        ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+      }
+      expect(w.room.iso, isTrue, reason: 'настройка');
+      expect(w.room.enabled, customize, reason: 'настройка');
+      await _pumpRoom(tester, w, portrait);
+      await tester.tap(find.byKey(const ValueKey<String>('room:menu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          find.byKey(const ValueKey<String>('room:settings')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('room:arrange')),
+          customize ? findsOneWidget : findsNothing);
+      if (!customize) return;
+      await tester.tap(find.byKey(const ValueKey<String>('room:arrange')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<IsoRoomScene>(find.byType(IsoRoomScene)).arrange,
+          isTrue);
+    });
+  }
 }
