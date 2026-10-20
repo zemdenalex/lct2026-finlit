@@ -106,7 +106,6 @@
       "default": "hires/city/shop@4x.png",
       "variants": {
         "d045": "city/d045/pet-shop.png",
-        "town": "hires/gen/city/pet-shop-town@4x.png",
         "d072": "city/d072/pet-shop.png",
         "hires": "hires/city/shop@4x.png"
       },
