@@ -258,7 +258,8 @@ class _FinniSpeechLayerState extends State<FinniSpeechLayer>
             children: <Widget>[
               Positioned.fill(
                 child: CustomSingleChildLayout(
-                  delegate: _AboveHead(left: x, width: w, head: head),
+                  delegate: _AboveHead(
+                      left: x, width: w, head: head, fit: widget.scroll),
                   child: Opacity(
                     // До первого замера — невидимо: не мигает в углу.
                     opacity: f == null ? 0 : 1,
@@ -286,20 +287,36 @@ class _FinniSpeechLayerState extends State<FinniSpeechLayer>
 
 /// Облачко шириной [width] от [left]; низ — у [head], но не выше поля слоя.
 class _AboveHead extends SingleChildLayoutDelegate {
-  _AboveHead({required this.left, required this.width, required this.head});
+  _AboveHead(
+      {required this.left,
+      required this.width,
+      required this.head,
+      required this.fit});
 
   final double left;
   final double width;
   final double head;
 
+  /// Текст прокручивается: облачко не выше места над головой (не ниже
+  /// [minAbove]) — длинная реплика при шрифте ×1,3 не ложится на лицо
+  /// Финни, а прокручивается (640 × 360, n6-welcome 20.10).
+  final bool fit;
+
+  /// Меньше этого над головой — облачко всё равно такой высоты: две строки
+  /// с хвостиком.
+  static const double minAbove = 72;
+
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(
-        minWidth: width,
-        maxWidth: width,
-        maxHeight: math.max(
-            0, constraints.maxHeight - 2 * FinniSpeechLayer.margin),
-      );
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final double all =
+        math.max(0, constraints.maxHeight - 2 * FinniSpeechLayer.margin);
+    final double above = math.max(minAbove, head - FinniSpeechLayer.margin);
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: fit ? math.min(all, above) : all,
+    );
+  }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) => Offset(
@@ -309,5 +326,8 @@ class _AboveHead extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_AboveHead old) =>
-      old.left != left || old.width != width || old.head != head;
+      old.left != left ||
+      old.width != width ||
+      old.head != head ||
+      old.fit != fit;
 }
