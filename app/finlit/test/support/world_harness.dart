@@ -361,6 +361,8 @@ Future<WorldState> pumpWorldScreen(
 /// предмет не окажется под пальцем. Уже под пальцем — ничего не делает.
 /// true — Финни подводили (он уже у предмета или рядом).
 Future<bool> bringIntoReach(WidgetTester tester, String key) async {
+  // Iso room opens close to Finni (n6-room2): first the whole room.
+  if (_pointOrNull(tester, key) == null) await showWholeRoom(tester);
   bool walked = false;
   for (int i = 0; i < 3 && _pointOrNull(tester, key) == null; i++) {
     walked = true;
