@@ -660,8 +660,10 @@ void main() {
         }
       });
       await _settle(tester);
+      // Первый экран: слева Финни крупно (Денис 20.10 13:46), дальше —
+      // комната.
       final Rect stage = tester
-          .getRect(find.byKey(const ValueKey<String>('onboarding:stage')));
+          .getRect(find.byKey(const ValueKey<String>('onboarding:portrait')));
       final Rect next = tester.getRect(_next);
       expect(stage.right, lessThanOrEqualTo(next.left));
       expect(stage.height, greaterThan(landscape.height * 0.6));

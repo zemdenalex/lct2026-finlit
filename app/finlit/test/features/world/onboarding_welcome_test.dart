@@ -3,6 +3,7 @@ import 'package:finlit/features/world/onboarding/finni_bubble.dart';
 import 'package:finlit/features/world/onboarding/world_onboarding_screen.dart';
 import 'package:finlit/features/world/world_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/world_harness.dart';
@@ -29,14 +30,31 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
+/// Экран с настоящим реестром арта: он читается из бандла, поэтому под
+/// runAsync, как в onboarding_bubble_test.
+Future<WorldState> _pump(WidgetTester tester, Size size,
+    {double textScale = 1}) async {
+  late WorldState ws;
+  // rootBundle кеширует Future из зоны прошлого теста — арт бы не пришёл.
+  rootBundle.clear();
+  await tester.runAsync(() async {
+    ws = await pumpWorldScreen(tester, const WorldOnboardingScreen(),
+        size: size, textScale: textScale);
+    for (int i = 0; i < 12; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await tester.pump();
+    }
+  });
+  await _settle(tester);
+  return ws;
+}
+
 void main() {
   for (final MapEntry<String, Size> o in bothOrientations.entries) {
     for (final double scale in <double>[1, 1.3]) {
       testWidgets('${o.key} · шрифт ×$scale: Финни, облачко, ник и облик',
           (WidgetTester tester) async {
-        await pumpWorldScreen(tester, const WorldOnboardingScreen(),
-            size: o.value, textScale: scale);
-        await _settle(tester);
+        await _pump(tester, o.value, textScale: scale);
 
         final Finder say = _key('onboarding:welcome:say');
         expect(say, findsOneWidget);
@@ -64,10 +82,7 @@ void main() {
 
     testWidgets('${o.key}: плитка облика меняет Финни на экране и в мире',
         (WidgetTester tester) async {
-      final WorldState ws = await pumpWorldScreen(
-          tester, const WorldOnboardingScreen(),
-          size: o.value);
-      await _settle(tester);
+      final WorldState ws = await _pump(tester, o.value);
       final SpriteAnim before = tester.widget<SpriteAnim>(_finni);
       final Finder tile = _key('look:finni-a3:2');
       await tester.ensureVisible(tile);

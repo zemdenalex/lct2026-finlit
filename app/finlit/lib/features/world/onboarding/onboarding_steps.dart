@@ -162,6 +162,7 @@ class FinniPortrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
+        key: const ValueKey<String>('onboarding:portrait'),
         color: WorldColors.panel,
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
@@ -320,8 +321,12 @@ class WelcomeStep extends StatelessWidget {
         else
           say,
         const SizedBox(height: Gap.sm),
-        Text(ui.t('nick_text'), style: _soft),
-        const SizedBox(height: Gap.xs),
+        // Альбомная: высоты мало — поле ника сразу под облачком (пояснение
+        // есть в «?»).
+        if (showArt) ...<Widget>[
+          Text(ui.t('nick_text'), style: _soft),
+          const SizedBox(height: Gap.xs),
+        ],
         TextField(
           key: const ValueKey<String>('onboarding-nick'),
           controller: controller,
