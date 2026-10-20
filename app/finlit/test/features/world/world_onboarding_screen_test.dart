@@ -36,7 +36,7 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// Регистрация: ник → облик и имя → «Поехали» (неделя 1 началась).
+/// Регистрация: ник и облик → имя друга → «Поехали» (неделя 1 началась).
 Future<void> _register(WidgetTester tester,
     {String nick = 'Звёздочка', bool customise = true}) async {
   expect(tester.widget<FilledButton>(_next).onPressed, isNull,
@@ -44,15 +44,17 @@ Future<void> _register(WidgetTester tester,
   await tester.enterText(
       find.byKey(const ValueKey<String>('onboarding-nick')), nick);
   await tester.pump();
-  await _tapNext(tester); // ник → облик
+  if (customise) {
+    final Finder look = find.byKey(const ValueKey<String>('look:finni-a2:3'));
+    await tester.ensureVisible(look);
+    await tester.tap(look);
+    await tester.pump();
+  }
+  await _tapNext(tester); // знакомство → имя друга
   if (customise) {
     final Finder girl = find.byKey(const ValueKey<String>('gender:girl'));
     await tester.ensureVisible(girl);
     await tester.tap(girl);
-    await tester.pump();
-    final Finder look = find.byKey(const ValueKey<String>('look:finni-a2:3'));
-    await tester.ensureVisible(look);
-    await tester.tap(look);
     await tester.pump();
     await tester.enterText(
         find.byKey(const ValueKey<String>('onboarding-finni-name')), 'Бублик');
@@ -169,9 +171,16 @@ void main() {
           find.byKey(const ValueKey<String>('onboarding-nick')), findsOneWidget,
           reason: 'первый экран — ник');
       expect(find.text('Шаг 1 из $_steps'), findsOneWidget);
-      // ТЗ Насти, экран 1 (утверждён дословно). Уронит: старые подписи.
-      expect(find.text('Как тебя зовут?'), findsOneWidget);
+      // Денис 20.10 13:46: первым — Финни здоровается и спрашивает имя.
+      // Кнопка — по ТЗ Насти, экран 1. Уронит: старые подписи.
+      expect(find.text('Привет, я Финни! А как зовут тебя?'), findsOneWidget);
       expect(find.text('Начать приключение'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((Widget w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('look:')),
+          findsAtLeastNWidgets(9),
+          reason: 'ТЗ 2.5.2.1: не меньше девяти обликов — на первом экране');
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
@@ -187,12 +196,9 @@ void main() {
               .decoration!
               .labelText,
           'Имя друга');
-      expect(
-          find.byWidgetPredicate((Widget w) =>
-              w.key is ValueKey<String> &&
-              (w.key! as ValueKey<String>).value.startsWith('look:')),
-          findsAtLeastNWidgets(9),
-          reason: 'ТЗ 2.5.2.1: не меньше девяти обликов');
+      expect(find.byKey(const ValueKey<String>('onboarding-nick')),
+          findsNothing,
+          reason: 'ник второй раз не спрашивают');
       final TextField name = tester.widget<TextField>(
           find.byKey(const ValueKey<String>('onboarding-finni-name')));
       expect(name.controller!.text, OnboardingProgress.defaultFinniName);
@@ -300,7 +306,7 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const ValueKey<String>('onboarding-finni-name')),
           findsOneWidget,
-          reason: 'из первой сценки назад — облик и имя');
+          reason: 'из первой сценки назад — имя друга');
       await _tapNext(tester); // снова сценки
       expect(ws.snapshot.weekNo, 1);
       expect(ws.snapshot.unallocated, pool);
@@ -353,6 +359,12 @@ void main() {
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();
+      final Finder look = find.byKey(const ValueKey<String>('look:finni-a3:2'));
+      await tester.ensureVisible(look);
+      await tester.tap(look);
+      await tester.pump();
+      expect(saved.last['finniSpecies'], 'finni-a3');
+      expect(saved.last['finniLook'], 2);
       await _tapNext(tester);
       expect(saved.last['nickname'], 'Кот');
       expect(saved.last['step'], OnboardingProgress.stepFinni);

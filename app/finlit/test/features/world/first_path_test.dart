@@ -347,10 +347,11 @@ Future<void> _register(WidgetTester tester) async {
   await tester.enterText(
       find.byKey(const ValueKey<String>('onboarding-nick')), 'Звёздочка');
   await tester.pump();
+  // Облик — на первом экране, рядом с ником (Денис 20.10 13:46).
+  await _tapReal(tester, find.byKey(const ValueKey<String>('look:finni-a2:3')));
   await _tapReal(tester, _next);
   await _settle(tester);
   await _tapReal(tester, find.byKey(const ValueKey<String>('gender:girl')));
-  await _tapReal(tester, find.byKey(const ValueKey<String>('look:finni-a2:3')));
   await tester.enterText(
       find.byKey(const ValueKey<String>('onboarding-finni-name')), 'Бублик');
   await tester.pump();

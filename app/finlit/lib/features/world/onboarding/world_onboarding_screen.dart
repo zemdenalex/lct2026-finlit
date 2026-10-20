@@ -25,8 +25,9 @@ import '../../../core/world_theme.dart';
 /// (Денис, 29.09: «не куча вопросов, как в опроснике, а только свой ник и
 /// выбор персонажа Финни, дальше Финни должен объяснить уже в самой игре»).
 ///
-/// Регистрация — два шага: ник · облик и имя Финни (превью сразу). Переход с
-/// облика начинает неделю 1 (`startWeek`). Дальше — комната: Финни сам
+/// Регистрация — два шага: знакомство (Финни здоровается, ник и облик,
+/// превью сразу; Денис 20.10 13:46) · имя друга и мальчик/девочка. Переход
+/// со второго начинает неделю 1 (`startWeek`). Дальше — комната: Финни сам
 /// подходит к копилке, холодильнику и двери и говорит короткими репликами
 /// из `onboarding.json`; в сценке плана ребёнок раскладывает карманные по
 /// конвертам, в сценке цели — выбирает цель. «Пропустить» ведёт сразу к
@@ -46,7 +47,7 @@ class WorldOnboardingScreen extends StatefulWidget {
 }
 
 class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
-  /// Шагов регистрации: ник · облик и имя.
+  /// Шагов регистрации: знакомство (ник и облик) · имя друга.
   static const int _regTotal = 2;
   static const int _stepFinni = OnboardingProgress.stepFinni;
   static const int _stepMoney = OnboardingProgress.stepMoney;
@@ -138,7 +139,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
 
   bool get _inScenes => _step >= _stepMoney;
 
-  /// Шаг регистрации: 0 — ник (сохранённые 0–2), 1 — облик и имя.
+  /// Шаг регистрации: 0 — ник и облик (сохранённые 0–2), 1 — имя друга.
   int get _regStep => _step >= _stepFinni ? 1 : 0;
 
   OnboardingScene? get _current {
@@ -495,15 +496,23 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   // ───────────────────────────── регистрация ─────────────────────────────
 
   Widget _regBody(AssetRegistry? reg, {bool showArt = true}) => _regStep == 0
-      ? NickStep(ui: _ui, controller: _nick, onChanged: () => setState(() {}))
-      : LookStep(
+      ? WelcomeStep(
+          ui: _ui,
+          registry: reg,
+          profile: _profile,
+          finniName: _finniName,
+          showArt: showArt,
+          controller: _nick,
+          onChanged: () => setState(() {}),
+          onPick: (String species, int look) =>
+              _pickLook(species: species, look: look),
+        )
+      : FriendStep(
           ui: _ui,
           registry: reg,
           profile: _profile,
           showArt: showArt,
           name: _name,
-          onPick: (String species, int look) =>
-              _pickLook(species: species, look: look),
           onGender: (FinniGender g) => _pickLook(gender: g),
         );
 
@@ -564,8 +573,20 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                             child: ClipRRect(
                               borderRadius:
                                   BorderRadius.circular(WorldRadii.panel),
-                              child: _Stage(
-                                  profile: _profile, snapshot: ws.snapshot),
+                              // Первый экран: Финни крупно, его реплика —
+                              // справа (Денис 20.10 13:46); дальше — комната.
+                              child: _regStep == 0
+                                  ? FutureBuilder<AssetRegistry?>(
+                                      future: _registry,
+                                      builder: (BuildContext c,
+                                              AsyncSnapshot<AssetRegistry?>
+                                                  r) =>
+                                          FinniPortrait(
+                                              registry: r.data,
+                                              profile: _profile))
+                                  : _Stage(
+                                      profile: _profile,
+                                      snapshot: ws.snapshot),
                             ),
                           ),
                         ),
