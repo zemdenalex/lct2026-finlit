@@ -13,6 +13,8 @@
 |---|---|---|
 | ![Комната Финни](app/finlit/assets/store/world/02-room-port.png) | ![Город](app/finlit/assets/store/world/03-city-port.png) | ![Копилка](app/finlit/assets/store/world/05-piggy-port.png) |
 
+Версия ⟦ЗАМЕР:version⟧: что изменилось после 0.1.3 — [01-readme.md](docs/sdacha/01-readme.md), раздел «Что нового».
+
 ## Документация для экспертов
 
 Документация по §5 ТЗ — **[`docs/sdacha/`](docs/sdacha/)**, двенадцать файлов, по одному на
@@ -39,8 +41,10 @@
 `docs/sdacha/` скриптом и пересобирается перед сдачей (нужен `pandoc`):
 
 ```bash
-python3 tool/build_docs.py          # собрать DOCX
-python3 tool/build_docs.py --check  # только проверки
+python3 tools/fill_release_facts.py --gate <release-gate.txt> --sums <finni.apk.sha256>  # замеры выложенной сборки
+python3 tool/build_docs.py --keep-md  # собрать DOCX (не соберётся, пока в тексте остались незаполненные маркеры замеров; их заполняет tools/fill_release_facts.py)
+python3 tool/build_docs_pdf.py       # PDF из того же markdown (pandoc + Edge, без LibreOffice)
+python3 tool/build_docs.py --check    # только проверки
 ```
 
 ⚠ Остальные файлы в `docs/` — рабочие материалы команды; часть из них описывает прежний

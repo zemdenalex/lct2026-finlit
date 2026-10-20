@@ -40,8 +40,9 @@ OUT_DOCX = ROOT / "docs" / "Питомец-Финни-сопроводитель
 BUILD = ROOT / "build" / "docs"
 
 PRODUCT = "Питомец Финни"
-REPO_URL = "https://github.com/zemdenalex/lct2026-finlit"
-AUTHOR = "Команда lct2026-finlit"
+# The public expert repository. The team repository is private: a link to it is a 404 for the jury.
+REPO_URL = "https://github.com/zemdenalex/finni-lct2026"
+AUTHOR = "Команда finni-lct2026"
 
 # Документ не помечается инструментом, которым его собрали: ни в тексте,
 # ни в свойствах файла. Список ниже — страховка, а не украшение: сборка
@@ -54,6 +55,9 @@ AUTHOR = "Команда lct2026-finlit"
 FORBIDDEN = (
     "claude", "anthropic", "gpt-4", "copilot",
     "generated with", "ai-generated",
+    # Имя приватного командного репозитория: эксперт по такой ссылке получит 404.
+    # Пакет `ru.lct2026.finlit` под это правило не попадает.
+    "lct2026-finlit",
 )
 # Раскрытие по Q&A №11 (решение Дениса 29.09): промпты к графике готовились с
 # этой моделью — ровно эта строка в тексте разрешена, любое другое «claude» —
@@ -844,6 +848,15 @@ def _audit_docx(docx: Path) -> list[str]:
 
 def _audit_markdown(md: str) -> list[str]:
     problems = []
+    # Release measurements (tests, APK size, sha256, commit, version) are filled from the release
+    # build's own reports by tools/fill_release_facts.py; a document with a marker left is not built.
+    for m in sorted(set(re.findall(r"⟦ЗАМЕР:[^⟧]*⟧", md))):
+        problems.append(f"незаполненный замер {m}: сначала python tools/fill_release_facts.py "
+                        "--gate <release-gate.txt> --sums <finni.apk.sha256>")
+    # Any other ⟦…⟧ marker (e.g. ⟦РЕШЕНИЕ:…⟧ — a paragraph that waits for a decision) is not filled by
+    # any script: the text around it is rewritten by hand once the decision is made.
+    for m in sorted(set(re.findall(r"⟦(?!ЗАМЕР:)[^⟧]*⟧", md))):
+        problems.append(f"маркер {m} не снят: текст рядом ждёт решения, поправить руками и убрать маркер")
     for pattern in SECRET_PATTERNS:
         for m in pattern.finditer(md):
             problems.append(f"похоже на секрет: {m.group(0)[:60]}")
@@ -923,7 +936,9 @@ def main() -> int:
         return 1
 
     size = args.output.stat().st_size / 1024
-    print(f"Готово: {args.output.relative_to(ROOT)} ({size:.0f} КБ)")
+    out = args.output.resolve()
+    shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out  # -o outside the repo is fine
+    print(f"Готово: {shown} ({size:.0f} КБ)")
     print(f"Разделов: {len(SECTIONS) - 1} по §5 ТЗ · строк markdown: {len(md.splitlines())}")
     return 0
 
