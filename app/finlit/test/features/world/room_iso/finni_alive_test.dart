@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/core/art/sprite_anim.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +12,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fake_world.dart';
 import '../../../support/world_harness.dart';
-import '../../../support/world_screens.dart';
 
 /// Финни в iso-комнате живой (Денис 20.10: «в комнате у Финни нет анимации»).
 ///
@@ -29,7 +30,7 @@ Future<void> _pumpRoom(WidgetTester tester, {World? world}) async {
   await tester.pumpWidget(const SizedBox());
   await tester.runAsync(() async {
     await pumpWorldScreen(tester, const RoomScreen(),
-        world: world ?? livingWorld(worldKinds.last));
+        world: world ?? _isoLiving());
     for (int i = 0; i < 20; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await tester.pump();
@@ -47,6 +48,16 @@ bool _drawn(WidgetTester tester) => tester
     .widgetList<CustomPaint>(
         find.descendant(of: _finni, matching: find.byType(CustomPaint)))
     .any((CustomPaint c) => c.painter != null);
+
+/// Мир с iso-комнатой: в сборке комната фронтальная (Денис 20.10 22:49),
+/// iso — флагом `room.view`.
+World _isoLiving() {
+  final World w =
+      FakeWorld(config: const WorldConfig(room: RoomCatalog(view: 'iso')));
+  ok(w.startWeek());
+  ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+  return w;
+}
 
 /// Мир с фронтальной комнатой (откат флагом `room.view`).
 World _frontLiving() {
