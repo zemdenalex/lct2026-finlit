@@ -2373,7 +2373,7 @@ class _EdgeButton extends StatelessWidget {
             onTap: target.onTap,
             child: Material(
               key: ValueKey<String>('room:edge:${left ? 'left' : 'right'}'),
-              color: const Color(0xB30C2620),
+              color: const Color(0xB3161834), // 29.09, n6-style
               borderRadius: BorderRadius.circular(WorldRadii.tile),
               child: InkWell(
                 borderRadius: BorderRadius.circular(WorldRadii.tile),
