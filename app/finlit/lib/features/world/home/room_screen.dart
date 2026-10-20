@@ -1117,7 +1117,7 @@ class _RoomScreenState extends State<RoomScreen>
         ),
       ),
     );
-    final Widget bottomBar = WorldDock(
+    final WorldDock bottomBar = WorldDock(
       current: DockSection.home,
       prefix: 'room',
       onTap: (DockSection d) => switch (d) {
@@ -1355,102 +1355,127 @@ class _RoomScreenState extends State<RoomScreen>
           },
         );
 
-    return Scaffold(
-      backgroundColor: WorldColors.night,
-      body: SafeArea(
-        child: OrientationSplit(
-          // Альбомная: сцена с показателями поверх неё и панель разделов
-          // под ней; справа узкий столбец (≤ 30 % ширины) — цель, «Сейчас»
-          // и джойстик.
-          landscape: (BuildContext context) => LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints box) {
-              final double side = box.maxWidth * sidePanelShare;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  // Сцена — на всю высоту экрана (29.09): разделы, «Сейчас» и
-                  // цель — в боковом столбце, не полосой под комнатой.
-                  Expanded(
-                    child: _messagesOver(
-                      sceneArea(
-                        withStick: true,
-                        withGoal: false,
-                        nav: tray != null
-                            ? null
-                            : Material(
-                                key: const ValueKey<String>('room:dock'),
-                                type: MaterialType.transparency,
-                                child: bottomBar,
-                              ),
+    // Альбомная, где у экранов меню — столбец слева (WithDock.shown: окно
+    // шире 724 dp — телефон ~800 боком, планшет, компьютер): у комнаты тот
+    // же столбец на том же месте. Раньше в комнате меню было полосой снизу,
+    // и при открытии любого пункта оно «уезжало влево» (Денис 20.10).
+    final Size window = MediaQuery.sizeOf(context);
+    // В «Расставить» столбец остаётся: сцена не прыгает по ширине.
+    final bool railNav =
+        WorldLayout.isLandscape(context) && WithDock.shown(window);
+    final Widget body = SafeArea(
+      child: OrientationSplit(
+        // Альбомная: сцена с показателями поверх неё и панель разделов
+        // под ней (или столбец меню слева, см. выше); справа узкий столбец
+        // (≤ 30 % ширины) — цель, «Сейчас» и джойстик.
+        landscape: (BuildContext context) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final double side = box.maxWidth * sidePanelShare;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Сцена — на всю высоту экрана (29.09): разделы, «Сейчас» и
+                // цель — в боковом столбце, не полосой под комнатой.
+                Expanded(
+                  child: _messagesOver(
+                    sceneArea(
+                      withStick: true,
+                      withGoal: false,
+                      nav: tray != null || railNav
+                          ? null
+                          : Material(
+                              key: const ValueKey<String>('room:dock'),
+                              type: MaterialType.transparency,
+                              child: bottomBar,
+                            ),
+                    ),
+                    bottom: tray != null || railNav ? 0 : navHeight,
+                  ),
+                ),
+                Material(
+                  key: const ValueKey<String>('room:side'),
+                  color: WorldColors.panel,
+                  child: SizedBox(
+                    width: side,
+                    child: Padding(
+                      padding: const EdgeInsets.all(Gap.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: tray != null
+                            ? <Widget>[
+                                Expanded(
+                                  child: SingleChildScrollView(child: tray),
+                                ),
+                              ]
+                            : <Widget>[
+                                nowButton,
+                                const SizedBox(height: Gap.sm),
+                                goalLineOf(stacked: true),
+                                const Spacer(),
+                              ],
                       ),
-                      bottom: tray != null ? 0 : navHeight,
                     ),
                   ),
-                  Material(
-                    key: const ValueKey<String>('room:side'),
-                    color: WorldColors.panel,
-                    child: SizedBox(
-                      width: side,
-                      child: Padding(
-                        padding: const EdgeInsets.all(Gap.sm),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: tray != null
-                              ? <Widget>[
-                                  Expanded(
-                                    child: SingleChildScrollView(child: tray),
-                                  ),
-                                ]
-                              : <Widget>[
-                                  nowButton,
-                                  const SizedBox(height: Gap.sm),
-                                  goalLineOf(stacked: true),
-                                  const Spacer(),
-                                ],
+                ),
+              ],
+            );
+          },
+        ),
+        // Портрет (макет Алины): сцена во всю высоту; сверху показатели,
+        // снизу на сцене — кнопка действия справа и меню из пяти разделов.
+        portrait: (BuildContext context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: _messagesOver(
+                sceneArea(
+                  withStick: true,
+                  withGoal: goalOverScene,
+                  action: tray != null ? null : nowButton,
+                  nav: tray != null
+                      ? null
+                      : Material(
+                          key: const ValueKey<String>('room:dock'),
+                          type: MaterialType.transparency,
+                          child: bottomBar,
                         ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          // Портрет (макет Алины): сцена во всю высоту; сверху показатели,
-          // снизу на сцене — кнопка действия справа и меню из пяти разделов.
-          portrait: (BuildContext context) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: _messagesOver(
-                  sceneArea(
-                    withStick: true,
-                    withGoal: goalOverScene,
-                    action: tray != null ? null : nowButton,
-                    nav: tray != null
-                        ? null
-                        : Material(
-                            key: const ValueKey<String>('room:dock'),
-                            type: MaterialType.transparency,
-                            child: bottomBar,
-                          ),
-                  ),
-                  bottom: tray != null ? 0 : navHeight + actionHeight,
+                ),
+                bottom: tray != null ? 0 : navHeight + actionHeight,
+              ),
+            ),
+            if (tray != null)
+              Material(
+                key: const ValueKey<String>('room:dock'),
+                color: WorldColors.panel,
+                child: Padding(
+                  padding: const EdgeInsets.all(Gap.sm),
+                  child: tray,
                 ),
               ),
-              if (tray != null)
-                Material(
-                  key: const ValueKey<String>('room:dock'),
-                  color: WorldColors.panel,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Gap.sm),
-                    child: tray,
-                  ),
-                ),
-              if (!goalOverScene && tray == null) goalStrip,
-            ],
-          ),
+            if (!goalOverScene && tray == null) goalStrip,
+          ],
         ),
       ),
+    );
+
+    return Scaffold(
+      backgroundColor: WorldColors.night,
+      body: railNav
+          ? WithDock.besideRail(
+              context: context,
+              rail: WithDock.rail(
+                key: const ValueKey<String>('room:dock'),
+                dock: WorldDock(
+                  current: DockSection.home,
+                  prefix: 'room',
+                  axis: Axis.vertical,
+                  onTap: bottomBar.onTap,
+                  more: bottomBar.more,
+                ),
+              ),
+              child: body,
+            )
+          : body,
     );
   }
 

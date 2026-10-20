@@ -338,6 +338,26 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     }
   }
 
+  // ───────────── Finni alive ─────────────
+  /// Finni looks left (the pictures look right): the way he last went.
+  bool _faceLeft = false;
+  Offset? _lastFeet;
+
+  /// A hop when patted (a short run, then still: tests can settle).
+  late final AnimationController _hop;
+
+  /// Height of the hop, share of Finni's height.
+  static const double _hopLift = 0.12;
+
+  void _patFinni() {
+    if (context.motionOn) {
+      _hop
+        ..duration = const Duration(milliseconds: 360)
+        ..forward(from: 0);
+    }
+    widget.onFinniTap?.call();
+  }
+
   // ───────────── drag in «Расставить» ─────────────
   String? _dragId;
   IsoPlacement? _ghost;
@@ -348,6 +368,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     super.initState();
     _walk = AnimationController(vsync: this)..addListener(_tick);
     _cam = AnimationController(vsync: this)..addListener(_tick);
+    _hop = AnimationController(vsync: this);
     _spec = widget.spec ?? IsoRoomScene._loaded;
     if (_spec == null) {
       // Each room reads until one read succeeded (the bundle caches the
@@ -371,6 +392,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     _driveOrNull?.dispose();
     _walk.dispose();
     _cam.dispose();
+    _hop.dispose();
     super.dispose();
   }
 
@@ -956,8 +978,18 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     Widget finniWidget() {
       final SpriteRef? sheet = reg?.finni(widget.species);
       final SpriteRef? walk = reg?.finniWalk(widget.species);
-      final bool moving = _walk.isAnimating;
-      final Offset f = toView(g.toScreen(feet.x, feet.y));
+      // Walks along a path (a tap on a thing) or under the joystick: the
+      // joystick is the main way to move, he must not glide standing.
+      final bool moving =
+          _walk.isAnimating || (_sticking && _padKnob != Offset.zero);
+      // Faces the way he goes, on screen (the pictures look right).
+      final Offset here = g.toScreen(feet.x, feet.y);
+      final Offset? was = _lastFeet;
+      if (was != null && (here.dx - was.dx).abs() > 0.01) {
+        _faceLeft = here.dx < was.dx;
+      }
+      _lastFeet = here;
+      final Offset f = toView(here);
       final double h = spec.finniH * k;
       final double w = h * 0.76;
       final String? pose = widget.finniPose;
@@ -965,19 +997,50 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           pose != null && (reg?.finniHasPose(widget.species, pose) ?? false)
               ? reg?.finniPoses(widget.species)
               : null;
-      final Widget sprite = sheet == null
+      final bool walking = moving && walk != null;
+      // Both pictures stay built (the hidden one paused): starting and
+      // stopping the joystick swaps them at once, without a blank frame
+      // while a sheet loads.
+      final Widget picture = sheet == null
           ? const CustomPaint(painter: IsoStubPainter(false))
-          : moving && walk != null
-              ? SpriteAnim(
-                  sprite: walk,
-                  tag: 'walk-${widget.idleTag.replaceFirst('idle-', '')}',
-                  height: h)
-              : SpriteAnim(
-                  key: ValueKey<String>(
-                      'room:finni:pose:${poseSheet != null && !moving ? pose : widget.idleTag}'),
-                  sprite: poseSheet != null && !moving ? poseSheet : sheet,
-                  tag: poseSheet != null && !moving ? pose : widget.idleTag,
-                  height: h);
+          : Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Visibility(
+                  visible: !walking,
+                  maintainState: true,
+                  child: SpriteAnim(
+                      key: ValueKey<String>(
+                          'room:finni:pose:${poseSheet != null && !moving ? pose : widget.idleTag}'),
+                      sprite: poseSheet != null && !moving ? poseSheet : sheet,
+                      tag: poseSheet != null && !moving ? pose : widget.idleTag,
+                      // Standing: breathes (the two idle frames are nearly
+                      // the same picture).
+                      breathe: true,
+                      height: h),
+                ),
+                if (walk != null)
+                  Visibility(
+                    visible: walking,
+                    maintainState: true,
+                    child: SpriteAnim(
+                        key: const ValueKey<String>('room:finni:walk'),
+                        sprite: walk,
+                        tag: 'walk-${widget.idleTag.replaceFirst('idle-', '')}',
+                        height: h),
+                  ),
+              ],
+            );
+      // Turned and hopping inside the picture's box: the touch zone and
+      // the badge over his head ([finniKey]) stay put.
+      final Widget sprite = AnimatedBuilder(
+        animation: _hop,
+        builder: (BuildContext context, Widget? child) => Transform.translate(
+          offset: Offset(0, -math.sin(_hop.value * math.pi) * h * _hopLift),
+          child: child,
+        ),
+        child: Transform.flip(flipX: _faceLeft, child: picture),
+      );
       // The picture keeps its size; the touch zone is at least a finger
       // (a small room on a phone on its side shrinks Finni below 48 dp).
       final Rect pic = Rect.fromLTWH(f.dx - w / 2, f.dy - h * 0.97, w, h);
@@ -989,11 +1052,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
           button: true,
           label: '${widget.finniName}. Настроение ${widget.happiness}',
           excludeSemantics: true,
-          onTap: widget.onFinniTap,
+          onTap: widget.onFinniTap == null ? null : _patFinni,
           child: GestureDetector(
             key: const ValueKey<String>('room:finni'),
             behavior: HitTestBehavior.opaque,
-            onTap: widget.onFinniTap,
+            onTap: widget.onFinniTap == null ? null : _patFinni,
             child: Center(
               child: SizedBox(
                 width: w,
@@ -1296,7 +1359,11 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
     );
     final Widget? above = widget.aboveFinni;
     final bool zoomed = _follow || zoom > 1.01;
-    return ColoredBox(
+    // Clipped: the walls and the floor that continue past the room (tall
+    // screens) are painted beyond the scene's box and covered the menu rail
+    // on its left (n6-room 20.10).
+    return ClipRect(
+        child: ColoredBox(
       color: IsoColors.back,
       child: Stack(
         children: <Widget>[
@@ -1373,7 +1440,7 @@ class _IsoRoomSceneState extends State<IsoRoomScene>
             ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _door(AssetRegistry? reg, Rect r, Offset Function(Offset) toView,
