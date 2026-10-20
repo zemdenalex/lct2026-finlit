@@ -203,6 +203,29 @@ WorldResult sleepWeek(World w) {
   return r;
 }
 
+/// Режим дней: проспать до последнего дня недели, чтобы следующий «Спать»
+/// (из комнаты или `sleep()`) закрыл неделю и открыл итоги. В режиме
+/// «неделя» ничего не делает: там один сон и есть конец недели.
+void sleepToLastDay(World w) {
+  while (w.snapshot.daysPerWeek > 1 &&
+      w.snapshot.dayInWeek < w.snapshot.daysPerWeek) {
+    final WorldResult r = w.sleep();
+    expect(r.reasonCode, 'day.next', reason: 'настройка теста: $r');
+  }
+}
+
+/// Режим дней: следующее утро той же недели (одна ночь). В режиме «неделя»
+/// ничего не делает — следующего дня там нет.
+void nextDay(World w) {
+  if (w.snapshot.daysPerWeek <= 1) return;
+  final WorldResult r = w.sleep();
+  expect(r.reasonCode, 'day.next', reason: 'настройка теста: $r');
+}
+
+/// Смены в неделю без лимита (режим дней, DEN-18: ограничивают силы).
+/// Бонус «+1 смена» тогда не нужен, и мир отказывает `parent.no_limit`.
+bool noShiftLimit(World w) => w.jobBoard.any((JobOffer o) => o.shiftsUnlimited);
+
 /// Действие настройки теста обязано пройти: отказ здесь — это дыра в
 /// контракте, а не будущая загадочная ошибка ниже по тесту.
 WorldResult ok(WorldResult r) {

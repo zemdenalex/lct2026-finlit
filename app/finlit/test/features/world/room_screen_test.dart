@@ -338,6 +338,8 @@ void main() {
     testWidgets('«Спать» заканчивает неделю и открывает итоги',
         (WidgetTester tester) async {
       final World world = _livingWorld(kind);
+      // Режим дней: неделю закрывает сон последнего дня.
+      sleepToLastDay(world);
       await tester.runAsync(() async {
         await pumpWorldScreen(tester, const RoomScreen(), world: world);
       });

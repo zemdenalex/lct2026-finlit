@@ -2,6 +2,7 @@ import 'package:finlit/features/world/goal_eta_text.dart';
 import 'package:finlit/core/art/sprite_anim.dart';
 import 'package:finlit/domain/phrases.dart';
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/features/world/home/world_hud.dart';
 import 'package:finlit/features/world/piggy/piggy_screen.dart';
 import 'package:finlit/features/world/shop/pet_shop_screen.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
@@ -164,13 +165,15 @@ void main() {
           .getSemantics(find.bySemanticsLabel(RegExp('^Сил: ')).first)
           .label;
       final double before = w.snapshot.energy;
-      expect(hudEnergy(), 'Сил: ${energyShown(before)} из 14');
+      // Верх шкалы — из мира: неделя 14, режим дней 20.
+      final String top = WorldHud.energyText(WorldHud.energyMaxOf(w));
+      expect(hudEnergy(), 'Сил: ${energyShown(before)} из $top');
       await _tap(tester, 'confirm:yes');
       expect(w.snapshot.mealsThisWeek, 1);
       // ⚡ сразу видно в HUD (критерии §2 п. 4).
       expect(w.snapshot.energy, closeTo(before + fish.energy, 1e-9));
       await _step(tester);
-      expect(hudEnergy(), 'Сил: ${energyShown(w.snapshot.energy)} из 14');
+      expect(hudEnergy(), 'Сил: ${energyShown(w.snapshot.energy)} из $top');
       // «Почему» — в итоге действия (§2 п. 6).
       expect(
           tester
