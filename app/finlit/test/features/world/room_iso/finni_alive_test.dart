@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:finlit/core/art/asset_registry.dart';
 import 'package:finlit/core/art/sprite_anim.dart';
+import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/home/room_scene.dart';
 import 'package:finlit/features/world/home/room_screen.dart';
 import 'package:flutter/material.dart';
@@ -24,11 +25,11 @@ import '../../../support/world_screens.dart';
 /// Почему не ловят другие: `room_screen_iso_test` проверяет, что джойстик
 /// двигает Финни, но не чем он нарисован; кадры спрайта — `sprite_anim`.
 
-Future<void> _pumpRoom(WidgetTester tester) async {
+Future<void> _pumpRoom(WidgetTester tester, {World? world}) async {
   await tester.pumpWidget(const SizedBox());
   await tester.runAsync(() async {
     await pumpWorldScreen(tester, const RoomScreen(),
-        world: livingWorld(worldKinds.last));
+        world: world ?? livingWorld(worldKinds.last));
     for (int i = 0; i < 20; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await tester.pump();
@@ -38,6 +39,22 @@ Future<void> _pumpRoom(WidgetTester tester) async {
 }
 
 final Finder _finni = find.byKey(const ValueKey<String>('room:finni'));
+
+/// Финни нарисован: на экране есть кадр его спрайта (а не пустое место,
+/// пока лист ходьбы грузится). Настя 20.10: «при движении Финни моделька
+/// пропадает вообще, остаётся только надпись рядом с ним».
+bool _drawn(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(
+        find.descendant(of: _finni, matching: find.byType(CustomPaint)))
+    .any((CustomPaint c) => c.painter != null);
+
+/// Мир с фронтальной комнатой (откат флагом `room.view`).
+World _frontLiving() {
+  final World w = contentFrontWorld();
+  ok(w.startWeek());
+  ok(w.plan(needs: w.snapshot.unallocated, wants: 0, goal: 0));
+  return w;
+}
 
 /// Видна ли картинка ходьбы.
 bool _walking(WidgetTester tester) => tester
@@ -80,8 +97,13 @@ void main() {
     expect(_walking(tester), isFalse, reason: 'стоит — кадры покоя');
     final Finder rest = find.byKey(const ValueKey<String>('room:iso:joystick'));
     final TestGesture g = await tester.startGesture(tester.getCenter(rest));
+    await g.moveBy(const Offset(-10, 0));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(_drawn(tester), isTrue, reason: 'первый шаг — Финни виден');
     await _drag(tester, g, const Offset(-10, 0));
     expect(_walking(tester), isTrue, reason: 'идёт под джойстиком — ходьба');
+    expect(_drawn(tester), isTrue, reason: 'идёт — Финни виден');
     expect(_facesLeft(tester), isTrue, reason: 'идёт влево — смотрит влево');
     await _drag(tester, g, const Offset(20, 0));
     expect(_facesLeft(tester), isFalse, reason: 'повернул вправо');
@@ -176,4 +198,25 @@ void main() {
     expect(await moves(breathe: true, reduce: true), isFalse,
         reason: '«Анимации» выкл. — не дышит');
   });
+
+  for (final (String, World Function()?) room in <(String, World Function()?)>[
+    ('iso', null),
+    ('фронтальная', _frontLiving),
+  ]) {
+    testWidgets('${room.$1}: идёт к кровати — Финни виден на каждом кадре',
+        (tester) async {
+      await _pumpRoom(tester, world: room.$2?.call());
+      expect(_drawn(tester), isTrue, reason: 'стоит — виден');
+      await tester.tap(find.byKey(const ValueKey<String>('room:bed')));
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(_drawn(tester), isTrue, reason: 'кадр ${i + 1} пути — виден');
+      }
+      // Дошёл: открылся вопрос кровати — закрыть экран и таймеры.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
