@@ -169,6 +169,9 @@ void main() {
           find.byKey(const ValueKey<String>('onboarding-nick')), findsOneWidget,
           reason: 'первый экран — ник');
       expect(find.text('Шаг 1 из $_steps'), findsOneWidget);
+      // ТЗ Насти, экран 1 (утверждён дословно). Уронит: старые подписи.
+      expect(find.text('Как тебя зовут?'), findsOneWidget);
+      expect(find.text('Начать приключение'), findsOneWidget);
       await tester.enterText(
           find.byKey(const ValueKey<String>('onboarding-nick')), 'Кот');
       await tester.pump();

@@ -450,7 +450,8 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   Widget _nextButton({bool compact = false}) {
     final OnboardingScene? sc = _current;
     final String label = !_inScenes
-        ? _ui.t(_regStep == 0 ? 'next' : 'go')
+        // Экран 1 ТЗ Насти (утверждён): «Начать приключение».
+        ? _ui.t(_regStep == 0 ? 'nick_next' : 'go')
         : switch (sc?.kind) {
             SceneKind.plan
                 when context.read<WorldState>().phase == WeekPhase.planning =>
@@ -668,7 +669,10 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
   /// растягивается на освободившуюся высоту, и Финни остаётся у предметов
   /// в том же масштабе, что был с репликой в панели.
   Widget _room(WorldState ws,
-      {required bool bubble, double airTop = 0, double bubbleWidth = 380}) {
+      {required bool bubble,
+      double airTop = 0,
+      double bubbleWidth = 380,
+      bool bubbleName = true}) {
     final OnboardingScene? sc = _current;
     final VoidCallback? next =
         sc?.kind == SceneKind.talk && _canGoOn ? _next : null;
@@ -705,7 +709,7 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
               locate: (RenderBox layer) => finniRectByKey(_finniKey, layer),
               onTap: next,
               maxWidth: bubbleWidth,
-              child: _lineView(ws),
+              child: _lineView(ws, name: bubbleName),
             ),
           ),
       ],
@@ -919,10 +923,12 @@ class _WorldOnboardingScreenState extends State<WorldOnboardingScreen> {
                                   bubble: true,
                                   bubbleWidth: 560,
                                   // Телефон в альбомной: над головой Финни
-                                  // мало неба — полоса под облачко.
+                                  // мало неба — узкая полоса под облачко, а
+                                  // имя (и так понятно, кто говорит) уходит.
                                   airTop: box.maxHeight < 500
-                                      ? box.maxHeight * 0.3
-                                      : 0)),
+                                      ? box.maxHeight * 0.12
+                                      : 0,
+                                  bubbleName: box.maxHeight >= 500)),
                           Positioned(
                             right: Gap.md,
                             bottom: Gap.md,

@@ -107,7 +107,11 @@ class _CityIntroGateState extends State<CityIntroGate> {
       children: <Widget>[
         child,
         Positioned.fill(
-          child: BlockSemantics(
+          // Слой над Scaffold города: без Material текст был бы без темы
+          // (жёлтое подчёркивание, чужой шрифт).
+          child: Material(
+            type: MaterialType.transparency,
+            child: BlockSemantics(
             child: Stack(
               children: <Widget>[
                 // Город ждёт, пока идут подсказки: касания мимо облачка
@@ -196,6 +200,7 @@ class _CityIntroGateState extends State<CityIntroGate> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ],
