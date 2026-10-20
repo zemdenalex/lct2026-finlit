@@ -73,6 +73,23 @@ void main() {
     }
   });
 
+  // Вкладки магазина за правым краем: у ребёнка должен быть признак, что
+  // ленту можно листать. Признак — пока справа есть ещё вкладки.
+  testWidgets('S4 магазин: портрет ×1,3 — признак «ещё вкладки» у края',
+      (WidgetTester tester) async {
+    const String name = 'S4 магазин';
+    await pumpListedScreen(tester, name, _screens[name]!,
+        size: portrait, textScale: 1.3);
+    final Finder more = find.byKey(const ValueKey<String>('shop:tabs:more'));
+    expect(more, findsOneWidget, reason: 'вкладки за краем, признака нет');
+    expect(tester.getRect(more).right, closeTo(portrait.width, 1));
+    // Лента до конца — признак уходит.
+    await tester.drag(
+        find.byKey(const ValueKey<String>('tab:food')), const Offset(-2000, 0));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(more, findsNothing, reason: 'дальше вкладок нет');
+  });
+
   testWidgets('S5 зоомагазин: без «Копилка копим в копилке»',
       (WidgetTester tester) async {
     const String name = 'S5 зоомагазин';
