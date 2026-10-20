@@ -714,18 +714,46 @@ Size itemPictureBox(BuildContext context) =>
 
 /// Цена с монеткой и подписью.
 class PriceLine extends StatelessWidget {
-  const PriceLine(this.price, {super.key, this.suffix});
+  const PriceLine(this.price, {super.key, this.suffix, this.oldPrice, this.salePct = 0});
 
   final int price;
   final String? suffix;
+
+  /// Цена без акции — зачёркнутой рядом (Настя 20.10, акции на еду).
+  final int? oldPrice;
+
+  /// Скидка, % — плашка «Акция –N %».
+  final int salePct;
 
   @override
   Widget build(BuildContext context) => Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: Gap.xs,
+        runSpacing: 2,
         children: <Widget>[
           Coins(price, size: 20),
+          if (oldPrice case final int old)
+            Text('$old',
+                key: const ValueKey<String>('price:old'),
+                style: kitSoft.copyWith(
+                    decoration: TextDecoration.lineThrough,
+                    decorationThickness: 2)),
           if (suffix != null) Text(suffix!, style: kitSoft),
+          if (salePct > 0)
+            Container(
+              key: const ValueKey<String>('price:sale'),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: WorldColors.wants,
+                borderRadius: BorderRadius.circular(WorldRadii.tag),
+              ),
+              // Знак минус (U+2212) в шрифте Onest не нарисован — «–».
+              child: Text('Акция –$salePct %',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: WorldColors.onGold)),
+            ),
         ],
       );
 }
