@@ -240,7 +240,9 @@ class DockMoreMenu extends StatelessWidget {
     final ({bool on, Future<void> Function() toggle})? music =
         musicSwitch(context);
     final bool adult = adultSectionOn(s.world);
-    final bool arrange = onArrange != null && s.world.room.enabled;
+    // Комната V2 (iso) расставляется всегда — у неё своя раскладка.
+    final bool arrange =
+        onArrange != null && (s.world.room.enabled || s.world.room.iso);
     Widget row(Widget icon, String text) => Row(
           children: <Widget>[
             icon,
