@@ -393,7 +393,8 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       result: _result,
       dayBefore: _dayBefore,
       energyBefore: _energyBefore,
-      now: ws.snapshot);
+      now: ws.snapshot,
+      gender: ws.onboarding.finniGender);
 
   /// Портрет — столбиком, альбомная — две панели: [left] числа и пояснения,
   /// [right] действия.

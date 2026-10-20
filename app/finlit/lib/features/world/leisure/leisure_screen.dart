@@ -151,7 +151,8 @@ class _LeisureScreenState extends State<LeisureScreen> {
         result: _result,
         dayBefore: _dayBefore,
         energyBefore: _energyBefore,
-        now: snap);
+        now: snap,
+        gender: ws.onboarding.finniGender);
     final Widget? result = _result == null
         ? null
         : _ResultCard(

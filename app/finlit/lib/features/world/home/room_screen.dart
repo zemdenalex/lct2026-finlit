@@ -20,6 +20,7 @@ import '../world_dock.dart';
 import '../world_state.dart';
 import 'day_energy_looks.dart';
 import 'finni_reaction.dart';
+import 'game_calendar.dart';
 import 'room_hud.dart';
 import 'room_scene.dart';
 import 'room_skins.dart';
@@ -538,8 +539,9 @@ class _RoomScreenState extends State<RoomScreen>
                               '${WorldHud.energyText(snap.energy)}.'
                           : 'Неделя закончится сейчас. '
                               '⚡ осталось ${WorldHud.energyText(snap.energy)}.')
-                      : 'День закончится, утром — день ${snap.dayInWeek + 1} '
-                          'из ${snap.daysPerWeek}. Итоги недели — после дня '
+                      : 'День закончится, утром — '
+                          '${GameCalendar.short(week: snap.weekNo, day: snap.dayInWeek + 1)}. '
+                          'Итоги недели — после дня '
                           '${snap.daysPerWeek}. ⚡ осталось '
                           '${WorldHud.energyText(snap.energy)}.',
                   if (short > 0 && lastDay)
@@ -592,8 +594,17 @@ class _RoomScreenState extends State<RoomScreen>
     final WorldResult r = s.act((World w) => w.sleep());
     if (!r.ok) return _sayResult(r);
     if (r.reasonCode == 'day.next') {
-      // Утро той же недели: итогов нет, остаёмся в комнате.
-      if (mounted) _sayResult(r);
+      // Утро той же недели: итогов нет, остаёмся в комнате. Смена дня — с
+      // репликой Финни облачком (Настя 20.10: «Я устал, пойду спать»), утро —
+      // строкой внизу. Снимок — уже «виденный», иначе наблюдатель мира
+      // заменит облачко своей реакцией на сон.
+      if (!mounted) return;
+      _seen = s.snapshot;
+      _react(
+          FinniReaction(
+              FinniMood.tired, finniSleepLine(s.onboarding.finniGender)),
+          time: reasonTime);
+      _sayResult(r);
       return;
     }
     await showDialog<void>(

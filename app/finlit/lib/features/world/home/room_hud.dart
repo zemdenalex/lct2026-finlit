@@ -111,10 +111,11 @@ class RoomHud extends StatelessWidget {
                     ),
                     if (day.on)
                       Semantics(
-                        label: 'День ${day.day} из ${day.days}',
+                        label: day.dateSpoken,
                         excludeSemantics: true,
                         child: Text(
-                          'День ${day.day} из ${day.days}',
+                          // Игровой календарь «Вт, 6 окт» (Настя 20.10).
+                          day.dateShort,
                           key: const ValueKey<String>('hud:daytime'),
                           style: const TextStyle(
                             fontSize: 16,
