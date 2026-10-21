@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -113,18 +115,26 @@ class _LeisureScreenState extends State<LeisureScreen> {
   /// произошло; оказалось, уже два дня прошло»): повтор в течение
   /// [goCooldown] после отдыха не засчитывается.
   static const Duration goCooldown = Duration(seconds: 1);
-  DateTime? _lastGo;
+
+  /// Идёт пауза после отдыха. Таймер, а не `DateTime.now()`: часы стены
+  /// не знают о кадрах — на медленном телефоне (и в тесте под нагрузкой)
+  /// между кадрами проходит больше секунды, и второе касание проходило.
+  Timer? _cooldown;
+
+  @override
+  void dispose() {
+    _cooldown?.cancel();
+    super.dispose();
+  }
 
   void _go(String kind) {
-    final DateTime now = DateTime.now();
-    final DateTime? last = _lastGo;
-    if (last != null && now.difference(last) < goCooldown) return;
+    if (_cooldown?.isActive ?? false) return;
     final WorldState ws = context.read<WorldState>();
     final int dayBefore = ws.snapshot.dayInWeek;
     final int weekBefore = ws.snapshot.weekNo;
     final double energyBefore = ws.snapshot.energy;
     final WorldResult r = ws.act((World w) => w.leisure(kind));
-    if (r.ok) _lastGo = now;
+    if (r.ok) _cooldown = Timer(goCooldown, () {});
     setState(() {
       _result = r;
       _resultKind = kind;
