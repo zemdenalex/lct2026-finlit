@@ -680,7 +680,12 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
       FilledButton.icon(
         key: const ValueKey<String>('job:toBoard'),
         style: FilledButton.styleFrom(minimumSize: wide),
-        onPressed: mustAnswer ? _toLesson : _back,
+        // День кончился (Настя 20.10): утро — в комнате, не у доски.
+        onPressed: mustAnswer
+            ? _toLesson
+            : _night(ws) != null
+                ? _toRoom
+                : _back,
         icon: const Icon(Icons.work_rounded),
         label: const Text('К доске работ'),
       ),

@@ -77,8 +77,21 @@ class _LeisureScreenState extends State<LeisureScreen> {
     return a is String ? a : null;
   }
 
+  /// День кончился на этом экране: «назад» ведёт утром в комнату (Настя
+  /// 20.10: «на утро игрок оказывается в комнате»).
+  bool _dayEnded = false;
+
   void _back() {
     final NavigatorState nav = Navigator.of(context);
+    if (_dayEnded) {
+      bool atRoom = false;
+      nav.popUntil((Route<dynamic> r) {
+        if (r.settings.name == WorldRoutes.room) atRoom = true;
+        return atRoom || r.isFirst;
+      });
+      if (!atRoom) nav.pushReplacementNamed(WorldRoutes.room);
+      return;
+    }
     if (nav.canPop()) {
       nav.pop();
     } else {
@@ -153,6 +166,7 @@ class _LeisureScreenState extends State<LeisureScreen> {
         energyBefore: _energyBefore,
         now: snap,
         gender: ws.onboarding.finniGender);
+    _dayEnded = night != null;
     final Widget? result = _result == null
         ? null
         : _ResultCard(

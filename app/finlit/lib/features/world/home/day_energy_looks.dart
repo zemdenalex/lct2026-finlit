@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/icons.dart';
@@ -146,14 +147,82 @@ Color? roomTint() => dayMock == null || hudLook == HudLook.asIs
       };
 
 /// Метка времени в HUD: «День 3 · вечер» со значком солнца или луны.
-class DayTimeChip extends StatelessWidget {
+///
+/// Сменился день с прошлого показа (Настя 20.10: «чтобы было видно, что
+/// день сменился») — 2 с золотая рамка пульсом; без анимаций — рамка стоит
+/// те же 2 с. Рамка поверх, размер чипа не меняется.
+class DayTimeChip extends StatefulWidget {
   const DayTimeChip(this.view, {super.key});
 
   final DayView view;
 
+  /// Дата, которую чип показывал последней (на любом экране).
+  static String? lastShown;
+
+  @override
+  State<DayTimeChip> createState() => _DayTimeChipState();
+}
+
+class _DayTimeChipState extends State<DayTimeChip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(seconds: 2));
+
+  void _check() {
+    final String now = widget.view.dateShort;
+    final String? was = DayTimeChip.lastShown;
+    DayTimeChip.lastShown = now;
+    if (was != null && was != now) _pulse.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  void didUpdateWidget(DayTimeChip old) {
+    super.didUpdateWidget(old);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final DayView m = view;
+    final bool motion =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    return AnimatedBuilder(
+      animation: _pulse,
+      child: _chip(),
+      builder: (BuildContext context, Widget? chip) {
+        final bool on = _pulse.isAnimating;
+        final double a = !on
+            ? 0
+            : motion
+                ? (0.5 + 0.5 * math.sin(_pulse.value * math.pi * 6)).abs()
+                : 1;
+        return Container(
+          key: on ? const ValueKey<String>('hud:date-pulse') : null,
+          foregroundDecoration: on
+              ? BoxDecoration(
+                  border: Border.all(
+                      color: WorldColors.gold.withValues(alpha: a), width: 2),
+                  borderRadius: BorderRadius.circular(6))
+              : null,
+          child: chip,
+        );
+      },
+    );
+  }
+
+  Widget _chip() {
+    final DayView m = widget.view;
     return Semantics(
       label: m.time == DayTime.day
           ? m.dateSpoken
