@@ -8,6 +8,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../domain/phrases.dart';
 import '../../../domain/world/contract.dart';
+import '../../../domain/world/food_sale.dart' show salePrice;
 import '../home/world_hud.dart';
 import '../world_layout.dart';
 import '../world_state.dart';
@@ -55,6 +56,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   Future<void> _eat(WorldCatalogItem food) async {
     final WorldState st = _state;
     final ResourceSnapshot s = st.snapshot;
+    final int sale = st.world.foodSalesToday[food.id] ?? 0;
+    final int price = salePrice(food.price, sale);
     final WorldCatalogItem? home = chosenFood(st.world);
     final int now = s.weeklyBill;
     // Съеденный сейчас приём больше не войдёт в счёт недели по цене
@@ -66,13 +69,13 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         s.energy + food.energy > WorldHud.energyMaxOf(st.world) + 1e-9;
     final bool yes = await confirmAction(
       context,
-      title: '${food.title} — съесть сейчас?',
+      title: '${food.title} — купить и съесть?',
       lines: <String>[
-        'Цена: ${food.price} — обязательная трата, из части «Нужно» '
-            '(не хватит — из заработка).',
-        s.need >= food.price
-            ? 'В части «Нужно» сейчас ${s.need}, останется ${s.need - food.price}.'
-            : 'В части «Нужно» сейчас ${s.need}: ещё ${food.price - s.need} возьмём из '
+        'Цена: $price${sale > 0 ? ' (акция, было ${food.price})' : ''} — '
+            'обязательная трата, из части «Нужно» (не хватит — из заработка).',
+        s.need >= price
+            ? 'В части «Нужно» сейчас ${s.need}, останется ${s.need - price}.'
+            : 'В части «Нужно» сейчас ${s.need}: ещё ${price - s.need} возьмём из '
                 'заработка.',
         if (effectText(food) case final String fx) fx,
         if (full) 'Силы почти полные: лишнего Финни не запасёт.',
@@ -82,7 +85,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             : 'Это последний раз поесть на этой неделе.',
       ],
       preview: BillPreview(now: now, after: after, when: 'сразу'),
-      yes: 'Съесть',
+      yes: 'Купить и съесть',
     );
     if (!yes || !mounted) return;
     final WorldResult r = st.act((World w) => w.eat(food.id));
@@ -368,9 +371,17 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
     final bool ateToday = days &&
         foods.isNotEmpty &&
         w.canDo(WorldAction.eat, id: foods.first.id)?.code == 'eat.day_limit';
-    final String homeTail = 'Что не выберешь, Финни съест '
-        'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
-        'уже в счёте недели: ${s.weeklyBill}.';
+    // Настя 20.10: дома всегда каша, 7 порций на неделю «закупают» сами.
+    final bool homeFixed = home != null &&
+        w.canDo(WorldAction.chooseFood, id: home.id)?.code ==
+            'food.home_fixed';
+    final String homeTail = homeFixed
+        ? 'Дома всегда ${home.title.toLowerCase()}: она уже в счёте недели '
+            '(${s.weeklyBill}). Другое блюдо — «Купить и съесть», оно '
+            'заменит кашу этого дня.'
+        : 'Что не выберешь, Финни съест '
+            'дома (${home?.title.toLowerCase() ?? 'простая еда'}) — это '
+            'уже в счёте недели: ${s.weeklyBill}.';
     return _list(<Widget>[
       _intro(
           PayFrom.need,
@@ -387,6 +398,8 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
         for (final WorldCatalogItem f in foods)
           _foodCard(w, f,
               home: f.id == home?.id,
+              homeFixed: homeFixed,
+              sale: w.foodSalesToday[f.id] ?? 0,
               scales: FoodScales(f,
                   maxEnergy: foods.fold<double>(0,
                       (double m, WorldCatalogItem x) => math.max(m, x.energy)),
@@ -399,16 +412,24 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
   }
 
   Widget _foodCard(World w, WorldCatalogItem f,
-      {required bool home, required Widget scales}) {
+      {required bool home,
+      required Widget scales,
+      bool homeFixed = false,
+      int sale = 0}) {
     final BlockReason? block = w.canDo(WorldAction.eat, id: f.id);
     final ResourceSnapshot s = w.snapshot;
     // Сколько блюда в холодильнике: куплено на дни вперёд (дела дня), иначе
     // у домашнего блюда — приёмы недели, которые Финни съест дома.
     final int stock =
         s.fridge[f.id] ?? (home && s.fridge.isEmpty ? s.mealsLeft : 0);
+    // Настя 20.10: «бургер дома нельзя съесть» — кнопка выглядела живой,
+    // когда сегодняшний приём уже был. Теперь она серая и сама говорит почему.
+    final bool ateToday = block?.code == 'eat.day_limit';
+    final Color edge = block == null ? WorldColors.needs : WorldColors.line;
     return _Card(
       key: ValueKey<String>('card:${f.id}'),
       entry: f,
+      sale: sale,
       picture: _reg?.item(f.id),
       priceSuffix: 'за раз',
       scales: scales,
@@ -433,16 +454,22 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             )
           : null,
       // Одна кнопка «Купить и съесть» на каждом продукте (Настя 20.10 16:50
-      // и 23:33, Денис 23:36): «Съесть» и «Готовить дома» путали.
+      // и 23:33, Денис 23:36): «Съесть» и «Готовить дома» путали. После
+      // сегодняшнего приёма — серая и говорит почему (Настя 20.10).
       action: OutlinedButton(
         key: ValueKey<String>('eat:${f.id}'),
         // Контур цвета НУЖНО: видно, что это кнопка, но не золото —
         // золотая на экране одна (docs/design-system.md, принцип 6).
         style: OutlinedButton.styleFrom(
             minimumSize: kitButton,
-            side: const BorderSide(color: WorldColors.needs, width: 2)),
+            disabledForegroundColor: WorldColors.textMute,
+            side: BorderSide(color: edge, width: 2)),
         onPressed: block == null ? () => _eat(f) : null,
-        child: const Text('Купить и съесть'),
+        child: Text(ateToday
+            ? 'Сегодня уже поели'
+            : home && homeFixed
+                ? 'Съесть сейчас'
+                : 'Купить и съесть'),
       ),
     );
   }
@@ -631,6 +658,7 @@ class _Card extends StatelessWidget {
     this.scales,
     this.block,
     this.locked,
+    this.sale = 0,
     this.mark,
     this.action,
   });
@@ -649,6 +677,9 @@ class _Card extends StatelessWidget {
 
   /// Чего не хватает, чтобы открылось ([WorldCatalogItem.requiresText]).
   final String? locked;
+
+  /// Акция дня на блюдо, % (0 — нет).
+  final int sale;
   final Widget? mark;
   final Widget? action;
 
@@ -682,7 +713,10 @@ class _Card extends StatelessWidget {
             // Название из каталога не режется: размер подобран так, чтобы
             // оно встало в две строки (fitWordsFontSize).
             softWrap: true),
-        PriceLine(entry.price, suffix: priceSuffix),
+        PriceLine(sale > 0 ? salePrice(entry.price, sale) : entry.price,
+            suffix: priceSuffix,
+            oldPrice: sale > 0 ? entry.price : null,
+            salePct: sale),
       ],
     );
     if (!side) return text;

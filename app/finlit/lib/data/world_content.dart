@@ -5,6 +5,7 @@ import 'content_loader.dart' show ReadAsset;
 import '../domain/world/world_config.dart'
     show
         DayCycle,
+        FoodSaleRule,
         MoodKind,
         MoodLive,
         ShiftLuck,
@@ -426,6 +427,8 @@ class EconomyContent {
     required this.goalReachedBonus,
     required this.food,
     required this.mealsPerWeek,
+    this.homeFoodFixed = false,
+    this.foodSale = const FoodSaleRule(),
     this.stageByRent = false,
     this.shareParent = false,
     this.bankTransfer = false,
@@ -520,6 +523,12 @@ class EconomyContent {
 
   /// `food.meals_per_week`: сколько раз за неделю Финни ест.
   final int mealsPerWeek;
+
+  /// `food.home_fixed`: дома всегда простая еда, без выбора меню.
+  final bool homeFoodFixed;
+
+  /// `food.sale`: акции на еду дня.
+  final FoodSaleRule foodSale;
 
   /// `growth.stage_by_rent`: стадия — это жильё, которое Финни снимает.
   final bool stageByRent;
@@ -1177,6 +1186,8 @@ EconomyContent _parseEconomy(_Node r) {
     goalReachedBonus: hap['goal_reached_bonus'].integer,
     food: food,
     mealsPerWeek: _mealsPerWeek(r['food']['meals_per_week']),
+    homeFoodFixed: r['food'].opt('home_fixed')?.boolean ?? false,
+    foodSale: _foodSale(r['food'].opt('sale')),
     stageByRent: r['growth'].opt('stage_by_rent')?.boolean ?? false,
     shareParent: r.opt('progress')?.opt('share_parent')?.boolean ?? false,
     bankTransfer: r.opt('bank')?.opt('transfer')?.boolean ?? false,
@@ -1264,6 +1275,23 @@ NamedOption _named(_Node o) =>
 
 /// `food.meals_per_week`: хотя бы один приём — иначе еда не выбирается, а
 /// счёт недели без еды.
+FoodSaleRule _foodSale(_Node? n) {
+  if (n == null) return const FoodSaleRule();
+  final FoodSaleRule r = FoodSaleRule(
+    minItems: n['items_min'].integer,
+    maxItems: n['items_max'].integer,
+    minPct: n['pct_min'].integer,
+    maxPct: n['pct_max'].integer,
+  );
+  if (r.minItems < 0 || r.maxItems < r.minItems) {
+    n.fail('items_min ≤ items_max, оба не меньше 0');
+  }
+  if (r.minPct < 1 || r.maxPct > 50 || r.maxPct < r.minPct) {
+    n.fail('скидка 1..50 %, pct_min ≤ pct_max');
+  }
+  return r;
+}
+
 int _mealsPerWeek(_Node n) {
   final int v = n.integer;
   if (v < 1) n.fail('нужен хотя бы один приём пищи в неделю');

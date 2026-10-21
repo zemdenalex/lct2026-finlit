@@ -638,6 +638,8 @@ class WorldConfig {
     this.startFoodId = 'food_simple',
     this.startHomeId = 'home_room',
     this.mealsPerWeek = 3,
+    this.homeFoodFixed = false,
+    this.foodSale = const FoodSaleRule(),
     this.stageByRent = true,
     this.maxShiftsPerWeek = 3,
     this.maxShiftsPerJobPerWeek = 2,
@@ -788,6 +790,15 @@ class WorldConfig {
   /// `food.meals_per_week`: сколько раз за неделю Финни ест. Приёмы, которые
   /// ребёнок не выбрал сам, входят в счёт недели по цене домашнего меню.
   final int mealsPerWeek;
+
+  /// `food.home_fixed` (Настя 20.10): дома всегда простая еда (каша с
+  /// хлебом) — её «закупают на неделю» сами, выбора домашнего меню нет.
+  /// Счёт недели за еду = простая еда × приёмы, съеденные дома: ровно
+  /// столько каши докупают до 7 к новой неделе.
+  final bool homeFoodFixed;
+
+  /// `food.sale`: акции на еду дня ([foodSalesFor]).
+  final FoodSaleRule foodSale;
 
   // ── работа ──
   /// Не больше стольких смен за неделю всего (P8: 4).
@@ -1870,4 +1881,22 @@ class MoodLive {
       : mood >= happyAt
           ? -energyStep
           : 0;
+}
+
+/// Правило акций на еду (`food.sale`, Настя 20.10): сколько блюд в день и
+/// какая скидка. [maxItems] 0 — акций нет (как сдано).
+class FoodSaleRule {
+  const FoodSaleRule({
+    this.minItems = 0,
+    this.maxItems = 0,
+    this.minPct = 5,
+    this.maxPct = 10,
+  });
+
+  final int minItems;
+  final int maxItems;
+  final int minPct;
+  final int maxPct;
+
+  bool get on => maxItems > 0;
 }

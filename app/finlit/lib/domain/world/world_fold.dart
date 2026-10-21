@@ -647,7 +647,9 @@ class WorldState {
     } else if (k == WorldChoiceKind.goalChosen) {
       activeGoalId = a['goalId']! as String;
     } else if (k == WorldChoiceKind.foodChosen) {
-      foodId = a['foodId']! as String;
+      // Дома всегда каша (food.home_fixed, Настя 20.10): прежний выбор
+      // из сохранений (бургер дома → счёт 1210) больше не действует.
+      if (!config.homeFoodFixed) foodId = a['foodId']! as String;
     } else if (k == WorldChoiceKind.skinChosen) {
       final String id = a['itemId']! as String;
       if (skinObject(id) case final String object) chosenSkins[object] = id;

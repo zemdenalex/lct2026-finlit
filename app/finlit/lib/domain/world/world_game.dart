@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../ledger/ledger_entry.dart' show LedgerKind;
 import '../phrases.dart';
 import 'contract.dart';
+import 'food_sale.dart';
 import 'lesson_rules.dart';
 import 'onboarding_keeper.dart';
 import 'skin_id.dart';
@@ -1583,6 +1584,10 @@ class WorldGame implements World {
         if (p != WeekPhase.planning && p != WeekPhase.living) {
           return _phaseBlock('chooseFood');
         }
+        if (config.homeFoodFixed) {
+          return BlockReason('food.home_fixed',
+              'Дома всегда ${config.food(config.simpleFoodId)?.title.toLowerCase() ?? 'простая еда'}: её покупают на неделю сами.');
+        }
         return null;
       case WorldAction.eat:
         return _eatBlock(key);
@@ -1732,7 +1737,8 @@ class WorldGame implements World {
           nextStep: 'Утром снова можно поесть');
     }
     final int pockets = _state.pockets;
-    if (pockets < f.price) {
+    final int price = _foodPriceNow(f);
+    if (pockets < price) {
       WorldFood? cheaper;
       for (final WorldFood o in config.foods) {
         if (o.price <= pockets &&
@@ -1740,7 +1746,7 @@ class WorldGame implements World {
           cheaper = o;
         }
       }
-      return BlockReason('eat.short', 'Не хватает ${f.price - pockets}.',
+      return BlockReason('eat.short', 'Не хватает ${price - pockets}.',
           nextStep: cheaper == null
               ? 'Смена на работе — или $_hero поест дома вечером'
               : 'Можно подешевле: ${cheaper.title}, ${cheaper.price}');
@@ -2231,9 +2237,11 @@ class WorldGame implements World {
     final BlockReason? block = canDo(WorldAction.eat, id: foodId);
     if (block != null) return block.refusal;
     final WorldFood f = config.food(foodId)!;
+    final int sale = foodSalesToday[f.id] ?? 0;
+    final int price = salePrice(f.price, sale);
     // Еда — обязательная трата: сначала НУЖНО, потом заработок, потом ХОЧУ
     // (тот же порядок, что у счетов недели).
-    int left = f.price;
+    int left = price;
     final int fromNeed = math.min(_state.need, left);
     left -= fromNeed;
     final int fromFree = math.min(_state.free, left);
@@ -2250,7 +2258,8 @@ class WorldGame implements World {
         happiness: dh,
         args: <String, Object?>{
           'foodId': f.id,
-          'price': f.price,
+          'price': price,
+          if (sale > 0) 'sale': sale,
           'energyNow': f.energyNow,
           if (config.dayCycle.enabled)
             'satiety': _satietyDelta(config.dayCycle.mealBase +
@@ -2280,11 +2289,36 @@ class WorldGame implements World {
               neutral: 'Больше на этой неделе поесть нельзя',
               boy: 'На этой неделе $_hero наелся',
               girl: 'На этой неделе $_hero наелась'),
-      coins: -f.price,
+      coins: -price,
       energy: gain,
       happiness: dh,
     );
   }
+
+  @override
+  Map<String, int> get foodSalesToday {
+    final FoodSaleRule rule = config.foodSale;
+    if (!rule.on || _state.weekNo <= 0) return const <String, int>{};
+    // Домашнее меню — не в акции: оно уже в счёте недели, и скидка на него
+    // при «минус приём из счёта» дала бы еду дешевле, чем она стоит.
+    final String home = config.homeFoodFixed ? config.simpleFoodId : _state.foodId;
+    return foodSalesFor(
+      foodIds: <String>[
+        for (final WorldFood f in config.foods)
+          if (f.id != home) f.id,
+      ],
+      week: _state.weekNo,
+      day: _state.dayInWeek,
+      minItems: rule.minItems,
+      maxItems: rule.maxItems,
+      minPct: rule.minPct,
+      maxPct: rule.maxPct,
+    );
+  }
+
+  /// Цена блюда сейчас — с акцией дня, если она есть.
+  int _foodPriceNow(WorldFood f) =>
+      salePrice(f.price, foodSalesToday[f.id] ?? 0);
 
   @override
   WorldResult depositToGoal(int amount) {
