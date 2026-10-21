@@ -1,4 +1,3 @@
-import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/features/world/shop/world_shop_screen.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter/material.dart';

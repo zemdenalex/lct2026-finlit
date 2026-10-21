@@ -1,5 +1,6 @@
 import 'package:finlit/domain/world/contract.dart';
 import 'package:finlit/domain/world/food_sale.dart';
+import 'package:finlit/domain/world/world_config.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
