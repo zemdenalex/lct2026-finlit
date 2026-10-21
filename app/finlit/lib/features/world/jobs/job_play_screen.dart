@@ -686,8 +686,10 @@ class _JobPlayScreenState extends State<JobPlayScreen> {
             : _night(ws) != null
                 ? _toRoom
                 : _back,
-        icon: const Icon(Icons.work_rounded),
-        label: const Text('К доске работ'),
+        icon:
+            Icon(_night(ws) != null ? Icons.home_rounded : Icons.work_rounded),
+        // Утро — дома: кнопка так и говорит.
+        label: Text(_night(ws) != null ? 'Утро — домой' : 'К доске работ'),
       ),
       const SizedBox(height: Gap.sm),
       OutlinedButton.icon(
