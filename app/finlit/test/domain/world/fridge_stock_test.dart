@@ -72,9 +72,13 @@ void main() {
       expect(fridgeOf(w.snapshot).food, meals - 1);
 
       // Смена домашнего меню посреди недели меняет картинку, а не число.
-      ok(w.chooseFood('food_tasty'));
+      // Режим дней (Настя 20.10): дома всегда каша — меню не меняется.
+      final bool fixed = w is WorldGame && w.config.homeFoodFixed;
+      final String homeId = fixed ? 'food_simple' : 'food_tasty';
+      final WorldResult chosen = w.chooseFood('food_tasty');
+      expect(chosen.ok, !fixed, reason: chosen.reason);
       f = fridgeOf(w.snapshot);
-      expect((f.foodId, f.food), ('food_tasty', meals - 1));
+      expect((f.foodId, f.food), (homeId, meals - 1));
 
       ok(w.buy('snack'));
       expect(fridgeOf(w.snapshot).snacks, 1);
@@ -86,7 +90,7 @@ void main() {
       ok(w.payBills());
       ok(w.startWeek());
       f = fridgeOf(w.snapshot);
-      expect((f.foodId, f.food, f.snacks), ('food_tasty', meals, 0));
+      expect((f.foodId, f.food, f.snacks), (homeId, meals, 0));
     });
   });
 

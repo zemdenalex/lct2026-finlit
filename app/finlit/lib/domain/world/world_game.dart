@@ -1584,7 +1584,7 @@ class WorldGame implements World {
         if (p != WeekPhase.planning && p != WeekPhase.living) {
           return _phaseBlock('chooseFood');
         }
-        if (config.homeFoodFixed) {
+        if (config.homeFoodFixed && key != config.simpleFoodId) {
           return BlockReason('food.home_fixed',
               'Дома всегда ${config.food(config.simpleFoodId)?.title.toLowerCase() ?? 'простая еда'}: её покупают на неделю сами.');
         }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:finlit/domain/world/contract.dart';
+import 'package:finlit/domain/world/food_sale.dart';
 import 'package:finlit/domain/world/world_entry.dart';
 import 'package:finlit/domain/world/world_game.dart';
 import 'package:finlit/features/world/review/plan_fact_view.dart';
@@ -23,17 +24,23 @@ void main() {
 
     WorldCatalogItem dish(World w, String id) => w.catalogItem(id)!;
 
+    // Цена приёма сегодня: в режиме дней на 1–3 блюда акция 5–10 %
+    // (Настя 20.10), «Съесть» списывает цену со скидкой.
+    int paid(World w, String id) =>
+        salePrice(dish(w, id).price, w.foodSalesToday[id] ?? 0);
+
     // Защищает: «Съесть» — трата из НУЖНО с ⚡ и 😊 сразу, и она не
     // игровой день. Уронит: еда платится из ХОЧУ раньше НУЖНО, ⚡ приходит
     // на следующую неделю, еда съедает −1 😊 дня или считается днём.
     test('«Съесть»: НУЖНО платит, ⚡ и 😊 сразу, игровой день не проходит', () {
       final World w = living(needs: 300, wants: 100);
       final WorldCatalogItem fish = dish(w, 'food_fish');
+      final int price = paid(w, 'food_fish');
       ok(w.leisure('park')); // ⚡ ниже максимума, чтобы польза вошла целиком
       final ResourceSnapshot before = w.snapshot;
       final WorldResult r = ok(w.eat('food_fish'));
       final ResourceSnapshot after = w.snapshot;
-      expect(after.need, before.need - fish.price);
+      expect(after.need, before.need - price);
       expect(after.want, before.want,
           reason: 'ХОЧУ не трогаем, пока есть НУЖНО');
       expect(after.energy, closeTo(before.energy + fish.energy, 1e-9));
@@ -42,7 +49,7 @@ void main() {
           reason: 'не игровой день');
       expect(after.mealsThisWeek, 1);
       expect((r.coins, r.energy, r.happiness),
-          (-fish.price, fish.energy, fish.happiness));
+          (-price, fish.energy, fish.happiness));
     });
 
     // Защищает: невыбранные приёмы — в счёте недели по домашнему меню, а
@@ -55,9 +62,16 @@ void main() {
       expect(w.weeklyBillParts.food, home * meals);
       ok(w.eat('food_soup'));
       expect(w.weeklyBillParts.food, home * (meals - 1));
-      ok(w.chooseFood('food_regular'));
-      expect(
-          w.weeklyBillParts.food, dish(w, 'food_regular').price * (meals - 1));
+      final WorldResult chosen = w.chooseFood('food_regular');
+      if (w is WorldGame && w.config.homeFoodFixed) {
+        // Режим дней (Настя 20.10): дома всегда каша, меню не меняется.
+        expect(chosen.reasonCode, 'food.home_fixed');
+        expect(w.weeklyBillParts.food, home * (meals - 1));
+      } else {
+        ok(chosen);
+        expect(w.weeklyBillParts.food,
+            dish(w, 'food_regular').price * (meals - 1));
+      }
       final int parts = w.weeklyBillParts.food +
           w.weeklyBillParts.petFood +
           w.weeklyBillParts.rent +
@@ -102,7 +116,7 @@ void main() {
       final ResourceSnapshot before = w.snapshot;
       final WorldResult r = w.eat('food_fish');
       expect((r.ok, r.reasonCode), (false, 'eat.short'));
-      expect(r.reason, contains('${dish(w, 'food_fish').price - 100}'));
+      expect(r.reason, contains('${paid(w, 'food_fish') - 100}'));
       // Самое дорогое блюдо меню, на которое хватает 100 (по каталогу).
       final WorldCatalogItem best = w.catalog
           .where((WorldCatalogItem i) =>
