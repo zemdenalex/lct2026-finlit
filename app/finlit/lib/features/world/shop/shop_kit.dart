@@ -750,7 +750,7 @@ class PriceLine extends StatelessWidget {
               // Знак минус (U+2212) в шрифте Onest не нарисован — «–».
               child: Text('Акция –$salePct %',
                   style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: WorldColors.onGold)),
             ),
