@@ -465,11 +465,7 @@ class _WorldShopScreenState extends State<WorldShopScreen> {
             disabledForegroundColor: WorldColors.textMute,
             side: BorderSide(color: edge, width: 2)),
         onPressed: block == null ? () => _eat(f) : null,
-        child: Text(ateToday
-            ? 'Сегодня уже поели'
-            : home && homeFixed
-                ? 'Съесть сейчас'
-                : 'Купить и съесть'),
+        child: Text(ateToday ? 'Сегодня уже поели' : 'Купить и съесть'),
       ),
     );
   }

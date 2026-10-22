@@ -93,7 +93,10 @@ void main() {
       final World w = kind.make();
       for (int i = 0; i < 2; i++) {
         ok(w.startWeek());
-        ok(w.plan(needs: 300, wants: 0, goal: 100));
+        // Отложить ≥ 10 % дохода: в режиме дней доход больше (стипендия 820,
+        // смена консультанта с прибавкой Насти 20.10), 100 уже мало.
+        final int goal = w.snapshot.unallocated >= 800 ? 200 : 100;
+        ok(w.plan(needs: 300, wants: 0, goal: goal));
         ok(w.completeJob('consultant', score: 0.5));
         ok(sleepWeek(w));
         // Отложено ≥ 10 % — итог говорит, зачем (ревью df2164a §1.7).
